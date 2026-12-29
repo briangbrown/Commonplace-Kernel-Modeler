@@ -1,1 +1,76 @@
-# Commonplace-Kernel-Modeler
+# Plumbline
+
+A direct 3D modeler for the browser, for people who already know how to draw on
+faces, push and pull, snap to geometry and type exact sizes. Every solid, face
+and edge is made and edited by
+[`@commonplace-technologies/kernel`](https://github.com/commonplace-technologies/kernel) 0.2.0;
+three.js only draws it.
+
+## Run it
+
+The app is three static files: `index.html`, `app.js` and the bundled `vendor.js`.
+Serve the folder with any static file server (browsers do not load modules from
+`file://`), for example:
+
+```sh
+python3 -m http.server 8080      # then open http://localhost:8080
+```
+
+It opens on a small sample building, autosaves to `localStorage`, and restores
+your last model on reload. `?sample` forces the sample; `?empty` starts empty.
+
+## Build and test
+
+```sh
+npm install
+npm run build     # bundles the kernel, kernel-step and three into vendor.js with esbuild
+npm test          # the acceptance checks, driven through the real interface in headless Chromium
+```
+
+`npm test` needs Playwright with a Chromium it can launch (`require('playwright')`).
+It is not a dependency of this package.
+
+## Tools
+
+| Key | Tool | Key | Tool |
+|---|---|---|---|
+| Space | Select | M | Move (Ctrl/Option copies; `5x`, `/5`) |
+| L | Line | Q | Rotate (snaps to 15°) |
+| R | Rectangle | S | Scale (corner and side grips) |
+| C | Circle | F | Offset |
+| A | Arc (two ends, then bulge) | W | Follow Me |
+| P | Push/Pull | E | Eraser |
+| B | Paint | T | Tape measure |
+| O | Orbit | H | Pan |
+| Z | Zoom to fit | G | Make group |
+
+- Every tool works click-move-click and press-drag-release.
+- Type a number at any time to fill the measurements box, then Enter:
+  `12'6"`, `5' 3 1/2"`, `8,10`, `2.4m`, `300mm`. A bare number is inches, meters or
+  millimeters by the unit setting.
+- Right, Left and Up arrows lock the red, green and blue axes; Down clears the lock;
+  holding Shift keeps the axis the rubber line is on.
+- The wheel zooms toward the cursor; middle or right drag orbits around the point
+  under the cursor, with Shift it pans. On touch, one finger uses the tool and two
+  fingers orbit and zoom.
+- Double-click a group to edit it (copies share one definition); Esc leaves.
+- Ctrl+Z / Ctrl+Y undo and redo, 48 steps. "New" and "Open" are undoable too.
+
+## How it is put together
+
+`app.js` is one module in numbered sections: units, the document (a root model plus
+group definitions and instances), one async edit queue with transactions and an
+undo list, the operations the tools call, display, camera, screen-space inference,
+the tools, input, the interface, files, and the sample building.
+
+The kernel workarounds listed for 0.2.0 are each marked in the code with the word
+"Workaround" and their number.
+
+## Known limits
+
+- No guides, section planes or nested groups. Follow Me takes flat paths of
+  straight edges, open or closed.
+- The kernel sometimes re-derives a lone sheet face the other way up (for example
+  when a line is drawn up from one of its edges), which shows its blue-gray back.
+  There is no verb to reverse a face, so the app leaves it.
+- Explode unites a group into the model, so both must be closed solids.
