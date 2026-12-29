@@ -1,0 +1,2784 @@
+// Plumbline — a direct 3D modeler for the browser.
+// All geometry is made and edited by @commonplace-technologies/kernel; this file is
+// the host around it: document, undo, display, inference, tools and interface.
+import { K, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial } from './vendor.js';
+
+/* ───────────────────────────── 1. Small helpers ───────────────────────────── */
+
+const FT = 0.3048, IN = 0.0254;
+const V3 = THREE.Vector3, M4 = THREE.Matrix4;
+const $ = (s) => document.querySelector(s);
+const vec = (a) => new V3(a[0], a[1], a[2]);
+const arr = (v) => [v.x, v.y, v.z];
+const AXES = [new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1)];
+const AXIS_COLORS = [0xd92d20, 0x2e9e44, 0x2b6fdb];
+const AXIS_NAMES = ['On Red Axis', 'On Green Axis', 'On Blue Axis'];
+const IDENT = new M4();
+const kmat = (m) => ({ elements: Array.from(m.elements) });
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+let uidCounter = 0;
+const newId = (p) => `${p}-${Date.now().toString(36)}${(uidCounter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+
+class Refusal extends Error {}
+
+const state = {
+    units: 'ftin',
+    tool: null,
+    editInst: null,           // the group instance being edited, or null for the model itself
+    lockAxis: null,           // 0, 1, 2 or null (arrow keys)
+    shiftAxis: null,          // axis held with Shift
+    paint: '#c96f4a',
+    typing: '',               // the measurements box, while the user types
+};
+
+/* ───────────────────────────── 2. Units ───────────────────────────── */
+
+/** A typed length in meters, or null. A bare number is inches, meters or millimeters by unit setting. */
+function parseLength(text, units = state.units) {
+    let s = String(text).trim().toLowerCase();
+    if (!s) return null;
+    let sign = 1;
+    if (s[0] === '-') { sign = -1; s = s.slice(1).trim(); }
+    let m = s.match(/^(\d+(?:\.\d+)?|\.\d+)\s*(mm|cm|m|ft|in)$/);
+    if (m) return sign * parseFloat(m[1]) * { mm: 0.001, cm: 0.01, m: 1, ft: FT, in: IN }[m[2]];
+    m = s.match(/^(\d+(?:\.\d+)?|\.\d+)$/);
+    if (m) return sign * parseFloat(m[1]) * { ftin: IN, m: 1, mm: 0.001 }[units];
+    m = s.match(/^(?:(\d+(?:\.\d+)?|\.\d+)\s*')?\s*(?:(\d+(?:\.\d+)?|\.\d+)(?![\d.]*\s*\/))?\s*(?:(\d+)\s*\/\s*(\d+))?\s*"?$/);
+    if (m && (m[1] || m[2] || m[3])) {
+        const frac = m[3] ? parseInt(m[3], 10) / parseInt(m[4], 10) : 0;
+        if (!isFinite(frac)) return null;
+        return sign * ((m[1] ? parseFloat(m[1]) * FT : 0) + ((m[2] ? parseFloat(m[2]) : 0) + frac) * IN);
+    }
+    return null;
+}
+
+function formatLength(meters, units = state.units) {
+    if (!isFinite(meters)) return '—';
+    if (units === 'm') return `${meters.toFixed(3)} m`;
+    if (units === 'mm') return `${(meters * 1000).toFixed(meters * 1000 % 1 < 0.05 || meters * 1000 % 1 > 0.95 ? 0 : 1)} mm`;
+    const neg = meters < 0 ? '-' : '';
+    let n = Math.round(Math.abs(meters) / IN * 16);
+    const feet = Math.floor(n / 192); n -= feet * 192;
+    const inch = Math.floor(n / 16); let num = n - inch * 16, den = 16;
+    while (num && num % 2 === 0) { num /= 2; den /= 2; }
+    const fr = num ? `${num}/${den}` : '';
+    const inPart = inch || fr ? `${inch ? inch : ''}${inch && fr ? ' ' : ''}${fr}"` : '';
+    if (!feet) return neg + (inPart || '0"');
+    return `${neg}${feet}'${inPart ? ' ' + inPart : ''}`;
+}
+const formatArea = (m2) => state.units === 'ftin' ? `${(m2 / FT / FT).toFixed(2)} ft²` : `${m2.toFixed(3)} m²`;
+const formatVolume = (m3) => state.units === 'ftin' ? `${(m3 / FT ** 3).toFixed(2)} ft³` : `${m3.toFixed(3)} m³`;
+
+/* ───────────────────────────── 3. Document ───────────────────────────── */
+
+const newModel = () => new K.Model({ history: new K.MeshHistory({ maxStackSize: 400 }) });
+
+/** A kernel model with the face colors the kernel does not keep. The root and every group definition is one. */
+class Part {
+    constructor(model = newModel(), colors = new Map()) { this.model = model; this.colors = colors; this.geo = null; }
+    get q() { return K.query(this.model); }
+}
+
+/** The document: a root part, group definitions, and instances that place a definition by a matrix. */
+const doc = { root: new Part(), defs: new Map(), insts: [] };
+
+const defOf = (inst) => doc.defs.get(inst.defId);
+function ctx() {
+    const i = state.editInst;
+    if (i && doc.insts.includes(i)) return { part: defOf(i).part, matrix: i.matrix, inst: i };
+    return { part: doc.root, matrix: IDENT, inst: null };
+}
+const ctxInv = (c) => new M4().copy(c.matrix).invert();
+const toLocal = (c, p) => arr(p.clone().applyMatrix4(ctxInv(c)));
+const toWorld = (c, a) => vec(a).applyMatrix4(c.matrix);
+/** The length in the context's frame that a world length along a local direction is. */
+function localLength(c, worldLen, localDir) {
+    const d = localDir ? new V3(localDir[0], localDir[1], localDir[2]).normalize() : new V3(1, 0, 0);
+    const scale = d.applyMatrix4(new M4().copy(c.matrix).setPosition(0, 0, 0)).length() || 1;
+    return worldLen / scale;
+}
+
+function serializeDoc() {
+    const used = new Set(doc.insts.map((i) => i.defId));
+    const part = (p) => ({ mesh: K.saveModel(p.model), colors: [...p.colors] });
+    return {
+        app: 'plumbline', version: 1, units: state.units,
+        root: part(doc.root),
+        defs: [...doc.defs.values()].filter((d) => used.has(d.id)).map((d) => ({ id: d.id, name: d.name, ...part(d.part) })),
+        insts: doc.insts.map((i) => ({ id: i.id, defId: i.defId, matrix: Array.from(i.matrix.elements) })),
+    };
+}
+
+/** Read a saved document into fresh parts; throws a Refusal that names what is wrong. */
+function deserializeDoc(data) {
+    if (!data || data.app !== 'plumbline' || !data.root) throw new Refusal('This is not a Plumbline file.');
+    const part = (p) => {
+        const r = K.loadModel(p.mesh, { tolerances: 'keep' });
+        if (!r.ok) throw new Refusal(`The file could not be read: ${r.error?.message || 'unknown reason'}`);
+        return new Part(r.model, new Map(p.colors || []));
+    };
+    const out = { root: part(data.root), defs: new Map(), insts: [] };
+    for (const d of data.defs || []) out.defs.set(d.id, { id: d.id, name: d.name || 'Group', part: part(d) });
+    for (const i of data.insts || []) {
+        if (!out.defs.has(i.defId)) continue;
+        out.insts.push({ id: i.id || newId('i'), defId: i.defId, matrix: new M4().fromArray(i.matrix) });
+    }
+    return out;
+}
+
+/* ───────────────────────────── 4. One edit queue, transactions, undo ───────────────────────────── */
+
+let chain = Promise.resolve();
+let previewToken = 0;
+/** Everything that touches a model runs here, one at a time. */
+function enqueue(fn) {
+    const p = chain.then(fn);
+    chain = p.catch((e) => { console.error(e); });
+    return p;
+}
+/** A preview: only the newest request runs, and never alongside a commit. */
+function requestPreview(fn) {
+    const token = ++previewToken;
+    return enqueue(async () => { if (token === previewToken) await fn(); }).catch(() => {});
+}
+
+const UNDO_CAP = 48;
+const history = { undo: [], redo: [] };
+
+/** One user action: kernel steps and app changes that undo and redo together. */
+class Tx {
+    constructor(label) { this.label = label; this.steps = []; this.notes = []; }
+    /** Run a kernel verb on a part. A refusal throws, and the transaction is taken back. */
+    async k(part, run) {
+        const model = part.model;
+        const r = await run(model);
+        if (!r || !r.ok) throw new Refusal(r?.error?.message || 'The kernel refused this edit.');
+        this.steps.push({ model });
+        this.followColors(part, r);
+        return r;
+    }
+    /** An app change with its inverse. */
+    app(redo, undo) { redo(); this.steps.push({ redo, undo }); }
+    note(text) { if (!this.notes.includes(text)) this.notes.push(text); }
+    /** Workaround 7: no verb sets face color, so carry colors along `became.faces`. */
+    followColors(part, r) {
+        const lines = r.became?.faces;
+        if (!lines || !part.colors.size) return;
+        const before = part.colors, after = new Map(before);
+        for (const b of lines) {
+            if (b.kind === 'removed') continue;
+            if (!after.has(b.face)) {
+                const src = (b.from || []).find((f) => before.has(f));
+                if (src) after.set(b.face, before.get(src));
+            }
+        }
+        for (const b of lines) if (b.kind === 'removed') after.delete(b.face);
+        if (after.size === before.size && [...after].every(([k, v]) => before.get(k) === v)) return;
+        this.app(() => { part.colors = after; }, () => { part.colors = before; });
+    }
+    setColors(part, change) {
+        const before = part.colors, after = new Map(before);
+        change(after);
+        this.app(() => { part.colors = after; }, () => { part.colors = before; });
+    }
+    undo() { this.rewind(0, true); }
+    /** Take back the steps after the first `count`; they are dropped unless `keep`. */
+    rewind(count, keep = false) {
+        for (let i = this.steps.length - 1; i >= count; i--) {
+            const s = this.steps[i];
+            if (s.model) K.undo(s.model); else s.undo();
+        }
+        if (!keep) this.steps.length = count;
+    }
+    redo() {
+        for (const s of this.steps) { if (s.model) K.redo(s.model); else s.redo(); }
+    }
+}
+
+/** Kernel steps a transaction list holds on each model, so no model's own history is outrun (workaround 8). */
+function trimHistory() {
+    const over = () => {
+        if (history.undo.length > UNDO_CAP) return true;
+        const count = new Map();
+        for (const t of history.undo) for (const s of t.steps) if (s.model) count.set(s.model, (count.get(s.model) || 0) + 1);
+        for (const n of count.values()) if (n > 48) return true;
+        return false;
+    };
+    while (history.undo.length && over()) history.undo.shift();
+}
+
+/**
+ * Run one user action as a transaction on the queue. Resolves to what `fn` returns,
+ * or to null when a step was refused (the steps before it are undone and the message shown).
+ */
+function transact(label, fn, { replaceLast = false } = {}) {
+    previewToken++;
+    return enqueue(async () => {
+        let replaced = null;
+        if (replaceLast && history.undo.length) { replaced = history.undo.pop(); replaced.undo(); }
+        const tx = new Tx(label);
+        try {
+            const out = await fn(tx);
+            if (tx.steps.length) { history.undo.push(tx); history.redo.length = 0; trimHistory(); }
+            setStatus(tx.notes.join(' '));
+            return out === undefined ? true : out;
+        } catch (e) {
+            tx.undo();
+            if (replaced) { replaced.redo(); history.undo.push(replaced); }
+            if (!(e instanceof Refusal)) console.error(e);
+            setStatus(e instanceof Refusal ? e.message : `Something went wrong: ${e.message}`, true);
+            return null;
+        } finally {
+            clearPreview();
+            syncView();
+        }
+    });
+}
+
+function undoAction() {
+    previewToken++;
+    return enqueue(() => {
+        const tx = history.undo.pop();
+        if (!tx) { setStatus('Nothing to undo.'); return false; }
+        tx.undo(); history.redo.push(tx);
+        setStatus(`Undo: ${tx.label}`);
+        activeTool()?.reset?.();
+        clearPreview(); syncView();
+        return true;
+    });
+}
+function redoAction() {
+    previewToken++;
+    return enqueue(() => {
+        const tx = history.redo.pop();
+        if (!tx) { setStatus('Nothing to redo.'); return false; }
+        tx.redo(); history.undo.push(tx);
+        setStatus(`Redo: ${tx.label}`);
+        activeTool()?.reset?.();
+        clearPreview(); syncView();
+        return true;
+    });
+}
+
+/* ───────────────────────────── 5. Operations ───────────────────────────── */
+
+const selection = { faces: new Set(), edges: new Set(), insts: new Set() };
+function clearSelection() { selection.faces.clear(); selection.edges.clear(); selection.insts.clear(); }
+const selectionEmpty = () => !selection.faces.size && !selection.edges.size && !selection.insts.size;
+
+function addInstance(tx, defId, matrix) {
+    const inst = { id: newId('i'), defId, matrix: matrix.clone() };
+    tx.app(() => { doc.insts.push(inst); }, () => { doc.insts.splice(doc.insts.indexOf(inst), 1); });
+    return inst;
+}
+function removeInstance(tx, inst) {
+    const at = doc.insts.indexOf(inst);
+    if (at < 0) return;
+    const wasEdit = state.editInst === inst;
+    tx.app(() => { doc.insts.splice(doc.insts.indexOf(inst), 1); if (wasEdit) state.editInst = null; },
+        () => { doc.insts.splice(Math.min(at, doc.insts.length), 0, inst); });
+}
+function addDef(tx, name, part) {
+    const def = { id: newId('d'), name, part };
+    tx.app(() => { doc.defs.set(def.id, def); }, () => { doc.defs.delete(def.id); });
+    return def;
+}
+function uniqueName(base) {
+    const names = new Set([...doc.defs.values()].map((d) => d.name));
+    if (!names.has(base)) return base;
+    for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
+}
+
+const must = (r, what) => { if (!r || !r.ok) throw new Refusal(r?.error?.message || `${what} was refused.`); return r; };
+
+/** Workaround 6: nothing copies geometry between models, so clone and erase everything else. */
+async function isolate(model, faceIds, edgeIds = []) {
+    const q = K.query(model);
+    const keepF = new Set(faceIds);
+    const others = q.faceIds().filter((f) => !keepF.has(f));
+    if (others.length) must(await K.erase(model, { entityIds: others }), 'Erase');
+    const keepE = new Set(edgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean));
+    for (const f of keepF) for (const e of q.face(f)?.edgeIds || []) keepE.add(q.edgeIdOf(e));
+    const loose = q.edgeIds().filter((e) => !keepE.has(e));
+    if (loose.length) must(await K.erase(model, { entityIds: loose }), 'Erase');
+    return model;
+}
+
+/** Make a group definition from faces and edges of the context; optionally take them out of it. */
+async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix = c.matrix } = {}) {
+    const clone = await isolate(c.part.model.clone(), faceIds, edgeIds);
+    const colors = new Map([...c.part.colors].filter(([f]) => faceIds.includes(f)));
+    const def = addDef(tx, uniqueName(name), new Part(clone, colors));
+    const inst = addInstance(tx, def.id, matrix);
+    if (remove) await eraseLoose(tx, c.part, faceIds, edgeIds);
+    return inst;
+}
+
+/** Erase faces, then whichever of their edges (and the named edges) are left as bare wires. */
+async function eraseLoose(tx, part, faceIds, edgeIds) {
+    const q = part.q;
+    const edges = new Set(edgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean));
+    for (const f of faceIds) for (const e of q.face(f)?.edgeIds || []) edges.add(q.edgeIdOf(e));
+    const faces = faceIds.filter((f) => q.kindOf(f) === 'face');
+    if (faces.length) await tx.k(part, (m) => K.erase(m, { entityIds: faces }));
+    const wires = [...edges].filter((e) => q.kindOf(e) === 'edge' && q.edge(e)?.wire);
+    if (wires.length) await tx.k(part, (m) => K.erase(m, { entityIds: wires }));
+}
+
+/** Apply a matrix to a whole detached model: rigidly when it is rigid, else through transformEntities. */
+async function bake(model, matrix) {
+    const e = matrix.elements;
+    if (e.every((v, i) => Math.abs(v - IDENT.elements[i]) < 1e-12)) return model;
+    const x = new V3(e[0], e[1], e[2]), y = new V3(e[4], e[5], e[6]), z = new V3(e[8], e[9], e[10]);
+    const rigid = [x, y, z].every((a) => Math.abs(a.length() - 1) < 1e-9) && Math.abs(x.dot(y)) < 1e-9 && Math.abs(y.dot(z)) < 1e-9
+        && Math.abs(x.dot(z)) < 1e-9 && matrix.determinant() > 0;
+    if (rigid) { must(await K.move(model, { matrix: kmat(matrix) }), 'Move'); return model; }
+    const q = K.query(model);
+    const ids = [...q.faceIds(), ...q.edgeIds().filter((id) => q.edge(id)?.wire)];
+    if (ids.length) must(await K.transformEntities(model, { entityIds: ids, matrix: kmat(matrix) }, { bend: 'fold', imprint: false }), 'Transform');
+    return model;
+}
+
+/**
+ * Workaround 5: a closed outline that touches a solid at one corner returns ok with no face.
+ * Detect it, take the outline back, and draw the shape in its own group.
+ */
+async function drawShape(tx, c, name, draw) {
+    const mark = tx.steps.length;
+    const r = await tx.k(c.part, draw);
+    const made = r.created?.faces?.length || 0;
+    if (made || !(r.created?.halfEdges?.length)) return { faces: r.created?.faces || [], result: r };
+    tx.rewind(mark);
+    const model = newModel();
+    const g = must(await draw(model), 'Draw');
+    if (!g.created?.faces?.length) throw new Refusal('That outline did not make a face.');
+    const def = addDef(tx, uniqueName(name), new Part(model));
+    const inst = addInstance(tx, def.id, c.matrix);
+    tx.note('The shape only touched the model at a corner, so it was drawn in its own group.');
+    return { faces: [], inst, result: g };
+}
+
+const ops = {
+    /** A line through world points. Resolves to { faces, halfEdgeIds }. */
+    line(points, closed = false) {
+        const c = ctx();
+        return transact('Line', async (tx) => {
+            const r = await tx.k(c.part, (m) => K.draw.line(m, { points: points.map((p) => toLocal(c, p)), closed }));
+            return { faces: r.created?.faces || [], halfEdgeIds: r.value?.halfEdgeIds || [] };
+        });
+    },
+    /** A closed chain that made no face (corner contact): take its edges back and draw it as a group. */
+    closeChainAsGroup(points, halfEdgeIds) {
+        const c = ctx();
+        return transact('Line', async (tx) => {
+            const q = c.part.q;
+            const ids = [...new Set(halfEdgeIds.map((e) => q.edgeIdOf(e)).filter((e) => e && q.edge(e)?.wire))];
+            if (ids.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: ids }));
+            const model = newModel();
+            const g = must(await K.draw.line(model, { points: points.map((p) => toLocal(c, p)), closed: true }), 'Draw');
+            if (!g.created?.faces?.length) throw new Refusal('That outline is not flat, so it made no face.');
+            const def = addDef(tx, uniqueName('Shape'), new Part(model));
+            const inst = addInstance(tx, def.id, c.matrix);
+            tx.note('The outline only touched the model at a corner, so it was drawn in its own group.');
+            return { inst };
+        });
+    },
+    rectangle(corners) {
+        const c = ctx();
+        return transact('Rectangle', (tx) => drawShape(tx, c, 'Rectangle',
+            (m) => K.draw.rectangle(m, { corners: corners.map((p) => toLocal(c, p)) })));
+    },
+    circle(center, radius, normal, hostFaceId = null) {
+        const c = ctx();
+        return transact('Circle', (tx) => {
+            const inv = ctxInv(c);
+            const n = arr(normal.clone().transformDirection(inv));
+            const params = { center: toLocal(c, center), radius: localLength(c, radius, null), normal: n };
+            if (hostFaceId && c.part.q.kindOf(hostFaceId) === 'face') params.hostFaceId = hostFaceId;
+            const bare = { center: params.center, radius: params.radius, normal: n };
+            return drawShape(tx, c, 'Circle', (m) => K.draw.circle(m, m === c.part.model ? params : bare));
+        });
+    },
+    arc(start, end, bulge) {
+        const c = ctx();
+        return transact('Arc', async (tx) => {
+            const r = await tx.k(c.part, (m) => K.draw.arcTwoPoint(m, { start: toLocal(c, start), end: toLocal(c, end), bulge: toLocal(c, bulge) }));
+            return { faces: r.created?.faces || [] };
+        });
+    },
+    /** Push or pull a face by a distance in the context's frame. */
+    push(faceId, distance, opts = {}) {
+        const c = ctx();
+        return transact('Push/Pull', async (tx) => {
+            const q = c.part.q;
+            const f = q.face(faceId);
+            if (!f) throw new Refusal('That face is no longer there.');
+            // Workaround 1: walls beside a floor stay open. Move the floor into its own group first.
+            if (f.flat && f.holes.length && !q.bodyOf(faceId)?.closed) {
+                const inner = [];
+                for (const hole of f.holes) {
+                    const set = new Set(hole);
+                    for (const e of f.edgeIds) for (const g of q.edge(e)?.faceIds || []) {
+                        if (g === faceId || inner.includes(g)) continue;
+                        const gf = q.face(g);
+                        if (gf?.flat && gf.outline.length === set.size && gf.outline.every((v) => set.has(v))) inner.push(g);
+                    }
+                }
+                for (const g of inner) {
+                    await groupFrom(tx, c, [g], [], 'Floor');
+                    tx.note('The face inside the ring was moved into its own group, so the walls close into a solid.');
+                }
+            }
+            const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance }));
+            return { ids: r.value?.ids || [] };
+        }, opts);
+    },
+    /** Offset a face's outline inside it (negative: outside), leaving one ring. */
+    inset(faceId, distance, opts = {}) {
+        const c = ctx();
+        return transact('Offset', async (tx) => {
+            const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'inset', faceIds: [faceId], distance }));
+            // Workaround 4: erase the new edges that join an old corner to a new one.
+            const q = c.part.q, fresh = new Set(r.created?.vertices || []);
+            const corner = new Set();
+            for (const h of r.created?.halfEdges || []) {
+                const id = q.edgeIdOf(h), e = id && q.edge(id);
+                if (e && e.start && e.end && fresh.has(e.start) !== fresh.has(e.end)) corner.add(id);
+            }
+            if (corner.size) await tx.k(c.part, (m) => K.erase(m, { entityIds: [...corner] }));
+            return { ids: (r.value?.ids || []).filter((id) => q.kindOf(id) === 'face') };
+        }, opts);
+    },
+    /**
+     * Move, rotate or scale by a world matrix. `target` is { ids } (faces, edges, vertices of the
+     * context) and/or { insts }. With `copy`, instances are copied and loose geometry becomes a group.
+     */
+    transform(label, target, world, { copy = false, replaceLast = false } = {}) {
+        const c = ctx();
+        return transact(label, async (tx) => {
+            const made = [], bases = [];
+            for (const inst of target.insts || []) {
+                if (copy) { bases.push({ defId: inst.defId, matrix: inst.matrix.clone() }); made.push(addInstance(tx, inst.defId, world.clone().multiply(inst.matrix))); }
+                else {
+                    const before = inst.matrix.clone(), after = world.clone().multiply(inst.matrix);
+                    tx.app(() => { inst.matrix.copy(after); }, () => { inst.matrix.copy(before); });
+                }
+            }
+            const ids = (target.ids || []).filter((id) => c.part.q.kindOf(id));
+            if (ids.length) {
+                if (copy) {
+                    const q = c.part.q;
+                    const faces = ids.filter((id) => q.kindOf(id) === 'face'), edges = ids.filter((id) => q.kindOf(id) === 'edge');
+                    if (!faces.length && !edges.length) throw new Refusal('Select faces or edges to copy.');
+                    const inst = await groupFrom(tx, c, faces, edges, 'Copy', { remove: false, matrix: world.clone().multiply(c.matrix) });
+                    bases.push({ defId: inst.defId, matrix: c.matrix.clone() });
+                    made.push(inst);
+                    tx.note('The copied geometry became a group.');
+                } else {
+                    const local = ctxInv(c).multiply(world).multiply(c.matrix);
+                    await tx.k(c.part, (m) => K.transformEntities(m, { entityIds: ids, matrix: kmat(local) }, { bend: 'fold' }));
+                }
+            }
+            return { made, bases };
+        }, { replaceLast });
+    },
+    /** Replace the copies of the last copy with `count` copies, each placed by `matrixAt(k)`, k from 1. */
+    arrayCopies(label, bases, previous, count, matrixAt) {
+        return transact(label, async (tx) => {
+            for (const inst of previous) removeInstance(tx, inst);
+            const made = [];
+            for (let k = 1; k <= count; k++) for (const b of bases) made.push(addInstance(tx, b.defId, matrixAt(k).multiply(b.matrix)));
+            return { made };
+        });
+    },
+    erase(ids, insts = []) {
+        const c = ctx();
+        return transact('Erase', async (tx) => {
+            for (const inst of insts) removeInstance(tx, inst);
+            const q = c.part.q;
+            const live = ids.filter((id) => q.kindOf(id));
+            if (live.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: live }));
+        });
+    },
+    paint(faceIds, color, insts = []) {
+        const c = ctx();
+        return transact('Paint', async (tx) => {
+            const set = (part, ids) => tx.setColors(part, (map) => { for (const id of ids) { if (color) map.set(id, color); else map.delete(id); } });
+            if (faceIds.length) set(c.part, faceIds);
+            for (const inst of insts) { const p = defOf(inst).part; set(p, p.q.faceIds()); }
+        });
+    },
+    makeGroup() {
+        const c = ctx();
+        if (c.inst) { setStatus('Groups inside groups are not supported. Leave this group first.', true); return Promise.resolve(null); }
+        const faces = [...selection.faces], edges = [...selection.edges];
+        if (!faces.length && !edges.length) { setStatus('Select faces or edges to group first.', true); return Promise.resolve(null); }
+        return transact('Make group', async (tx) => {
+            const inst = await groupFrom(tx, c, faces, edges, 'Group');
+            clearSelection(); selection.insts.add(inst);
+            return { inst };
+        });
+    },
+    makeUnique(inst) {
+        return transact('Make unique', async (tx) => {
+            const d = defOf(inst);
+            if (doc.insts.filter((i) => i.defId === d.id).length < 2) { tx.note('This group is already unique.'); return; }
+            const nd = addDef(tx, uniqueName(d.name), new Part(d.part.model.clone(), new Map(d.part.colors)));
+            const old = inst.defId;
+            tx.app(() => { inst.defId = nd.id; }, () => { inst.defId = old; });
+        });
+    },
+    rename(inst, name) {
+        const d = defOf(inst), old = d.name;
+        if (!name || name === old) return Promise.resolve(null);
+        return transact('Rename group', async (tx) => { tx.app(() => { d.name = name; }, () => { d.name = old; }); });
+    },
+    /** Explode: unite the group's solid into the model. Closed solids only. */
+    explode(inst) {
+        return transact('Explode group', async (tx) => {
+            const d = defOf(inst), q = d.part.q;
+            const bodies = q.bodies();
+            if (!bodies.length || !bodies.every((b) => b.closed)) throw new Refusal('Only groups that are closed solids can be exploded.');
+            const other = await bake(d.part.model.clone(), inst.matrix);
+            const root = doc.root;
+            if (!root.q.counts().faceCount && !root.q.counts().edgeCount) {
+                const oldM = root.model, oldC = root.colors, colors = new Map(d.part.colors);
+                tx.app(() => { root.model = other; root.colors = colors; }, () => { root.model = oldM; root.colors = oldC; });
+            } else {
+                if (!root.q.bodies().every((b) => b.closed)) throw new Refusal('Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces first.');
+                await tx.k(root, (m) => K.unite(m, { other }));
+            }
+            removeInstance(tx, inst);
+            clearSelection();
+        });
+    },
+    /** unite | subtract | intersect: the second group acts on the first, which keeps the result. */
+    boolean(kind, a, b) {
+        const label = { unite: 'Union', subtract: 'Subtract', intersect: 'Intersect' }[kind];
+        return transact(label, async (tx) => {
+            if (a.defId === b.defId || doc.insts.some((i) => i !== a && i.defId === a.defId)) {
+                const d = defOf(a);
+                const nd = addDef(tx, uniqueName(d.name), new Part(d.part.model.clone(), new Map(d.part.colors)));
+                const old = a.defId;
+                tx.app(() => { a.defId = nd.id; }, () => { a.defId = old; });
+            }
+            const other = await bake(defOf(b).part.model.clone(), new M4().copy(a.matrix).invert().multiply(b.matrix));
+            await tx.k(defOf(a).part, (m) => K[kind](m, { other }));
+            removeInstance(tx, b);
+            clearSelection(); selection.insts.add(a);
+        });
+    },
+    followMe(path, profileFaceId) {
+        const c = ctx();
+        return transact('Follow Me', async (tx) => {
+            const model = await followMeSolid(c.part, path, profileFaceId);
+            const def = addDef(tx, uniqueName('Follow Me'), new Part(model));
+            const inst = addInstance(tx, def.id, c.matrix);
+            await eraseLoose(tx, c.part, [profileFaceId], []);
+            clearSelection();
+            if (!c.inst) selection.insts.add(inst);
+            return { inst };
+        });
+    },
+    /** Replace the whole document, as one undoable step ("New" and "Open"). */
+    replaceDocument(label, next) {
+        return transact(label, async (tx) => {
+            const old = { root: doc.root, defs: doc.defs, insts: doc.insts, edit: state.editInst };
+            tx.app(() => { doc.root = next.root; doc.defs = next.defs; doc.insts = next.insts; state.editInst = null; clearSelection(); },
+                () => { doc.root = old.root; doc.defs = old.defs; doc.insts = old.insts; state.editInst = old.edit; clearSelection(); });
+        });
+    },
+};
+
+/* ── Follow Me: a profile swept along a flat, straight-edged path (workarounds 2 and 3) ── */
+
+/** Order straight edges into one chain of local points. Returns { points, closed } or throws. */
+function chainPath(part, edgeIds) {
+    const q = part.q;
+    const edges = [...new Set(edgeIds.map((e) => q.edgeIdOf(e)))].map((id) => ({ id, e: q.edge(id) }));
+    if (!edges.length) throw new Refusal('Select the path first: edges, or a face for its outline.');
+    if (edges.some((x) => !x.e || x.e.curve !== 'line')) throw new Refusal('Follow Me follows straight edges only; this path has a curved edge.');
+    const at = new Map();
+    for (const x of edges) for (const v of [x.e.start, x.e.end]) { if (!at.has(v)) at.set(v, []); at.get(v).push(x); }
+    if ([...at.values()].some((l) => l.length > 2)) throw new Refusal('The path branches. Select one run of edges.');
+    const ends = [...at].filter(([, l]) => l.length === 1).map(([v]) => v);
+    if (ends.length !== 0 && ends.length !== 2) throw new Refusal('The path is in several pieces. Select one connected run of edges.');
+    const closed = ends.length === 0;
+    let v = closed ? edges[0].e.start : ends[0];
+    const order = [v], used = new Set();
+    for (;;) {
+        const next = at.get(v).find((x) => !used.has(x.id));
+        if (!next) break;
+        used.add(next.id);
+        v = next.e.start === v ? next.e.end : next.e.start;
+        order.push(v);
+    }
+    if (used.size !== edges.length) throw new Refusal('The path is in several pieces. Select one connected run of edges.');
+    if (closed) order.pop();
+    return { points: order.map((id) => vec(q.position(id))), closed };
+}
+
+/** Remove points that lie on a straight run. */
+function dropCollinear(points, closed) {
+    const out = points.slice();
+    for (let changed = true; changed;) {
+        changed = false;
+        for (let i = 0; i < out.length && out.length > (closed ? 3 : 2); i++) {
+            if (!closed && (i === 0 || i === out.length - 1)) continue;
+            const a = out[(i - 1 + out.length) % out.length], b = out[i], c2 = out[(i + 1) % out.length];
+            const d1 = b.clone().sub(a), d2 = c2.clone().sub(b);
+            if (d1.clone().cross(d2).length() <= 1e-9 * Math.max(1e-9, d1.length() * d2.length()) && d1.dot(d2) > 0) { out.splice(i, 1); changed = true; break; }
+        }
+    }
+    return out;
+}
+
+/** The solid a profile makes along a path, as a new model in the part's frame, where the profile was drawn. */
+async function followMeSolid(part, pathEdgeIds, profileFaceId) {
+    const q = part.q;
+    const pf = q.face(profileFaceId);
+    if (!pf) throw new Refusal('Click a face to use as the profile.');
+    if (!pf.flat) throw new Refusal('The profile must be a flat face.');
+    const raw = chainPath(part, pathEdgeIds);
+    const pts = dropCollinear(raw.points, raw.closed);
+    const closed = raw.closed, n = pts.length;
+    if (closed && n < 3) throw new Refusal('The path is too short to follow.');
+
+    const corners = pf.outline.map((v) => vec(q.position(v)));
+    const mean = corners.reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / corners.length);
+    const pn = vec(pf.normal);
+
+    // The path's plane. A single straight run takes a plane through the profile's center.
+    let normal = new V3();
+    for (let i = 0; i < n; i++) normal.add(pts[i].clone().cross(pts[(i + 1) % n]));
+    if (!closed || normal.length() < 1e-12) {
+        normal.set(0, 0, 0);
+        for (let i = 1; i + 1 < n && normal.length() < 1e-12; i++) normal = pts[i].clone().sub(pts[i - 1]).cross(pts[i + 1].clone().sub(pts[i]));
+    }
+    const dir0 = pts[1].clone().sub(pts[0]).normalize();
+    if (normal.length() < 1e-12) {
+        const off = mean.clone().sub(pts[0]); off.addScaledVector(dir0, -off.dot(dir0));
+        normal = off.length() > 1e-9 ? dir0.clone().cross(off) : dir0.clone().cross(Math.abs(dir0.z) < 0.9 ? AXES[2] : AXES[0]);
+    }
+    normal.normalize();
+    const size = pts.reduce((s, p) => Math.max(s, p.distanceTo(pts[0])), 0) || 1;
+    if (pts.some((p) => Math.abs(p.clone().sub(pts[0]).dot(normal)) > 1e-6 * size)) throw new Refusal('Follow Me needs a flat path; these edges do not lie in one plane.');
+
+    // Where the profile sits on the path: the nearest point, on the segment the profile faces.
+    const segCount = closed ? n : n - 1;
+    const seg = (i) => [pts[i], pts[(i + 1) % n]];
+    let best = null;
+    for (let i = 0; i < segCount; i++) {
+        const [a, b] = seg(i), d = b.clone().sub(a), len = d.length();
+        const t = clamp(mean.clone().sub(a).dot(d) / (len * len), 0, 1);
+        const p = a.clone().addScaledVector(d, t);
+        const dist = p.distanceTo(mean), facing = Math.abs(d.normalize().dot(pn));
+        if (!best || dist < best.dist - 1e-7 * size || (Math.abs(dist - best.dist) <= 1e-7 * size && facing > best.facing)) best = { i, t, p, dist, facing };
+    }
+    if (best.facing < 0.2) throw new Refusal('The profile must face along the path: draw it square to the path edge it starts on.');
+
+    // Workaround 2: sweep centers the profile on the path, so run the path through the profile's center.
+    const [sa, sb] = seg(best.i);
+    const sdir = sb.clone().sub(sa).normalize();
+    const w = mean.clone().sub(best.p);
+    const height = w.dot(normal);
+    const side = w.dot(normal.clone().cross(sdir));
+    const perpOf = (i) => { const [a, b] = seg(i); return normal.clone().cross(b.clone().sub(a).normalize()); };
+    const moved = pts.map((p, i) => {
+        const prev = closed ? (i - 1 + n) % n : i - 1, next = i;
+        const hasPrev = closed || i > 0, hasNext = closed || i < n - 1;
+        let shift;
+        if (hasPrev && hasNext) {
+            const p1 = perpOf(prev), p2 = perpOf(next);
+            const bis = p1.clone().add(p2);
+            const k = 1 + p1.dot(p2);
+            if (k < 1e-6) throw new Refusal('The path doubles back on itself.');
+            shift = bis.multiplyScalar(side / k);
+        } else shift = perpOf(hasNext ? next : prev).multiplyScalar(side);
+        return p.clone().add(shift).addScaledVector(normal, height);
+    });
+    const mseg = (i) => [moved[i], moved[(i + 1) % n]];
+    for (let i = 0; i < segCount; i++) {
+        const [a, b] = mseg(i), [oa, ob] = seg(i);
+        if (b.clone().sub(a).dot(ob.clone().sub(oa)) <= 1e-12) throw new Refusal('The profile is too far from the path for its corners: the offset path collapses.');
+    }
+
+    // The profile alone, in a model of its own.
+    const profileOnly = async () => isolate(part.model.clone(), [profileFaceId]);
+    const sweepRun = async (run, slide) => {
+        const model = await profileOnly();
+        if (slide.length() > 1e-12) must(await K.move(model, { matrix: kmat(new M4().makeTranslation(slide.x, slide.y, slide.z)) }), 'Move');
+        const line = must(await K.draw.line(model, { points: run.map(arr) }), 'Path');
+        must(await K.sweep(model, { profileFaceId, pathEdgeIds: line.value.halfEdgeIds }), 'Follow Me');
+        return model;
+    };
+    const [ma, mb] = mseg(best.i);
+    const along = (len) => { // the point `len` along the moved path from the start point, forward
+        let rest = len, at = start.clone(), i = best.i;
+        for (let guard = 0; guard < 4 * n + 4; guard++) {
+            const end = moved[(i + 1) % n], d = end.distanceTo(at);
+            if (rest <= d + 1e-9) return { point: rest >= d - 1e-7 * size ? end.clone() : at.addScaledVector(end.clone().sub(at).normalize(), rest), seg: i, atEnd: rest >= d - 1e-7 * size };
+            rest -= d; at = end.clone(); i = (i + 1) % n;
+        }
+        return null;
+    };
+
+    let start, result;
+    if (closed) {
+        // Workaround 3: sweep refuses closed paths. Slide the profile to the middle of its segment
+        // (the result is the same ring), split the loop there and on the far side, and unite the halves.
+        start = ma.clone().add(mb).multiplyScalar(0.5);
+        const slide = start.clone().sub(mean);
+        let perimeter = 0;
+        for (let i = 0; i < n; i++) perimeter += mseg(i)[0].distanceTo(mseg(i)[1]);
+        const far = along(perimeter / 2);
+        const fwd = [start.clone()], back = [start.clone()];
+        for (let i = best.i; ; i = (i + 1) % n) { if (i === far.seg) { fwd.push(far.point); break; } fwd.push(moved[(i + 1) % n].clone()); }
+        for (let i = best.i; ; i = (i - 1 + n) % n) {
+            back.push(moved[i].clone());
+            const prevSeg = (i - 1 + n) % n;
+            if (far.atEnd ? moved[i].distanceTo(far.point) < 1e-7 * size : prevSeg === far.seg) { if (!far.atEnd) back.push(far.point.clone()); break; }
+            if (back.length > n + 3) break;
+        }
+        const clean = (r) => dropCollinear(r.filter((p, i) => i === 0 || p.distanceTo(r[i - 1]) > 1e-9), false);
+        const a = await sweepRun(clean(fwd), slide);
+        const b = await sweepRun(clean(back), slide);
+        must(await K.unite(a, { other: b }), 'Follow Me');
+        result = a;
+    } else {
+        const atStart = best.i === 0 && best.t < 1e-6, atEnd = best.i === segCount - 1 && best.t > 1 - 1e-6;
+        const proj = ma.clone().addScaledVector(mb.clone().sub(ma).normalize(), mean.clone().sub(ma).dot(mb.clone().sub(ma).normalize()));
+        if (atStart || atEnd || n === 2 && (best.t < 1e-6 || best.t > 1 - 1e-6)) {
+            const run = atStart ? moved.slice() : moved.slice().reverse();
+            result = await sweepRun(run, run[0].clone().sub(mean));
+        } else {
+            start = proj;
+            const slide = start.clone().sub(mean);
+            const fwd = [start.clone(), ...moved.slice(best.i + 1)], back = [start.clone(), ...moved.slice(0, best.i + 1).reverse()];
+            const a = await sweepRun(dropCollinear(fwd, false), slide);
+            const b = await sweepRun(dropCollinear(back, false), slide);
+            must(await K.unite(a, { other: b }), 'Follow Me');
+            result = a;
+        }
+    }
+    const check = K.validate(result);
+    if (check.problems?.length) throw new Refusal('Follow Me could not make a clean solid along this path.');
+    return result;
+}
+
+/* ───────────────────────────── 6. Display ───────────────────────────── */
+
+const viewEl = $('#view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+viewEl.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+canvas.tabIndex = 0;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xe8ecef);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 4000);
+camera.matrixAutoUpdate = false;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0xdcdcdc, 2.9));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+const SUN_DIR = new V3(-0.42, -0.62, 1).normalize();
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
+sun.shadow.radius = 5;
+scene.add(sun, sun.target);
+
+const ground = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshBasicMaterial({ color: 0xdcdfd6, depthWrite: false }));
+ground.renderOrder = -3; ground.frustumCulled = false;
+const groundShadow = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.ShadowMaterial({ opacity: 0.2, depthWrite: false }));
+groundShadow.receiveShadow = true; groundShadow.renderOrder = -2; groundShadow.frustumCulled = false;
+scene.add(ground, groundShadow);
+
+{   // the axes: red X, green Y, blue Z; the negative halves paler
+    const pos = [], col = [], L = 2000;
+    AXES.forEach((a, i) => {
+        const c1 = new THREE.Color(AXIS_COLORS[i]), c2 = c1.clone().lerp(new THREE.Color(0xe8ecef), 0.6);
+        pos.push(0, 0, 0, a.x * L, a.y * L, a.z * L, 0, 0, 0, -a.x * L, -a.y * L, -a.z * L);
+        col.push(c1.r, c1.g, c1.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b, c2.r, c2.g, c2.b);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const axes = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true }));
+    axes.frustumCulled = false;
+    scene.add(axes);
+}
+
+const lineMats = [];
+const lineMat = (o) => { const m = new LineMaterial({ worldUnits: false, ...o }); lineMats.push(m); return m; };
+const faceOpts = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
+const mats = {
+    front: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, ...faceOpts }),
+    back: new THREE.MeshLambertMaterial({ color: 0x8fa2bc, side: THREE.BackSide, ...faceOpts }),
+    frontFade: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.FrontSide, transparent: true, opacity: 0.2, depthWrite: false }),
+    backFade: new THREE.MeshLambertMaterial({ color: 0x8fa2bc, side: THREE.BackSide, transparent: true, opacity: 0.2, depthWrite: false }),
+    edge: lineMat({ color: 0x1c1c21, linewidth: 1.5 }),
+    edgeFade: lineMat({ color: 0x1c1c21, linewidth: 1, transparent: true, opacity: 0.22, depthWrite: false }),
+    selFace: new THREE.MeshBasicMaterial({ color: 0x2f6fed, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    hoverFace: new THREE.MeshBasicMaterial({ color: 0xe8813a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    selEdge: lineMat({ color: 0x1d5bea, linewidth: 3.2, depthTest: false }),
+    overlay: lineMat({ vertexColors: true, linewidth: 1.8, depthTest: false, transparent: true }),
+};
+
+/** Geometry buffers of one part, from one tessellation frame, with what snapping reads. */
+function buildGeo(part, frame = null, edgeFilter = null) {
+    frame ??= K.tessellate(part.model).frame({ curvature: false, faceDebug: false });
+    let count = 0;
+    for (const f of frame.faces) count += f.triangleVertexCount;
+    const pos = new Float32Array(count * 3), nor = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    const ranges = new Map(), tint = new THREE.Color();
+    let o = 0;
+    for (const f of frame.faces) {
+        const n = f.triangleVertexCount * 3;
+        pos.set(f.positions.subarray(0, n), o); nor.set(f.normals.subarray(0, n), o);
+        const c = part.colors.get(f.face.id);
+        if (c) tint.set(c); else tint.setRGB(1, 1, 1);
+        for (let i = 0; i < n; i += 3) { col[o + i] = tint.r; col[o + i + 1] = tint.g; col[o + i + 2] = tint.b; }
+        ranges.set(f.face.id, [o, n]);
+        o += n;
+    }
+    const faces = new THREE.BufferGeometry();
+    faces.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    faces.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    faces.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const seg = [], edges = new Map(), box = new THREE.Box3();
+    for (const e of frame.edges) {
+        const p = e.points;
+        for (let i = 0; i < p.length; i += 3) box.expandByPoint(new V3(p[i], p[i + 1], p[i + 2]));
+        edges.set(e.id, { id: e.id, pts: p, curved: !!e.curved, soft: !!e.soft, startId: e.startId, endId: e.endId });
+        if (e.soft || (edgeFilter && !edgeFilter(e))) continue;
+        for (let i = 0; i + 5 < p.length; i += 3) seg.push(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]);
+    }
+    for (let i = 0; i < pos.length; i += 3) box.expandByPoint(new V3(pos[i], pos[i + 1], pos[i + 2]));
+    let lines = null;
+    if (seg.length) { lines = new LineSegmentsGeometry(); lines.setPositions(seg); }
+    return { faces, lines, pos, ranges, edges, box, count, serial: ++buildGeo.serial, dispose() { faces.dispose(); lines?.dispose(); } };
+}
+buildGeo.serial = 0;
+
+/** Points snapping reads, in the part's frame: corners, midpoints, centers, edge polylines. */
+function localSnap(part) {
+    const g = part.geo;
+    if (g.snap) return g.snap;
+    const q = part.q, verts = [], mids = [], centers = [], edges = [];
+    for (const id of q.vertexIds()) verts.push({ p: q.position(id), vid: id });
+    for (const e of g.edges.values()) {
+        if (e.soft) continue;
+        edges.push(e);
+        const closedLoop = e.startId === e.endId;
+        if (!e.curved) { const p = e.pts, n = p.length; mids.push({ p: [(p[0] + p[n - 3]) / 2, (p[1] + p[n - 2]) / 2, (p[2] + p[n - 1]) / 2], edgeId: e.id }); }
+        else {
+            if (!closedLoop) { const m = q.edgePointAt(e.id, 0.5); if (m) mids.push({ p: m, edgeId: e.id }); }
+            const cv = q.edgeCurve(e.id);
+            if (cv && (cv.kind === 'arc' || cv.kind === 'ellipse') && cv.center) centers.push({ p: cv.center, edgeId: e.id });
+        }
+    }
+    return (g.snap = { verts, mids, centers, edges });
+}
+
+const placements = new Map();   // 'root' or an instance id → what is drawn for it
+function makePlacement(key) {
+    const g = new THREE.Group(); g.matrixAutoUpdate = false;
+    const front = new THREE.Mesh(new THREE.BufferGeometry(), mats.front); front.castShadow = true; front.receiveShadow = true;
+    const back = new THREE.Mesh(new THREE.BufferGeometry(), mats.back);
+    const lines = new LineSegments2(new LineSegmentsGeometry(), mats.edge);
+    for (const o of [front, back, lines]) { o.frustumCulled = false; g.add(o); }
+    scene.add(g);
+    return { key, g, front, back, lines, inst: null, part: null, matrix: IDENT, inv: new M4(), world: null };
+}
+function setPlacementGeo(pl, geo, faded) {
+    pl.front.geometry = geo.faces; pl.back.geometry = geo.faces;
+    pl.front.visible = pl.back.visible = geo.count > 0;
+    pl.front.material = faded ? mats.frontFade : mats.front; pl.back.material = faded ? mats.backFade : mats.back;
+    pl.front.castShadow = !faded;
+    pl.lines.visible = !!geo.lines;
+    if (geo.lines) pl.lines.geometry = geo.lines;
+    pl.lines.material = faded ? mats.edgeFade : mats.edge;
+}
+function ctxPlacement() { const c = ctx(); return placements.get(c.inst ? c.inst.id : 'root'); }
+
+/** Corner, midpoint, center and edge candidates of a placement in world space, cached. */
+function worldSnap(pl) {
+    const key = pl.part.geo.serial + '|' + pl.matrix.elements.join(',');
+    if (pl.world?.key === key) return pl.world;
+    const s = localSnap(pl.part), m = pl.matrix;
+    const pt = (x) => ({ ...x, p: vec(x.p).applyMatrix4(m), pl });
+    const edges = s.edges.map((e) => {
+        const pts = [];
+        for (let i = 0; i < e.pts.length; i += 3) pts.push(new V3(e.pts[i], e.pts[i + 1], e.pts[i + 2]).applyMatrix4(m));
+        return { id: e.id, pts, curved: e.curved, pl };
+    });
+    return (pl.world = { key, verts: s.verts.map(pt), mids: s.mids.map(pt), centers: s.centers.map(pt), edges });
+}
+
+const selGroup = new THREE.Group(); scene.add(selGroup);
+const hoverMesh = new THREE.Mesh(new THREE.BufferGeometry(), mats.hoverFace);
+hoverMesh.matrixAutoUpdate = false; hoverMesh.visible = false; hoverMesh.frustumCulled = false; hoverMesh.renderOrder = 5; scene.add(hoverMesh);
+const overlayObj = new LineSegments2(new LineSegmentsGeometry(), mats.overlay);
+overlayObj.visible = false; overlayObj.frustumCulled = false; overlayObj.renderOrder = 20; scene.add(overlayObj);
+const previewPl = makePlacement('preview'); previewPl.g.visible = false;
+let previewGeo = null, previewHidden = null;
+
+function facesGeometry(part, faceIds) {
+    const g = part.geo, chunks = [];
+    let n = 0;
+    for (const id of faceIds) { const r = g.ranges.get(id); if (r) { chunks.push(r); n += r[1]; } }
+    const pos = new Float32Array(n);
+    let o = 0;
+    for (const [s, len] of chunks) { pos.set(g.pos.subarray(s, s + len), o); o += len; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return geo;
+}
+
+function updateSelectionOverlay() {
+    for (const o of [...selGroup.children]) { selGroup.remove(o); o.geometry?.dispose(); }
+    const c = ctx();
+    if (selection.faces.size) {
+        const m = new THREE.Mesh(facesGeometry(c.part, selection.faces), mats.selFace);
+        m.matrixAutoUpdate = false; m.matrix.copy(c.matrix); m.frustumCulled = false; m.renderOrder = 4; selGroup.add(m);
+    }
+    const seg = [];
+    for (const id of selection.edges) {
+        const e = c.part.geo.edges.get(id); if (!e) continue;
+        const p = e.pts;
+        for (let i = 0; i + 5 < p.length; i += 3) {
+            const a = new V3(p[i], p[i + 1], p[i + 2]).applyMatrix4(c.matrix), b = new V3(p[i + 3], p[i + 4], p[i + 5]).applyMatrix4(c.matrix);
+            seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
+        }
+    }
+    for (const inst of selection.insts) {
+        const pl = placements.get(inst.id); if (!pl) continue;
+        const b = pl.part.geo.box; if (b.isEmpty()) continue;
+        const k = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new V3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(pl.g.matrix));
+        for (const [i, j] of [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]) seg.push(k[i].x, k[i].y, k[i].z, k[j].x, k[j].y, k[j].z);
+    }
+    if (seg.length) {
+        const g = new LineSegmentsGeometry(); g.setPositions(seg);
+        const l = new LineSegments2(g, mats.selEdge); l.frustumCulled = false; l.renderOrder = 10; selGroup.add(l);
+    }
+    requestRender();
+}
+
+function setHover(faceId) {
+    if (setHover.id === faceId) return;
+    setHover.id = faceId;
+    hoverMesh.geometry.dispose();
+    const c = ctx();
+    if (faceId && c.part.geo?.ranges.has(faceId)) { hoverMesh.geometry = facesGeometry(c.part, [faceId]); hoverMesh.matrix.copy(c.matrix); hoverMesh.visible = true; }
+    else hoverMesh.visible = false;
+    requestRender();
+}
+
+/** Tool overlay: world line segments [{ a, b, color }], drawn over everything. */
+function setOverlay(list) {
+    if (!list || !list.length) { if (overlayObj.visible) { overlayObj.visible = false; requestRender(); } return; }
+    const pos = [], col = [], c = new THREE.Color();
+    for (const s of list) {
+        pos.push(s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z);
+        c.set(s.color ?? 0x26221d); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    }
+    overlayObj.geometry.dispose();
+    overlayObj.geometry = new LineSegmentsGeometry();
+    overlayObj.geometry.setPositions(pos); overlayObj.geometry.setColors(col);
+    overlayObj.visible = true;
+    requestRender();
+}
+const axisOf = (dir) => { const d = dir.clone().normalize(); for (let i = 0; i < 3; i++) if (Math.abs(Math.abs(d.dot(AXES[i])) - 1) < 1e-6) return i; return null; };
+const rubber = (a, b) => { const k = axisOf(b.clone().sub(a)); return { a, b, color: k === null ? 0x26221d : AXIS_COLORS[k] }; };
+const polyLines = (pts, color, closed = true) => pts.map((p, i) => (closed || i < pts.length - 1) ? { a: p, b: pts[(i + 1) % pts.length], color } : null).filter(Boolean);
+
+/** Draw a kernel frame (a dry run or a transform plan) in place of the context's own geometry. */
+function showPreviewFrame(frame, c, edgeFilter = null) {
+    const geo = buildGeo(c.part, frame, edgeFilter);
+    setPlacementGeo(previewPl, geo, false);
+    previewPl.g.matrix.copy(c.matrix); previewPl.g.visible = true;
+    previewGeo?.dispose(); previewGeo = geo;
+    const pl = placements.get(c.inst ? c.inst.id : 'root');
+    if (pl && previewHidden !== pl) { if (previewHidden) previewHidden.g.visible = true; previewHidden = pl; }
+    if (pl) pl.g.visible = false;
+    selGroup.visible = false;
+    requestRender();
+}
+function previewInstances(insts, world) {
+    for (const inst of insts) { const pl = placements.get(inst.id); if (pl) pl.g.matrix.copy(world).multiply(inst.matrix); }
+    selGroup.visible = false;
+    requestRender();
+}
+function clearPreview() {
+    previewPl.g.visible = false;
+    if (previewHidden) { previewHidden.g.visible = true; previewHidden = null; }
+    previewGeo?.dispose(); previewGeo = null;
+    for (const pl of placements.values()) pl.g.matrix.copy(pl.matrix);
+    selGroup.visible = true;
+    requestRender();
+}
+
+/** Bring what is drawn in line with the document. Called after every commit, undo and redo. */
+function syncView() {
+    if (state.editInst && !doc.insts.includes(state.editInst)) state.editInst = null;
+    const c = ctx();
+    const parts = new Set([doc.root, ...doc.insts.map((i) => defOf(i).part)]);
+    const old = [];
+    for (const p of parts) { if (p.geo) old.push(p.geo); p.geo = buildGeo(p); }
+    const want = new Map([['root', null], ...doc.insts.map((i) => [i.id, i])]);
+    for (const [key, pl] of placements) if (!want.has(key)) { scene.remove(pl.g); placements.delete(key); }
+    for (const [key, inst] of want) {
+        const pl = placements.get(key) || makePlacement(key);
+        placements.set(key, pl);
+        pl.inst = inst; pl.part = inst ? defOf(inst).part : doc.root;
+        pl.matrix = inst ? inst.matrix : IDENT;
+        pl.inv.copy(pl.matrix).invert();
+        pl.g.matrix.copy(pl.matrix);
+        setPlacementGeo(pl, pl.part.geo, !!c.inst && c.inst !== inst);
+    }
+    for (const g of old) g.dispose();
+    // drop selected ids that no longer exist
+    const q = c.part.q;
+    for (const id of [...selection.faces]) if (q.kindOf(id) !== 'face') selection.faces.delete(id);
+    for (const id of [...selection.edges]) if (q.kindOf(id) !== 'edge') selection.edges.delete(id);
+    for (const i of [...selection.insts]) if (!doc.insts.includes(i) || c.inst) selection.insts.delete(i);
+    setHover(null);
+    updateSelectionOverlay();
+    fitShadow();
+    updatePanel();
+    scheduleAutosave();
+    requestRender();
+}
+
+function worldBox() {
+    const box = new THREE.Box3();
+    for (const pl of placements.values()) {
+        const b = pl.part?.geo?.box; if (!b || b.isEmpty()) continue;
+        box.union(b.clone().applyMatrix4(pl.matrix));
+    }
+    return box;
+}
+function fitShadow() {
+    const box = worldBox();
+    if (box.isEmpty()) box.set(new V3(-3, -3, 0), new V3(3, 3, 3));
+    box.expandByPoint(new V3(0, 0, 0));
+    const s = box.getBoundingSphere(new THREE.Sphere());
+    const R = Math.max(s.radius, 1) * 1.25;
+    sun.target.position.copy(s.center); sun.target.updateMatrixWorld();
+    sun.position.copy(s.center).addScaledVector(SUN_DIR, R * 3);
+    const sc = sun.shadow.camera;
+    sc.left = -R * 2.2; sc.right = R * 2.2; sc.top = R * 2.2; sc.bottom = -R * 2.2; sc.near = R * 0.2; sc.far = R * 8;
+    sc.updateProjectionMatrix();
+    const G = Math.max(R * 80, 400);
+    ground.scale.setScalar(G); groundShadow.scale.setScalar(G);
+    ground.position.set(0, 0, -0.004); groundShadow.position.set(0, 0, -0.002);
+}
+
+let renderQueued = false;
+function requestRender() {
+    if (renderQueued) return;
+    renderQueued = true;
+    requestAnimationFrame(() => {
+        renderQueued = false;
+        renderer.render(scene, camera);
+        activeTool()?.frame?.();
+    });
+}
+function resize() {
+    const w = viewEl.clientWidth || 1, h = viewEl.clientHeight || 1;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    for (const m of lineMats) m.resolution.set(w, h);
+    requestRender();
+}
+new ResizeObserver(resize).observe(viewEl);
+
+/* ───────────────────────────── 7. Camera ───────────────────────────── */
+
+const cam = { pos: new V3(8, -10, 6), yaw: 2.2, pitch: 0.45 };
+function camBasis(yaw = cam.yaw, pitch = cam.pitch) {
+    const cp = Math.cos(pitch);
+    const d = new V3(cp * Math.cos(yaw), cp * Math.sin(yaw), -Math.sin(pitch));
+    const r = new V3(Math.sin(yaw), -Math.cos(yaw), 0);
+    return { d, r, u: new V3().crossVectors(r, d) };
+}
+function applyCamera() {
+    const { d, r, u } = camBasis();
+    camera.matrix.makeBasis(r, u, d.clone().negate()).setPosition(cam.pos);
+    camera.matrixWorld.copy(camera.matrix);
+    camera.matrixWorldInverse.copy(camera.matrix).invert();
+    camera.matrixWorldNeedsUpdate = false;
+    camera.position.copy(cam.pos);
+    requestRender();
+}
+camera.updateMatrixWorld = function () { this.matrixWorld.copy(this.matrix); this.matrixWorldInverse.copy(this.matrix).invert(); };
+
+const viewSize = () => ({ w: viewEl.clientWidth || 1, h: viewEl.clientHeight || 1 });
+function rayAt(x, y) {
+    const { w, h } = viewSize();
+    const p = new V3(x / w * 2 - 1, 1 - y / h * 2, 0.5).unproject(camera);
+    return { o: cam.pos.clone(), d: p.sub(cam.pos).normalize() };
+}
+function project(p) {
+    const { w, h } = viewSize();
+    const behind = p.clone().sub(cam.pos).dot(camBasis().d) <= camera.near;
+    const v = p.clone().project(camera);
+    return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, behind };
+}
+function rayPlane(ray, point, normal) {
+    const dn = ray.d.dot(normal);
+    if (Math.abs(dn) < 1e-9) return null;
+    const t = point.clone().sub(ray.o).dot(normal) / dn;
+    return t > 1e-9 ? ray.o.clone().addScaledVector(ray.d, t) : null;
+}
+/** The point of the line (p, dir) nearest a ray. */
+function lineNearRay(p, dir, ray) {
+    const w = p.clone().sub(ray.o), a = dir.dot(dir), b = dir.dot(ray.d), c = ray.d.dot(ray.d), d = dir.dot(w), e = ray.d.dot(w);
+    const den = a * c - b * b;
+    if (Math.abs(den) < 1e-12) return p.clone();
+    return p.clone().addScaledVector(dir, (b * e - c * d) / den);
+}
+
+/** The first face a world ray meets, over every placement. */
+function pickWorld(ray, only = null) {
+    let best = null;
+    for (const pl of placements.values()) {
+        if (pl === previewPl || (only && pl !== only) || !pl.part?.geo?.count) continue;
+        const o = ray.o.clone().applyMatrix4(pl.inv), d = ray.d.clone().transformDirection(pl.inv);
+        const h = pl.part.q.pickFace(arr(o), arr(d));
+        if (!h) continue;
+        const point = vec(h.point).applyMatrix4(pl.matrix), dist = point.distanceTo(ray.o);
+        if (!best || dist < best.dist) best = { pl, faceId: h.faceId, point, local: h.point, dist };
+    }
+    return best;
+}
+/** A hit's surface normal in world space, turned toward the viewer unless `raw`. */
+function hitNormal(hit, raw = false) {
+    const q = hit.pl.part.q, f = q.face(hit.faceId);
+    let n = f?.flat && f.normal ? f.normal : q.tangentPlane(hit.faceId, hit.local)?.normal;
+    if (!n) return AXES[2].clone();
+    const w = vec(n).transformDirection(hit.pl.matrix);
+    if (!raw && w.dot(cam.pos.clone().sub(hit.point)) < 0) w.negate();
+    return w;
+}
+function pointUnder(x, y) {
+    const ray = rayAt(x, y);
+    const hit = pickWorld(ray);
+    if (hit) return hit.point;
+    const g = rayPlane(ray, new V3(), AXES[2]);
+    if (g && g.distanceTo(cam.pos) < 2000) return g;
+    const box = worldBox();
+    const c = box.isEmpty() ? new V3() : box.getCenter(new V3());
+    return rayPlane(ray, c, camBasis().d.negate()) || cam.pos.clone().addScaledVector(ray.d, 10);
+}
+
+function orbitBy(dx, dy, pivot) {
+    const b0 = camBasis();
+    const off = cam.pos.clone().sub(pivot);
+    const a = off.dot(b0.r), b = off.dot(b0.u), c = off.dot(b0.d);
+    cam.yaw -= dx * 0.0065;
+    cam.pitch = clamp(cam.pitch + dy * 0.0065, -Math.PI / 2, Math.PI / 2);
+    const b1 = camBasis();
+    cam.pos.copy(pivot).addScaledVector(b1.r, a).addScaledVector(b1.u, b).addScaledVector(b1.d, c);
+    applyCamera();
+}
+function panBy(dx, dy, pivot) {
+    const b = camBasis();
+    const depth = Math.max(0.1, pivot.clone().sub(cam.pos).dot(b.d));
+    const s = 2 * depth * Math.tan(camera.fov * Math.PI / 360) / viewSize().h;
+    cam.pos.addScaledVector(b.r, -dx * s).addScaledVector(b.u, dy * s);
+    applyCamera();
+}
+function zoomAt(x, y, factor) {
+    const p = pointUnder(x, y);
+    const off = cam.pos.clone().sub(p);
+    const len = off.length() * factor;
+    if (len < 0.08 && factor < 1) return;
+    cam.pos.copy(p).add(off.setLength(Math.min(len, 3000)));
+    applyCamera();
+}
+function zoomFit() {
+    const box = worldBox();
+    if (box.isEmpty()) box.set(new V3(-3, -3, 0), new V3(3, 3, 3));
+    const s = box.getBoundingSphere(new THREE.Sphere());
+    const { w, h } = viewSize();
+    const half = camera.fov * Math.PI / 360;
+    const fit = Math.min(half, Math.atan(Math.tan(half) * w / h));
+    cam.pos.copy(s.center).addScaledVector(camBasis().d, -Math.max(s.radius, 0.5) / Math.sin(fit) * 1.04);
+    applyCamera();
+}
+const VIEWS = { iso: [2.18, 0.5], top: [Math.PI / 2, Math.PI / 2], front: [Math.PI / 2, 0], right: [Math.PI, 0], back: [-Math.PI / 2, 0], left: [0, 0] };
+function setView(name) { [cam.yaw, cam.pitch] = VIEWS[name]; zoomFit(); }
+
+/* ───────────────────────────── 8. Inference ───────────────────────────── */
+
+const SNAP = { point: 11, edge: 8 };
+const COLORS = { endpoint: '#22a046', midpoint: '#12b5cb', center: '#b832d6', edge: '#e11d48', face: '#2563eb', origin: '#e0a800' };
+const remembered = [];
+let dwell = { key: '', timer: 0 };
+const snapDot = $('#snapdot'), snapLabel = $('#snaplabel');
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+
+function isVisible(p) {
+    const d = p.clone().sub(cam.pos), dist = d.length();
+    if (dist < 1e-9) return true;
+    const h = pickWorld({ o: cam.pos.clone(), d: d.multiplyScalar(1 / dist) });
+    return !h || h.dist > dist - Math.max(2e-3, dist * 2e-3);
+}
+
+/** Edges that pass within the edge tolerance of the cursor, each with its nearest point. */
+function edgesNear(x, y, ray, px = SNAP.edge, onlyPl = null) {
+    const out = [];
+    for (const pl of placements.values()) {
+        if (pl === previewPl || !pl.part?.geo || (onlyPl && pl !== onlyPl)) continue;
+        for (const e of worldSnap(pl).edges) {
+            let best = null, sa = project(e.pts[0]);
+            for (let i = 0; i + 1 < e.pts.length; i++) {
+                const sb = project(e.pts[i + 1]);
+                if (!sa.behind && !sb.behind) {
+                    const vx = sb.x - sa.x, vy = sb.y - sa.y, l2 = vx * vx + vy * vy;
+                    const t = l2 ? clamp(((x - sa.x) * vx + (y - sa.y) * vy) / l2, 0, 1) : 0;
+                    const dd = Math.hypot(sa.x + vx * t - x, sa.y + vy * t - y);
+                    if (dd <= px && (!best || dd < best.dd)) best = { dd, i };
+                }
+                sa = sb;
+            }
+            if (!best) continue;
+            const a = e.pts[best.i], b = e.pts[best.i + 1], dir = b.clone().sub(a);
+            const p = lineNearRay(a, dir, ray);
+            const t = clamp(p.clone().sub(a).dot(dir) / (dir.dot(dir) || 1), 0, 1);
+            out.push({ pl, id: e.id, dd: best.dd, a, b, curved: e.curved, p: a.clone().addScaledVector(dir, t) });
+        }
+    }
+    return out.sort((m, n) => m.dd - n.dd);
+}
+
+/**
+ * Where the cursor points, by screen-space inference. `from` is the point a rubber line
+ * starts at, when there is one. Returns { p, type, label, color, hit, axis?, ref?, pl?, vid?, edgeId? }.
+ */
+function infer(x, y, { from = null, noLock = false } = {}) {
+    const ray = rayAt(x, y);
+    const hit = pickWorld(ray);
+    const lock = noLock || !from ? null : (state.shiftAxis ?? state.lockAxis);
+    const cands = [];
+    const add = (p, pri, type, label, color, px, extra) => {
+        const s = project(p);
+        if (s.behind) return;
+        const dd = Math.hypot(s.x - x, s.y - y);
+        if (dd <= px) cands.push({ p, pri, type, label, color, dd, ...extra });
+    };
+    add(new V3(), 0, 'origin', 'Origin', COLORS.origin, SNAP.point, {});
+    for (const pl of placements.values()) {
+        if (pl === previewPl || !pl.part?.geo) continue;
+        const s = worldSnap(pl);
+        for (const v of s.verts) add(v.p, 0, 'endpoint', 'Endpoint', COLORS.endpoint, SNAP.point, { pl, vid: v.vid });
+        for (const v of s.mids) add(v.p, 1, 'midpoint', 'Midpoint', COLORS.midpoint, SNAP.point, { pl, edgeId: v.edgeId });
+        for (const v of s.centers) add(v.p, 2, 'center', 'Center', COLORS.center, SNAP.point, { pl, edgeId: v.edgeId });
+    }
+    const near = edgesNear(x, y, ray);
+    if (from && lock === null) {
+        for (const e of near) {
+            if (e.curved) continue;
+            for (let k = 0; k < 3; k++) {
+                const dir = e.b.clone().sub(e.a);
+                const onEdge = lineNearRay(e.a, dir, { o: from, d: AXES[k] });
+                const t = onEdge.clone().sub(e.a).dot(dir) / (dir.dot(dir) || 1);
+                const onAxis = from.clone().addScaledVector(AXES[k], onEdge.clone().sub(from).dot(AXES[k]));
+                if (t < -1e-9 || t > 1 + 1e-9 || onAxis.distanceTo(onEdge) > 1e-6 || onAxis.distanceTo(from) < 1e-6) continue;
+                add(onEdge, 3, 'edge-axis', 'On Edge, ' + AXIS_NAMES[k].slice(3), hex(AXIS_COLORS[k]), SNAP.point, { axis: k, pl: e.pl, edgeId: e.id });
+            }
+        }
+        for (const r of remembered) for (let k = 0; k < 3; k++) {
+            const t = r.clone().sub(from).dot(AXES[k]);
+            if (Math.abs(t) < 1e-6) continue;
+            add(from.clone().addScaledVector(AXES[k], t), 4, 'level', 'Level with Point', hex(AXIS_COLORS[k]), SNAP.point, { axis: k, ref: r });
+        }
+        for (let k = 0; k < 3; k++) {
+            const p = lineNearRay(from, AXES[k], ray);
+            if (p.distanceTo(from) > 1e-6) add(p, 5, 'axis', AXIS_NAMES[k], hex(AXIS_COLORS[k]), SNAP.edge, { axis: k });
+        }
+    }
+    for (const e of near) add(e.p, 6, 'edge', 'On Edge', COLORS.edge, SNAP.edge + 0.5, { pl: e.pl, edgeId: e.id });
+    for (const r of remembered) {
+        if (from && r.distanceTo(from) < 1e-6) continue;
+        for (let k = 0; k < 3; k++) {
+            const p = lineNearRay(r, AXES[k], ray);
+            if (p.distanceTo(r) > 1e-6) add(p, 7, 'from', 'From Point', hex(AXIS_COLORS[k]), SNAP.edge, { axis: k, ref: r });
+        }
+    }
+    cands.sort((a, b) => a.pri - b.pri || a.dd - b.dd);
+    let res = null;
+    for (const c of cands) {
+        if ((c.pri <= 3 || c.pri === 6) && !isVisible(c.p)) continue;   // hidden behind a face
+        res = c; break;
+    }
+    if (!res) {
+        if (hit) res = { p: hit.point.clone(), type: 'face', label: 'On Face', color: COLORS.face, pl: hit.pl, faceId: hit.faceId };
+        else {
+            const g = rayPlane(ray, new V3(), AXES[2]);
+            if (g && g.distanceTo(cam.pos) < 3000) res = { p: g, type: 'ground', label: '', color: null };
+            else res = { p: rayPlane(ray, from || new V3(), camBasis().d.negate()) || cam.pos.clone().addScaledVector(ray.d, 10), type: 'free', label: '', color: null };
+        }
+    }
+    res.hit = hit;
+    if (lock !== null) {
+        // A locked point is projected onto the axis.
+        const hard = res.type !== 'face' && res.type !== 'ground' && res.type !== 'free' && res.type !== 'from';
+        const p = hard ? from.clone().addScaledVector(AXES[lock], res.p.clone().sub(from).dot(AXES[lock])) : lineNearRay(from, AXES[lock], ray);
+        res = { ...res, p, type: 'axis', axis: lock, locked: true, label: (hard ? res.label + ' · ' : '') + AXIS_NAMES[lock] + ' (locked)', color: hex(AXIS_COLORS[lock]), ref: hard ? res.p : null };
+    }
+    // Resting on a point remembers it for alignment.
+    const key = ['endpoint', 'midpoint', 'center'].includes(res.type) ? `${res.p.x.toFixed(6)},${res.p.y.toFixed(6)},${res.p.z.toFixed(6)}` : '';
+    if (key !== dwell.key) {
+        clearTimeout(dwell.timer);
+        dwell.key = key;
+        if (key) {
+            const p = res.p.clone();
+            dwell.timer = setTimeout(() => {
+                if (remembered.some((r) => r.distanceTo(p) < 1e-6)) return;
+                remembered.push(p);
+                if (remembered.length > 4) remembered.shift();
+            }, 260);
+        }
+    }
+    infer.last = res;
+    return res;
+}
+function showSnap(res, x, y) {
+    if (!res || !res.color) { snapDot.style.display = 'none'; snapLabel.style.display = 'none'; return; }
+    const s = project(res.p);
+    snapDot.style.display = 'block'; snapDot.style.left = s.x + 'px'; snapDot.style.top = s.y + 'px'; snapDot.style.background = res.color;
+    if (res.label) { snapLabel.style.display = 'block'; snapLabel.textContent = res.label; snapLabel.style.left = (x + 16) + 'px'; snapLabel.style.top = (y + 18) + 'px'; }
+    else snapLabel.style.display = 'none';
+}
+const hideSnap = () => showSnap(null);
+function forgetPoints() { remembered.length = 0; clearTimeout(dwell.timer); dwell.key = ''; }
+/** The dotted reference a snap leans on: back to a remembered point. */
+const refLine = (res) => res?.ref ? [{ a: res.ref, b: res.p, color: res.axis != null ? AXIS_COLORS[res.axis] : 0x888888 }] : [];
+
+/* ───────────────────────────── 9. Tools ───────────────────────────── */
+
+const tools = {};
+const activeTool = () => tools[state.tool];
+const measure = { label: 'Measurements', value: '' };
+function setMeasure(label, value) { measure.label = label; measure.value = value; drawMeasure(); }
+function drawMeasure() {
+    $('#vcb-label').textContent = measure.label;
+    const box = $('#vcb');
+    box.textContent = state.typing || measure.value;
+    box.classList.toggle('typing', !!state.typing);
+}
+function setStatus(text, err = false) {
+    const el = $('#status');
+    el.textContent = text || ''; el.title = text || '';
+    el.classList.toggle('err', !!err && !!text);
+}
+
+function setTool(id) {
+    if (!tools[id]) return;
+    activeTool()?.cancel?.();
+    activeTool()?.deactivate?.();
+    state.tool = id; state.lockAxis = null; state.shiftAxis = null;
+    forgetPoints(); hideSnap(); setOverlay(null); setHover(null); clearPreview();
+    setMeasure(tools[id].measure || 'Measurements', '');
+    for (const b of document.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.tool === id);
+    $('#hint').innerHTML = `<b>${tools[id].name}</b> — ${tools[id].hint}`;
+    canvas.style.cursor = tools[id].cursor || 'crosshair';
+    tools[id].activate?.();
+    requestRender();
+}
+
+function enterGroup(inst) {
+    activeTool()?.cancel?.();
+    state.editInst = inst; clearSelection(); syncView();
+    setStatus(`Editing “${defOf(inst).name}”. Every copy changes with it. Press Esc when done.`);
+}
+function exitGroup() {
+    if (!state.editInst) return;
+    const inst = state.editInst;
+    activeTool()?.cancel?.();
+    state.editInst = null; clearSelection();
+    if (doc.insts.includes(inst)) selection.insts.add(inst);
+    syncView(); setStatus('');
+}
+
+/** What is under the cursor: an edge or face of the context, or (outside a group) a group instance. */
+function pickEntity(x, y, { edges = true } = {}) {
+    const ray = rayAt(x, y), c = ctx(), cpl = ctxPlacement();
+    if (edges && cpl) {
+        const e = edgesNear(x, y, ray, SNAP.edge, cpl).find((n) => isVisible(n.p));
+        if (e) return { kind: 'edge', id: e.id, point: e.p };
+    }
+    const hit = pickWorld(ray);
+    if (!hit) return null;
+    if (hit.pl === cpl) return { kind: 'face', id: hit.faceId, hit, point: hit.point };
+    if (!c.inst && hit.pl.inst) return { kind: 'inst', inst: hit.pl.inst, hit, point: hit.point };
+    return null;
+}
+const currentTarget = () => selectionEmpty() ? null : { ids: [...selection.faces, ...selection.edges], insts: [...selection.insts] };
+/** With nothing selected, a transform tool takes what the cursor is on: a corner, an edge, a face or a group. */
+function targetFromSnap(snap, x, y) {
+    const c = ctx(), cpl = ctxPlacement();
+    if (snap.pl === cpl) {
+        if (snap.type === 'endpoint' && snap.vid) return { ids: [snap.vid], insts: [] };
+        if (['midpoint', 'edge', 'edge-axis'].includes(snap.type) && snap.edgeId) return { ids: [snap.edgeId], insts: [] };
+    }
+    const e = pickEntity(x, y, { edges: false });
+    if (e) return e.kind === 'inst' ? { ids: [], insts: [e.inst] } : { ids: [e.id], insts: [] };
+    if (!c.inst && snap.pl?.inst) return { ids: [], insts: [snap.pl.inst] };
+    return null;
+}
+function previewTransform(target, world) {
+    const c = ctx();
+    if (target.insts?.length) previewInstances(target.insts, world);
+    if (target.ids?.length) requestPreview(async () => {
+        const local = ctxInv(c).multiply(world).multiply(c.matrix);
+        const plan = K.planTransform(c.part.model, { entityIds: target.ids, matrix: kmat(local) }, { bend: 'fold' });
+        if (plan.ok === false) { setStatus(plan.message, true); return; }
+        if (plan.preview) { showPreviewFrame(K.tessellate(plan.preview).frame({ curvature: false, faceDebug: false }), c); setStatus(plan.note || ''); }
+    });
+}
+/** The world bounding box of a transform target. */
+function targetBox(target) {
+    const box = new THREE.Box3(), c = ctx(), g = c.part.geo, p = new V3();
+    for (const id of target.ids || []) {
+        const r = g.ranges.get(id), e = g.edges.get(id);
+        if (r) for (let i = r[0]; i < r[0] + r[1]; i += 3) box.expandByPoint(p.set(g.pos[i], g.pos[i + 1], g.pos[i + 2]).applyMatrix4(c.matrix));
+        else if (e) for (let i = 0; i < e.pts.length; i += 3) box.expandByPoint(p.set(e.pts[i], e.pts[i + 1], e.pts[i + 2]).applyMatrix4(c.matrix));
+    }
+    for (const inst of target.insts || []) { const b = defOf(inst).part.geo?.box; if (b && !b.isEmpty()) box.union(b.clone().applyMatrix4(inst.matrix)); }
+    return box;
+}
+
+/** The drawing plane through p0: the face under the cursor when p0 lies in it, else the ground's direction. */
+function planeAt(p0, hit) {
+    if (hit) {
+        const n = hitNormal(hit);
+        if (Math.abs(hit.point.clone().sub(p0).dot(n)) < 1e-6) return { n, host: hit.pl === ctxPlacement() ? hit.faceId : null };
+    }
+    return null;
+}
+function planeAxes(n) {
+    const u = Math.abs(n.z) > 0.9999 ? new V3(1, 0, 0) : new V3().crossVectors(AXES[2], n).normalize();
+    return { u, v: new V3().crossVectors(n, u).normalize() };
+}
+/**
+ * The second point of a planar shape. While it is loose the plane is read again from the
+ * face now under the cursor; a point snapped off the plane picks the axis plane that holds it.
+ */
+function loosePoint(tool, ev) {
+    const snap = infer(ev.x, ev.y, { from: tool.p0, noLock: true });
+    const ray = rayAt(ev.x, ev.y);
+    const under = planeAt(tool.p0, snap.hit);
+    const soft = ['face', 'ground', 'free'].includes(snap.type);
+    if (under) { tool.n = under.n; tool.host = under.host; }
+    else if (!soft) {
+        const d = snap.p.clone().sub(tool.p0);
+        if (d.length() > 1e-9 && Math.abs(d.dot(tool.n)) > 1e-6 * d.length()) {
+            let best = null;
+            for (const a of AXES) { const off = Math.abs(d.dot(a)) / d.length(); if (!best || off < best.off) best = { a, off }; }
+            if (best.off < 1e-6) { tool.n = best.a.clone(); if (tool.n.dot(cam.pos.clone().sub(tool.p0)) < 0) tool.n.negate(); tool.host = null; }
+        }
+    } else if (snap.type === 'ground' && Math.abs(tool.p0.z) < 1e-9 && !tool.host) tool.n = AXES[2].clone();
+    let p = soft ? rayPlane(ray, tool.p0, tool.n) : null;
+    if (!p) p = snap.p.clone().addScaledVector(tool.n, -snap.p.clone().sub(tool.p0).dot(tool.n));
+    return { p, snap };
+}
+
+const segHitsRect = (a, b, r) => {
+    const inside = (p) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1;
+    if (inside(a) || inside(b)) return true;
+    const cross = (p, q, s, t) => {
+        const d = (q.x - p.x) * (t.y - s.y) - (q.y - p.y) * (t.x - s.x);
+        if (Math.abs(d) < 1e-12) return false;
+        const u = ((s.x - p.x) * (t.y - s.y) - (s.y - p.y) * (t.x - s.x)) / d, w = ((s.x - p.x) * (q.y - p.y) - (s.y - p.y) * (q.x - p.x)) / d;
+        return u >= 0 && u <= 1 && w >= 0 && w <= 1;
+    };
+    const k = [{ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y0 }, { x: r.x1, y: r.y1 }, { x: r.x0, y: r.y1 }];
+    return k.some((s, i) => cross(a, b, s, k[(i + 1) % 4]));
+};
+
+tools.select = {
+    name: 'Select', key: 'Space', cursor: 'default',
+    hint: 'Click to select; Shift adds. Double-click a face for its edges, a group to edit it; triple-click for the whole body. Drag right selects what is inside, drag left what is crossed.',
+    press: null,
+    down(ev) { this.press = { x: ev.x, y: ev.y, box: false }; },
+    move(ev) {
+        if (!this.press) return;
+        if (!this.press.box && Math.hypot(ev.x - this.press.x, ev.y - this.press.y) > 5) this.press.box = true;
+        if (this.press.box) {
+            const m = $('#marquee'), p = this.press;
+            m.style.display = 'block'; m.classList.toggle('cross', ev.x < p.x);
+            m.style.left = Math.min(p.x, ev.x) + 'px'; m.style.top = Math.min(p.y, ev.y) + 'px';
+            m.style.width = Math.abs(ev.x - p.x) + 'px'; m.style.height = Math.abs(ev.y - p.y) + 'px';
+        }
+    },
+    up(ev) {
+        const p = this.press; this.press = null;
+        $('#marquee').style.display = 'none';
+        if (!p) return;
+        if (p.box) this.boxSelect(p, ev); else this.clickAt(ev);
+        updateSelectionOverlay(); updatePanel();
+    },
+    cancel() { this.press = null; $('#marquee').style.display = 'none'; },
+    clickAt(ev) {
+        const e = pickEntity(ev.x, ev.y), q = ctx().part.q;
+        if (ev.clicks >= 2 && e?.kind === 'inst') { enterGroup(e.inst); return; }
+        if (!e) { if (ev.clicks >= 2 && state.editInst) exitGroup(); else if (!ev.shift) clearSelection(); return; }
+        const set = e.kind === 'inst' ? selection.insts : e.kind === 'edge' ? selection.edges : selection.faces;
+        const key = e.kind === 'inst' ? e.inst : e.id;
+        if (ev.clicks === 1) {
+            if (ev.shift) { if (set.has(key)) set.delete(key); else set.add(key); }
+            else { clearSelection(); set.add(key); }
+        } else if (e.kind !== 'inst') {
+            set.add(key);
+            if (ev.clicks === 2) {
+                if (e.kind === 'face') for (const id of q.face(e.id)?.edgeIds || []) selection.edges.add(q.edgeIdOf(id));
+                else for (const f of q.edge(e.id)?.faceIds || []) selection.faces.add(f);
+            } else {
+                const body = q.bodyOf(e.id);
+                for (const f of body?.faceIds || []) selection.faces.add(f);
+                for (const id of body?.edgeIds || []) { const k = q.edgeIdOf(id); if (k) selection.edges.add(k); }
+            }
+        }
+    },
+    boxSelect(p, ev) {
+        const r = { x0: Math.min(p.x, ev.x), x1: Math.max(p.x, ev.x), y0: Math.min(p.y, ev.y), y1: Math.max(p.y, ev.y) };
+        const windowed = ev.x >= p.x, c = ctx(), q = c.part.q;
+        if (!ev.shift) clearSelection();
+        const inside = (s) => !s.behind && s.x >= r.x0 && s.x <= r.x1 && s.y >= r.y0 && s.y <= r.y1;
+        const state2 = new Map();   // edge id → 'in' | 'cross' | 'out'
+        for (const e of worldSnap(ctxPlacement()).edges) {
+            const s = e.pts.map(project);
+            const all = s.every(inside);
+            let any = all;
+            for (let i = 0; !any && i + 1 < s.length; i++) any = !s[i].behind && !s[i + 1].behind && segHitsRect(s[i], s[i + 1], r);
+            state2.set(e.id, all ? 'in' : any ? 'cross' : 'out');
+            if (windowed ? all : any) selection.edges.add(e.id);
+        }
+        for (const f of q.faceIds()) {
+            const es = (q.face(f)?.edgeIds || []).map((id) => state2.get(q.edgeIdOf(id)) || 'out');
+            if (!es.length) continue;
+            if (windowed ? es.every((s) => s === 'in') : es.some((s) => s !== 'out')) selection.faces.add(f);
+        }
+        if (!c.inst) for (const inst of doc.insts) {
+            const b = defOf(inst).part.geo?.box; if (!b || b.isEmpty()) continue;
+            const k = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => project(new V3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(inst.matrix)));
+            const all = k.every(inside);
+            const any = all || [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]].some(([i, j]) => !k[i].behind && !k[j].behind && segHitsRect(k[i], k[j], r));
+            if (windowed ? all : any) selection.insts.add(inst);
+        }
+    },
+};
+
+tools.line = {
+    name: 'Line', key: 'L', measure: 'Length',
+    hint: 'Click a start point, then each next point. Type a length and press Enter. Arrow keys lock an axis. The chain ends when a face forms or splits; Esc ends it.',
+    from: null, dir: null, chain: [], ids: [],
+    busy() { return !!this.from; },
+    move(ev) {
+        const s = infer(ev.x, ev.y, { from: this.from });
+        showSnap(s, ev.x, ev.y);
+        if (!this.from) { setOverlay(refLine(s)); return; }
+        this.dir = s.p.clone().sub(this.from);
+        setOverlay([rubber(this.from, s.p), ...refLine(s)]);
+        setMeasure('Length', formatLength(this.dir.length()));
+    },
+    click(ev) { this.place(infer(ev.x, ev.y, { from: this.from }).p.clone()); },
+    place(p) {
+        if (!this.from) { this.from = p; this.chain = [p.clone()]; this.ids = []; return; }
+        if (p.distanceTo(this.from) < 1e-7) return;
+        const a = this.from, chain = this.chain, ids = this.ids;
+        this.from = p.clone(); chain.push(p.clone());
+        ops.line([a, p]).then((r) => {
+            if (this.chain !== chain) return;
+            if (!r) { this.reset(); return; }
+            ids.push(...r.halfEdgeIds);
+            if (r.faces.length) this.reset();
+            else if (chain.length > 3 && p.distanceTo(chain[0]) < 1e-7) { this.reset(); ops.closeChainAsGroup(chain.slice(0, -1), ids); }
+        });
+    },
+    value(text) {
+        const len = parseLength(text);
+        if (len === null || !this.from) return false;
+        const axis = state.lockAxis;
+        let d = this.dir && this.dir.length() > 1e-9 ? this.dir.clone().normalize() : null;
+        if (axis !== null) d = AXES[axis].clone().multiplyScalar(d && d.dot(AXES[axis]) < 0 ? -1 : 1);
+        if (!d) return false;
+        this.place(this.from.clone().addScaledVector(d, len));
+        setOverlay(null);
+        return true;
+    },
+    reset() { this.from = null; this.dir = null; this.chain = []; this.ids = []; setOverlay(null); setMeasure('Length', ''); },
+    cancel() { this.reset(); },
+};
+
+tools.rect = {
+    name: 'Rectangle', key: 'R', measure: 'Dimensions',
+    hint: 'Click a corner, then the opposite corner. It draws on the face under the cursor, else on the ground. Type two sizes, such as 8,10, and press Enter.',
+    p0: null, n: null, host: null, a: 0, b: 0,
+    busy() { return !!this.p0; },
+    corners(a = this.a, b = this.b) {
+        const { u, v } = planeAxes(this.n), p = this.p0;
+        const c = [p.clone(), p.clone().addScaledVector(u, a), p.clone().addScaledVector(u, a).addScaledVector(v, b), p.clone().addScaledVector(v, b)];
+        if (a * b < 0) [c[1], c[3]] = [c[3], c[1]];
+        return c;
+    },
+    move(ev) {
+        if (!this.p0) { const s = infer(ev.x, ev.y); showSnap(s, ev.x, ev.y); return; }
+        const { p, snap } = loosePoint(this, ev);
+        const { u, v } = planeAxes(this.n), d = p.clone().sub(this.p0);
+        let a = d.dot(u), b = d.dot(v), label = null;
+        if (Math.abs(a) > 1e-9 && Math.abs(Math.abs(a) - Math.abs(b)) < 0.035 * Math.max(Math.abs(a), Math.abs(b))) { b = Math.sign(b) * Math.abs(a); label = 'Square'; }
+        this.a = a; this.b = b;
+        showSnap(label ? { ...snap, p: this.corners()[2], label, color: snap.color || '#26221d' } : snap, ev.x, ev.y);
+        setOverlay(polyLines(this.corners(), 0x26221d));
+        setMeasure('Dimensions', `${formatLength(Math.abs(a))}, ${formatLength(Math.abs(b))}`);
+    },
+    click(ev) {
+        if (!this.p0) {
+            const s = infer(ev.x, ev.y);
+            const pl = planeAt(s.p, s.hit);
+            this.p0 = s.p.clone(); this.n = pl ? pl.n : AXES[2].clone(); this.host = pl ? pl.host : null; this.a = this.b = 0;
+            return;
+        }
+        this.move(ev); this.commit();
+    },
+    commit() {
+        if (Math.abs(this.a) < 1e-7 || Math.abs(this.b) < 1e-7) return;
+        const corners = this.corners();
+        this.reset();
+        ops.rectangle(corners);
+    },
+    value(text) {
+        if (!this.p0) return false;
+        const parts = text.split(/[,;]/).map((t) => t.trim());
+        const a = parts[0] ? parseLength(parts[0]) : Math.abs(this.a), b = parts.length > 1 && parts[1] ? parseLength(parts[1]) : Math.abs(this.b);
+        if (a === null || b === null || !(a > 0) || !(b > 0)) return false;
+        this.a = (this.a < 0 ? -1 : 1) * a; this.b = (this.b < 0 ? -1 : 1) * b;
+        this.commit();
+        return true;
+    },
+    reset() { this.p0 = null; this.host = null; setOverlay(null); setMeasure('Dimensions', ''); },
+    cancel() { this.reset(); },
+};
+
+const circlePoints = (c, n, r, count = 48) => {
+    const { u, v } = planeAxes(n), out = [];
+    for (let i = 0; i < count; i++) { const t = i / count * Math.PI * 2; out.push(c.clone().addScaledVector(u, Math.cos(t) * r).addScaledVector(v, Math.sin(t) * r)); }
+    return out;
+};
+tools.circle = {
+    name: 'Circle', key: 'C', measure: 'Radius',
+    hint: 'Click the center, then a point on the circle. It draws on the face under the cursor, else on the ground. Type a radius and press Enter.',
+    p0: null, n: null, host: null, r: 0,
+    busy() { return !!this.p0; },
+    move(ev) {
+        if (!this.p0) { const s = infer(ev.x, ev.y); showSnap(s, ev.x, ev.y); return; }
+        const { p, snap } = loosePoint(this, ev);
+        this.r = p.distanceTo(this.p0);
+        showSnap(snap, ev.x, ev.y);
+        setOverlay([...polyLines(circlePoints(this.p0, this.n, this.r), 0x26221d), rubber(this.p0, p)]);
+        setMeasure('Radius', formatLength(this.r));
+    },
+    click(ev) {
+        if (!this.p0) {
+            const s = infer(ev.x, ev.y), pl = planeAt(s.p, s.hit);
+            this.p0 = s.p.clone(); this.n = pl ? pl.n : AXES[2].clone(); this.host = pl ? pl.host : null; this.r = 0;
+            return;
+        }
+        this.move(ev); this.commit();
+    },
+    commit() {
+        if (this.r < 1e-6) return;
+        const { p0, n, host, r } = this;
+        this.reset();
+        ops.circle(p0, r, n, host);
+    },
+    value(text) {
+        const r = parseLength(text);
+        if (!this.p0 || r === null || !(r > 0)) return false;
+        this.r = r; this.commit();
+        return true;
+    },
+    reset() { this.p0 = null; this.host = null; setOverlay(null); setMeasure('Radius', ''); },
+    cancel() { this.reset(); },
+};
+
+/** Points of the arc from a to b through m. */
+function arcPoints(a, b, m, count = 32) {
+    const mid = a.clone().add(b).multiplyScalar(0.5), chord = a.distanceTo(b);
+    const w = m.clone().sub(mid), s = w.length();
+    if (s < 1e-9 || chord < 1e-9) return [a, b];
+    w.normalize();
+    const R = (chord * chord / 4 + s * s) / (2 * s);
+    const center = mid.clone().addScaledVector(w, s - R);
+    const axis = a.clone().sub(center).cross(m.clone().sub(center)).normalize();
+    const total = 2 * Math.atan2(chord / 2, R - s);
+    const out = [], v0 = a.clone().sub(center);
+    for (let i = 0; i <= count; i++) out.push(center.clone().add(v0.clone().applyAxisAngle(axis, total * i / count)));
+    return out;
+}
+tools.arc = {
+    name: 'Arc', key: 'A', measure: 'Length',
+    hint: 'Click the two ends of the arc, then pull out its bulge and click. Type a chord length, then a bulge, and press Enter.',
+    a: null, b: null, m: null,
+    busy() { return !!this.a; },
+    bulgeAt(p) {
+        const mid = this.a.clone().add(this.b).multiplyScalar(0.5), ch = this.b.clone().sub(this.a).normalize();
+        const w = p.clone().sub(mid); w.addScaledVector(ch, -w.dot(ch));
+        return mid.add(w);
+    },
+    move(ev) {
+        const s = infer(ev.x, ev.y, { from: this.b ? null : this.a });
+        showSnap(s, ev.x, ev.y);
+        if (!this.a) return;
+        if (!this.b) { this.dir = s.p.clone().sub(this.a); setOverlay([rubber(this.a, s.p)]); setMeasure('Length', formatLength(this.dir.length())); return; }
+        this.m = this.bulgeAt(s.p);
+        const mid = this.a.clone().add(this.b).multiplyScalar(0.5);
+        setOverlay([...polyLines(arcPoints(this.a, this.b, this.m), 0x26221d, false), { a: mid, b: this.m, color: 0x888888 }]);
+        setMeasure('Bulge', formatLength(this.m.distanceTo(mid)));
+    },
+    click(ev) {
+        const s = infer(ev.x, ev.y, { from: this.b ? null : this.a });
+        if (!this.a) { this.a = s.p.clone(); return; }
+        if (!this.b) { if (s.p.distanceTo(this.a) > 1e-7) { this.b = s.p.clone(); setMeasure('Bulge', ''); } return; }
+        this.m = this.bulgeAt(s.p); this.commit();
+    },
+    commit() {
+        const mid = this.a.clone().add(this.b).multiplyScalar(0.5);
+        if (!this.m || this.m.distanceTo(mid) < 1e-7) return;
+        const { a, b, m } = this;
+        this.reset();
+        ops.arc(a, b, m);
+    },
+    value(text) {
+        const len = parseLength(text);
+        if (len === null || !(len > 0) || !this.a) return false;
+        if (!this.b) { if (!this.dir || this.dir.length() < 1e-9) return false; this.b = this.a.clone().addScaledVector(this.dir.clone().normalize(), len); setMeasure('Bulge', ''); return true; }
+        const mid = this.a.clone().add(this.b).multiplyScalar(0.5);
+        if (!this.m || this.m.distanceTo(mid) < 1e-9) return false;
+        this.m = mid.clone().addScaledVector(this.m.clone().sub(mid).normalize(), len);
+        this.commit();
+        return true;
+    },
+    reset() { this.a = this.b = this.m = null; setOverlay(null); setMeasure('Length', ''); },
+    cancel() { this.reset(); },
+};
+
+tools.push = {
+    name: 'Push/Pull', key: 'P', measure: 'Distance',
+    hint: 'Click a face, move, click again (or drag). It snaps level with other points and flush with parallel faces. Type a distance; double-click a face to repeat the last one.',
+    s: null, last: null,
+    busy() { return !!this.s; },
+    move(ev) {
+        if (!this.s) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); hideSnap(); return; }
+        const s = this.s, snap = infer(ev.x, ev.y, { noLock: true });
+        let d = null, shown = null;
+        if (['endpoint', 'midpoint', 'center', 'edge', 'origin'].includes(snap.type)) {
+            const t = snap.p.clone().sub(s.p0).dot(s.n);
+            if (Math.abs(t) > 1e-7) { d = t; shown = { ...snap, label: 'Level with ' + snap.label.replace('On ', '') }; }
+        } else if (snap.type === 'face' && snap.hit && !(snap.pl === s.pl && snap.faceId === s.faceId)) {
+            const n2 = hitNormal(snap.hit, true);
+            const t = snap.p.clone().sub(s.p0).dot(s.n);
+            if (Math.abs(Math.abs(n2.dot(s.n)) - 1) < 1e-6 && Math.abs(t) > 1e-7) { d = t; shown = { ...snap, label: 'Flush with Face' }; }
+        }
+        if (d === null) d = lineNearRay(s.p0, s.n, rayAt(ev.x, ev.y)).sub(s.p0).dot(s.n);
+        showSnap(shown, ev.x, ev.y);
+        s.d = d;
+        setOverlay([{ a: s.p0, b: s.p0.clone().addScaledVector(s.n, d), color: 0xe8813a }]);
+        setMeasure('Distance', formatLength(Math.abs(d)));
+        this.preview();
+    },
+    preview() {
+        const s = this.s, c = ctx();
+        requestPreview(async () => {
+            if (Math.abs(s.d) < 1e-7) { clearPreview(); return; }
+            const r = await K.offset(c.part.model, { mode: 'push', faceIds: [s.faceId], distance: s.d / s.scale }, { dryRun: true });
+            if (this.s !== s) return;
+            if (r.ok) { showPreviewFrame(r.value.frame, c); setStatus(''); } else setStatus(r.error?.message, true);
+        });
+    },
+    click(ev) {
+        if (!this.s) {
+            const e = pickEntity(ev.x, ev.y, { edges: false });
+            if (e?.kind !== 'face') { setStatus('Click a face to push or pull.'); return; }
+            const c = ctx(), n = hitNormal(e.hit, true);
+            const f = c.part.q.face(e.id);
+            const scale = f?.normal ? vec(f.normal).applyMatrix4(new M4().copy(c.matrix).setPosition(0, 0, 0)).length() : 1;
+            this.s = { faceId: e.id, pl: e.hit.pl, p0: e.hit.point.clone(), n, d: 0, scale };
+            setHover(null);
+            return;
+        }
+        const s = this.s;
+        if (ev.clicks === 2 && Math.abs(s.d) < 1e-6 && this.last !== null) { this.commit(this.last); return; }
+        if (ev.clicks === 1) this.move(ev);
+        this.commit(this.s.d);
+    },
+    commit(d, replaceLast = false) {
+        const s = this.s || this.done;
+        this.s = null; setOverlay(null); hideSnap();
+        if (!s || Math.abs(d) < 1e-7) { clearPreview(); return; }
+        this.last = d; this.done = s;
+        ops.push(s.faceId, d / s.scale, { replaceLast }).then((r) => { if (!r && !replaceLast) this.done = null; });
+    },
+    value(text) {
+        const len = parseLength(text);
+        if (len === null) return false;
+        if (this.s) { this.commit((this.s.d < 0 ? -1 : 1) * len); return true; }
+        if (this.done && history.undo.at(-1)?.label === 'Push/Pull') { this.commit((this.last < 0 ? -1 : 1) * len, true); return true; }
+        return false;
+    },
+    reset() { this.s = null; this.done = null; setOverlay(null); setHover(null); },
+    cancel() { this.s = null; setOverlay(null); clearPreview(); setHover(null); },
+};
+
+tools.offset = {
+    name: 'Offset', key: 'F', measure: 'Distance',
+    hint: 'Click a face, move inward or outward, click again. Type a distance and press Enter.',
+    s: null,
+    busy() { return !!this.s; },
+    /** The cursor's signed distance from the face's edges: positive inside. */
+    measureAt(ev) {
+        const s = this.s, c = ctx(), g = c.part.geo;
+        const p = rayPlane(rayAt(ev.x, ev.y), s.p0, s.n) || s.p0;
+        let best = Infinity;
+        for (const id of s.edgeIds) {
+            const e = g.edges.get(id); if (!e) continue;
+            for (let i = 0; i + 5 < e.pts.length; i += 3) {
+                const a = new V3(e.pts[i], e.pts[i + 1], e.pts[i + 2]).applyMatrix4(c.matrix), b = new V3(e.pts[i + 3], e.pts[i + 4], e.pts[i + 5]).applyMatrix4(c.matrix);
+                const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / (ab.dot(ab) || 1), 0, 1);
+                best = Math.min(best, a.addScaledVector(ab, t).distanceTo(p));
+            }
+        }
+        const inside = c.part.q.classifyPointOnFace(s.faceId, toLocal(c, p)) !== 'outside';
+        return isFinite(best) ? (inside ? best : -best) : 0;
+    },
+    move(ev) {
+        if (!this.s) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); return; }
+        const s = this.s, c = ctx();
+        s.d = this.measureAt(ev);
+        setMeasure('Distance', formatLength(Math.abs(s.d)));
+        requestPreview(async () => {
+            if (Math.abs(s.d) < 1e-6) { clearPreview(); return; }
+            const r = await K.offset(c.part.model, { mode: 'inset', faceIds: [s.faceId], distance: s.d / s.scale }, { dryRun: true });
+            if (this.s !== s) return;
+            if (!r.ok) { setStatus(r.error?.message, true); return; }
+            // Draw the ring only: hide the corner edges the commit will erase (workaround 4).
+            const fresh = new Set(r.created?.vertices || []);
+            showPreviewFrame(r.value.frame, c, (e) => fresh.has(e.startId) === fresh.has(e.endId));
+            setStatus('');
+        });
+    },
+    click(ev) {
+        if (!this.s) {
+            const e = pickEntity(ev.x, ev.y, { edges: false });
+            if (e?.kind !== 'face') { setStatus('Click a face to offset.'); return; }
+            const c = ctx(), q = c.part.q, f = q.face(e.id);
+            if (!f?.flat) { setStatus('Offset works on flat faces.', true); return; }
+            this.s = { faceId: e.id, p0: e.hit.point.clone(), n: hitNormal(e.hit, true), d: 0, edgeIds: f.edgeIds.map((id) => q.edgeIdOf(id)), scale: localLength(c, 1, null) ? 1 / localLength(c, 1, null) : 1 };
+            setHover(null);
+            return;
+        }
+        this.move(ev); this.commit(this.s.d);
+    },
+    commit(d) {
+        const s = this.s;
+        this.s = null;
+        if (!s || Math.abs(d) < 1e-6) { clearPreview(); return; }
+        ops.inset(s.faceId, d / s.scale).then((r) => { if (r?.ids?.length) { clearSelection(); selection.faces.add(r.ids[0]); updateSelectionOverlay(); updatePanel(); } });
+    },
+    value(text) {
+        const len = parseLength(text);
+        if (len === null || !this.s) return false;
+        this.commit((this.s.d < 0 ? -1 : 1) * len);
+        return true;
+    },
+    reset() { this.s = null; },
+    cancel() { this.s = null; clearPreview(); setHover(null); },
+};
+
+/** What Move and Rotate share: the last operation, for typed values, `5x` and `/5`. */
+function repeatable(tool, label, copyLabel, matrixFor) {
+    tool.apply = function (target, amount, copy, replaceLast = false) {
+        const pending = ops.transform(copy ? copyLabel : label, target, matrixFor(this, amount), { copy, replaceLast });
+        const last = this.last = { target, amount, copy, pending, made: [], bases: [], arrayed: false, frame: this.frameOf?.() };
+        pending.then((r) => { if (!r) { if (this.last === last) this.last = null; } else { last.made = r.made; last.bases = r.bases; } });
+        this.s = null; setOverlay(null); hideSnap();
+    };
+    tool.repeat = function (text) {
+        const last = this.last;
+        if (!last) return false;
+        const m = text.trim().match(/^(?:(\d+)\s*[x*]|[x*]\s*(\d+))$/i), dv = text.trim().match(/^(?:\/\s*(\d+)|(\d+)\s*\/)$/);
+        const n = parseInt(m?.[1] || m?.[2] || dv?.[1] || dv?.[2] || '0', 10);
+        if (!m && !dv) return false;
+        if (!last.copy) { setStatus('Copy first (hold Ctrl or Option), then type a count.', true); return true; }
+        if (!(n >= 1) || n > 500) return false;
+        const saved = this.frameOf ? last.frame : null;
+        last.pending = last.pending.then(() => {
+            if (!last.bases.length) return null;
+            return ops.arrayCopies(copyLabel + ' array', last.bases, last.made, n, (k) => matrixFor(this, this.scaleAmount(last.amount, dv ? k / n : k), saved))
+                .then((r) => { if (r) { last.made = r.made; last.arrayed = true; } return r; });
+        });
+        return true;
+    };
+}
+
+tools.move = {
+    name: 'Move', key: 'M', measure: 'Distance',
+    hint: 'Click what to move (or select first), then where to. Ctrl or Option copies. Arrow keys lock an axis. Type a distance; after a copy, 5x repeats it and /5 divides it.',
+    s: null, last: null,
+    busy() { return !!this.s; },
+    scaleAmount: (delta, k) => delta.clone().multiplyScalar(k),
+    move(ev) {
+        const s = this.s;
+        const snap = infer(ev.x, ev.y, { from: s ? s.p0 : null });
+        showSnap(snap, ev.x, ev.y);
+        if (!s) return;
+        s.delta = snap.p.clone().sub(s.p0);
+        setOverlay([rubber(s.p0, snap.p), ...refLine(snap)]);
+        setMeasure('Distance', formatLength(s.delta.length()));
+        if (s.delta.length() > 1e-9) previewTransform(s.target, new M4().makeTranslation(s.delta.x, s.delta.y, s.delta.z));
+    },
+    click(ev) {
+        if (!this.s) {
+            const snap = infer(ev.x, ev.y);
+            const target = currentTarget() || targetFromSnap(snap, ev.x, ev.y);
+            if (!target) { setStatus('Click something to move, or select it first.'); return; }
+            this.s = { p0: snap.p.clone(), target, copy: ev.ctrl || ev.alt, delta: new V3() };
+            if (this.s.copy) setStatus('Copy.');
+            return;
+        }
+        this.move(ev);
+        const s = this.s;
+        if (s.delta.length() < 1e-7) return;
+        this.apply(s.target, s.delta.clone(), s.copy || ev.ctrl || ev.alt);
+    },
+    modifier(down) { if (this.s && down) { this.s.copy = !this.s.copy; setStatus(this.s.copy ? 'Copy.' : 'Move.'); } },
+    value(text) {
+        if (this.repeat(text)) return true;
+        const len = parseLength(text);
+        if (len === null) return false;
+        const dirOf = (d) => state.lockAxis !== null ? AXES[state.lockAxis].clone().multiplyScalar(d.dot(AXES[state.lockAxis]) < 0 ? -1 : 1) : d.clone().normalize();
+        if (this.s) {
+            if (this.s.delta.length() < 1e-9 && state.lockAxis === null) return false;
+            this.apply(this.s.target, dirOf(this.s.delta).multiplyScalar(len), this.s.copy);
+            return true;
+        }
+        const last = this.last;
+        if (!last || last.arrayed || !['Move', 'Copy'].includes(history.undo.at(-1)?.label)) return false;
+        this.apply(last.target, last.amount.clone().normalize().multiplyScalar(len), last.copy, true);
+        return true;
+    },
+    reset() { this.s = null; this.last = null; setOverlay(null); },
+    cancel() { this.s = null; setOverlay(null); clearPreview(); },
+};
+repeatable(tools.move, 'Move', 'Copy', (tool, d) => new M4().makeTranslation(d.x, d.y, d.z));
+
+const rotationAbout = (center, axis, angle) => new M4().makeTranslation(center.x, center.y, center.z)
+    .multiply(new M4().makeRotationAxis(axis, angle)).multiply(new M4().makeTranslation(-center.x, -center.y, -center.z));
+tools.rotate = {
+    name: 'Rotate', key: 'Q', measure: 'Angle',
+    hint: 'Click the center (on a face to turn in its plane), click a start direction, then turn. Snaps every 15°. Ctrl or Option copies. Type degrees and press Enter.',
+    s: null, last: null,
+    busy() { return !!this.s; },
+    scaleAmount: (angle, k) => angle * k,
+    frameOf() { return this.s ? { c0: this.s.c0.clone(), axis: this.s.axis.clone() } : this.last?.frame; },
+    onPlane(ev) {
+        const s = this.s, snap = infer(ev.x, ev.y, { noLock: true });
+        const soft = ['face', 'ground', 'free'].includes(snap.type);
+        let p = soft ? rayPlane(rayAt(ev.x, ev.y), s.c0, s.axis) : null;
+        if (!p) p = snap.p.clone().addScaledVector(s.axis, -snap.p.clone().sub(s.c0).dot(s.axis));
+        return { p, snap };
+    },
+    protractor() {
+        const s = this.s, depth = Math.max(0.1, s.c0.clone().sub(cam.pos).dot(camBasis().d));
+        const r = 70 * 2 * depth * Math.tan(camera.fov * Math.PI / 360) / viewSize().h;
+        const k = axisOf(s.axis);
+        return polyLines(circlePoints(s.c0, s.axis, r, 48), k === null ? 0x555555 : AXIS_COLORS[k]);
+    },
+    move(ev) {
+        const s = this.s;
+        if (!s) { const snap = infer(ev.x, ev.y); showSnap(snap, ev.x, ev.y); return; }
+        const { p, snap } = this.onPlane(ev);
+        showSnap(snap, ev.x, ev.y);
+        if (s.stage === 1) { setOverlay([...this.protractor(), { a: s.c0, b: p, color: 0x26221d }]); return; }
+        const v = p.clone().sub(s.c0);
+        if (v.length() < 1e-9) return;
+        let ang = Math.atan2(new V3().crossVectors(s.ref, v).dot(s.axis), s.ref.dot(v));
+        const step = Math.PI / 12, nearest = Math.round(ang / step) * step;
+        if (Math.abs(ang - nearest) < 0.07) ang = nearest;
+        s.angle = ang;
+        const len = v.length();
+        setOverlay([...this.protractor(), { a: s.c0, b: s.c0.clone().addScaledVector(s.ref, len), color: 0x888888 },
+            { a: s.c0, b: s.c0.clone().add(s.ref.clone().applyAxisAngle(s.axis, ang).multiplyScalar(len)), color: 0x26221d }]);
+        setMeasure('Angle', `${(ang * 180 / Math.PI).toFixed(1)}°`);
+        if (Math.abs(ang) > 1e-9) previewTransform(s.target, rotationAbout(s.c0, s.axis, ang));
+    },
+    click(ev) {
+        if (!this.s) {
+            const snap = infer(ev.x, ev.y);
+            const target = currentTarget() || targetFromSnap(snap, ev.x, ev.y);
+            if (!target) { setStatus('Click something to rotate, or select it first.'); return; }
+            const pl = planeAt(snap.p, snap.hit);
+            const axis = state.lockAxis !== null ? AXES[state.lockAxis].clone() : pl ? pl.n : AXES[2].clone();
+            this.s = { c0: snap.p.clone(), axis, target, stage: 1, angle: 0, copy: ev.ctrl || ev.alt };
+            return;
+        }
+        const s = this.s;
+        if (s.stage === 1) {
+            const v = this.onPlane(ev).p.sub(s.c0);
+            if (v.length() < 1e-7) return;
+            s.ref = v.normalize(); s.stage = 2;
+            return;
+        }
+        this.move(ev);
+        if (Math.abs(s.angle) < 1e-9) return;
+        this.apply(s.target, s.angle, s.copy || ev.ctrl || ev.alt);
+    },
+    modifier(down) { if (this.s && down) { this.s.copy = !this.s.copy; setStatus(this.s.copy ? 'Copy.' : 'Rotate.'); } },
+    value(text) {
+        if (this.repeat(text)) return true;
+        const deg = parseFloat(text);
+        if (!isFinite(deg) || !/^-?[\d.]+\s*°?$/.test(text.trim())) return false;
+        if (this.s?.stage === 2) { this.apply(this.s.target, (this.s.angle < 0 ? -1 : 1) * deg * Math.PI / 180, this.s.copy); return true; }
+        const last = this.last;
+        if (this.s || !last || last.arrayed || !['Rotate', 'Rotate copy'].includes(history.undo.at(-1)?.label)) return false;
+        this.apply(last.target, (last.amount < 0 ? -1 : 1) * deg * Math.PI / 180, last.copy, true);
+        return true;
+    },
+    reset() { this.s = null; this.last = null; setOverlay(null); },
+    cancel() { this.s = null; setOverlay(null); clearPreview(); },
+};
+repeatable(tools.rotate, 'Rotate', 'Rotate copy', (tool, angle, frame) => { const f = frame || tool.frameOf(); return rotationAbout(f.c0, f.axis, angle); });
+
+tools.scale = {
+    name: 'Scale', key: 'S', measure: 'Scale',
+    hint: 'Select something, then drag a grip: corner grips scale evenly, side grips stretch one axis. Type a factor and press Enter.',
+    s: null, target: null, grips: [], els: [],
+    busy() { return !!this.s; },
+    activate() { this.refresh(); },
+    deactivate() { this.s = null; this.grips = []; this.layout(); },
+    refresh() {
+        this.target = currentTarget(); this.grips = [];
+        if (this.target) {
+            const b = targetBox(this.target);
+            if (!b.isEmpty()) {
+                const at = (i, j, k) => new V3([b.min.x, (b.min.x + b.max.x) / 2, b.max.x][i + 1], [b.min.y, (b.min.y + b.max.y) / 2, b.max.y][j + 1], [b.min.z, (b.min.z + b.max.z) / 2, b.max.z][k + 1]);
+                for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) {
+                    const nz = Math.abs(i) + Math.abs(j) + Math.abs(k);
+                    if (nz !== 3 && nz !== 1) continue;
+                    const p = at(i, j, k), anchor = at(-i, -j, -k);
+                    if (p.distanceTo(anchor) < 1e-9) continue;
+                    if (this.grips.some((g) => g.p.distanceTo(p) < 1e-9 && g.uniform === (nz === 3))) continue;
+                    this.grips.push({ p, anchor, uniform: nz === 3, axis: nz === 1 ? (i ? 0 : j ? 1 : 2) : null });
+                }
+            }
+        } else setStatus('Select something to scale, or click it.');
+        this.layout();
+    },
+    frame() { this.layout(); },
+    layout() {
+        while (this.els.length > this.grips.length) this.els.pop().remove();
+        while (this.els.length < this.grips.length) { const d = document.createElement('div'); d.className = 'grip'; viewEl.appendChild(d); this.els.push(d); }
+        this.grips.forEach((g, i) => {
+            const s = project(this.s && this.s.grip === g ? g.p.clone().sub(g.anchor).multiplyScalar(this.s.f).add(g.anchor) : g.p), el = this.els[i];
+            el.style.display = s.behind || (this.s && this.s.grip !== g) ? 'none' : 'block';
+            el.style.left = s.x + 'px'; el.style.top = s.y + 'px';
+            el.classList.toggle('hot', g === this.hot || this.s?.grip === g);
+        });
+    },
+    gripAt(ev) {
+        let best = null;
+        for (const g of this.grips) { const s = project(g.p), d = Math.hypot(s.x - ev.x, s.y - ev.y); if (!s.behind && d < 11 && (!best || d < best.d)) best = { g, d }; }
+        return best?.g || null;
+    },
+    matrix(g, f) {
+        const s = g.uniform ? new V3(f, f, f) : new V3(g.axis === 0 ? f : 1, g.axis === 1 ? f : 1, g.axis === 2 ? f : 1), a = g.anchor;
+        return new M4().makeTranslation(a.x, a.y, a.z).multiply(new M4().makeScale(s.x, s.y, s.z)).multiply(new M4().makeTranslation(-a.x, -a.y, -a.z));
+    },
+    move(ev) {
+        if (!this.s) { const h = this.gripAt(ev); if (h !== this.hot) { this.hot = h; this.layout(); } return; }
+        const g = this.s.grip, dir = g.p.clone().sub(g.anchor);
+        const p = lineNearRay(g.anchor, dir, rayAt(ev.x, ev.y));
+        let f = p.sub(g.anchor).dot(dir) / dir.dot(dir);
+        for (const snapTo of [0.5, 1, 1.5, 2, 3]) if (Math.abs(f - snapTo) < 0.03) f = snapTo;
+        this.s.f = Math.max(0.01, f);
+        setMeasure('Scale', this.s.f.toFixed(2));
+        this.layout();
+        if (Math.abs(this.s.f - 1) > 1e-9) previewTransform(this.target, this.matrix(g, this.s.f));
+    },
+    click(ev) {
+        if (!this.s) {
+            const g = this.gripAt(ev);
+            if (g) { this.s = { grip: g, f: 1 }; return; }
+            if (!this.target) {
+                const e = pickEntity(ev.x, ev.y);
+                if (!e) return;
+                clearSelection();
+                (e.kind === 'inst' ? selection.insts : e.kind === 'edge' ? selection.edges : selection.faces).add(e.kind === 'inst' ? e.inst : e.id);
+                updateSelectionOverlay(); updatePanel(); this.refresh();
+            }
+            return;
+        }
+        this.move(ev); this.commit(this.s.f);
+    },
+    commit(f) {
+        const g = this.s.grip, target = this.target;
+        this.s = null;
+        if (Math.abs(f - 1) < 1e-9) { clearPreview(); this.layout(); return; }
+        ops.transform('Scale', target, this.matrix(g, f)).then(() => { if (state.tool === 'scale') this.refresh(); });
+    },
+    value(text) {
+        const f = parseFloat(text);
+        if (!this.s || !isFinite(f) || !(f > 0) || !/^[\d.]+$/.test(text.trim())) return false;
+        this.commit(f);
+        return true;
+    },
+    reset() { this.s = null; if (state.tool === 'scale') this.refresh(); },
+    cancel() { this.s = null; clearPreview(); this.layout(); },
+};
+
+tools.follow = {
+    name: 'Follow Me', key: 'W',
+    hint: 'First select the path with Select: its edges, or a face for its outline. Then choose Follow Me and click the profile face. Flat paths with straight edges, open or closed.',
+    path: null,
+    activate() {
+        const q = ctx().part.q;
+        this.path = null;
+        if (selection.edges.size && !selection.faces.size) this.path = [...selection.edges];
+        else if (selection.faces.size === 1) {
+            const f = q.face([...selection.faces][0]), ring = new Set(f?.outline || []);
+            this.path = (f?.edgeIds || []).map((id) => q.edgeIdOf(id)).filter((id) => { const e = q.edge(id); return e && ring.has(e.start) && ring.has(e.end); });
+        } else if (selection.edges.size) this.path = [...selection.edges];
+        setStatus(this.path?.length ? `Path: ${this.path.length} edge${this.path.length > 1 ? 's' : ''}. Now click the profile face.` : 'Select the path first (edges, or one face for its outline), then choose Follow Me.', !this.path?.length);
+    },
+    move(ev) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); },
+    click(ev) {
+        if (!this.path?.length) { this.activate(); return; }
+        const e = pickEntity(ev.x, ev.y, { edges: false });
+        if (e?.kind !== 'face') { setStatus('Click the profile face.', true); return; }
+        const path = this.path;
+        this.path = null;
+        ops.followMe(path, e.id).then((r) => { if (r) setTool('select'); else this.path = path; });
+    },
+    cancel() { setHover(null); },
+};
+
+tools.eraser = {
+    name: 'Eraser', key: 'E',
+    hint: 'Click or drag across edges to erase them. Click a face to erase just the face, or a group to delete it.',
+    drag: null,
+    down(ev) { this.drag = { edges: new Map(), moved: false, x: ev.x, y: ev.y }; this.collect(ev); },
+    collect(ev) {
+        const e = pickEntity(ev.x, ev.y);
+        if (e?.kind === 'edge' && !this.drag.edges.has(e.id)) {
+            const g = worldSnap(ctxPlacement()).edges.find((x) => x.id === e.id);
+            this.drag.edges.set(e.id, g ? polyLines(g.pts, 0xd92d20, false) : []);
+            setOverlay([...this.drag.edges.values()].flat());
+        }
+    },
+    move(ev) {
+        if (!this.drag) return;
+        if (Math.hypot(ev.x - this.drag.x, ev.y - this.drag.y) > 4) this.drag.moved = true;
+        this.collect(ev);
+    },
+    up(ev) {
+        const d = this.drag; this.drag = null; setOverlay(null);
+        if (!d) return;
+        if (d.edges.size) { ops.erase([...d.edges.keys()]); return; }
+        if (d.moved) return;
+        const e = pickEntity(ev.x, ev.y, { edges: false });
+        if (e?.kind === 'inst') ops.erase([], [e.inst]);
+        else if (e?.kind === 'face') ops.erase([e.id]);
+    },
+    cancel() { this.drag = null; setOverlay(null); },
+};
+
+tools.paint = {
+    name: 'Paint', key: 'B',
+    hint: 'Pick a color at the right, then click faces. Clicking a group paints all of it. The crossed swatch removes paint.',
+    move(ev) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); },
+    click(ev) {
+        const e = pickEntity(ev.x, ev.y, { edges: false });
+        if (e?.kind === 'face') ops.paint([e.id], state.paint);
+        else if (e?.kind === 'inst') ops.paint([], state.paint, [e.inst]);
+    },
+    cancel() { setHover(null); },
+};
+
+tools.tape = {
+    name: 'Tape Measure', key: 'T', measure: 'Length',
+    hint: 'Click two points to measure between them. Arrow keys lock an axis.',
+    from: null,
+    busy() { return !!this.from; },
+    move(ev) {
+        const s = infer(ev.x, ev.y, { from: this.from });
+        showSnap(s, ev.x, ev.y);
+        if (!this.from) return;
+        setOverlay([rubber(this.from, s.p), ...refLine(s)]);
+        setMeasure('Length', formatLength(s.p.distanceTo(this.from)));
+    },
+    click(ev) {
+        const s = infer(ev.x, ev.y, { from: this.from });
+        if (!this.from) { this.from = s.p.clone(); return; }
+        const d = s.p.clone().sub(this.from);
+        setStatus(`Distance ${formatLength(d.length())}  (red ${formatLength(Math.abs(d.x))}, green ${formatLength(Math.abs(d.y))}, blue ${formatLength(Math.abs(d.z))})`);
+        this.from = null; setOverlay(null);
+    },
+    cancel() { this.from = null; setOverlay(null); },
+};
+
+tools.orbit = { name: 'Orbit', key: 'O', camera: 'orbit', cursor: 'grab', hint: 'Drag to orbit around the point under the cursor. Middle or right drag orbits in any tool; with Shift it pans.' };
+tools.pan = { name: 'Pan', key: 'H', camera: 'pan', cursor: 'move', hint: 'Drag to pan. The wheel zooms toward the cursor.' };
+
+/* ───────────────────────────── 10. Input ───────────────────────────── */
+
+const pointer = { press: null, cam: null, last: { t: 0, x: 0, y: 0, n: 0 }, touches: new Map(), gesture: null, x: 0, y: 0 };
+function evOf(e, clicks = 1) {
+    const r = viewEl.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, clicks, button: e.button };
+}
+function startCamera(e, mode) {
+    const ev = evOf(e);
+    pointer.cam = { mode, x: ev.x, y: ev.y, pivot: pointUnder(ev.x, ev.y) };
+    if (activeTool()?.camera) canvas.style.cursor = 'grabbing';
+}
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+    canvas.focus();
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
+    if (e.pointerType === 'touch') {
+        pointer.touches.set(e.pointerId, evOf(e));
+        if (pointer.touches.size === 2) {
+            // two fingers orbit and zoom: whatever the first finger began is called off
+            activeTool()?.cancel?.(); pointer.press = null;
+            const [a, b] = [...pointer.touches.values()];
+            const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+            pointer.gesture = { cx, cy, dist: Math.hypot(a.x - b.x, a.y - b.y), pivot: pointUnder(cx, cy) };
+            return;
+        }
+        if (pointer.touches.size > 2) return;
+    }
+    const tool = activeTool();
+    if (e.button === 1 || e.button === 2) { e.preventDefault(); startCamera(e, e.shiftKey ? 'pan' : 'orbit'); return; }
+    if (e.button !== 0) return;
+    if (tool.camera) { startCamera(e, tool.camera); return; }
+    const now = performance.now(), L = pointer.last, p = evOf(e);
+    const n = now - L.t < 380 && Math.hypot(p.x - L.x, p.y - L.y) < 6 ? L.n + 1 : 1;
+    pointer.last = { t: now, x: p.x, y: p.y, n };
+    const ev = evOf(e, n);
+    pointer.press = { x: ev.x, y: ev.y, moved: false };
+    if (e.pointerType === 'touch') tool.move?.(ev);
+    if (tool.down) tool.down(ev); else tool.click?.(ev);
+});
+canvas.addEventListener('pointermove', (e) => {
+    const ev = evOf(e);
+    pointer.x = ev.x; pointer.y = ev.y;
+    if (e.pointerType === 'touch' && pointer.touches.has(e.pointerId)) {
+        pointer.touches.set(e.pointerId, ev);
+        if (pointer.gesture && pointer.touches.size >= 2) {
+            const [a, b] = [...pointer.touches.values()], g = pointer.gesture;
+            const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, dist = Math.hypot(a.x - b.x, a.y - b.y);
+            orbitBy(cx - g.cx, cy - g.cy, g.pivot);
+            if (g.dist > 1 && dist > 1) zoomAt(cx, cy, g.dist / dist);
+            g.cx = cx; g.cy = cy; g.dist = dist;
+            return;
+        }
+    }
+    if (pointer.cam) {
+        const c = pointer.cam;
+        (c.mode === 'pan' ? panBy : orbitBy)(ev.x - c.x, ev.y - c.y, c.pivot);
+        c.x = ev.x; c.y = ev.y;
+        return;
+    }
+    if (pointer.press && Math.hypot(ev.x - pointer.press.x, ev.y - pointer.press.y) > 6) pointer.press.moved = true;
+    activeTool().move?.(ev);
+});
+function pointerEnd(e) {
+    if (e.pointerType === 'touch') {
+        pointer.touches.delete(e.pointerId);
+        if (pointer.gesture) { if (pointer.touches.size < 2) pointer.gesture = null; if (!pointer.press) return; }
+    }
+    if (pointer.cam) { pointer.cam = null; canvas.style.cursor = activeTool().cursor || 'crosshair'; return; }
+    const press = pointer.press; pointer.press = null;
+    if (!press) return;
+    const tool = activeTool(), ev = evOf(e, pointer.last.n);
+    if (tool.up) tool.up(ev);
+    else if (press.moved && tool.busy?.()) tool.click?.(ev);   // press, drag, release
+}
+canvas.addEventListener('pointerup', pointerEnd);
+canvas.addEventListener('pointercancel', (e) => { pointer.touches.delete(e.pointerId); pointer.gesture = null; pointer.cam = null; pointer.press = null; activeTool()?.cancel?.(); });
+canvas.addEventListener('pointerleave', () => { if (!pointer.press) hideSnap(); });
+canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const ev = evOf(e);
+    const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+    zoomAt(ev.x, ev.y, Math.exp(clamp(dy, -240, 240) * 0.0016));
+}, { passive: false });
+
+const SHORTCUTS = { ' ': 'select', l: 'line', r: 'rect', c: 'circle', a: 'arc', p: 'push', m: 'move', q: 'rotate', s: 'scale', f: 'offset', w: 'follow', e: 'eraser', b: 'paint', t: 'tape', o: 'orbit', h: 'pan' };
+function applyTyped() {
+    const text = state.typing.trim();
+    state.typing = ''; drawMeasure();
+    if (!text) return;
+    const ok = activeTool().value?.(text);
+    if (!ok) setStatus(`“${text}” is not a value this tool can use right now.`, true);
+}
+window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+    const k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
+    if (e.ctrlKey || e.metaKey) {
+        if (lower === 'z') { e.preventDefault(); if (e.shiftKey) redoAction(); else undoAction(); }
+        else if (lower === 'y') { e.preventDefault(); redoAction(); }
+        else if (lower === 's') { e.preventDefault(); commands.save(); }
+        else if (lower === 'a') { e.preventDefault(); commands['select-all'](); }
+        else if (k === 'Control' || k === 'Meta') activeTool().modifier?.(true);
+        return;
+    }
+    if (k === 'Alt') { e.preventDefault(); activeTool().modifier?.(true); return; }
+    if (k === 'Enter') { e.preventDefault(); applyTyped(); return; }
+    if (state.typing) {
+        if (k === 'Backspace') { e.preventDefault(); state.typing = state.typing.slice(0, -1); drawMeasure(); return; }
+        if (k === 'Escape') { state.typing = ''; drawMeasure(); return; }
+        if (k.length === 1) { e.preventDefault(); state.typing += k; drawMeasure(); return; }
+    } else if (/^[\d.'"\-/*]$/.test(k)) { e.preventDefault(); state.typing = k; drawMeasure(); return; }
+    if (k === 'Escape') {
+        const tool = activeTool();
+        if (tool.busy?.() || tool.press || tool.drag) tool.cancel?.();
+        else if (!selectionEmpty()) { clearSelection(); updateSelectionOverlay(); updatePanel(); if (state.tool === 'scale') tool.refresh(); }
+        else if (state.editInst) exitGroup();
+        else if (state.tool !== 'select') setTool('select');
+        state.lockAxis = null; hideSnap(); setOverlay(null);
+        return;
+    }
+    if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowUp' || k === 'ArrowDown') {
+        e.preventDefault();
+        const axis = { ArrowRight: 0, ArrowLeft: 1, ArrowUp: 2, ArrowDown: null }[k];
+        state.lockAxis = state.lockAxis === axis ? null : axis;
+        setStatus(state.lockAxis === null ? 'Axis lock off.' : `Locked to the ${['red', 'green', 'blue'][axis]} axis. Down arrow clears it.`);
+        activeTool().move?.({ x: pointer.x, y: pointer.y });
+        return;
+    }
+    if (k === 'Shift') { const last = infer.last; if (last?.axis != null && last.type !== 'from') state.shiftAxis = last.axis; return; }
+    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); commands.delete(); return; }
+    if (e.altKey) return;
+    if (lower === 'z') { zoomFit(); return; }
+    if (lower === 'g') { ops.makeGroup(); return; }
+    if (SHORTCUTS[lower]) { e.preventDefault(); setTool(SHORTCUTS[lower]); }
+});
+window.addEventListener('keyup', (e) => { if (e.key === 'Shift') state.shiftAxis = null; });
+window.addEventListener('blur', () => { state.shiftAxis = null; });
+
+/* ───────────────────────────── 11. Interface ───────────────────────────── */
+
+const ICONS = {
+    select: '<path class="f" d="M6 3l12 9.5-5.2.8 3 6.2-2.4 1.1-3-6.2L6 18z"/>',
+    line: '<path d="M5 19L19 5"/><circle class="af" cx="5" cy="19" r="2"/><circle class="af" cx="19" cy="5" r="2"/>',
+    rect: '<rect x="4" y="6" width="16" height="12"/><circle class="af" cx="4" cy="6" r="1.8"/><circle class="af" cx="20" cy="18" r="1.8"/>',
+    circle: '<circle cx="12" cy="12" r="8"/><circle class="af" cx="12" cy="12" r="1.8"/><path class="a" d="M12 12h8"/>',
+    arc: '<path d="M4 18C6 8 18 8 20 18"/><circle class="af" cx="4" cy="18" r="1.8"/><circle class="af" cx="20" cy="18" r="1.8"/>',
+    push: '<path d="M4 20h10v-7H4z"/><path d="M4 13l5-4h10l-5 4"/><path d="M19 9v7l-5 4"/><path class="a" d="M12 8V2m-2.5 2.5L12 2l2.5 2.5"/>',
+    move: '<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
+    rotate: '<path d="M19 12a7 7 0 1 1-2.6-5.4"/><path class="a" d="M17 2.5v4.5h-4.5"/><circle class="af" cx="12" cy="12" r="1.6"/>',
+    scale: '<rect x="4" y="11" width="9" height="9"/><path d="M4 11V4h16v16h-7" stroke-dasharray="2.2 2.2"/><path class="a" d="M13 11l6-6m-4 0h4v4"/>',
+    offset: '<path d="M4 20V4h16v16z"/><path class="a" d="M8 16V8h8v8z"/>',
+    follow: '<path d="M4 18V8a4 4 0 0 1 4-4h12" stroke-dasharray="2.4 2.4"/><rect class="a" x="2" y="16" width="5" height="5"/><path d="M17 1.5l3 2.5-3 2.5"/>',
+    eraser: '<path d="M9 19l-5-5 9-9 7 7-7 7z"/><path d="M9 19h11"/><path class="a" d="M8.5 9.5l7 7"/>',
+    paint: '<path d="M5 11l7-7 7 7-6 6a2 2 0 0 1-2.8 0L5 11z"/><path d="M5 11h14"/><path class="af" d="M20 15c1.2 1.8 1.8 2.8 1.8 3.7a1.8 1.8 0 0 1-3.6 0c0-.9.6-1.9 1.8-3.7z"/>',
+    tape: '<rect x="3" y="5" width="11" height="11" rx="2"/><circle cx="8.5" cy="10.5" r="2.2"/><path class="a" d="M14 14h7v2.5h-7"/><path d="M17 14v1.4M19.5 14v1.4"/>',
+    orbit: '<circle cx="12" cy="12" r="3"/><path d="M3.5 12c0-2.6 3.8-4.7 8.5-4.7s8.5 2.1 8.5 4.7-3.8 4.7-8.5 4.7"/><path class="a" d="M9 14.5l3 2.2-3 2.3"/>',
+    pan: '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 7-6 7-2.5 0-4-1-5.500-3.500L5 15a1.500 1.500 0 0 1 2.600-1.500z"/>',
+    fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect class="a" x="8.5" y="8.5" width="7" height="7"/>',
+    group: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="2.4 2.4"/><rect class="a" x="6.5" y="6.500" width="6" height="6"/><rect x="11.500" y="11.500" width="6" height="6"/>',
+};
+const PALETTE = [null, '#f5f1e8', '#d9d4c7', '#8a8f98', '#4a4f57', '#c96f4a', '#a8482e', '#d9b25f', '#c9a27a', '#7a8f5a', '#4f7a8a', '#9cc3d5'];
+
+const commands = {
+    'new': () => ops.replaceDocument('New', { root: new Part(), defs: new Map(), insts: [] }).then(() => { setStatus('New model. Undo brings the last one back.'); }),
+    open: () => $('#file').click(),
+    save: () => download('model.plumbline.json', JSON.stringify(serializeDoc()), 'application/json'),
+    step: () => exportText('step').then((t) => t && download('model.step', t, 'model/step')),
+    stl: () => exportText('stl').then((t) => t && download('model.stl', t, 'model/stl')),
+    pdf: () => exportText('pdf').then((t) => t && download('flat-pattern.pdf', Uint8Array.from(t, (ch) => ch.charCodeAt(0) & 255), 'application/pdf')),
+    undo: undoAction, redo: redoAction, fit: zoomFit,
+    'view-iso': () => setView('iso'), 'view-top': () => setView('top'), 'view-front': () => setView('front'),
+    'view-right': () => setView('right'), 'view-back': () => setView('back'), 'view-left': () => setView('left'),
+    'exit-group': exitGroup,
+    'select-all': () => {
+        const c = ctx(), q = c.part.q;
+        clearSelection();
+        for (const f of q.faceIds()) selection.faces.add(f);
+        for (const e of q.edgeIds()) selection.edges.add(e);
+        if (!c.inst) for (const i of doc.insts) selection.insts.add(i);
+        updateSelectionOverlay(); updatePanel();
+    },
+    delete: () => { if (!selectionEmpty()) ops.erase([...selection.edges, ...selection.faces], [...selection.insts]); },
+    'g-edit': () => { const i = [...selection.insts][0]; if (i) enterGroup(i); },
+    'g-unique': () => { const i = [...selection.insts][0]; if (i) ops.makeUnique(i); },
+    'g-explode': () => { const i = [...selection.insts][0]; if (i) ops.explode(i); },
+    'g-union': () => groupBoolean('unite'), 'g-subtract': () => groupBoolean('subtract'), 'g-intersect': () => groupBoolean('intersect'),
+};
+function groupBoolean(kind) {
+    const [a, b] = [...selection.insts];
+    if (!a || !b || selection.insts.size !== 2) { setStatus('Select exactly two groups: the first keeps the result, the second acts on it.', true); return Promise.resolve(null); }
+    return ops.boolean(kind, a, b);
+}
+
+function buildInterface() {
+    const bar = $('#tools');
+    const order = ['select', 'eraser', 'line', 'arc', 'rect', 'circle', '-', 'push', 'offset', 'move', 'rotate', 'scale', 'follow', '-', 'paint', 'tape', '-', 'orbit', 'pan'];
+    const button = (id, title, key, onClick) => {
+        const b = document.createElement('button');
+        b.className = 'tool'; b.title = `${title} (${key})`; b.dataset.tool = id;
+        b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[id]}</svg><kbd>${key === 'Space' ? '␣' : key}</kbd>`;
+        b.addEventListener('click', onClick);
+        bar.appendChild(b);
+    };
+    for (const id of order) {
+        if (id === '-') { const g = document.createElement('div'); g.className = 'tool-gap'; bar.appendChild(g); continue; }
+        button(id, tools[id].name, tools[id].key, () => setTool(id));
+    }
+    button('fit', 'Zoom to fit', 'Z', zoomFit);
+    button('group', 'Make group', 'G', () => ops.makeGroup());
+
+    document.addEventListener('click', (e) => {
+        const c = e.target.closest?.('[data-cmd]');
+        if (c && commands[c.dataset.cmd]) commands[c.dataset.cmd]();
+        // keep the keyboard with the model: a focused button would take Space and Enter
+        if (e.target.closest?.('button')) canvas.focus({ preventScroll: true });
+    });
+    for (const sel of document.querySelectorAll('select')) sel.addEventListener('change', () => canvas.focus({ preventScroll: true }));
+    $('#file').addEventListener('change', async (e) => {
+        const f = e.target.files[0]; e.target.value = '';
+        if (f) openText(await f.text());
+    });
+    $('#units').addEventListener('change', (e) => { state.units = e.target.value; savePrefs(); updatePanel(); setMeasure(measure.label, ''); scheduleAutosave(); });
+    $('#theme').addEventListener('change', (e) => { setTheme(e.target.value); savePrefs(); });
+    $('#group-name').addEventListener('change', (e) => { const i = [...selection.insts][0]; if (i) ops.rename(i, e.target.value.trim()); e.target.blur(); });
+    $('#group-name').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
+
+    const sw = $('#swatches');
+    for (const c of PALETTE) {
+        const b = document.createElement('button');
+        b.className = 'sw' + (c ? '' : ' none'); b.title = c ? c : 'No paint (default white)';
+        b.style.background = c || '#ffffff'; b.dataset.color = c || '';
+        b.addEventListener('click', () => { state.paint = c; drawSwatches(); if (!selection.faces.size && !selection.insts.size) setTool('paint'); else ops.paint([...selection.faces], c, [...selection.insts]); });
+        sw.appendChild(b);
+    }
+    drawSwatches();
+}
+const drawSwatches = () => { for (const b of document.querySelectorAll('.sw')) b.classList.toggle('on', (b.dataset.color || null) === state.paint); };
+function setTheme(v) {
+    if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    $('#theme').value = v;
+}
+function savePrefs() { try { localStorage.setItem('plumbline.prefs', JSON.stringify({ units: state.units, theme: $('#theme').value })); } catch { /* storage is off */ } }
+function loadPrefs() {
+    try {
+        const p = JSON.parse(localStorage.getItem('plumbline.prefs') || '{}');
+        if (['ftin', 'm', 'mm'].includes(p.units)) state.units = p.units;
+        if (['auto', 'light', 'dark'].includes(p.theme)) setTheme(p.theme);
+    } catch { /* storage is off */ }
+    $('#units').value = state.units;
+}
+
+const volumeOf = (part) => { const q = part.q, b = q.bodies(); return b.length && b.every((x) => x.closed) ? q.massProperties()?.volume ?? null : null; };
+function unrollsFlat(q, id) { try { const r = q.develop(id, { exactOnly: true }); return !!r?.ok; } catch { return false; } }
+function updatePanel() {
+    const c = ctx(), q = c.part.q, rows = [];
+    const row = (k, v) => rows.push(`<dt>${k}</dt><dd>${v}</dd>`);
+    const sizeOf = (box) => { const s = box.getSize(new V3()); return `${formatLength(s.x)} × ${formatLength(s.y)} × ${formatLength(s.z)}`; };
+    const faces = [...selection.faces], edges = [...selection.edges], insts = [...selection.insts];
+    let title;
+    if (insts.length && !faces.length && !edges.length) {
+        if (insts.length === 1) {
+            const inst = insts[0], d = defOf(inst), copies = doc.insts.filter((i) => i.defId === d.id).length;
+            title = `Group “${d.name}”`;
+            const b = d.part.geo?.box;
+            if (b && !b.isEmpty()) row('Size', sizeOf(b.clone().applyMatrix4(inst.matrix)));
+            const v = volumeOf(d.part);
+            row('Volume', v === null ? 'not a closed solid' : formatVolume(v * Math.abs(inst.matrix.determinant())));
+            row('Copies', copies > 1 ? `${copies} share this definition` : 'unique');
+            row('Faces', d.part.q.counts().faceCount);
+        } else {
+            title = `${insts.length} groups`;
+            row('Size', sizeOf(targetBox({ insts })));
+            let total = 0, ok = true;
+            for (const i of insts) { const v = volumeOf(defOf(i).part); if (v === null) ok = false; else total += v * Math.abs(i.matrix.determinant()); }
+            row('Volume', ok ? formatVolume(total) : 'not all closed solids');
+        }
+    } else if (faces.length === 1 && !edges.length && !insts.length) {
+        const f = q.face(faces[0]);
+        title = 'Face';
+        if (f) {
+            const mp = f.area ?? q.massProperties({ faceIds: faces })?.area;
+            row('Area', mp == null ? '—' : formatArea(mp * (1 / localLength(c, 1, null)) ** 2));
+            row('Surface', f.flat ? 'flat' : f.surface);
+            row('Unrolls flat', f.flat || unrollsFlat(q, faces[0]) ? 'yes' : 'no');
+            row('Edges', f.edgeIds.length);
+            row('Paint', c.part.colors.get(faces[0]) || 'none');
+        }
+    } else if (edges.length === 1 && !faces.length && !insts.length) {
+        const e = q.edge(edges[0]), cv = q.edgeCurve(edges[0]);
+        title = e?.curve === 'line' ? 'Edge' : cv?.kind === 'arc' ? (Math.abs(cv.sweepDegrees) >= 359.999 ? 'Circle' : 'Arc') : 'Curve';
+        const len = q.edgeLength(edges[0]);
+        if (len != null) row('Length', formatLength(len / localLength(c, 1, null)));
+        if (cv?.kind === 'arc') { row('Radius', formatLength(cv.radius / localLength(c, 1, null))); row('Sweep', `${Math.abs(cv.sweepDegrees).toFixed(1)}°`); }
+        row('Faces on it', e?.faceIds.length ?? 0);
+    } else if (faces.length || edges.length || insts.length) {
+        title = [faces.length && `${faces.length} face${faces.length > 1 ? 's' : ''}`, edges.length && `${edges.length} edge${edges.length > 1 ? 's' : ''}`, insts.length && `${insts.length} group${insts.length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
+        const k = 1 / localLength(c, 1, null);
+        if (faces.length) {
+            const mp = q.massProperties({ faceIds: faces });
+            if (mp) row('Area', formatArea(mp.area * k * k));
+            const fs = new Set(faces), whole = q.bodies().filter((b) => b.closed && b.faceIds.some((f) => fs.has(f)));
+            if (whole.length && whole.every((b) => b.faceIds.every((f) => fs.has(f))) && faces.length === whole.reduce((s, b) => s + b.faceIds.length, 0) && mp?.volume != null) row('Volume', formatVolume(Math.abs(mp.volume) * k ** 3));
+            const flat = faces.filter((f) => q.face(f)?.flat || unrollsFlat(q, f)).length;
+            row('Unroll flat', flat === faces.length ? 'all' : `${flat} of ${faces.length}`);
+        }
+        if (edges.length) row('Length', formatLength(edges.reduce((s, id) => s + (q.edgeLength(id) || 0), 0) * k));
+        const box = targetBox({ ids: [...faces, ...edges], insts });
+        if (!box.isEmpty()) row('Size', sizeOf(box));
+    } else {
+        const n = q.counts(), bodies = q.bodies(), solids = bodies.filter((b) => b.closed).length;
+        title = c.inst ? `Inside “${defOf(c.inst).name}”` : 'Model';
+        row('Faces', n.faceCount); row('Edges', n.edgeCount);
+        row('Solids', solids + (bodies.length > solids ? ` (+${bodies.length - solids} open)` : ''));
+        if (n.faceCount) {
+            const mp = q.massProperties(), k = 1 / localLength(c, 1, null);
+            if (mp && solids && solids === bodies.length) row('Volume', formatVolume(mp.volume * k ** 3));
+            const box = c.part.geo?.box; if (box && !box.isEmpty()) row('Size', sizeOf(box.clone().applyMatrix4(c.matrix)));
+        }
+        if (!c.inst) row('Groups', doc.insts.length);
+    }
+    $('#info-title').textContent = title;
+    $('#info').innerHTML = rows.join('');
+    const one = insts.length === 1 && !faces.length && !edges.length, two = insts.length === 2 && !faces.length && !edges.length;
+    $('#group-h').style.display = one || two ? '' : 'none';
+    $('#group-actions').style.display = one || two ? 'flex' : 'none';
+    const nameBox = $('#group-name');
+    nameBox.style.display = one ? '' : 'none';
+    if (one && document.activeElement !== nameBox) nameBox.value = defOf(insts[0]).name;
+    for (const b of document.querySelectorAll('#group-actions [data-cmd]')) {
+        const pair = ['g-union', 'g-subtract', 'g-intersect'].includes(b.dataset.cmd);
+        b.style.display = (pair ? two : one) ? '' : 'none';
+    }
+    const out = $('#outline');
+    out.innerHTML = doc.insts.length ? '' : '<span class="muted">No groups yet. Select geometry and press G.</span>';
+    for (const inst of doc.insts) {
+        const b = document.createElement('button');
+        b.className = 'orow' + (selection.insts.has(inst) || state.editInst === inst ? ' on' : '');
+        b.textContent = defOf(inst).name + (state.editInst === inst ? ' (editing)' : '');
+        b.addEventListener('click', (e) => {
+            if (state.editInst) exitGroup();
+            if (!e.shiftKey) clearSelection();
+            selection.insts.add(inst);
+            updateSelectionOverlay(); updatePanel();
+            if (state.tool === 'scale') tools.scale.refresh();
+        });
+        b.addEventListener('dblclick', () => enterGroup(inst));
+        out.appendChild(b);
+    }
+    $('#ctxbar').style.display = c.inst ? 'flex' : 'none';
+    if (c.inst) $('#ctxname').textContent = `Editing “${defOf(c.inst).name}”`;
+    $('#btn-undo').disabled = !history.undo.length; $('#btn-redo').disabled = !history.redo.length;
+    $('#btn-undo').title = history.undo.length ? `Undo ${history.undo.at(-1).label} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
+}
+
+/* ───────────────────────────── 12. Files ───────────────────────────── */
+
+const AUTOSAVE_KEY = 'plumbline.autosave.v1';
+let autosaveTimer = 0, autosaveOn = false;
+function autosaveNow() {
+    clearTimeout(autosaveTimer); autosaveTimer = 0;
+    if (!autosaveOn) return;
+    try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeDoc())); } catch (e) { console.warn('Autosave did not fit or storage is off.', e); }
+}
+function scheduleAutosave() { if (autosaveOn && !autosaveTimer) autosaveTimer = setTimeout(autosaveNow, 300); }
+window.addEventListener('pagehide', autosaveNow);
+window.addEventListener('beforeunload', autosaveNow);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosaveNow(); });
+
+function download(name, data, type) {
+    const url = URL.createObjectURL(new Blob([data], { type }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setStatus(`Saved ${name}.`);
+}
+function openText(text) {
+    let next;
+    try { next = deserializeDoc(JSON.parse(text)); }
+    catch (e) { setStatus(e instanceof Refusal ? e.message : 'That file is not valid JSON.', true); return Promise.resolve(null); }
+    try { const u = JSON.parse(text).units; if (['ftin', 'm', 'mm'].includes(u)) { state.units = u; $('#units').value = u; } } catch { /* keep units */ }
+    return ops.replaceDocument('Open', next).then((r) => { if (r) { zoomFit(); setStatus('Opened.'); } return r; });
+}
+
+/** STEP, STL or flat-pattern PDF of the document, as text. Runs on the edit queue. */
+function exportText(kind) {
+    return enqueue(async () => {
+        try {
+            if (kind === 'step') {
+                const items = [];
+                if (doc.root.q.counts().faceCount) items.push({ model: doc.root.model, name: 'Model' });
+                for (const inst of doc.insts) items.push({ model: await bake(defOf(inst).part.model.clone(), inst.matrix), name: defOf(inst).name });
+                if (!items.length) throw new Refusal('There is nothing to export.');
+                const r = writeStep(items, { name: 'plumbline-model' });
+                if (r.ok === false || !r.text) throw new Refusal(r.error?.message || 'STEP export was refused.');
+                return r.text;
+            }
+            if (kind === 'stl') {
+                const out = ['solid plumbline'], a = new V3(), b = new V3(), c = new V3(), n = new V3();
+                for (const pl of placements.values()) {
+                    const p = pl.part?.geo?.pos; if (!p) continue;
+                    const flip = pl.matrix.determinant() < 0;
+                    for (let i = 0; i + 8 < p.length; i += 9) {
+                        a.set(p[i], p[i + 1], p[i + 2]).applyMatrix4(pl.matrix).multiplyScalar(1000);
+                        b.set(p[i + 3], p[i + 4], p[i + 5]).applyMatrix4(pl.matrix).multiplyScalar(1000);
+                        c.set(p[i + 6], p[i + 7], p[i + 8]).applyMatrix4(pl.matrix).multiplyScalar(1000);
+                        if (flip) { const t = b.clone(); b.copy(c); c.copy(t); }
+                        n.crossVectors(b.clone().sub(a), c.clone().sub(a)).normalize();
+                        const f = (v) => `${+v.x.toFixed(4)} ${+v.y.toFixed(4)} ${+v.z.toFixed(4)}`;
+                        out.push(`facet normal ${f(n)}`, 'outer loop', `vertex ${f(a)}`, `vertex ${f(b)}`, `vertex ${f(c)}`, 'endloop', 'endfacet');
+                    }
+                }
+                if (out.length === 1) throw new Refusal('There is nothing to export.');
+                out.push('endsolid plumbline');
+                return out.join('\n');
+            }
+            const cx = ctx();
+            let part = cx.part, faces = [...selection.faces], title = 'Flat pattern';
+            if (!faces.length && selection.insts.size === 1) { const d = defOf([...selection.insts][0]); part = d.part; title = d.name; }
+            if (!faces.length && !part.q.counts().faceCount && doc.insts.length) { part = defOf(doc.insts[0]).part; title = defOf(doc.insts[0]).name; }
+            if (!faces.length) faces = part.q.faceIds();
+            if (!faces.length) throw new Refusal('There are no faces to lay flat.');
+            const paper = K.paperModel(part.model, faces, { paper: { size: 'A3', orientation: 'landscape' } });
+            if (!paper?.pages?.length) throw new Refusal('None of these faces could be laid flat.');
+            return K.paperPdf(paper, title);
+        } catch (e) {
+            if (!(e instanceof Refusal)) console.error(e);
+            setStatus(e instanceof Refusal ? e.message : `Export failed: ${e.message}`, true);
+            return null;
+        }
+    });
+}
+
+/* ───────────────────────────── 13. The sample building ───────────────────────────── */
+
+/** A gabled studio with a door, windows, and a porch on four posts that share one definition. */
+async function buildSample() {
+    const next = { root: new Part(), defs: new Map(), insts: [] };
+    const P = (x, y, z) => [x * FT, y * FT, z * FT];
+    const rect = (x0, y0, x1, y1, z) => [P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)];
+    const group = (name, model, colors = new Map(), places = [new M4()]) => {
+        const def = { id: newId('d'), name, part: new Part(model, colors) };
+        next.defs.set(def.id, def);
+        for (const m of places) next.insts.push({ id: newId('i'), defId: def.id, matrix: m });
+        return def;
+    };
+    const box = async (a, b) => {
+        const m = newModel();
+        must(await K.draw.cuboid(m, { base: { kind: 'rectangle', corners: rect(a[0], a[1], b[0], b[1], a[2]) }, height: (b[2] - a[2]) * FT }), 'Box');
+        return m;
+    };
+    const paintAll = (model, color) => new Map(K.query(model).faceIds().map((f) => [f, color]));
+
+    // Walls, in the model itself: a ring 6" thick pushed up 8', then openings cut through.
+    const m = next.root.model, q = K.query(m);
+    let r = must(await K.draw.rectangle(m, { corners: rect(0, 0, 16, 12, 0) }), 'Walls');
+    r = must(await K.offset(m, { mode: 'inset', faceIds: r.created.faces, distance: 0.5 * FT }), 'Walls');
+    const inner = r.value.ids[0], fresh = new Set(r.created.vertices);
+    must(await K.erase(m, { entityIds: q.edgeIds().filter((id) => { const e = q.edge(id); return fresh.has(e.start) !== fresh.has(e.end); }) }), 'Walls');
+    must(await K.erase(m, { entityIds: [inner] }), 'Walls');
+    must(await K.offset(m, { mode: 'push', faceIds: [q.faceIds()[0]], distance: 8 * FT }), 'Walls');
+    const opening = async (corners) => {
+        const o = must(await K.draw.rectangle(m, { corners }), 'Opening');
+        must(await K.offset(m, { mode: 'push', faceIds: [o.created.faces[0]], distance: -0.5 * FT }), 'Opening');
+    };
+    await opening([P(6.5, 0, 0), P(9.5, 0, 0), P(9.5, 0, 6.75), P(6.5, 0, 6.75)]);                 // the door
+    await opening([P(1.75, 0, 3), P(4.75, 0, 3), P(4.75, 0, 6.5), P(1.75, 0, 6.5)]);              // front windows
+    await opening([P(11.25, 0, 3), P(14.25, 0, 3), P(14.25, 0, 6.5), P(11.25, 0, 6.5)]);
+    await opening([P(16, 4, 3), P(16, 8, 3), P(16, 8, 6.5), P(16, 4, 6.5)]);                       // side windows
+    await opening([P(0, 8, 3), P(0, 4, 3), P(0, 4, 6.5), P(0, 8, 6.5)]);
+    await opening([P(10, 12, 3), P(6, 12, 3), P(6, 12, 6.5), P(10, 12, 6.5)]);                     // back window
+
+    // The roof: a slab with its ridge line moved up, which folds it into a gable.
+    const roof = newModel(), rq = K.query(roof);
+    r = must(await K.draw.rectangle(roof, { corners: rect(-1, -1, 17, 13, 8) }), 'Roof');
+    must(await K.offset(roof, { mode: 'push', faceIds: r.created.faces, distance: 0.4 * FT }), 'Roof');
+    r = must(await K.draw.line(roof, { points: [P(-1, 6, 8.4), P(17, 6, 8.4)] }), 'Roof');
+    must(await K.transformEntities(roof, { entityIds: r.value.halfEdgeIds, matrix: kmat(new M4().makeTranslation(0, 0, 4.2 * FT)) }, { bend: 'fold' }), 'Roof');
+    const roofColors = new Map(rq.faceIds().filter((f) => (rq.face(f).normal?.[2] ?? 0) > 0.2).map((f) => [f, '#a8482e']));
+    group('Roof', roof, roofColors);
+
+    const floor = await box([0.5, 0.5, 0], [15.5, 11.5, 0.25]);
+    group('Floor', floor, paintAll(floor, '#c9a27a'));
+    const deck = await box([4, -5, 0], [12, 0, 0.5]);
+    group('Porch deck', deck, paintAll(deck, '#c9a27a'));
+    const post = await box([-1 / 6, -1 / 6, 0], [1 / 6, 1 / 6, 7]);
+    group('Post', post, paintAll(post, '#f5f1e8'), [[4.5, -4.5], [11.5, -4.5], [4.5, -0.5], [11.5, -0.5]].map(([x, y]) => new M4().makeTranslation(x * FT, y * FT, 0.5 * FT)));
+    const canopy = await box([3.5, -5.5, 7.5], [12.5, 0, 7.9]);
+    group('Porch roof', canopy, paintAll(canopy, '#a8482e'));
+    return next;
+}
+
+/* ───────────────────────────── 14. Start ───────────────────────────── */
+
+function replaceNow(next) {
+    doc.root = next.root; doc.defs = next.defs; doc.insts = next.insts;
+    state.editInst = null; clearSelection();
+    history.undo.length = 0; history.redo.length = 0;
+}
+
+async function start() {
+    loadPrefs();
+    buildInterface();
+    resize();
+    await K.loadKernel();
+    const params = new URLSearchParams(location.search);
+    let loaded = false;
+    if (!params.has('sample') && !params.has('empty')) {
+        try {
+            const saved = localStorage.getItem(AUTOSAVE_KEY);
+            if (saved) { const data = JSON.parse(saved); replaceNow(deserializeDoc(data)); if (['ftin', 'm', 'mm'].includes(data.units)) { state.units = data.units; $('#units').value = data.units; } loaded = true; }
+        } catch (e) { console.warn('The autosaved model could not be read; starting from the sample.', e); }
+    }
+    if (!loaded && !params.has('empty')) {
+        try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
+    }
+    syncView();
+    setView('iso');
+    setTool('select');
+    autosaveOn = true;
+    $('#loading').remove();
+    setStatus(loaded ? 'Restored your last model.' : '');
+}
+
+/** For tests and the console: the same operations the tools call. */
+window.plumbline = {
+    K, THREE, doc, state, ops, tools, selection, history, commands, ctx, defOf, infer,
+    parseLength, formatLength, setTool, setView, zoomFit, undo: undoAction, redo: redoAction,
+    serialize: serializeDoc, openText, exportText, autosaveNow, syncView,
+    idle: () => chain.then(() => chain),
+    camera: () => ({ pos: arr(cam.pos).map((v) => +v.toFixed(4)), yaw: +cam.yaw.toFixed(4), pitch: +cam.pitch.toFixed(4) }),
+    screenOf: (p) => project(vec(p)),
+    stats(part = ctx().part) {
+        const q = part.q, mp = q.massProperties();
+        return {
+            counts: q.counts(), bodies: q.bodies().map((b) => ({ closed: b.closed, faces: b.faceIds.length })),
+            volumeFt3: mp ? mp.volume / FT ** 3 : null, problems: K.validate(part.model).problems.length,
+            groups: doc.insts.length, undo: history.undo.length, redo: history.redo.length,
+        };
+    },
+    ready: null,
+};
+window.plumbline.ready = start().catch((e) => { console.error(e); $('#loading').textContent = `Could not start: ${e.message}`; throw e; });

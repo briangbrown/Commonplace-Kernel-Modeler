@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Plumbline — direct 3D modeler</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f1ec; --panel: #fbf9f5; --panel-2: #efebe4; --line: #d9d3c8;
+  --ink: #26221d; --ink-2: #6b6459; --accent: #c2571a; --accent-ink: #fff;
+  --hover: #e9e3d8; --active: #f6d9c4; --danger: #b3261e;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #16140f; --panel: #1f1c17; --panel-2: #29251e; --line: #3a352c;
+    --ink: #efe9df; --ink-2: #a69d8f; --accent: #e8813a; --accent-ink: #1b1108;
+    --hover: #322d25; --active: #4a3220; --danger: #f2796f;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #16140f; --panel: #1f1c17; --panel-2: #29251e; --line: #3a352c;
+  --ink: #efe9df; --ink-2: #a69d8f; --accent: #e8813a; --accent-ink: #1b1108;
+  --hover: #322d25; --active: #4a3220; --danger: #f2796f;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--ink);
+  font: 13px/1.35 var(--font); -webkit-user-select: none; user-select: none; }
+button, select, input { font: inherit; color: inherit; }
+#app { display: grid; height: 100%; grid-template: "top top top" auto "tools view side" 1fr "bottom bottom bottom" auto / auto 1fr 236px; }
+
+#top { grid-area: top; display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: var(--panel);
+  border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }
+#brand { display: flex; align-items: center; gap: 7px; font-weight: 650; letter-spacing: .02em; margin-right: 8px; }
+#brand svg { width: 20px; height: 20px; color: var(--accent); }
+.sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 5px; }
+.tb { border: 1px solid transparent; background: none; padding: 4px 8px; border-radius: 5px; cursor: pointer; }
+.tb:hover { background: var(--hover); }
+.tb:active { background: var(--active); }
+.tb:disabled { opacity: .4; cursor: default; background: none; }
+.lbl { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin: 0 2px 0 4px; }
+select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 4px; }
+.grow { flex: 1; }
+
+#tools { grid-area: tools; display: grid; grid-template-columns: 38px 38px; align-content: start; gap: 3px; padding: 6px;
+  background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; }
+.tool { width: 38px; height: 38px; border: 1px solid transparent; border-radius: 6px; background: none; cursor: pointer;
+  display: grid; place-items: center; position: relative; padding: 0; }
+.tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tool svg .f { fill: currentColor; stroke: none; }
+.tool svg .a { stroke: var(--accent); }
+.tool svg .af { fill: var(--accent); stroke: none; }
+.tool:hover { background: var(--hover); }
+.tool.on { background: var(--active); border-color: var(--accent); }
+.tool kbd { position: absolute; right: 2px; bottom: 0; font: 9px var(--mono); color: var(--ink-2); }
+.tool-gap { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 3px 0; }
+
+#view { grid-area: view; position: relative; overflow: hidden; background: #e8ecef; touch-action: none; }
+#view canvas { display: block; width: 100%; height: 100%; outline: none; }
+#marquee { position: absolute; display: none; border: 1px solid #1d4ed8; background: rgba(37, 99, 235, .08); pointer-events: none; }
+#marquee.cross { border-style: dashed; background: rgba(22, 163, 74, .08); border-color: #15803d; }
+#snapdot { position: absolute; display: none; width: 9px; height: 9px; margin: -5px 0 0 -5px; border-radius: 50%;
+  border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.55); pointer-events: none; }
+#snaplabel { position: absolute; display: none; padding: 1px 6px; border-radius: 3px; font-size: 11px; background: rgba(28, 25, 20, .88);
+  color: #fff; pointer-events: none; white-space: nowrap; }
+.grip { position: absolute; width: 9px; height: 9px; margin: -5px 0 0 -5px; background: #2e9e44; border: 1px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.5); pointer-events: none; }
+.grip.hot { background: #d92d20; }
+#ctxbar { position: absolute; left: 10px; top: 10px; display: none; align-items: center; gap: 8px; padding: 4px 6px 4px 10px;
+  border-radius: 6px; background: rgba(28, 25, 20, .85); color: #fff; font-size: 12px; }
+#ctxbar button { border: 0; border-radius: 4px; padding: 2px 8px; background: #e8813a; color: #1b1108; cursor: pointer; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; background: #e8ecef; color: #4b5563; font-size: 14px; }
+
+#side { grid-area: side; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 8px 10px 14px; }
+#side h3 { margin: 10px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .09em; color: var(--ink-2); }
+#side h3:first-child { margin-top: 2px; }
+#info-title { font-weight: 600; margin-bottom: 4px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 12px; -webkit-user-select: text; user-select: text; }
+#group-actions { display: none; flex-wrap: wrap; gap: 4px; }
+#group-actions .tb, #file-note .tb { border-color: var(--line); background: var(--panel-2); padding: 3px 7px; }
+#group-name { width: 100%; margin-bottom: 6px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2); }
+#swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.sw { aspect-ratio: 1; border-radius: 4px; border: 1px solid rgba(0,0,0,.28); cursor: pointer; padding: 0; position: relative; }
+.sw.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sw.none::after { content: ""; position: absolute; inset: 2px; background: linear-gradient(to top right, transparent 46%, #d92d20 46%, #d92d20 54%, transparent 54%); }
+#outline { display: grid; gap: 1px; }
+.orow { text-align: left; border: 0; background: none; padding: 3px 6px; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orow:hover { background: var(--hover); }
+.orow.on { background: var(--active); }
+.muted { color: var(--ink-2); }
+
+#bottom { grid-area: bottom; display: flex; align-items: center; gap: 10px; padding: 4px 8px; background: var(--panel);
+  border-top: 1px solid var(--line); min-height: 30px; }
+#hint { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
+#hint b { color: var(--ink); font-weight: 600; }
+#status { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#status.err { color: var(--danger); }
+#vcb-label { color: var(--ink-2); }
+#vcb { width: 150px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2);
+  font-family: var(--mono); font-size: 12px; min-height: 24px; white-space: nowrap; overflow: hidden; }
+#vcb.typing { border-color: var(--accent); background: var(--bg); }
+@media (max-width: 760px) {
+  #app { grid-template-columns: auto 1fr 0; }
+  #side { display: none; }
+  #status { display: none; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16"/><path d="M12 4v10"/><path d="M12 14l-3.2 3.4L12 21l3.2-3.6z" fill="currentColor"/></svg>
+      Plumbline
+    </div>
+    <span class="lbl">File</span>
+    <button class="tb" data-cmd="new" title="New model (undoable)">New</button>
+    <button class="tb" data-cmd="open" title="Open a Plumbline JSON file">Open</button>
+    <button class="tb" data-cmd="save" title="Save as JSON">Save</button>
+    <button class="tb" data-cmd="step" title="Export STEP (meters)">STEP</button>
+    <button class="tb" data-cmd="stl" title="Export STL (millimeters)">STL</button>
+    <button class="tb" data-cmd="pdf" title="Flat pattern of the selected faces, or of the whole model, as an A3 PDF">Flat PDF</button>
+    <span class="sep"></span>
+    <button class="tb" data-cmd="undo" id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button class="tb" data-cmd="redo" id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
+    <span class="sep"></span>
+    <span class="lbl">View</span>
+    <button class="tb" data-cmd="view-iso">Iso</button>
+    <button class="tb" data-cmd="view-top">Top</button>
+    <button class="tb" data-cmd="view-front">Front</button>
+    <button class="tb" data-cmd="view-right">Right</button>
+    <button class="tb" data-cmd="view-back">Back</button>
+    <button class="tb" data-cmd="view-left">Left</button>
+    <button class="tb" data-cmd="fit" title="Zoom to fit (Z)">Fit</button>
+    <span class="grow"></span>
+    <select class="tb" id="units" title="Units">
+      <option value="ftin">Feet and inches</option>
+      <option value="m">Meters</option>
+      <option value="mm">Millimeters</option>
+    </select>
+    <select class="tb" id="theme" title="Theme">
+      <option value="auto">Theme: auto</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <div id="tools"></div>
+  <div id="view">
+    <div id="marquee"></div>
+    <div id="snapdot"></div>
+    <div id="snaplabel"></div>
+    <div id="ctxbar"><span id="ctxname"></span><button data-cmd="exit-group">Done (Esc)</button></div>
+    <div id="loading">Loading the kernel…</div>
+  </div>
+  <div id="side">
+    <h3>Entity info</h3>
+    <div id="info-title">Nothing selected</div>
+    <dl class="kv" id="info"></dl>
+    <div id="group-box">
+      <h3 id="group-h" style="display:none">Group</h3>
+      <input id="group-name" style="display:none" spellcheck="false" title="Group name">
+      <div id="group-actions">
+        <button class="tb" data-cmd="g-edit">Edit</button>
+        <button class="tb" data-cmd="g-unique">Make unique</button>
+        <button class="tb" data-cmd="g-explode" title="Unite into the model (closed solids only)">Explode</button>
+        <button class="tb" data-cmd="g-union" title="Unite two selected groups">Union</button>
+        <button class="tb" data-cmd="g-subtract" title="Cut the second selected group out of the first">Subtract</button>
+        <button class="tb" data-cmd="g-intersect" title="Keep what two selected groups share">Intersect</button>
+      </div>
+    </div>
+    <h3>Paint</h3>
+    <div id="swatches"></div>
+    <h3>Groups</h3>
+    <div id="outline"></div>
+  </div>
+  <div id="bottom">
+    <div id="hint"></div>
+    <div id="status"></div>
+    <span id="vcb-label">Measurements</span>
+    <div id="vcb"></div>
+  </div>
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

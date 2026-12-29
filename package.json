@@ -1,0 +1,20 @@
+{
+  "name": "plumbline-modeler",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plumbline: a direct 3D modeler for the browser on the Commonplace kernel.",
+  "scripts": {
+    "build": "esbuild build/vendor-entry.js --bundle --format=esm --minify --target=es2022 --legal-comments=linked --outfile=vendor.js",
+    "serve": "python3 -m http.server 8080",
+    "test": "node tests/acceptance.mjs"
+  },
+  "dependencies": {
+    "@commonplace-technologies/kernel": "0.2.0",
+    "@commonplace-technologies/kernel-step": "0.2.0",
+    "three": "0.181.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
