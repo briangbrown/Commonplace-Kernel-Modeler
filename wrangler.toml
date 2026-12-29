@@ -1,0 +1,5 @@
+# The Cloudflare Pages project. Cloudflare's GitHub app builds every push with
+# `npm run build:site` and serves the folder named here. Names only, no secrets.
+name = "cpk-model"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
