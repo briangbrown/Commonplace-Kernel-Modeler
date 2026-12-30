@@ -30,6 +30,25 @@ npm test          # the acceptance checks, driven through the real interface in 
 `npm test` needs Playwright with a Chromium it can launch (`require('playwright')`).
 It is not a dependency of this package.
 
+## Deployment
+
+Cloudflare Pages project `cpk-model`, built by Cloudflare's GitHub app: a push
+to `main` deploys to https://cpk-model.pages.dev/ and every other branch gets
+a preview.
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | None |
+| Build command | `npm run build:site` |
+| Build output directory | `dist` |
+| Root directory | (repository root) |
+
+`npm run build:site` rebuilds `vendor.js` and copies the five files the app
+needs into `dist/`. `wrangler.toml` names the project and the output folder;
+`_headers` sets the content security policy and the other response headers.
+The test server sends the same headers, so `npm test` also proves the app runs
+under them. No API token or GitHub secret is involved.
+
 ## Tools
 
 | Key | Tool | Key | Tool |
