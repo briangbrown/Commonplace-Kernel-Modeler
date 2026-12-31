@@ -7,7 +7,7 @@ import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { verbs } from './contract/behavior.mjs';
 import { cases } from './contract/index.mjs';
-import { app, currentNames, imports, kernel, read, usedNames, uses, versionPlaces } from './contract/installed.mjs';
+import { app, currentNames, failed, imports, kernel, kernelFrom, loadEntries, read, usedNames, uses, versionPlaces } from './contract/installed.mjs';
 import { probes } from './contract/probes.mjs';
 import { refusalCodes } from './contract/stored-codes.mjs';
 import { names as storedNames } from './contract/stored-names.mjs';
@@ -28,7 +28,7 @@ test('all kernel packages have one exact version, everywhere it is written', () 
 });
 
 test('the kernel packages have the names they had when somebody last looked', () => {
-    none(nameChanges(storedNames, currentNames, usedNames), `Look at each change, then store the list with \`${UPDATE}\` and commit it (D003).`);
+    none(nameChanges(storedNames, currentNames, usedNames, failed), `Look at each change, then store the list with \`${UPDATE}\` and commit it (D003).`);
 });
 
 test('every kernel name that Plumbline imports or uses exists', () => {
@@ -117,6 +117,14 @@ test('the upgrade gate names each kernel name that Plumbline uses and an upgrade
     assert.ok(own.includes('Model') && own.includes('query'), own.join(' '));
     for (const name of own) assert.ok(changes(without(K, name)).includes(broken(name)), name);
     assert.ok(changes({ ...K, draw: without(K.draw, 'line') }).includes(broken('draw.line')));
+    // the whole of a group, and of the main entry: what Plumbline uses of it is never called unused
+    const inDraw = had.filter((name) => /^draw\b/.test(name)), usedOfDraw = uses.filter((name) => name.startsWith('draw.'));
+    assert.ok(usedOfDraw.length > 1, usedOfDraw.join(' '));
+    assert.deepEqual(changes(without(K, 'draw')).sort(), inDraw.map((name) => (name === 'draw' || usedOfDraw.includes(name) ? broken(name) : `${main} no longer has ${name}. Plumbline does not use it.`)).sort());
+    const nothing = changes(kernelFrom({}).K);
+    for (const name of uses.filter((n) => had.includes(n))) assert.ok(nothing.includes(broken(name)), name);
+    // a group that becomes a function, in an application that already calls it
+    assert.ok(kernelUses("import { K } from './vendor.js';\nK.draw(m);\n", imports, { ...K, draw: () => 1 }, ['draw.line']).includes('draw'));
     // a function of a query and a field of a frame, each hidden from the object that has it
     const hide = (object, key) => {
         const copy = Object.create(null);
@@ -131,6 +139,26 @@ test('the upgrade gate names each kernel name that Plumbline uses and an upgrade
     const unused = Object.keys(K).find((name) => typeof K[name] === 'function' && !uses.includes(name));
     assert.deepEqual(changes(without(K, unused)), [`${main} no longer has ${unused}. Plumbline does not use it.`]);
     assert.deepEqual(changes({ ...K, inNoKernel: () => 1 }), [`${main} now has inNoKernel.`]);
+});
+
+test('the upgrade gate skips entries that are not JavaScript, and names one that cannot be loaded', async () => {
+    const load = async (entry) => {
+        if (entry === 'kernel/react') throw new Error("Cannot find package 'react'\nand more");
+        if (!['kernel', 'kernel/math'].includes(entry)) throw new Error(`${entry} is not to be loaded`);
+        return { entry };
+    };
+    const { loaded, failed: reasons } = await loadEntries('kernel', {
+        '.': { types: './index.d.ts', import: './index.js' }, './math': './math.mjs', './react': { node: { import: './react.js' } },
+        './package.json': './package.json', './style': { default: './style.css' }, './types': { types: './types.d.ts' }, './internal': null, './parts/*': './parts/*.js',
+    }, load);
+    assert.deepEqual(loaded, { kernel: { entry: 'kernel' }, 'kernel/math': { entry: 'kernel/math' } });
+    assert.deepEqual(reasons, { 'kernel/react': "Cannot find package 'react'" });
+
+    const now = { 'kernel/react': null };
+    assert.deepEqual(nameChanges({}, now, {}, reasons), ["kernel/react cannot be loaded: Cannot find package 'react'"]);
+    assert.deepEqual(nameChanges(now, now, {}, reasons), [], 'once it is stored');
+    assert.deepEqual(nameChanges({ 'kernel/react': ['view'] }, now, { 'kernel/react': ['view'] }, reasons),
+        ["kernel/react cannot be loaded: Cannot find package 'react'", 'kernel/react no longer has view, and Plumbline uses it: change that code.']);
 });
 
 test('the stored lists are not updated in CI', () => {

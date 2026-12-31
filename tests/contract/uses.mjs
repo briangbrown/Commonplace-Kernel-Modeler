@@ -76,6 +76,9 @@ export function kernelUses(source, imports, K, gone = []) {
     for (const name of names) if (single.includes(name)) uses.add(name);
     if (!names.includes('K') || names.some((n) => / as /.test(n))) throw new Error('the application imports the kernel under another name than K');
 
+    /** Whether a plain object of this name lost members. The members of a model are listed like that too, but are not reached through `K.Model`. */
+    const goneFrom = (first) => first !== 'Model' && gone.some((name) => name.startsWith(`${first}.`));
+
     // Besides its import, the kernel is passed on whole only to the test hook.
     const code = source.replace(imported[0], '').replace(/window\.plumbline = \{\s*K,/, '');
     const refuse = (at) => { throw new Error(`cannot tell which kernel names this line uses: ${code.slice(code.lastIndexOf('\n', at) + 1, code.indexOf('\n', at)).trim()}`); };
@@ -85,7 +88,9 @@ export function kernelUses(source, imports, K, gone = []) {
             continue;
         }
         if (!first || (isGroup(K[first]) && !second)) refuse(index);
-        uses.add(isGroup(K[first]) ? `${first}.${second}` : first);
+        const inGroup = second && (isGroup(K[first]) || goneFrom(first));
+        if (inGroup) uses.add(`${first}.${second}`);
+        if (!inGroup || gone.includes(first)) uses.add(first);
         const end = index + text.length;
         const member = !second && code[end] === '(' && code.slice(closing(code, end) + 1).match(/^\s*\??\.\s*(\w+)\s*\(/);
         if (member) uses.add(`${first}().${member[1]}`);

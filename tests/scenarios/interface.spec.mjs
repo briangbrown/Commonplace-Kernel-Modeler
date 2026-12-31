@@ -48,17 +48,21 @@ test('keyboard: a key for each tool, a box for typed text, and commands', { tag:
 test('focus: after a button or a list the keys go to the model again, and in a text box they do not', { tag: '@core' }, async ({ app, page }) => {
     await app.open();
     await app.box(6, 4, 3);
-    const tool = async () => (await app.session()).tool;
+    const tool = async () => (await app.session()).tool, canvas = page.locator('#view canvas');
     await page.click('[data-tool="rect"]');
     expect(await tool()).toBe('rect');
+    await expect(canvas, 'the model has the focus after a button').toBeFocused();
     await app.press('Space');
     expect(await tool(), 'Space after a tool button').toBe('select');
     await app.command('view-top');
     await app.press('l');
     expect(await tool(), 'a letter after a command button').toBe('line');
+    await page.focus('#units');     // as a hand does: selectOption leaves the focus where it is
     await page.selectOption('#units', 'm');
     await app.press('m');
     expect(await tool(), 'a letter after a list').toBe('move');
+    expect((await app.session()).units, 'and leaves the list alone').toBe('m');
+    await expect(canvas, 'the model has the focus after a list').toBeFocused();
     await app.press('Control+a', 'g');
     await page.fill('#group-name', '');
     await app.type('Tall shed');
