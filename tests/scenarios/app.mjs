@@ -221,6 +221,30 @@ export class App {
             ['#info-title', '#info'].map((s) => document.querySelector(s).textContent).join('|'),
         );
     }
+    /**
+     * The color the user sees at each model point, as [red, green, blue] from 0 to 255, from a picture of the page.
+     * For a thin line, `reach` takes all pixels within so many of the point, and `pick` chooses the line's among them.
+     */
+    async colors(points, { reach = 0, pick = ([only]) => only } = {}) {
+        const at = await Promise.all(points.map((p) => this.at(p))),
+            png = (await this.page.screenshot()).toString('base64');
+        const found = await this.page.evaluate(
+            async ({ png, at, reach }) => {
+                const image = await createImageBitmap(
+                    new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }),
+                );
+                const c = new OffscreenCanvas(image.width, image.height).getContext('2d'),
+                    size = 2 * reach + 1;
+                c.drawImage(image, 0, 0);
+                return at.map(({ x, y }) => {
+                    const { data } = c.getImageData(Math.round(x) - reach, Math.round(y) - reach, size, size);
+                    return Array.from({ length: size * size }, (_, i) => [...data.slice(4 * i, 4 * i + 3)]);
+                });
+            },
+            { png, at, reach },
+        );
+        return found.map((pixels) => pick(pixels));
+    }
 
     /**
      * The model in feet: `{ faces, edges, vertices, solids, open, volume, box }` of the ungrouped geometry, and

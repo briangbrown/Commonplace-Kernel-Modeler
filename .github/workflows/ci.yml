@@ -88,7 +88,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser -- --shard=${{ matrix.part }}/3
-      - name: Keep the traces and screenshots of the tests that failed
+      # For a reference picture this is the new one, the old one and the difference. The author commits the new one.
+      - name: Keep the traces and pictures of the tests that failed
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

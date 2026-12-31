@@ -38,7 +38,7 @@ These hold whatever a design says:
 | `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. |
 | `npm run serve` | Builds the site and serves it on port 8080; with `-- .`, the sources. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
-| `npm run test:defects` | Breaks a copy of the application in twelve ways, and demands that the tests notice each. |
+| `npm run test:defects` | Breaks copies of the application, and demands that the tests notice each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change. |
 | `npm run check:code` | Checks format, lint, complexity and types. `npm run format` repairs the format. |
 | `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, paths and commands. `npm run update:docs` rewrites the tables that repeat other documents. |
@@ -52,8 +52,9 @@ These hold whatever a design says:
 | `core/formats/` | The strict reader. |
 | `index.html`, `boot.js` | The page, and what loads `app.js`. |
 | `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
+| `tests/pictures/` | Reference pictures. Only CI makes them. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
-| `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
+| `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
 | `build/` | The builds of the bundle, notices and site, the local server, and the checks of code and documents. |

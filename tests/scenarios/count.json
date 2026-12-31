@@ -2,6 +2,7 @@
   "core": 21,
   "files": {
     "build.spec.mjs": 4,
+    "colors.spec.mjs": 3,
     "files.spec.mjs": 6,
     "follow-me.spec.mjs": 3,
     "groups.spec.mjs": 4,
@@ -13,6 +14,7 @@
     "moving.spec.mjs": 2,
     "paint.spec.mjs": 3,
     "reader.spec.mjs": 23,
+    "reference.spec.mjs": 8,
     "saving.spec.mjs": 25,
     "selecting.spec.mjs": 3,
     "solids.spec.mjs": 3,

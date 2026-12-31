@@ -5,6 +5,9 @@ import path from 'node:path';
 export default defineConfig({
     testDir: 'tests/scenarios',
     outputDir: 'test-results',
+    // Reference pictures come from CI, never from a run: `none` keeps this one from writing a missing picture there.
+    snapshotPathTemplate: 'tests/pictures/{arg}{ext}',
+    updateSnapshots: 'none',
     globalSetup: path.join(import.meta.dirname, 'tests/scenarios/setup.mjs'),
     fullyParallel: true,
     workers: 4,

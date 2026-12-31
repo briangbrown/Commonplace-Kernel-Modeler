@@ -11,7 +11,7 @@ This is a living document: a change that makes a statement here untrue also chan
 | `npm test` | Runs the Node tests, then the browser tests. |
 | `npm run test:node` | Runs every `*.test.mjs` file under `tests/` in Node, without a browser. For one file: `node --test tests/core/undo.test.mjs`. |
 | `npm run test:browser` | Runs every browser test, and checks that none was lost. |
-| `npm run test:defects` | Breaks a copy of the application in twelve ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
+| `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
 | `npx playwright test groups` | Runs the browser tests of one file, `groups.spec.mjs`. |
 | `npx playwright test -g "wheel"` | Runs the browser tests whose title matches. |
 | `npx playwright show-trace <trace.zip>` | Opens the trace of a failed test. |
@@ -155,6 +155,33 @@ The set-up functions of `app.mjs`, such as `app.box()`, use `run` too: a scenari
 | A refused edit records nothing | No pointer names a face that does not exist |
 | The test hook answers with copies | It tests the hook itself |
 | Paint is written `#rrggbb` | The interface offers no other value |
+
+## Pictures
+
+| Kind | File | What it compares | Runs in |
+| --- | --- | --- | --- |
+| Colors at named points | `colors.spec.mjs` | Hue, strength and lightness at model points: faces, edges, shadows, ground, background and axes | Every run |
+| Reference pictures | `reference.spec.mjs` | Eight whole pictures with those in `tests/pictures/` | CI only |
+
+`app.colors()` reads what the user sees at model points.
+The colors must hold in every browser engine, so a test compares them with a tolerance and gives its reason.
+
+A reference picture fails when more than 0.1% of its pixels differ, each by more than about five of 256 steps of gray.
+**Your machine does not compare them**, because another processor may draw a little differently.
+It draws all eight, so a broken scenario still fails, prints `NOT COMPARED` for each, and keeps them in `test-results/`.
+
+### Renewing a reference picture
+
+References are made only by CI, and only when the look changes on purpose.
+
+1. Push the change. A picture that is missing or differs fails one of the three `browser` jobs.
+2. Download the artifact of that job, `browser-test-results-` and its number, from the page of the run. It holds a folder per failed picture. A name that ends in `-actual` is the new picture, `-expected` the old one, and `-diff` shows the difference in red.
+3. Look at each. If the change was not meant, correct the code.
+4. Copy each new picture into `tests/pictures/`, without `-actual` in its name.
+5. Commit the pictures together with the change, and push. The pull request shows old and new, and the next run must pass.
+
+Never commit a picture from your own machine.
+To try the comparison there, set `CI=1` and put pictures of your own in the folder, and remove them afterward.
 
 ## Seeded defects
 
