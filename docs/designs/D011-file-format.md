@@ -84,11 +84,12 @@ read(source: Blob | string, options: ReadOptions): Promise<Result<Opened>>   // 
 interface ReadOptions {
   limits: ReadLimits
   geometry: Geometry      // D003: a new one, which holds the candidate's models beside the open document's.
-                          //   Phase 0: K.loadModel, then K.validate.
+                          //   Phase 0: the kernel's release, loadModel and validate,
+                          //   and `z` beside them.
   salvage?: boolean
 }
 interface Opened {        // what D004's restore takes. Plain data, so it may cross core/api (D002)
-  document: Document      // D010; in Phase 0, today's { root, defs, insts }
+  document: Document      // D010; in Phase 0, today's { units, root, defs, insts }
   saved: Record<Id, unknown>   // from D011-4: each definition's kernel records, as Geometry.save gives them (D003)
   display: ReadModel[]    // from D011-4: one per definition (D003). The client draws these first, and only a document
                           //   that was drawn replaces the open one. restore and replaceDocument (D004) then take
@@ -101,14 +102,15 @@ interface Part { entry: Entry; data: Blob }   // Entry: see the manifest below
 type FileRefusal =        // Refusal codes, all of kind "input" (D003); D009 words each one (DOCS-18)
   | "file.not-plumbline"  // stage 1: not JSON, not an archive, or another format name
   | "file.too-large"      // any stage: over a limit, which the data names
-  | "file.damaged"        // stages 1 and 3: the archive or an entry is cut off, missing or fails its hash
-  | "file.newer"          // stage 2: the data names the schema or kernel release needed
+  | "file.damaged"        // stages 1 and 3: the text, archive or an entry is cut off, missing or fails its hash
+  | "file.newer"          // stage 2: the data names the schema or kernel release needed;
+                          //   stage 6: the definition with newer records
   | "file.invalid"        // stages 3 and 5: a value or a rule, with its path
   | "file.geometry"       // stage 6: the kernel refused a definition's records; its code is kept.
                           //   It is given { format, formatVersion, mesh } and nothing else.
 interface ReadLimits {    // D008 owns the values. A release may raise one, never lower it. For D011-1:
   bytes: number           // 128 MB of JSON text, summed after inflating; a Building-size document is 85 MB (measured)
-  depth: number           // 32; the kernel's records nest 5 deep (measured)
+  depth: number           // 32; today's files nest up to 12 deep (measured)
   definitions: number     // 10,000
   instances: number       // 100,000
   nameLength: number      // 256 characters; version 1 cuts a longer name
@@ -145,7 +147,7 @@ interface FileV1 {             // as serializeDoc writes it: every member is req
 }
 interface PartV1 {
   mesh: unknown              // the kernel's save
-  colors: [face: string, color: string][]   // "#rrggbb" (SEC-1)
+  colors: [face: string, color: string][]   // "#rrggbb" (SEC-1); no face repeats
 }
 ```
 
@@ -249,7 +251,7 @@ Unequal hashes prove nothing: ids differ between sessions (KC-14), and replicas 
 2. **Any other change**, version 2 itself included, raises `requires.schema`, and its release is a `barrier` (D006).
 3. **A writer never lowers a stamp it read.**
 4. **A migration** is a pure function over plain data, from one schema to the next: no kernel, clock or random id.
-5. **A fixture** is a file a release build wrote, kept unedited in `tests/files/` with its expected counts, volumes and notices: one per schema, kernel release and refusal code. CI opens them all, also under each new kernel (D003, DATA-19).
+5. **A fixture** is a file a release build wrote, kept unedited in `tests/fixtures/` with its expected counts, volumes and notices: one per schema, kernel release and refusal code. CI opens them all, also under each new kernel (D003, DATA-19).
 
 **The kernel floor.** `requires.kernel` is a constant beside the kernel pin.
 At each upgrade, the old kernel loads and re-saves what the new one wrote for the fixture scenarios.

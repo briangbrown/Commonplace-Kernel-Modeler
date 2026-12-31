@@ -34,9 +34,14 @@ test('every file that the pages and scripts name is deployed', () => {
   for (const page of ['index.html', '404.html'])
     for (const [, url] of read(page).matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g))
       if (!url.startsWith('data:')) named.push(url);
-  for (const script of ['boot.js', 'app.js'])
-    for (const [, url] of read(script).matchAll(/^import(?:[^;(]*from |\()'([^']+)'/gm)) named.push(url);
-  for (const url of ['/404.css', './boot.js', './app.js', './vendor.js']) assert.ok(named.includes(url), `${url} is not among ${named.join(' ')}`);
+  const scripts = ['boot.js'];   // and every module that one of them imports, but for the built one
+  for (const script of scripts)
+    for (const [, url] of read(script).matchAll(/^(?:import|export)\b(?:[^;(]*from |\()'([^']+)'/gm)) {
+      const file = path.posix.join(path.posix.dirname(script), url);
+      named.push(file);
+      if (file !== 'vendor.js' && !scripts.includes(file)) { assert.ok(fs.existsSync(path.join(site, 'dist', file)), `${file} is imported but not in dist/`); scripts.push(file); }
+    }
+  for (const url of ['/404.css', './boot.js', 'app.js', 'vendor.js', 'core/formats/read.js', 'core/formats/version-1.js']) assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
 });
 

@@ -1,0 +1,90 @@
+{
+ "app": "plumbline",
+ "version": 1,
+ "units": "m",
+ "root": {
+  "mesh": {
+   "format": "commonplace-kernel-mesh",
+   "formatVersion": "2026-05-06",
+   "mesh": {
+    "vertices": [
+     {
+      "id": "z06r9wkk_b1f",
+      "position": [0, 0, 0],
+      "halfEdge": "z06r9wkk_b1h"
+     },
+     {
+      "id": "z06r9wkk_b1g",
+      "position": [2, 0, 0],
+      "halfEdge": "z06r9wkk_b1i"
+     }
+    ],
+    "halfEdges": [
+     {
+      "id": "z06r9wkk_b1h",
+      "vertex": "z06r9wkk_b1g",
+      "twin": "z06r9wkk_b1i",
+      "curve": {
+       "type": "arc",
+       "center": [1, -0.3642857142857142, 0],
+       "normal": [0, 0, -1],
+       "radius": -1,
+       "startAngle": 0,
+       "sweepAngle": 2.4429038575568356,
+       "refAxis": [-0.9395973154362416, 0.3422818791946308, 0]
+      },
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "85a5c263-47af-43eb-82c3-071200730203"
+      },
+      "rotationNext": "z06r9wkk_b1h"
+     },
+     {
+      "id": "z06r9wkk_b1i",
+      "vertex": "z06r9wkk_b1f",
+      "twin": "z06r9wkk_b1h",
+      "curve": {
+       "type": "arc",
+       "center": [1, -0.3642857142857142, 0],
+       "normal": [0, 0, -1],
+       "radius": 1.0642857142857143,
+       "startAngle": 0,
+       "sweepAngle": 2.4429038575568356,
+       "refAxis": [-0.9395973154362416, 0.3422818791946308, 0]
+      },
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "85a5c263-47af-43eb-82c3-071200730203"
+      },
+      "rotationNext": "z06r9wkk_b1i"
+     }
+    ],
+    "faces": []
+   }
+  },
+  "colors": []
+ },
+ "defs": [
+  {
+   "id": "d-1",
+   "name": "Post",
+   "mesh": {
+    "format": "commonplace-kernel-mesh",
+    "formatVersion": "2026-05-06",
+    "mesh": {
+     "vertices": [],
+     "halfEdges": [],
+     "faces": []
+    }
+   },
+   "colors": []
+  }
+ ],
+ "insts": [
+  {
+   "id": "i-1",
+   "defId": "d-1",
+   "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1]
+  }
+ ]
+}

@@ -16,10 +16,12 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | --- | --- |
 | `index.html` | The page and all its styles. It loads `boot.js`. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. |
-| `app.js` | The whole application: one module of about 3,100 lines. |
-| `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
+| `app.js` | The application: one module of about 3,100 lines. |
+| `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
+| `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
+| `build/schema-library.js` | Turns off the schema library's code generation, which the content security policy forbids. The bundle loads it before the kernel. |
 | `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | Copies the deployed files into `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
 | `build/serve.mjs` | Serves a folder to this computer only, with the headers, redirects and page for unknown addresses that the host applies. |
@@ -33,6 +35,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
+| `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
+| `tests/fixtures/` | The files they read. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release, and never change one. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. |
 
 ## The fourteen sections of app.js
 
@@ -45,8 +49,8 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | --- | --- | --- |
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
 | 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
-| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `serializeDoc`, `deserializeDoc` |
-| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `transact`, `undoAction`, `redoAction`, `onDocument` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `serializeDoc`, `readDoc` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument` |
 | 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
@@ -68,10 +72,11 @@ This is Push/Pull; the other modeling tools commit the same way.
 4. `ops.push` reads the edit context with `ctx()`, before anything is queued, and calls `transact`.
 5. `transact` cancels waiting previews and puts the work on the queue with `enqueue`.
 6. On the queue, `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
-7. If all steps succeed, the transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
-8. If a step is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
-9. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
-10. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `scheduleAutosave`, which starts an autosave 300 ms later.
+7. If all steps succeed, `refuseUnreadable` looks at the numbers of every model that the action made or changed, and of every placement. One that the strict reader would refuse, such as a corner more than 1,000,000 km away, refuses the action: what is made here must open again.
+8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
+9. If the action is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
+10. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
+11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `scheduleAutosave`, which starts an autosave 300 ms later.
 
 Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView` and `onDocument.changed`.
 If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
@@ -161,6 +166,8 @@ Neither set is a public interface, and neither has a version (API-4).
 `?empty` starts with a blank model and `?sample` with the sample.
 Neither tab is autosaved.
 Otherwise `start` restores the stored model, or builds the sample when there is none.
+A stored model that the reader refuses is left as it is: the page starts with an empty model, says why, and does not autosave in that tab.
+There is no way yet to download that model or to store new work again: D001-3 of [D001](../designs/D001-stabilization.md) adds both.
 
 ## Build and deployment
 
@@ -171,7 +178,7 @@ Otherwise `start` restores the stored model, or builds the sample when there is 
 | `npm run serve` | Runs `npm run build:site`, then `build/serve.mjs` on `dist/`, on port 8080. With `-- .` it serves the source files |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap and the coverage page |
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the document and the operations), then the browser tests in headless Chromium |
+| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the strict reader, the document and the operations), then the browser tests in headless Chromium |
 | `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 

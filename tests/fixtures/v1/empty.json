@@ -1,0 +1,1 @@
+{"app":"plumbline","version":1,"units":"ftin","root":{"mesh":{"format":"commonplace-kernel-mesh","formatVersion":"2026-05-06","tolerances":{"linearRatio":0.000001,"planarityRatio":0.01},"mesh":{"vertices":[],"halfEdges":[],"faces":[]},"version":"6069d77c-fdf5-4666-be71-bd8f4313c4a5"},"colors":[]},"defs":[],"insts":[]}

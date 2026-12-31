@@ -1,0 +1,240 @@
+{
+ "app": "plumbline",
+ "version": 1,
+ "units": "m",
+ "root": {
+  "mesh": {
+   "format": "commonplace-kernel-mesh",
+   "formatVersion": "2026-05-06",
+   "mesh": {
+    "vertices": [
+     {
+      "id": "z06r9wkk_ac",
+      "position": [0, 0, 0],
+      "halfEdge": "z06r9wkk_an"
+     },
+     {
+      "id": "z06r9wkk_ad",
+      "position": [2, 0, 0],
+      "halfEdge": "z06r9wkk_ai"
+     },
+     {
+      "id": "z06r9wkk_ae",
+      "position": [2, 1, 0],
+      "halfEdge": "z06r9wkk_ak"
+     }
+    ],
+    "halfEdges": [
+     {
+      "id": "z06r9wkk_ag",
+      "vertex": "z06r9wkk_ad",
+      "twin": "z06r9wkk_ah",
+      "next": "z06r9wkk_ai",
+      "prev": "z06r9wkk_am",
+      "face": "z06r9wkk_ao",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_ah",
+      "vertex": "z06r9wkk_ac",
+      "twin": "z06r9wkk_ag",
+      "next": "z06r9wkk_an",
+      "prev": "z06r9wkk_aj",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_ai",
+      "vertex": "z06r9wkk_ae",
+      "twin": "z06r9wkk_aj",
+      "next": "z06r9wkk_ak",
+      "prev": "z06r9wkk_ag",
+      "face": "z06r9wkk_ao",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_aj",
+      "vertex": "z06r9wkk_ad",
+      "twin": "z06r9wkk_ai",
+      "next": "z06r9wkk_ah",
+      "prev": "z06r9wkk_al",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_ak",
+      "vertex": "z06r9wkk_af",
+      "twin": "z06r9wkk_al",
+      "next": "z06r9wkk_am",
+      "prev": "z06r9wkk_ai",
+      "face": "z06r9wkk_ao",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_al",
+      "vertex": "z06r9wkk_ae",
+      "twin": "z06r9wkk_ak",
+      "next": "z06r9wkk_aj",
+      "prev": "z06r9wkk_an",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_am",
+      "vertex": "z06r9wkk_ac",
+      "twin": "z06r9wkk_an",
+      "next": "z06r9wkk_ag",
+      "prev": "z06r9wkk_ak",
+      "face": "z06r9wkk_ao",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     },
+     {
+      "id": "z06r9wkk_an",
+      "vertex": "z06r9wkk_af",
+      "twin": "z06r9wkk_am",
+      "next": "z06r9wkk_al",
+      "prev": "z06r9wkk_ah",
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     }
+    ],
+    "faces": [
+     {
+      "id": "z06r9wkk_ao",
+      "outerLoop": "z06r9wkk_ag",
+      "innerLoops": [],
+      "surface": {
+       "kind": "ruled",
+       "railA": "z06r9wkk_ai",
+       "railB": "z06r9wkk_am"
+      },
+      "lineage": {
+       "authoringCamera": "world",
+       "operationId": "7cc1a31e-4ff0-47bf-9b63-e73d0dd9522d"
+      }
+     }
+    ],
+    "carriers": [
+     {
+      "id": "z06r9wkk_ao",
+      "kind": "plane",
+      "normal": [0, 0, 1],
+      "offset": 0
+     },
+     {
+      "id": "z06r9wkk_ag",
+      "kind": "line",
+      "host": "z06r9wkk_ao",
+      "point": [0, 0, 0],
+      "direction": [1, 0, 0]
+     },
+     {
+      "id": "z06r9wkk_ai",
+      "kind": "line",
+      "host": "z06r9wkk_ao",
+      "point": [2, 0, 0],
+      "direction": [0, 1, 0]
+     },
+     {
+      "id": "z06r9wkk_ak",
+      "kind": "line",
+      "host": "z06r9wkk_ao",
+      "point": [2, 1, 0],
+      "direction": [-1, 0, 0]
+     },
+     {
+      "id": "z06r9wkk_am",
+      "kind": "line",
+      "host": "z06r9wkk_ao",
+      "point": [0, 1, 0],
+      "direction": [0, -1, 0]
+     }
+    ],
+    "carrierOfFace": [
+     {
+      "id": "z06r9wkk_ao",
+      "carrier": "z06r9wkk_ao"
+     }
+    ],
+    "carrierOfHalfEdge": [
+     {
+      "id": "z06r9wkk_ag",
+      "carrier": "z06r9wkk_ag"
+     },
+     {
+      "id": "z06r9wkk_ah",
+      "carrier": "z06r9wkk_ag"
+     },
+     {
+      "id": "z06r9wkk_ai",
+      "carrier": "z06r9wkk_ai"
+     },
+     {
+      "id": "z06r9wkk_aj",
+      "carrier": "z06r9wkk_ai"
+     },
+     {
+      "id": "z06r9wkk_ak",
+      "carrier": "z06r9wkk_ak"
+     },
+     {
+      "id": "z06r9wkk_al",
+      "carrier": "z06r9wkk_ak"
+     },
+     {
+      "id": "z06r9wkk_am",
+      "carrier": "z06r9wkk_am"
+     },
+     {
+      "id": "z06r9wkk_an",
+      "carrier": "z06r9wkk_am"
+     }
+    ]
+   }
+  },
+  "colors": []
+ },
+ "defs": [
+  {
+   "id": "d-1",
+   "name": "Post",
+   "mesh": {
+    "format": "commonplace-kernel-mesh",
+    "formatVersion": "2026-05-06",
+    "mesh": {
+     "vertices": [],
+     "halfEdges": [],
+     "faces": []
+    }
+   },
+   "colors": []
+  }
+ ],
+ "insts": [
+  {
+   "id": "i-1",
+   "defId": "d-1",
+   "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1]
+  }
+ ]
+}
