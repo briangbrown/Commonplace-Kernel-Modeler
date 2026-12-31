@@ -84,6 +84,7 @@ From D002-5 it is `createCore(host)`, and the tests stay.
 interface TestHook {
   ready: Promise<void>
   idle(): Promise<void>            // queue empty, view drawn, no save or snap timer pending
+  drawn(): Promise<void>           // queue empty and view drawn; the two timers may still run
   read(): DocumentSnapshot         // per definition: counts, volume, bounds; per instance: definition, matrix, name
   session(): SessionSnapshot       // tool, edit context, selection, units, undo depth, save state, status text;
                                    // from D020-1 the camera
@@ -285,3 +286,9 @@ D005-1 precedes every D001 fix.
 | --- | --- | --- | --- |
 | 1 | May the owner bypass the gate in an emergency? | No bypass. Owner bypass. | No bypass: the gate takes minutes. |
 | 2 | Do Firefox and WebKit block a merge from the start? | Block, with expected-failure marks. Report only. | Block: optional reports go unread. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2026-12-31 | The test hook gains `drawn()`. Waiting for the snap timer on every pointer step would make Plumbline remember each point the test passes, which changes what snaps next. | A correction found while building D005-1. |

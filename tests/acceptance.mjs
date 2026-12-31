@@ -1,14 +1,15 @@
 // Acceptance checks, driven through the real interface in headless Chromium:
 // mouse clicks at projected model points, tool shortcuts, and typed measurements.
-//   node tests/acceptance.mjs [--shots <dir>]
-import { createRequire } from 'node:module';
+//   node tests/acceptance.mjs [--only <group>,<group>] [--shots <dir>]
+// The run fails when its result cannot be trusted: an error on the page, a
+// selection that matches no group, or a group that ran fewer or more checks
+// than it states.
+import { chromium } from '@playwright/test';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const shotsAt = process.argv.indexOf('--shots');
 const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
@@ -45,6 +46,9 @@ function check(name, ok, detail = '') {
 }
 const near = (a, b, tol = 0.005) => Math.abs(a - b) < tol;
 
+/** The queue is empty and the view shows its result. */
+const drawn = () => page.evaluate(() => plumbline.drawn());
+/** Nothing is pending: also no autosave, and no point about to be remembered. */
 const idle = () => page.evaluate(() => plumbline.idle());
 const stats = (which) => page.evaluate((w) => {
     const p = w === undefined ? plumbline.doc.root : plumbline.defOf(plumbline.doc.insts[w]).part;
@@ -52,28 +56,34 @@ const stats = (which) => page.evaluate((w) => {
 }, which);
 const status = () => page.evaluate(() => document.querySelector('#status').textContent);
 const snapLabel = () => page.evaluate(() => { const e = document.querySelector('#snaplabel'); return e.style.display === 'none' ? '' : e.textContent; });
+/** Where a model point is on the page. A point the pointer cannot reach there fails the check by name. */
 async function at(p) {
-    const r = await page.evaluate((q) => { const s = plumbline.screenOf(q), b = document.querySelector('#view').getBoundingClientRect(); return { x: b.left + s.x, y: b.top + s.y }; }, p);
-    return r;
+    const r = await page.evaluate((q) => {
+        const view = document.querySelector('#view'), s = plumbline.screenOf(q), b = view.getBoundingClientRect(), x = b.left + s.x, y = b.top + s.y;
+        const top = document.elementFromPoint(x, y);
+        return { x, y, reach: !s.behind && x > b.left && x < b.right && y > b.top && y < b.bottom && !!top && view.contains(top) };
+    }, p);
+    if (!r.reach) throw new Error(`the point ${p.map((c) => (c / FT).toFixed(2)).join(', ')} (feet) is not on the canvas: it falls at ${r.x.toFixed(0)}, ${r.y.toFixed(0)}`);
+    return { x: r.x, y: r.y };
 }
-async function hover(p) { const s = await at(p); await page.mouse.move(s.x, s.y, { steps: 4 }); await page.waitForTimeout(30); }
+async function hover(p) { const s = await at(p); await page.mouse.move(s.x, s.y, { steps: 4 }); await drawn(); }
 async function click(p, opts = {}) {
     await hover(p);
     const s = await at(p);
     for (let i = 0; i < (opts.count || 1); i++) { await page.mouse.down(); await page.mouse.up(); }
-    await idle();
+    await drawn();
     return s;
 }
 async function key(k) { await page.keyboard.press(k); }
-async function type(text) { await page.keyboard.type(text); await page.keyboard.press('Enter'); await idle(); }
+async function type(text) { await page.keyboard.type(text); await page.keyboard.press('Enter'); await drawn(); }
 async function tool(k) { await page.keyboard.press(k); }
 async function fresh(view = 'iso') {
     await page.evaluate(() => plumbline.commands.new());
-    await idle();
+    await drawn();
     await page.keyboard.press('Space');
     await page.evaluate((v) => plumbline.setView(v), view);
 }
-async function shot(name) { if (shots) { await page.waitForTimeout(120); await page.screenshot({ path: path.join(shots, name + '.png') }); } }
+async function shot(name) { if (shots) { await drawn(); await page.screenshot({ path: path.join(shots, name + '.png') }); } }
 /** Rectangle on the ground from the origin, pushed up: the box most checks start from. */
 async function boxFromOrigin(w, d, h, on = [w / 2, d / 2]) {
     await tool('r');
@@ -89,18 +99,26 @@ async function boxFromOrigin(w, d, h, on = [w / 2, d / 2]) {
     await page.evaluate(() => plumbline.zoomFit());
 }
 
-async function run(id, title, fn) {
+/** Open the application afresh. */
+async function open(query = '') { await page.goto(base + query); await page.evaluate(() => plumbline.ready); }
+
+let groups = 0;
+/** One group of checks. `count` is how many it must run, so that a check that is lost or skipped shows. */
+async function run(id, title, count, fn) {
     if (only && !only.includes(String(id))) return;
+    groups++;
     current = `${id}. ${title}`;
     console.log(`\n${current}`);
-    try { await fn(); } catch (e) { check('ran to the end', false, e.message.split('\n')[0]); }
+    const start = results.length, errorsBefore = pageErrors.length;
+    try { if (page.url() === 'about:blank') await open('?sample'); await fn(); } catch (e) { check('ran to the end', false, e.message.split('\n')[0]); }
+    const errors = [...new Set(pageErrors.slice(errorsBefore))];
+    check('no error on the page', !errors.length, errors.slice(0, 3).join(' | '));
+    const ran = results.length - start;
+    if (ran !== count) check('all of its checks ran', false, `${ran} ran, ${count} expected`);
     await shot(`check-${id}`);
 }
 
-await page.goto(base + '?sample');
-await page.evaluate(() => plumbline.ready);
-
-await run(0, 'Start-up, sample building and units', async () => {
+await run(0, 'Start-up, sample building and units', 6, async () => {
     const s = await page.evaluate(() => {
         const names = plumbline.doc.insts.map((i) => plumbline.defOf(i).name);
         const posts = plumbline.doc.insts.filter((i) => plumbline.defOf(i).name === 'Post');
@@ -120,7 +138,7 @@ await run(0, 'Start-up, sample building and units', async () => {
     check('lengths format in each unit', f[0] === `12' 6 1/2"` && f[1] === '2.400 m' && f[2] === '300 mm', f.join(' | '));
 });
 
-await run(1, 'Walls from an offset ring, then a window and a door', async () => {
+await run(1, 'Walls from an offset ring, then a window and a door', 12, async () => {
     await fresh();
     await tool('r');
     await click([0, 0, 0]);
@@ -174,7 +192,7 @@ await run(1, 'Walls from an offset ring, then a window and a door', async () => 
     check('still closed, no problems', s.bodies.length === 1 && s.bodies[0].closed && s.problems === 0, JSON.stringify(s.bodies));
 });
 
-await run(2, 'Box, ridge moved up, circle pushed through', async () => {
+await run(2, 'Box, ridge moved up, circle pushed through', 8, async () => {
     await fresh();
     await boxFromOrigin(20, 14, 8);
     let s = await stats();
@@ -208,7 +226,7 @@ await run(2, 'Box, ridge moved up, circle pushed through', async () => {
     check('closed, no problems', s.bodies.length === 1 && s.bodies[0].closed && s.problems === 0, JSON.stringify(s.bodies));
 });
 
-await run(3, 'Follow Me all the way around a roof edge', async () => {
+await run(3, 'Follow Me all the way around a roof edge', 9, async () => {
     await fresh();
     await tool('r');
     await click([0, 0, 0]);
@@ -251,13 +269,13 @@ await run(3, 'Follow Me all the way around a roof edge', async () => {
     }
 });
 
-await run(4, 'Subtract one group from another', async () => {
+await run(4, 'Subtract one group from another', 7, async () => {
     await fresh();
     await boxFromOrigin(4, 4, 8);
     await tool('Space');
     await click(ft(2, 0, 4), { count: 3 });
     await key('g');
-    await idle();
+    await drawn();
     let n = await page.evaluate(() => plumbline.doc.insts.length);
     check('first box grouped', n === 1 && (await stats()).counts.faceCount === 0);
     // move it to x 6…10, y 2…6 by typed distances along locked axes
@@ -266,14 +284,18 @@ await run(4, 'Subtract one group from another', async () => {
     await page.evaluate(() => plumbline.zoomFit());
     await click(ft(6, 0, 0)); await key('ArrowLeft'); await hover(ft(6, 3, 0)); await type(`2'`);
     await page.evaluate(() => plumbline.zoomFit());
-    { const c = await at(ft(4, 4, 0)); await page.mouse.move(c.x, c.y); await page.mouse.wheel(0, 500); await page.waitForTimeout(60); }   // wheel out so the origin is in view
+    {   // wheel out so the origin is in view
+        const c = await at(ft(4, 4, 0)), camera = await page.evaluate(() => JSON.stringify(plumbline.camera()));
+        await page.mouse.move(c.x, c.y); await page.mouse.wheel(0, 500);
+        await page.waitForFunction((was) => JSON.stringify(plumbline.camera()) !== was, camera); await drawn();
+    }
     const o = await page.evaluate(() => plumbline.screenOf([0, 0, 0]));
     check('the wheel zooms out to bring the origin into view', o.x > 20 && o.y > 20 && !o.behind, JSON.stringify(o));
     await boxFromOrigin(8, 8, 5, [2, 1]);     // click where the first group does not hide the ground face
     await tool('Space');
     await click(ft(4, 0, 2.5), { count: 3 });
     await key('g');
-    await idle();
+    await drawn();
     const vols = await page.evaluate(() => plumbline.doc.insts.map((i) => plumbline.stats(plumbline.defOf(i).part).volumeFt3));
     check('two groups: 4×4×8 and 8×8×5', vols.length === 2 && near(vols[0], 128) && near(vols[1], 320), vols.map((v) => v.toFixed(2)).join(', '));
     await page.evaluate(() => plumbline.zoomFit());
@@ -284,13 +306,13 @@ await run(4, 'Subtract one group from another', async () => {
     const picked = await page.evaluate(() => [...plumbline.selection.insts].map((i) => plumbline.stats(plumbline.defOf(i).part).volumeFt3.toFixed(0)));
     check('both selected, large one first', picked.join() === '320,128', picked.join());
     await page.click('[data-cmd="g-subtract"]');
-    await idle();
+    await drawn();
     const r = await page.evaluate(() => ({ n: plumbline.doc.insts.length, s: plumbline.stats(plumbline.defOf(plumbline.doc.insts[0]).part) }));
     check('subtract leaves one group of 280.00 ft³', r.n === 1 && near(r.s.volumeFt3, 280), `${r.n} group, ${r.s.volumeFt3?.toFixed(4)}`);
     check('closed, no problems', r.s.bodies.every((b) => b.closed) && r.s.problems === 0);
 });
 
-await run(5, 'Rectangle touching a box at one corner', async () => {
+await run(5, 'Rectangle touching a box at one corner', 8, async () => {
     await fresh();
     await boxFromOrigin(4, 4, 4);
     const before = await stats();
@@ -324,12 +346,12 @@ await run(5, 'Rectangle touching a box at one corner', async () => {
     check('Escape leaves the group', await page.evaluate(() => !plumbline.state.editInst));
 });
 
-await run(6, 'Copy a group, 4x, then undo and redo every step', async () => {
+await run(6, 'Copy a group, 4x, then undo and redo every step', 8, async () => {
     await fresh();
     const sig = () => page.evaluate(() => JSON.stringify({ root: plumbline.doc.root.q.counts(), groups: plumbline.doc.insts.map((i) => [i.defId, i.matrix.elements.map((v) => +v.toFixed(6))]),
         sel: undefined, defs: plumbline.doc.insts.map((i) => plumbline.defOf(i).part.q.counts().faceCount) }));
     const trail = [await sig()];
-    const step = async (fn) => { const n = await page.evaluate(() => plumbline.history.undo.length); await fn(); await idle(); const m = await page.evaluate(() => plumbline.history.undo.length); for (let i = n; i < m; i++) trail.push(null); trail[trail.length - 1] = await sig(); };
+    const step = async (fn) => { const n = await page.evaluate(() => plumbline.history.undo.length); await fn(); await drawn(); const m = await page.evaluate(() => plumbline.history.undo.length); for (let i = n; i < m; i++) trail.push(null); trail[trail.length - 1] = await sig(); };
     // build step by step so that each undo step has a recorded state
     await tool('r'); await click([0, 0, 0]); await hover(ft(1, 1, 0));
     await step(() => type(`3',3'`));
@@ -357,14 +379,14 @@ await run(6, 'Copy a group, 4x, then undo and redo every step', async () => {
     check('five undo steps recorded (rectangle, push, group, copy, 4x)', trail.length === 6 && full.length === 6, `${trail.length - 1} steps`);
     let ok = true, where = '';
     for (let i = trail.length - 2; i >= 0; i--) {
-        await key('Control+z'); await idle();
+        await key('Control+z'); await drawn();
         if ((await sig()) !== trail[i]) { ok = false; where = `undo to step ${i}`; break; }
     }
     check('undo returns every step in order', ok, where);
     check('nothing left to undo: empty model', (await stats()).counts.faceCount === 0 && (await stats()).groups === 0);
     ok = true; where = '';
     for (let i = 1; i < trail.length; i++) {
-        await key('Control+y'); await idle();
+        await key('Control+y'); await drawn();
         if ((await sig()) !== trail[i]) { ok = false; where = `redo to step ${i}`; break; }
     }
     check('redo restores them', ok, where);
@@ -372,16 +394,15 @@ await run(6, 'Copy a group, 4x, then undo and redo every step', async () => {
     check('five groups again', (await stats()).groups === 5);
 });
 
-await run(7, 'Reload: the model comes back unchanged', async () => {
-    await page.goto(base + '?sample');
-    await page.evaluate(() => plumbline.ready);
+await run(7, 'Reload: the model comes back unchanged', 4, async () => {
+    await open('?sample');
     // change the sample so the restored model is not just the default: move a post and paint a wall
     await page.evaluate(async () => {
         const { ops, doc, THREE } = plumbline;
         await ops.transform('Move', { insts: [doc.insts.find((i) => plumbline.defOf(i).name === 'Post')] }, new THREE.Matrix4().makeTranslation(0.5, 0, 0));
         await ops.paint([doc.root.q.faceIds()[0]], '#4f7a8a');
     });
-    await idle();
+    await drawn();
     const snap = () => page.evaluate(() => {
         const strip = (v) => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object'
             ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'version' && k !== 'since').map(([k, x]) => [k, strip(x)])) : v;
@@ -389,9 +410,8 @@ await run(7, 'Reload: the model comes back unchanged', async () => {
         return { text: JSON.stringify(d), root: plumbline.stats(), vols: plumbline.doc.insts.map((i) => plumbline.stats(plumbline.defOf(i).part).volumeFt3), colors: plumbline.doc.root.colors.size };
     });
     const before = await snap();
-    await page.waitForTimeout(450);     // the autosave delay
-    await page.goto(base);
-    await page.evaluate(() => plumbline.ready);
+    await idle();     // the autosave is written
+    await open();
     const after = await snap();
     check('restored from localStorage', /Restored/.test(await status()), await status());
     check('same faces, groups, placements and colors', before.text === after.text, `${before.text.length} vs ${after.text.length} chars`);
@@ -399,9 +419,8 @@ await run(7, 'Reload: the model comes back unchanged', async () => {
     await shot('check-7-restored');
 });
 
-await run(8, 'Extras: inference, selection, exports, New is undoable', async () => {
-    await page.goto(base + '?sample');
-    await page.evaluate(() => plumbline.ready);
+await run(8, 'Extras: inference, selection, exports, New is undoable', 17, async () => {
+    await open('?sample');
     const out = await page.evaluate(async () => {
         const step = await plumbline.exportText('step'), stl = await plumbline.exportText('stl'), pdf = await plumbline.exportText('pdf');
         return { step: step?.slice(0, 12), stepLen: step?.length, stl: stl?.slice(0, 15), stlLen: stl?.length, pdf: pdf?.slice(0, 8), pdfLen: pdf?.length };
@@ -410,9 +429,9 @@ await run(8, 'Extras: inference, selection, exports, New is undoable', async () 
     check('STL export', out.stl === 'solid plumbline' && out.stlLen > 5000, `${out.stlLen} chars`);
     check('flat-pattern PDF export', out.pdf === '%PDF-1.4' && out.pdfLen > 1000, `${out.pdfLen} chars`);
     const groups = (await stats()).groups;
-    await page.click('[data-cmd="new"]'); await idle();
+    await page.click('[data-cmd="new"]'); await drawn();
     check('New empties the model', (await stats()).groups === 0 && (await stats()).counts.faceCount === 0);
-    await key('Control+z'); await idle();
+    await key('Control+z'); await drawn();
     check('undo brings the model back', (await stats()).groups === groups && (await stats()).counts.faceCount > 0);
 
     await fresh();
@@ -426,13 +445,13 @@ await run(8, 'Extras: inference, selection, exports, New is undoable', async () 
     check('inference labels: Endpoint, Midpoint, On Edge, On Face', l1 === 'Endpoint' && l2 === 'Midpoint' && l3 === 'On Edge' && l4 === 'On Face', [l1, l2, l3, l4].join(' / '));
     check('a corner hidden behind a face is skipped', l5 !== 'Endpoint', l5 || '(none)');
     await click(ft(0, 0, 3));
-    await hover(ft(0, 0, 3)); await page.waitForTimeout(40);
+    await hover(ft(0, 0, 3));
     await hover(ft(0, 0, 5.5));
     const l6 = await snapLabel();
     check('rubber line snaps to the blue axis', l6 === 'On Blue Axis', l6);
     await key('Escape');
     // rest on a corner to remember it, then a vertical line from elsewhere finds its level
-    await hover(ft(6, 0, 3)); await page.waitForTimeout(330);
+    await hover(ft(6, 0, 3)); await idle();
     await click(ft(3, -1, 0));
     await hover(ft(3, -1, 3.02));
     const l7 = await snapLabel();
@@ -447,9 +466,9 @@ await run(8, 'Extras: inference, selection, exports, New is undoable', async () 
     const rt = await page.evaluate(async () => {
         const strip = (v) => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'version' && k !== 'since').map(([k, x]) => [k, strip(x)])) : v;
         const text = JSON.stringify(plumbline.serialize()), before = JSON.stringify(strip(JSON.parse(text)));
-        await plumbline.commands.new(); await plumbline.idle();
+        await plumbline.commands.new(); await plumbline.drawn();
         const empty = plumbline.stats().counts.faceCount;
-        await plumbline.openText(text); await plumbline.idle();
+        await plumbline.openText(text); await plumbline.drawn();
         const same = JSON.stringify(strip(plumbline.serialize())) === before;
         await plumbline.openText('{"not":"ours"}');
         return { empty, same, bad: document.querySelector('#status').textContent, still: plumbline.stats().counts.faceCount };
@@ -478,7 +497,7 @@ await run(8, 'Extras: inference, selection, exports, New is undoable', async () 
     await key('Escape');
     await tool('p');
     const t0 = await at(ft(3, 2, 3)), t1 = await at(ft(3, 2, 5));
-    await page.mouse.move(t0.x, t0.y); await page.mouse.down(); await page.mouse.move(t1.x, t1.y, { steps: 8 }); await page.mouse.up(); await idle();
+    await page.mouse.move(t0.x, t0.y); await page.mouse.down(); await page.mouse.move(t1.x, t1.y, { steps: 8 }); await page.mouse.up(); await drawn();
     const v1 = (await stats()).volumeFt3;
     await type(`1'`);
     const v2 = (await stats()).volumeFt3;
@@ -494,7 +513,7 @@ await run(8, 'Extras: inference, selection, exports, New is undoable', async () 
     check('paint stays on a face through an edit', painted.n >= 1 && painted.live, JSON.stringify(painted));
 });
 
-await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', async () => {
+await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', 20, async () => {
     await fresh();
     // an arc closed by a line makes a face; pushed up it is a solid segment
     await tool('a');
@@ -524,12 +543,12 @@ await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', as
     check('info panel: radius and length for an arc', /Radius2'/.test(info3) && /Arc$/.test(info3), info3);
 
     // group it, rotate 90° about the origin, scale it by a corner grip and a typed factor
-    await click(ft(2, 0, 1.5), { count: 3 }); await key('g'); await idle();
+    await click(ft(2, 0, 1.5), { count: 3 }); await key('g'); await drawn();
     await tool('q'); await key('ArrowUp');
     await click([0, 0, 0]); await click(ft(3, 0, 0)); await hover(ft(2.5, 2, 0)); await type('90');
     let m = await page.evaluate(() => plumbline.doc.insts[0].matrix.elements.map((v) => +v.toFixed(6)));
     check('rotate 90° about blue through the origin', m[0] === 0 && Math.abs(m[1]) === 1 && Math.abs(m[4]) === 1 && m[5] === 0 && m[12] === 0, JSON.stringify(m.slice(0, 6)));
-    await key('Control+z'); await idle();
+    await key('Control+z'); await drawn();
     await tool('s');
     const grips = await page.evaluate(() => plumbline.tools.scale.grips.map((g) => ({ p: [g.p.x, g.p.y, g.p.z], uniform: g.uniform })));
     check('scale shows corner and side grips', grips.filter((g) => g.uniform).length === 8 && grips.filter((g) => !g.uniform).length === 6, `${grips.length} grips`);
@@ -539,7 +558,7 @@ await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', as
     check('corner grip, typed 2: eight times the volume', near(v, 48 * Math.PI, 0.01), v.toFixed(3));
     await page.evaluate(() => plumbline.zoomFit());
     const g2 = await page.evaluate(() => plumbline.tools.scale.grips.filter((g) => !g.uniform && g.axis === 2).sort((a, b) => b.p.z - a.p.z).map((g) => [g.p.x, g.p.y, g.p.z])[0]);
-    { const a = await at(g2), b = await at([g2[0], g2[1], g2[2] / 2]); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up(); await idle(); }
+    { const a = await at(g2), b = await at([g2[0], g2[1], g2[2] / 2]); await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 6 }); await page.mouse.up(); await drawn(); }
     v = await page.evaluate(() => { const i = plumbline.doc.insts[0]; return plumbline.stats(plumbline.defOf(i).part).volumeFt3 * Math.abs(i.matrix.determinant()); });
     check('side grip dragged to half height: one axis only', near(v, 24 * Math.PI, 0.05), v.toFixed(3));
 
@@ -553,7 +572,7 @@ await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', as
     await click(ft(3, 0, 3));
     s = await stats();
     check('erasing a top edge takes its two faces', s.counts.faceCount === 4 && s.counts.edgeCount === 11, JSON.stringify(s.counts));
-    await key('Control+z'); await idle();
+    await key('Control+z'); await drawn();
     s = await stats();
     check('undo puts them back', s.counts.faceCount === 6 && near(s.volumeFt3, 72));
 
@@ -572,8 +591,7 @@ await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', as
     check('/2 divides the copy distance', JSON.stringify(dv) === '[5,10]', JSON.stringify(dv));
 
     // shared definitions: editing one copy edits all; make unique separates; explode, union, intersect
-    await page.goto(base + '?sample');
-    await page.evaluate(() => plumbline.ready);
+    await open('?sample');
     const r = await page.evaluate(async () => {
         const { doc, ops, defOf, state, stats, K } = plumbline;
         const posts = doc.insts.filter((i) => defOf(i).name === 'Post');
@@ -606,7 +624,7 @@ await run(9, 'Other tools: arc, rotate, scale, eraser, tape, group commands', as
     console.log('    note: intersect of two groups that do not overlap →', r.intersectRefusedOrEmpty || '(no message)', '| after roof explode:', JSON.stringify(r.afterRoof));
 });
 
-await run(10, 'Follow Me on an open path, messages, undo limit, touch, themes', async () => {
+await run(10, 'Follow Me on an open path, messages, undo limit, touch, themes', 11, async () => {
     await fresh();
     const r = await page.evaluate(async () => {
         const { doc, ops, K, stats, defOf } = plumbline, F = 0.3048, m = doc.root.model, q = doc.root.q, out = {};
@@ -647,8 +665,7 @@ await run(10, 'Follow Me on an open path, messages, undo limit, touch, themes', 
     check('48 undos, then nothing to undo', undone === 48 && (await stats()).counts.edgeCount === 7, `${undone} undone, ${(await stats()).counts.edgeCount} edges left`);
 
     // touch: one finger uses the tool, two fingers orbit and zoom
-    await page.goto(base + '?sample');
-    await page.evaluate(() => plumbline.ready);
+    await open('?sample');
     const cdp = await context.newCDPSession(page);
     const vb = await page.evaluate(() => { const b = document.querySelector('#view').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
     const camOf = () => page.evaluate(() => JSON.stringify(plumbline.camera()));
@@ -658,13 +675,13 @@ await run(10, 'Follow Me on an open path, messages, undo limit, touch, themes', 
     await touch('touchMove', [[vb.x - 60, vb.y], [vb.x + 60, vb.y]]);
     for (let i = 1; i <= 6; i++) await touch('touchMove', [[vb.x - 60 - i * 8, vb.y + i * 6], [vb.x + 60 + i * 8, vb.y + i * 6]]);
     await touch('touchEnd', []);
-    await page.waitForTimeout(80);
+    await idle();
     const c1 = await camOf();
     check('two fingers orbit and zoom the camera', c0 !== c1, `${c0} → ${c1}`);
     const selBefore = await page.evaluate(() => plumbline.selection.insts.size + plumbline.selection.faces.size);
     const roofAt = await at(ft(8, 6, 11));
     await touch('touchStart', [[roofAt.x, roofAt.y]]); await touch('touchEnd', []);
-    await page.waitForTimeout(80);
+    await idle();
     const selAfter = await page.evaluate(() => [...plumbline.selection.insts].map((i) => plumbline.defOf(i).name).join());
     check('one finger uses the tool (tap selects the roof)', selBefore === 0 && selAfter === 'Roof', selAfter);
     await cdp.detach();
@@ -687,5 +704,5 @@ await browser.close();
 server.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed.`);
-if (pageErrors.length) console.log(`Page errors:\n  ${[...new Set(pageErrors)].slice(0, 12).join('\n  ')}`);
-if (failed.length) { console.log('Failed:\n' + failed.map((f) => `  ${f.group} — ${f.name}${f.detail ? ' (' + f.detail + ')' : ''}`).join('\n')); process.exit(1); }
+if (only && groups !== only.length) { console.log(`Failed: --only ${only.join()} names ${only.length} groups, and ${groups} of them exist.`); process.exitCode = 1; }
+if (failed.length) { console.log('Failed:\n' + failed.map((f) => `  ${f.group} — ${f.name}${f.detail ? ' (' + f.detail + ')' : ''}`).join('\n')); process.exitCode = 1; }
