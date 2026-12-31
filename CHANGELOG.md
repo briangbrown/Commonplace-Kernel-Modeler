@@ -21,6 +21,7 @@ This will be release 0.1.0, the first with a number.
 - Undo and redo always lead back to a state the model was in. After a refused edit they could skip a step, or lead to a state that never existed.
 - A push of a face with many filled openings can be undone. With 48 or more, it used to empty the undo list.
 - After a refused height, the next typed height goes the same way as before.
+- When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
 
 ### Changed

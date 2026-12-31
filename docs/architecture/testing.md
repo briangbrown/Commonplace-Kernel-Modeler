@@ -37,7 +37,8 @@ Test here everything that needs no page, no pointer and no browser storage.
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `app.js` |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
-| `tests/site.test.mjs` | The files that are deployed, and the license rule |
+| `tests/site.test.mjs` | The files that are deployed, the committed bundle, and the license rule |
+| `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
@@ -65,7 +66,8 @@ They run on Playwright's test runner, in headless Chromium with software drawing
 `playwright.config.mjs` holds the settings.
 `tests/scenarios/` holds one `*.spec.mjs` file per subject, and `app.mjs`, which they all use.
 Each test opens the application afresh with empty storage, so tests do not depend on each other and run side by side.
-A server inside the tests sends the response headers of `_headers`, so every test runs under the content security policy.
+They run on `dist/`, the site as it is deployed, and each run builds it first.
+`build/serve.mjs` serves it with the response headers of `_headers`, so every test runs under the content security policy.
 
 The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, and the keyboard, the wheel, the focus, saving, opening and restoring.
 

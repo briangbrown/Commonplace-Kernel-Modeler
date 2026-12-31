@@ -1,10 +1,12 @@
 // Assembles the folder Cloudflare Pages serves: the app's static files and
 // nothing else (no tests, sources or package files), with the stamp of this
-// build in the page. Run after `npm run build`.
+// build in the page, and `build.json`, which lists every file that is served
+// with its hash. Run after `npm run build`.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
-const FILES = ['index.html', 'app.js', 'vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt', '404.html', '404.css', '_headers', '_redirects'];
+const FILES = ['index.html', 'boot.js', 'app.js', 'vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt', '404.html', '404.css', 'LICENSE', 'NOTICE', '_headers', '_redirects'];
 const PLACE = '<p id="build">Development copy</p>';
 
 const versionOf = (folder) => JSON.parse(readFileSync(`${folder}/package.json`, 'utf8')).version;
@@ -29,4 +31,11 @@ const page = readFileSync('index.html', 'utf8').split(PLACE);
 if (page.length !== 2) throw new Error(`index.html must hold ${PLACE} once: the build puts its stamp there`);
 const line = `Version ${build.release} (${build.commit.replace(/^([0-9a-f]{7})[0-9a-f]{33}/, '$1')}), kernel ${build.kernel}`;
 writeFileSync('dist/index.html', page.join(`<p id="build" data-release="${build.release}" data-commit="${build.commit}" data-kernel="${build.kernel}">${line}</p>`));
-console.log(`dist/: ${FILES.join(', ')}\n${line}`);
+
+// The host reads `_headers` and `_redirects`, and serves neither.
+const files = readdirSync('dist').filter((name) => !name.startsWith('_')).sort().map((path) => {
+    const content = readFileSync(`dist/${path}`);
+    return { path, sha256: createHash('sha256').update(content).digest('hex'), bytes: content.length };
+});
+writeFileSync('dist/build.json', `${JSON.stringify({ product: 'plumbline', ...build, files }, null, 2)}\n`);
+console.log(`dist/: ${[...FILES, 'build.json'].join(', ')}\n${line}`);
