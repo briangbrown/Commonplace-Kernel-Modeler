@@ -34,6 +34,6 @@ Plumbline works around ten kernel behaviors, listed in the [workaround register]
 ## In the code
 
 - `package.json` pins both kernel packages to exactly 0.2.0.
-- The contract suite and its probes: not yet built (D003-1).
-- The check that blocks an upgrade: not yet built (D003-2).
+- The contract suite and its probes: `tests/contract.test.mjs` and `tests/contract/`.
+- The check that blocks an upgrade: the same suite, in the job `node` of `.github/workflows/ci.yml`. It compares the versions, the names and the refusal codes of the kernel packages.
 - The upgrade runbook: not yet built (D027-6, rewritten by D003-9).

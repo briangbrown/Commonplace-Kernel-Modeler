@@ -31,18 +31,43 @@ export function kernelImports(entry) {
     return found;
 }
 
-/** The names of all functions of a query, a tessellation and a model, as the kernel has them: [[prefix, name]]. */
-function resultFunctions(K) {
-    const model = new K.Model(), found = [];
-    for (const [prefix, object] of [...RESULTS.map((name) => [`${name}().`, K[name](model)]), ['Model.', model]])
+/** The names of the objects that Plumbline gets from the kernel, made here from an empty model: [{ prefix, name, isFunction }]. */
+function resultNames(K) {
+    const found = [];
+    for (const [prefix, make] of [
+        ['query().', () => K.query(new K.Model())],
+        ['tessellate().', () => K.tessellate(new K.Model())],
+        ['tessellate().frame().', () => K.tessellate(new K.Model()).frame({ curvature: false, faceDebug: false })],
+        ['Model.', () => new K.Model()],
+    ]) {
+        let object = null;
+        try { object = make(); } catch { /* an upgrade took away what makes it, so its names are gone with it */ }
         for (let at = object; at && at !== Object.prototype; at = Object.getPrototypeOf(at))
             for (const name of Object.getOwnPropertyNames(at))
-                if (name !== 'constructor' && typeof object[name] === 'function') found.push([prefix, name]);
+                if (name !== 'constructor') found.push({ prefix, name, isFunction: typeof object[name] === 'function' });
+    }
     return found;
 }
 
-/** The kernel names that the application's source uses. */
-export function kernelUses(source, imports, K) {
+/** The names of one entry of a kernel package, sorted. Those of the main entry include the members that Plumbline reaches through it. */
+export function entryNames(entry, exported) {
+    const names = Object.keys(exported);
+    if (entry === `${KERNEL}kernel`) {
+        for (const name of [...names]) if (isGroup(exported[name])) names.push(...Object.keys(exported[name]).map((key) => `${name}.${key}`));
+        names.push(...resultNames(exported).map(({ prefix, name }) => prefix + name));
+    }
+    return [...new Set(names)].sort();
+}
+
+/** The names among these that belong to a verb, which has refusal codes. */
+export const verbsAmong = (names, K) => names.filter((name) => { try { return !!K.refusalCodes(name); } catch { return false; } });
+
+/**
+ * The kernel names that the application's source uses. `gone` holds names that the kernel no longer has, and that
+ * are therefore not found by looking at the kernel. Those of a result count wherever the name is written, fields too,
+ * so a common one such as `id` can count for another object's.
+ */
+export function kernelUses(source, imports, K, gone = []) {
     const uses = new Set();
     const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*'\.\/vendor\.js'/);
     if (!imported) throw new Error('cannot find what the application imports from vendor.js');
@@ -73,7 +98,8 @@ export function kernelUses(source, imports, K) {
     for (const [, name] of code.matchAll(/\bmodel\??\.(\w+)\(/g)) uses.add(`Model.${name}`);
 
     // The same functions by name alone, for an object in a variable, a parameter or a pattern that the lines above miss.
-    const all = resultFunctions(K);
+    const all = resultNames(K).filter((r) => r.isFunction && r.prefix !== 'tessellate().frame().').map((r) => [r.prefix, r.name]);
+    for (const [, prefix, name] of gone.map((g) => g.match(/^(.*\(\)\.|Model\.)(\w+)$/)).filter(Boolean)) all.push([prefix, name]);
     for (const [prefix, name] of all) {
         if (all.some(([other]) => uses.has(other + name))) continue;
         const spelled = SHARED.includes(name) ? `\\.\\s*${name}\\s*\\(` : `\\.\\s*${name}\\b|\\[\\s*(['"\`])${name}\\1\\s*\\]|[{,]\\s*${name}\\s*[,:=}]`;
@@ -113,7 +139,7 @@ function closing(code, open) {
 export function lookUp(kernel, name) {
     const { K } = kernel;
     const [, owner, member] = name.match(/^(\w+)\(\)\.(\w+)$/) ?? [];
-    if (owner) return K[owner]?.(new K.Model())[member];
+    if (owner) return K.Model && K[owner]?.(new K.Model())[member];
     if (name.startsWith('Model.')) return K.Model?.prototype[name.slice(6)];
     return kernel[name] ?? name.split('.').reduce((at, key) => at?.[key], K);
 }
