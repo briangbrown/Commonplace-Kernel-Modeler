@@ -64,7 +64,7 @@ These hold whatever a design says:
 ## Documents
 
 - Follow the [documentation standard](docs/standards/documentation.md), and run `npm run check:docs`.
-- A pull request that changes behavior also changes the living documents it makes untrue.
+- A pull request that changes behavior also changes the living documents it makes untrue, and `CHANGELOG.md` if users notice.
 - A pull request description says `Implements D004-2` and closes that issue.
 - Never set a design or a decision record to Accepted on your own judgment. Only the owner accepts. You may prepare the change when the owner has said so, and you cite their words.
 - Progress lives in issues, not in documents.

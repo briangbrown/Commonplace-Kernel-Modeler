@@ -20,7 +20,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
 | `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
-| `build/site.mjs` | Copies the deployed files into `dist/`. |
+| `build/site.mjs` | Copies the deployed files into `dist/`, and writes the build stamp into the page: release, commit and kernel version. |
 | `build/check-docs.mjs`, `build/doc-tables.mjs`, `build/docs-lib.mjs` | The documentation check, the generator of the tables that repeat other documents, and how both read Markdown. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
@@ -89,6 +89,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `remembered`, `dwell` | Points kept for alignment | Section 8 |
 | `pointer` | The press, camera drag and touches in progress | Section 10 |
 | Fields on tools | The gesture in progress and the last operation | Each tool |
+| `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `localStorage` | `plumbline.autosave.v1` (the document) and `plumbline.prefs` (units, theme) | `autosaveNow`; `savePrefs` |
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).

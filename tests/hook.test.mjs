@@ -9,8 +9,8 @@ import test from 'node:test';
 const HOOK = ['ready', 'idle', 'drawn', 'read', 'session', 'screenOf', 'run', 'open', 'save', 'export', 'view', 'problems', 'errors'];
 /** Without a page there is no `window.plumbline`, and the word is only a name or a part of a path. */
 const opensAPage = (file, source) => file.startsWith(`scenarios${path.sep}`) || /['"](?:@playwright\/test|playwright(?:-core)?)['"]/.test(source);
-/** Names of files and of stored data that only look like the object. */
-const NAMES = /model\.plumbline\.json|solid plumbline|plumbline\.prefs|plumbline\.autosave\.v1/g;
+/** Names of files, of stored data and of the product that only look like the object. */
+const NAMES = /model\.plumbline\.json|solid plumbline|product: 'plumbline'|plumbline\.prefs|plumbline\.autosave\.v1/g;
 
 /** Every use of `plumbline` that is not `plumbline.<member of the hook>`: another member, an alias, an index, a destructuring. */
 function outsideTheHook(source) {

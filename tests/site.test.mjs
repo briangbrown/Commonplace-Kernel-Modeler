@@ -1,11 +1,12 @@
 // The site as it is deployed: every file it names is there, and what each address opens.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { buildSite } from './built-site.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRODUCTION = 'https://cpk-model.pages.dev';
@@ -15,15 +16,8 @@ after(() => { for (const dir of folders) fs.rmSync(dir, { recursive: true, force
 const folder = () => { folders.push(fs.mkdtempSync(path.join(os.tmpdir(), 'plumbline-build-'))); return folders.at(-1); };
 const run = (script, cwd) => spawnSync('npm', ['run', script], { cwd, encoding: 'utf8' });
 
-// `npm run build:site` from the source files alone, as the host runs it
-const BUILT = ['vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt'];
-const site = folder();
-for (const f of fs.readdirSync(root, { withFileTypes: true }))
-  if (f.isFile() && !BUILT.includes(f.name)) fs.copyFileSync(path.join(root, f.name), path.join(site, f.name));
-fs.cpSync(path.join(root, 'build'), path.join(site, 'build'), { recursive: true });
-fs.symlinkSync(path.join(root, 'node_modules'), path.join(site, 'node_modules'));
-const built = run('build:site', site);
-assert.equal(built.status, 0, built.stderr);
+const { folder: site, commit } = buildSite();
+folders.push(site);
 const read = (file) => fs.readFileSync(path.join(site, 'dist', file), 'utf8');
 
 test('every file that the pages and scripts name is deployed', () => {
@@ -34,6 +28,28 @@ test('every file that the pages and scripts name is deployed', () => {
   for (const [, url] of read('app.js').matchAll(/^import[^;]*from '([^']+)'/gm)) named.push(url);
   assert.ok(named.includes('/404.css') && named.some((u) => u.endsWith('app.js')) && named.some((u) => u.endsWith('vendor.js')), named.join(' '));
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
+});
+
+test('the page names the release, the commit and the kernel of its build (D006)', () => {
+  const version = (name) => JSON.parse(fs.readFileSync(path.join(root, name, 'package.json'), 'utf8')).version;
+  const release = version('.'), kernel = version('node_modules/@commonplace-technologies/kernel');
+  const stamp = () => /<p id="build" data-release="(.+?)" data-commit="(.+?)" data-kernel="(.+?)">(.+?)<\/p>/.exec(read('index.html'))?.slice(1);
+  assert.match(release, /^\d+\.\d+\.\d+$/);
+  assert.deepEqual(stamp(), [release, commit, kernel, `Version ${release} (${commit.slice(0, 7)}), kernel ${kernel}`]);
+
+  const again = (env = {}) => { execFileSync(process.execPath, ['build/site.mjs'], { cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: '', ...env } }); return stamp()[1]; };
+  const page = path.join(site, 'index.html'), before = fs.readFileSync(page, 'utf8');
+  try {
+    fs.appendFileSync(page, '<!-- not committed -->\n');
+    assert.equal(again(), `${commit}+changes`, 'files that differ from the commit are not that commit');
+    fs.renameSync(path.join(site, '.git'), path.join(site, 'no-git'));
+    assert.equal(again(), 'unknown', 'files without their history');
+    assert.equal(again({ CF_PAGES_COMMIT_SHA: commit }), commit, 'but for what the host says');
+  } finally {
+    fs.renameSync(path.join(site, 'no-git'), path.join(site, '.git'));
+    fs.writeFileSync(page, before);
+    again();
+  }
 });
 
 test('each earlier version opens at an origin of its own (ADR-0013)', () => {
