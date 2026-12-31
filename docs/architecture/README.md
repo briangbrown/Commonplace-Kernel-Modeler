@@ -44,7 +44,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
 | 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `serializeDoc`, `deserializeDoc` |
-| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction`, `redoAction` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `transact`, `undoAction`, `redoAction` |
 | 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
@@ -66,11 +66,20 @@ This is Push/Pull; the other modeling tools commit the same way.
 4. `ops.push` reads the edit context with `ctx()`, before anything is queued, and calls `transact`.
 5. `transact` cancels waiting previews and puts the work on the queue with `enqueue`.
 6. On the queue, `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
-7. If all steps succeed, the transaction joins `history.undo`, the redo list is emptied, and `trimHistory` applies the limits.
+7. If all steps succeed, the transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
 8. If a step is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
 9. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, updates the panel, and schedules an autosave 300 ms later.
 
 Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView`.
+If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
+
+A typed correction, `replaceLast`, takes the place of the newest transaction.
+That one is undone first, and `Tx.restore` brings it back if the correction is refused or changes nothing.
+A kernel step ends a model's redo for good, even if it is taken back.
+So if the correction ran one before it was refused, the replaced operation runs again, and what it makes gets new ids.
+For the same reason, any edit refused after a kernel step empties the redo list, and the status line says so.
+
+The limits are 48 transactions and 48 kernel steps on one model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)).
 
 ## State
 

@@ -10,7 +10,7 @@ const HOOK = ['ready', 'idle', 'drawn', 'read', 'session', 'screenOf', 'run', 'o
 /** Without a page there is no `window.plumbline`, and the word is only a name or a part of a path. */
 const opensAPage = (file, source) => file.startsWith(`scenarios${path.sep}`) || /['"](?:@playwright\/test|playwright(?:-core)?)['"]/.test(source);
 /** Names of files, of stored data and of the product that only look like the object. */
-const NAMES = /model\.plumbline\.json|solid plumbline|product: 'plumbline'|plumbline\.prefs|plumbline\.autosave\.v1/g;
+const NAMES = /\w+\.plumbline\.json|(?:app|product): 'plumbline'|solid plumbline|plumbline\.prefs|plumbline\.autosave\.v1/g;
 
 /** Every use of `plumbline` that is not `plumbline.<member of the hook>`: another member, an alias, an index, a destructuring. */
 function outsideTheHook(source) {
@@ -27,9 +27,9 @@ test('no test uses window.plumbline outside the test hook', () => {
 });
 
 test('that check finds every way around the hook', () => {
-    for (const bad of ['plumbline.doc.root', 'window.plumbline.ops', 'const p = plumbline;', 'const { doc } = plumbline;', "plumbline['doc']", 'plumbline?.state', 'plumbline.reading()', 'f(plumbline)'])
+    for (const bad of ['plumbline.doc.root', 'window.plumbline.ops', 'const p = plumbline;', 'const { doc } = plumbline;', "plumbline['doc']", 'plumbline?.state', 'plumbline.reading()', 'f(plumbline)', '{ app: plumbline }'])
         assert.equal(outsideTheHook(`plumbline.read(), ${bad}`).length, 1, bad);
-    for (const good of ['plumbline.read()', 'window.plumbline.session().tool', "'model.plumbline.json'", "localStorage.getItem('plumbline.prefs')"])
+    for (const good of ['plumbline.read()', 'window.plumbline.session().tool', "'model.plumbline.json'", "{ app: 'plumbline' }", "localStorage.getItem('plumbline.prefs')"])
         assert.deepEqual(outsideTheHook(good), [], good);
 });
 

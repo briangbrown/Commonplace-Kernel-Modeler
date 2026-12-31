@@ -16,7 +16,7 @@ Several designs propose to replace or narrow one of them. The design's Decisions
 | [ADR-0005](0005-plain-javascript-modules-no-interface-framework.md) | Plain JavaScript modules, with no interface framework | Accepted | 2026-12-29 |
 | [ADR-0006](0006-root-model-plus-groups-sharing-definitions.md) | A document is a root model plus groups that share definitions | Accepted | 2026-12-29 |
 | [ADR-0007](0007-one-edit-queue-with-transactions.md) | Every edit is a transaction on one queue | Accepted | 2026-12-29 |
-| [ADR-0008](0008-application-undo-list-capped-at-48.md) | The application keeps its own undo list, capped at 48 steps | Accepted | 2026-12-29 |
+| [ADR-0008](0008-application-undo-list-capped-at-48.md) | The application keeps its own undo list, capped at 48 steps | Accepted, in part superseded by [ADR-0023](0023-undo-list-shorter-on-loaded-and-cloned-models.md): the limit on a loaded or cloned model | 2026-12-29 |
 | [ADR-0009](0009-face-colors-kept-by-the-application.md) | Face colors are kept by the application | Accepted | 2026-12-29 |
 | [ADR-0010](0010-familiar-interaction-own-identity.md) | Interaction is familiar to SketchUp users, and the identity is Plumbline's own | Accepted | 2026-12-29 |
 | [ADR-0011](0011-first-version-exclusions.md) | The first version leaves out guides, section planes, nested groups and curved Follow Me paths | Accepted | 2026-12-29 |
@@ -31,6 +31,7 @@ Several designs propose to replace or narrow one of them. The design's Decisions
 | [ADR-0020](0020-push-groups-faces-in-its-plane.md) | A push moves the other faces in its plane into a group of their own | Accepted | 2026-12-31 |
 | [ADR-0021](0021-nothing-reaches-main-without-the-gate.md) | Nothing reaches `main` without the gate, and nobody bypasses it | Accepted | 2026-12-31 |
 | [ADR-0022](0022-versions-and-one-build-for-every-channel.md) | Release versions stay at 0.x until the file format is stable, and one set of bytes serves every channel | Accepted | 2026-12-31 |
+| [ADR-0023](0023-undo-list-shorter-on-loaded-and-cloned-models.md) | The undo list holds at most 42 kernel steps on a loaded or cloned model | Accepted | 2026-12-31 |
 
 ## Adding a record
 

@@ -7,14 +7,17 @@ import { createCore } from './seam.mjs';
 
 const FLATTEN = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
 
-/** Run an edit that must be refused, and compare the whole document, both step lists, and what undo and redo do next. */
-async function takenBack(core, edit, message) {
+/**
+ * Run an edit that must be refused, and compare the whole document, both step lists, and what undo and redo do next.
+ * After a refusal that follows a step in the kernel nothing can be redone, because the kernel would redo that step (D001-5).
+ */
+async function takenBack(core, edit, message, { endsRedo = false } = {}) {
     const before = everything(core), history = core.history();
     const refused = await edit();
     assert.equal(refused.ok, false);
     assert.match(refused.message, message);
     assert.deepEqual(everything(core), before);
-    assert.deepEqual(core.history(), history);
+    assert.deepEqual(core.history(), endsRedo ? { ...history, redo: [] } : history);
 
     // the steps before the refused edit still go back and forth
     let steps = 0;
@@ -83,7 +86,8 @@ test('refused after a step in the kernel: the floor moved to a group, then the k
     await ok(push(9 * FT));
     assert.deepEqual(core.read().instances.map((i) => i.name), ['Floor']);
     await ok(core.undo());
-    await takenBack(core, () => push(1e-6), /a distance other than zero/);
+    assert.equal(core.history().redo.length, 1);
+    await takenBack(core, () => push(1e-6), /a distance other than zero\. What you had undone can no longer be redone\.$/, { endsRedo: true });
 });
 
 test('refused inside a group, which other copies share', async () => {

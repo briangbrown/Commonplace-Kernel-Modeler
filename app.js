@@ -74,7 +74,13 @@ const formatVolume = (m3) => state.units === 'ftin' ? `${(m3 / FT ** 3).toFixed(
 
 /* ───────────────────────────── 3. Document ───────────────────────────── */
 
-const newModel = () => new K.Model({ history: new K.MeshHistory({ maxStackSize: 400 }) });
+/** Models made here. Their kernel history is longer than the undo list; a clone or a loaded model keeps 50 steps (workaround 8). */
+const longHistory = new WeakSet();
+function newModel() {
+    const model = new K.Model({ history: new K.MeshHistory({ maxStackSize: 400 }) });
+    longHistory.add(model);
+    return model;
+}
 
 /** A kernel model with the face colors the kernel does not keep. The root and every group definition is one. */
 class Part {
@@ -147,18 +153,23 @@ function requestPreview(fn) {
     return enqueue(async () => { if (token === previewToken) await fn(); }).catch(() => {});
 }
 
-const UNDO_CAP = 48;
+const UNDO_CAP = 48;    // transactions, and kernel steps on one model
+const SHORT_CAP = 42;   // kernel steps on a clone or a loaded model: the steps of a refused transaction still fit in its 50 (ADR-0023)
 const history = { undo: [], redo: [] };
 
-/** One user action: kernel steps and app changes that undo and redo together. */
+/** One user action: kernel steps and app changes that undo and redo together. `fn` makes them. */
 class Tx {
-    constructor(label) { this.label = label; this.steps = []; this.notes = []; }
+    constructor(label, fn) {
+        this.label = label; this.fn = fn; this.steps = []; this.notes = [];
+        this.ran = false;   // a kernel verb changed a model, which ends that model's redo even if the change is taken back
+    }
     /** Run a kernel verb on a part. A refusal throws, and the transaction is taken back. */
     async k(part, run) {
         const model = part.model;
         const r = await run(model);
         if (!r || !r.ok) throw new Refusal(r?.error?.message || 'The kernel refused this edit.');
         this.steps.push({ model });
+        this.ran = true;
         this.followColors(part, r);
         return r;
     }
@@ -186,52 +197,87 @@ class Tx {
         change(after);
         this.app(() => { part.colors = after; }, () => { part.colors = before; });
     }
-    undo() { this.rewind(0, true); }
-    /** Take back the steps after the first `count`; they are dropped unless `keep`. */
-    rewind(count, keep = false) {
-        for (let i = this.steps.length - 1; i >= count; i--) {
-            const s = this.steps[i];
-            if (s.model) K.undo(s.model); else s.undo();
+    /** Take steps back, or make them again, in the order given. False when the kernel could not: then all are as they were. */
+    walk(steps, back) {
+        for (const [i, s] of steps.entries()) {
+            if (!s.model) { if (back) s.undo(); else s.redo(); }
+            else if (!(back ? K.undo(s.model) : K.redo(s.model))) { this.walk(steps.slice(0, i).reverse(), !back); return false; }
         }
-        if (!keep) this.steps.length = count;
+        return true;
     }
-    redo() {
-        for (const s of this.steps) { if (s.model) K.redo(s.model); else s.redo(); }
+    undo() { return this.walk([...this.steps].reverse(), true); }
+    redo() { return this.walk(this.steps, false); }
+    /** Take back the steps after the first `count`, and drop them. */
+    rewind(count) {
+        if (!this.walk(this.steps.slice(count).reverse(), true)) throw new Error('the kernel did not take its step back.');
+        this.steps.length = count;
+    }
+    /**
+     * After undo, bring this step back, though another transaction was tried since. If that one ran a kernel step,
+     * the kernel would redo it in place of this one, so the function runs again. What it makes then has new ids.
+     */
+    async restore(kernelRedo) {
+        if (kernelRedo && this.redo()) return true;
+        this.steps = []; history.redo.length = 0;
+        try { await this.fn(this); return true; }
+        catch (e) { console.error(e); if (!this.undo()) forgetHistory(); return false; }
     }
 }
 
-/** Kernel steps a transaction list holds on each model, so no model's own history is outrun (workaround 8). */
+/** Drop the oldest transactions, never the newest, until no model's own history can be outrun (workaround 8). */
 function trimHistory() {
     const over = () => {
         if (history.undo.length > UNDO_CAP) return true;
         const count = new Map();
         for (const t of history.undo) for (const s of t.steps) if (s.model) count.set(s.model, (count.get(s.model) || 0) + 1);
-        for (const n of count.values()) if (n > 48) return true;
+        for (const [model, n] of count) if (n > (longHistory.has(model) ? UNDO_CAP : SHORT_CAP)) return true;
         return false;
     };
-    while (history.undo.length && over()) history.undo.shift();
+    while (history.undo.length > 1 && over()) history.undo.shift();
+}
+/** The kernel could not take a step back or make it again, so no entry can be trusted. Returns what to tell the user. */
+function forgetHistory() {
+    history.undo.length = 0; history.redo.length = 0;
+    return 'The undo list no longer matched the model, so it was cleared. The model stays as you see it.';
 }
 
 /**
  * Run one user action as a transaction on the queue. Resolves to what `fn` returns,
  * or to null when a step was refused (the steps before it are undone and the message shown).
+ * With `replaceLast` it takes the place of the newest transaction, which returns if this one is refused.
  */
 function transact(label, fn, { replaceLast = false } = {}) {
     previewToken++;
     return enqueue(async () => {
+        const held = history.undo.length, tx = new Tx(label, fn);
+        const say = (words, err) => {
+            const left = history.undo.length;
+            if (left && left < held) words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
+            setStatus(words.join(' '), err);
+        };
         let replaced = null;
-        if (replaceLast && history.undo.length) { replaced = history.undo.pop(); replaced.undo(); }
-        const tx = new Tx(label);
         try {
+            if (replaceLast && history.undo.length) {
+                if (!history.undo.at(-1).undo()) throw new Refusal(forgetHistory());
+                replaced = history.undo.pop();
+            }
             const out = await fn(tx);
+            if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
             if (tx.steps.length) { history.undo.push(tx); history.redo.length = 0; trimHistory(); }
-            setStatus(tx.notes.join(' '));
+            say(tx.notes, false);
             return out === undefined ? true : out;
         } catch (e) {
-            tx.undo();
-            if (replaced) { replaced.redo(); history.undo.push(replaced); }
             if (!(e instanceof Refusal)) console.error(e);
-            setStatus(e instanceof Refusal ? e.message : `Something went wrong: ${e.message}`, true);
+            const words = [e instanceof Refusal ? e.message : `Something went wrong: ${e.message}`];
+            const redoable = history.redo.length;
+            if (!tx.undo()) words.push(forgetHistory());
+            else {
+                if (tx.ran) history.redo.length = 0;   // the kernel would redo a step of this one
+                if (replaced && await replaced.restore(!tx.ran)) history.undo.push(replaced);
+                else if (replaced) words.push('The step it was to replace could not be made again.');
+                if (history.redo.length < redoable) words.push('What you had undone can no longer be redone.');
+            }
+            say(words, true);
             return null;
         } finally {
             clearPreview();
@@ -246,12 +292,12 @@ function undoAction() {
     return enqueue(() => {
         const tx = history.undo.pop();
         if (!tx) { setStatus('Nothing to undo.'); return false; }
-        tx.undo(); history.redo.push(tx);
-        setStatus(`Undo: ${tx.label}`);
+        const done = tx.undo();
+        if (done) { history.redo.push(tx); setStatus(`Undo: ${tx.label}`); } else setStatus(forgetHistory(), true);
         activeTool()?.reset?.();
         clearPreview(); syncView();
         afterEdit?.(`Undo ${tx.label}`);
-        return true;
+        return done;
     });
 }
 function redoAction() {
@@ -259,12 +305,12 @@ function redoAction() {
     return enqueue(() => {
         const tx = history.redo.pop();
         if (!tx) { setStatus('Nothing to redo.'); return false; }
-        tx.redo(); history.undo.push(tx);
-        setStatus(`Redo: ${tx.label}`);
+        const done = tx.redo();
+        if (done) { history.undo.push(tx); setStatus(`Redo: ${tx.label}`); } else setStatus(forgetHistory(), true);
         activeTool()?.reset?.();
         clearPreview(); syncView();
         afterEdit?.(`Redo ${tx.label}`);
-        return true;
+        return done;
     });
 }
 
@@ -424,7 +470,8 @@ const ops = {
             const q = c.part.q;
             const f = q.face(faceId);
             if (!f) throw new Refusal('That face is no longer there.');
-            // Workaround 1: walls beside a floor stay open. Move the floor into its own group first.
+            // Workaround 1: walls beside a floor stay open. Move the floor into its own group first,
+            // and all floors into one group: that is one kernel step, however many there are.
             if (f.flat && f.holes.length && !q.bodyOf(faceId)?.closed) {
                 const inner = [];
                 for (const hole of f.holes) {
@@ -435,9 +482,9 @@ const ops = {
                         if (gf?.flat && gf.outline.length === set.size && gf.outline.every((v) => set.has(v))) inner.push(g);
                     }
                 }
-                for (const g of inner) {
-                    await groupFrom(tx, c, [g], [], 'Floor');
-                    tx.note('The face inside the ring was moved into its own group, so the walls close into a solid.');
+                if (inner.length) {
+                    await groupFrom(tx, c, inner, [], 'Floor');
+                    tx.note(`${inner.length > 1 ? `The ${inner.length} faces inside the ring were moved into one group` : 'The face inside the ring was moved into its own group'}, so the walls close into a solid.`);
                 }
             }
             const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance }));
@@ -1790,7 +1837,9 @@ tools.arc = {
 tools.push = {
     name: 'Push/Pull', key: 'P', measure: 'Distance',
     hint: 'Click a face, move, click again (or drag). It snaps level with other points and flush with parallel faces. Type a distance; double-click a face to repeat the last one.',
-    s: null, last: null,
+    s: null,
+    last: null,   // the last distance tried, which gives a typed one its direction
+    made: null,   // the last distance that was not refused
     busy() { return !!this.s; },
     move(ev) {
         if (!this.s) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); hideSnap(); return; }
@@ -1841,7 +1890,11 @@ tools.push = {
         this.s = null; setOverlay(null); hideSnap();
         if (!s || Math.abs(d) < 1e-7) { clearPreview(); return; }
         this.last = d; this.done = s;
-        ops.push(s.faceId, d / s.scale, { replaceLast }).then((r) => { if (!r && !replaceLast) this.done = null; });
+        ops.push(s.faceId, d / s.scale, { replaceLast }).then((r) => {
+            if (r) { this.made = d; return; }
+            if (this.last === d) this.last = this.made;   // unless another distance was typed meanwhile
+            if (!replaceLast) this.done = null;
+        });
     },
     value(text) {
         const len = parseLength(text);
