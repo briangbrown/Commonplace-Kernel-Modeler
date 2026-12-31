@@ -17,6 +17,7 @@ This is a living document: a change that makes a statement here untrue also chan
 | `npx playwright show-trace <trace.zip>` | Opens the trace of a failed test. |
 
 These flags work with `npx playwright test`, and after `npm run test:browser --`.
+Name a file or a title only with `npx playwright test`: `npm run test:browser` counts the tests, and reports the others as lost.
 
 | Flag | What it does |
 | --- | --- |
@@ -105,7 +106,7 @@ test('a window cuts through a wall', async ({ app }) => {
 | A problem that the kernel's `validate` finds after any edit, undo or redo | `app.finish()` |
 | A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
 | A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |
-| A number of tests that differs from `count.json` | `tests/count.test.mjs`, and `count.mjs` in a whole `npm run test:browser` |
+| A number of tests that differs from `count.json`, or a project without tests | `tests/count.test.mjs`, and `count.mjs` in a whole `npm run test:browser` |
 | A test that did not run | `count.mjs`, only in `npm run test:browser` |
 | A forgotten `test.only` | The configuration |
 | A use of `window.plumbline` outside the test hook | `tests/hook.test.mjs` |

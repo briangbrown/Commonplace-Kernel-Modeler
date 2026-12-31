@@ -23,11 +23,15 @@ export function versionProblems(places) {
     return [...new Set(problems)];
 }
 
-/** What came and what went between two lists of names, each { entry: [name] }. `used` holds the names Plumbline uses, in the same form. */
-export function nameChanges(stored, current, used) {
+/**
+ * What came and what went between two lists of names, each { entry: [name] }, with null for an entry that cannot be loaded.
+ * `used` holds the names Plumbline uses, in the same form, and `failed` the reason for each entry that cannot be loaded.
+ */
+export function nameChanges(stored, current, used, failed = {}) {
     const broken = [], other = [];
     for (const entry of new Set([...Object.keys(stored), ...Object.keys(current)])) {
         const had = stored[entry] ?? [], has = current[entry] ?? [];
+        if (current[entry] === null && stored[entry] !== null) broken.push(`${entry} cannot be loaded: ${failed[entry]}`);
         for (const name of had.filter((n) => !has.includes(n))) {
             if (used[entry]?.includes(name)) broken.push(`${entry} no longer has ${name}, and Plumbline uses it: change that code.`);
             else other.push(`${entry} no longer has ${name}. Plumbline does not use it.`);

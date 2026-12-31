@@ -14,17 +14,40 @@ export const app = read('app.js');
 export const imports = kernelImports(read('build/vendor-entry.js'));
 const bundled = unique(imports.map((i) => packageOf(i.from)));
 
-/** Every entry of those packages, with its exports. An entry for files, such as the materials, has none. */
+/** The file that Node takes for one key of a package's `exports`: none when the key is for types only, or blocked. */
+const target = (to) => (typeof to === 'string' ? to
+    : Object.entries(to ?? {}).filter(([condition]) => ['node', 'import', 'default'].includes(condition)).map(([, inner]) => target(inner)).find(Boolean));
+
+/**
+ * The exports of each entry of a package, as { entry: exports }. Files that are not JavaScript, such as the materials, are left out.
+ * An entry that cannot be loaded, for example because it imports a package that is not installed, is in `failed` with the reason.
+ */
+export async function loadEntries(name, exported, load = (entry) => import(entry)) {
+    const loaded = {}, failed = {};
+    for (const [at, to] of Object.entries(exported)) {
+        if (at.includes('*') || !/\.[cm]?js$/.test(target(to) ?? '')) continue;
+        const entry = name + at.slice(1);
+        try { loaded[entry] = await load(entry); } catch (error) { failed[entry] = String(error?.message ?? error).split('\n')[0]; }
+    }
+    return { loaded, failed };
+}
+
 const entries = {};
-for (const name of bundled)
-    for (const at of Object.keys(json(`node_modules/${name}/package.json`).exports))
-        if (!at.includes('*')) entries[name + at.slice(1)] = await import(name + at.slice(1));
+/** { entry: reason }, for the entries that cannot be loaded. */
+export const failed = {};
+for (const name of bundled) {
+    const found = await loadEntries(name, json(`node_modules/${name}/package.json`).exports);
+    Object.assign(entries, found.loaded);
+    Object.assign(failed, found.failed);
+}
 
-/** The kernel as vendor.js exports it. A name that the packages no longer have is undefined. */
-export const kernel = Object.fromEntries(imports.map(({ from, name, as }) => [as, name === '*' ? entries[from] : entries[from]?.[name]]));
+/** The kernel as vendor.js exports it. A name that the packages no longer have is undefined, and a whole package that is gone is empty. */
+export const kernelFrom = (found) => Object.fromEntries(imports.map(({ from, name, as }) => [as, name === '*' ? found[from] ?? {} : found[from]?.[name]]));
+export const kernel = kernelFrom(entries);
 
-/** { entry: [name] }, as stored-names.mjs keeps it. */
-export const currentNames = Object.fromEntries(Object.keys(entries).sort().map((entry) => [entry, entryNames(entry, entries[entry])]));
+/** { entry: [name] }, as stored-names.mjs keeps it, with null for an entry that cannot be loaded. */
+export const currentNames = Object.fromEntries([...Object.keys(entries), ...Object.keys(failed)].sort()
+    .map((entry) => [entry, entries[entry] ? entryNames(entry, entries[entry]) : null]));
 const main = imports.find((i) => i.name === '*').from;
 const gone = (storedNames[main] ?? []).filter((name) => !currentNames[main]?.includes(name));
 

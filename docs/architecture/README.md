@@ -126,7 +126,7 @@ Its last job, `gate`, passes only if all the others did.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares three things:
 
 - **Versions.** `package.json`, `package-lock.json`, the installed packages and `THIRD-PARTY-NOTICES.txt` name one exact version for all kernel packages. The notices stand for `vendor.js`, which the same build writes and which names no version.
-- **Names.** Every export of the kernel packages, and the members Plumbline reaches through them, equal the list in `tests/contract/stored-names.mjs`. The test says of each name that went whether Plumbline uses it.
+- **Names.** Every export of the kernel packages, and the members Plumbline reaches through them, equal the list in `tests/contract/stored-names.mjs`. The test says of each name that went whether Plumbline uses it, and names an entry of a package that cannot be loaded.
 - **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
 
 `.github/rulesets/` holds the two rules that have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`. A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.

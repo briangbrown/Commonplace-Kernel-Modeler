@@ -1,5 +1,5 @@
 // The test hook itself. The other scenarios rest on it.
-import { expect, test } from './app.mjs';
+import { App, expect, test } from './app.mjs';
 
 test('direct: the test hook answers with copies, and says when it cannot do what it is asked', async ({ app, page }) => {
     await app.open('?sample');
@@ -20,4 +20,20 @@ test('direct: the test hook answers with copies, and says when it cannot do what
         step: 'ISO-10303-21;', stl: 'solid', pdf: '%PDF-', dwg: expect.stringMatching(/^Export to dwg failed/),
         foreign: { ok: false, error: { message: 'This is not a Plumbline file.' } }, opened: { ok: true, value: true }, groups: 8,
     });
+});
+
+test('a scenario fails when the kernel finds a problem in the model after an edit, an undo or a redo', async ({ page, address }) => {
+    const app = new App(page, address);     // not the fixture, because this one must not pass
+    await app.open();
+    await app.box(4, 4, 4);
+    const file = JSON.parse(await page.evaluate(() => plumbline.save())), { vertices, carriers } = file.root.mesh.mesh;
+    // every point and direction mirrored, but no face turned round: the box is inside out
+    for (const part of [...vertices, ...carriers]) for (const at of Object.values(part)) if (Array.isArray(at)) at[0] *= -1;
+    await app.openFile({ name: 'inside-out.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) });
+    await app.press('b');
+    await app.click([-2, 0, 2]);
+    await app.press('Control+z', 'Control+y');
+    const problems = await page.evaluate(() => plumbline.problems());
+    expect(problems.map((p) => p.split(':')[0]), 'each step is checked once').toEqual(['Open', 'Paint', 'Undo Paint', 'Redo Paint']);
+    await expect(app.finish(), 'and the end of the scenario reports it').rejects.toThrow('no problem in the model after any edit');
 });

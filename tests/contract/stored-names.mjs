@@ -1,4 +1,4 @@
-// Every name that the kernel packages of the vendor bundle have, by entry.
+// Every name that the kernel packages of the vendor bundle have, by entry. An entry that cannot be loaded has null.
 // `npm run contract:update` writes this file: do not edit it.
 export const names = {
     "@commonplace-technologies/kernel": [
