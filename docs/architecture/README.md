@@ -116,7 +116,7 @@ The host builds each push with `npm run build:site` and serves `dist/` ([ADR-001
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 `.github/workflows/ci.yml` runs the build and the tests on every pull request and on `main`.
 Its last job, `gate`, passes only if all the others did.
-`.github/rulesets/main.json` holds the rules for `main`: a pull request, and a passed `gate`.
+`.github/rulesets/` holds two files that the owner imports under Settings, Rules, Rulesets: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`.
 
 ## Where this is going
 

@@ -41,5 +41,6 @@ D1 replaces the sentence "A push to `main` goes live" in [ADR-0012](0012-static-
 ## In the code
 
 - `_redirects`: one pair of lines for each earlier version. `404.html`: any other unknown address.
-- `build/site.mjs` copies both. `tests/site.test.mjs` fails if a version opens on the live site's own origin.
+- `.github/rulesets/v0.json`: the rule that keeps anyone from changing or deleting the branch `v0`, as a file to import.
+- `build/site.mjs` copies both `_redirects` and `404.html`. `tests/site.test.mjs` fails if a version opens on the live site's own origin.
 - Moving `release` and creating version branches with each release: not yet built (D006-5).
