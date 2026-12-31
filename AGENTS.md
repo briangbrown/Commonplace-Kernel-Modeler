@@ -39,6 +39,7 @@ These hold whatever a design says:
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
 | `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
+| `npm run contract:update` | Stores the names and refusal codes of the installed kernel, which `npm test` compares. Run it in a kernel upgrade, after looking at each change that the test names. It refuses to run in CI. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are
@@ -50,7 +51,7 @@ These hold whatever a design says:
 | `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
-| `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. |
+| `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a kernel name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
 | `build/` | The vendor bundle entry, the bundle and notices build, and the site build. |
 | `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` and of `v0` as importable files, and the templates for issues and pull requests. |
 | `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, with their sign-off, and how to report a weakness in private. |

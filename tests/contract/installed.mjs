@@ -1,0 +1,53 @@
+// What the contract tests and update.mjs read from the project's files and from the kernel that is installed. Needs Node.
+import fs from 'node:fs';
+import { names as storedNames } from './stored-names.mjs';
+import { entryNames, kernelImports, kernelUses } from './uses.mjs';
+
+const SCOPE = '@commonplace-technologies/';
+export const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+const json = (file) => JSON.parse(read(file));
+const packageOf = (entry) => entry.split('/').slice(0, 2).join('/');
+const unique = (list) => [...new Set(list)];
+
+export const app = read('app.js');
+/** What build/vendor-entry.js takes from the kernel's packages. */
+export const imports = kernelImports(read('build/vendor-entry.js'));
+const bundled = unique(imports.map((i) => packageOf(i.from)));
+
+/** Every entry of those packages, with its exports. An entry for files, such as the materials, has none. */
+const entries = {};
+for (const name of bundled)
+    for (const at of Object.keys(json(`node_modules/${name}/package.json`).exports))
+        if (!at.includes('*')) entries[name + at.slice(1)] = await import(name + at.slice(1));
+
+/** The kernel as vendor.js exports it. A name that the packages no longer have is undefined. */
+export const kernel = Object.fromEntries(imports.map(({ from, name, as }) => [as, name === '*' ? entries[from] : entries[from]?.[name]]));
+
+/** { entry: [name] }, as stored-names.mjs keeps it. */
+export const currentNames = Object.fromEntries(Object.keys(entries).sort().map((entry) => [entry, entryNames(entry, entries[entry])]));
+const main = imports.find((i) => i.name === '*').from;
+const gone = (storedNames[main] ?? []).filter((name) => !currentNames[main]?.includes(name));
+
+/** The kernel names that app.js uses, and in the form of the stored list those that app.js uses or the vendor entry imports. */
+export const uses = kernelUses(app, imports, kernel.K, gone);
+export const usedNames = Object.fromEntries(unique(imports.map((i) => i.from)).map((from) =>
+    [from, imports.filter((i) => i.from === from).flatMap((i) => (i.name === '*' ? uses : [i.name]))]));
+
+/** Where the versions of the kernel's packages are written, for versionProblems(). */
+export function versionPlaces() {
+    const manifest = json('package.json'), lock = json('package-lock.json');
+    const asked = (m) => ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']
+        .flatMap((kind) => Object.entries(m[kind] ?? {})).filter(([name]) => name.startsWith(SCOPE));
+    // a package can also be locked a second time, inside the folder of one that wants another version
+    const locked = Object.entries(lock.packages).map(([at, { version }]) => [at.split('node_modules/').at(-1), version]).filter(([name]) => name.startsWith(SCOPE));
+    const installed = fs.readdirSync(new URL(`../../node_modules/${SCOPE}`, import.meta.url)).map((dir) => json(`node_modules/${SCOPE}${dir}/package.json`));
+    const packages = unique([...bundled, ...asked(manifest).map(([name]) => name)]);
+    return [
+        { where: 'package.json', packages, versions: asked(manifest) },
+        { where: 'package-lock.json', packages, versions: [...asked(lock.packages['']), ...locked] },
+        { where: 'node_modules', packages, versions: installed.map(({ name, version }) => [name, version]) },
+        // vendor.js does not say which version is in it, so this reads the file that the same build writes
+        { where: 'THIRD-PARTY-NOTICES.txt, which `npm run build` writes with vendor.js,', packages: bundled,
+            versions: [...read('THIRD-PARTY-NOTICES.txt').matchAll(/^={78}\n(\S+) (\S+)\nLicense: /gm)].map((m) => [m[1], m[2]]).filter(([name]) => name.startsWith(SCOPE)) },
+    ];
+}
