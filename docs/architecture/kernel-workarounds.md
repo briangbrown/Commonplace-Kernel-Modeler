@@ -15,13 +15,13 @@ A lone flat face can show its back after a line is drawn from its edge, and no v
 
 | | |
 | --- | --- |
-| Plumbline | Moves each inner face into a group of its own first. The sample building erases its inner face instead. |
+| Plumbline | Moves the inner faces into one group first, in one kernel step. The sample building erases its inner face instead. |
 | Kind | Gap |
 | Observed at | Kernel 0.2.0. A later window cut is refused with `cannot-build`. |
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
 | Code | `ops.push`, `buildSample` |
 | Probe | `register row 1` |
-| Findings | BUG-9: a divided floor is missed. BUG-24: many filled holes empty the undo list. |
+| Findings | BUG-9: a divided floor is missed. Fixed: BUG-24. |
 | Retire when | Such a push gives a closed solid by itself, or Plumbline pushes with a mode of `offset` that closes it. |
 | Status | Live |
 
@@ -113,13 +113,13 @@ A lone flat face can show its back after a line is drawn from its edge, and no v
 
 | | |
 | --- | --- |
-| Plumbline | Keeps its own undo list: at most 48 transactions, and 48 kernel steps per model. |
+| Plumbline | Keeps its own undo list: at most 48 transactions, and 48 kernel steps per model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
 | Kind | Missing option |
 | Observed at | Kernel 0.2.0 |
 | Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history) |
-| Code | `history`, `UNDO_CAP`, `Tx`, `trimHistory` |
+| Code | `history`, `UNDO_CAP`, `SHORT_CAP`, `longHistory`, `Tx`, `trimHistory`, `forgetHistory` |
 | Probe | `register row 8` |
-| Findings | ARCH-10, ARCH-23, BUG-5, BUG-24. |
+| Findings | ARCH-10. Fixed: ARCH-23, BUG-5, BUG-24. |
 | Retire when | `clone` and `loadModel` take a history, and [D004](../designs/D004-command-model.md) has replaced the list. |
 | Status | Live |
 

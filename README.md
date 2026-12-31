@@ -105,7 +105,8 @@ It is kept word for word as the [founding brief](docs/reviews/2026-12/founding-b
   under the cursor, with Shift it pans. On touch, one finger uses the tool and two
   fingers orbit and zoom.
 - Double-click a group to edit it (copies share one definition); Esc leaves.
-- Ctrl+Z / Ctrl+Y undo and redo, 48 steps. "New" and "Open" are undoable too.
+- Ctrl+Z / Ctrl+Y undo and redo, up to 48 steps, or 42 on a model that was opened or
+  restored. Some edits, such as an offset, count as two. "New" and "Open" are undoable too.
 
 ## How it is put together
 

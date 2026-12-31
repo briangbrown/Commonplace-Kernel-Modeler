@@ -34,5 +34,5 @@ Closing the base afterwards does not help, because the other half stays attached
 
 ## In the code
 
-- `app.js`: `ops.push` moves a face that fills a ring's hole into a group, and adds a note (workaround 1).
+- `app.js`: `ops.push` moves the faces that fill a ring's holes into one group, and adds a note (workaround 1).
 - The whole rule: not yet built (D003-4). The warning: not yet built (D001-10).

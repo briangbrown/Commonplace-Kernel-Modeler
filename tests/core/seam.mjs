@@ -7,8 +7,8 @@ import { K, THREE } from '../../vendor.js';
 
 const APP = new URL('../../app.js', import.meta.url);
 const WANTED = { 1: 'Small helpers', 2: 'Units', 3: 'Document', 4: 'One edit queue, transactions, undo', 5: 'Operations', 13: 'The sample building' };
-const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'serializeDoc', 'deserializeDoc', 'history',
-    'undoAction', 'redoAction', 'selection', 'clearSelection', 'ops', 'buildSample'];
+const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'ctx', 'serializeDoc', 'deserializeDoc', 'history',
+    'transact', 'undoAction', 'redoAction', 'selection', 'clearSelection', 'ops', 'buildSample'];
 // What sections 1 to 5 and 13 take from the page and from the later sections.
 const PARAMETERS = ['K', 'THREE', 'BUILD', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
 
@@ -76,7 +76,8 @@ export async function createCore() {
         rectangle: (a) => ops.rectangle(points(a.corners)),
         circle: (a) => ops.circle(vec(a.center), a.radius, vec(a.normal), a.face),
         arc: (a) => ops.arc(vec(a.start), vec(a.end), vec(a.bulge)),
-        push: (a) => ops.push(a.face, a.distance),
+        // with `correct`, in place of the newest step, as a typed distance is
+        push: (a) => ops.push(a.face, a.distance, { replaceLast: !!a.correct }),
         inset: (a) => ops.inset(a.face, a.distance),
         transform: (a) => ops.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), { copy: !!a.copy }),
         erase: (a) => ops.erase(a.entities ?? [], instances(a.instances)),
@@ -92,6 +93,11 @@ export async function createCore() {
         explode: (a) => ops.explode(instance(a.instance)),
         boolean: (a) => ops.boolean(a.kind, instance(a.instance), instance(a.other)),
         followMe: (a) => ops.followMe(a.path, a.profile),
+        // Not an operation of the application, which has none with so many steps: one edit with a kernel step for each line.
+        lines(a) {
+            const { part: p } = app.ctx();
+            return app.transact('Lines', async (tx) => { for (const line of a.lines) await tx.k(p, (m) => K.draw.line(m, { points: line })); });
+        },
     };
 
     async function result(work) {

@@ -1,22 +1,22 @@
-// Undo and redo: each step goes back and forth exactly, up to the cap of 48.
+// Undo and redo: each step goes back and forth exactly, up to the cap: 48, or 42 where the kernel keeps only 50 steps (ADR-0023).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { box, boxGroup, everything, faceToward, FT, ft, level, moveBy, ok, UP } from './helpers.mjs';
+import { box, boxGroup, everything, faceToward, FT, ft, level, model, moveBy, ok, UP } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
-const CAP = 48;
+const CAP = 48, SHORT_CAP = 42;
 
 /** Run the edits one by one and return the document as it was before the first and after each. */
-async function record(core, edits) {
-    const states = [everything(core)];
-    for (const edit of edits) { await ok(edit()); states.push(everything(core)); }
+async function record(core, edits, look = everything) {
+    const states = [look(core)];
+    for (const edit of edits) { await ok(edit()); states.push(look(core)); }
     return states;
 }
 
 /** Undo everything that can be undone, then redo it, and compare the document at every step. */
-async function backAndForth(core, states) {
+async function backAndForth(core, states, look = everything) {
     const steps = core.history().undo.length, last = states.length - 1;
-    const same = (at, how) => assert.deepEqual(everything(core), states[at], `${how} to state ${at} of ${last}`);
+    const same = (at, how) => assert.deepEqual(look(core), states[at], `${how} to state ${at} of ${last}`);
     same(last, 'before the first undo,');
     for (let i = 1; i <= steps; i++) { await ok(core.undo()); same(last - i, 'undo'); }
     assert.deepEqual(await core.undo(), { ok: false, message: 'Nothing to undo.' });
@@ -36,7 +36,7 @@ test('sixty pushes of a new model leave 48 steps, and each undoes and redoes exa
     assert.equal(await backAndForth(core, await record(core, pushes(core, 60))), CAP);
 });
 
-test('the same holds inside a group, which has a shorter history in the kernel', async () => {
+test('inside a group, which has a shorter history in the kernel, 42 steps are left', async () => {
     const core = await createCore();
     // a loose face and a loose edge, so that making the group takes two steps the undo list does not know
     await box(core, 0, 0, 4, 4, 4);
@@ -45,17 +45,17 @@ test('the same holds inside a group, which has a shorter history in the kernel',
     await ok(core.run('line', { points: [ft(20, 0, 0), ft(22, 0, 0)] }));
     const inside = (await ok(core.run('makeGroup', { faces: solid }))).instance;
     const { definition } = core.read().instances[0];
-    assert.equal(await backAndForth(core, await record(core, pushes(core, 60, { definition, inside }))), CAP);
+    assert.equal(await backAndForth(core, await record(core, pushes(core, 60, { definition, inside }))), SHORT_CAP);
 });
 
-test('the same holds for a model that was opened', async () => {
+test('a model that was opened keeps 42 steps too', async () => {
     const before = await createCore(), core = await createCore();
     await box(before, 0, 0, 4, 4, 4);
     await ok(core.open(before.save()));
-    assert.equal(await backAndForth(core, await record(core, pushes(core, 60))), CAP);
+    assert.equal(await backAndForth(core, await record(core, pushes(core, 60))), SHORT_CAP);
 });
 
-test('the same holds for edits that never reach the kernel', async () => {
+test('edits that never reach the kernel leave 48 steps wherever they are made', async () => {
     const core = await createCore();
     const instance = await boxGroup(core, 0, 0, 4, 4, 4);
     const edits = Array.from({ length: 60 }, (_, i) => () => (i % 2
@@ -90,6 +90,91 @@ for (const [where, setUp] of Object.entries({
         // recorded from the empty document on, so that an undo too many is compared too
         const steps = await backAndForth(core, await record(core, [...setUp.map((edit) => () => edit(core)), ...Array(40).fill(inset)]));
         assert.ok(steps > 0 && steps < CAP, `${steps} steps`);
+    });
+}
+
+/** Lines a foot apart, beside everything else: the cheapest steps for the kernel. */
+const apart = (count, from = 0) => Array.from({ length: count }, (_, i) => [ft(60 + from + i, 0, 0), ft(60 + from + i, 1, 0)]);
+const lineByLine = (core, lines) => lines.map((points) => () => core.run('line', { points }));
+
+test('an edit that costs two kernel steps takes one step from a full list, and says so', async () => {
+    const core = await createCore();
+    let face, message;
+    const states = await record(core, [
+        ...lineByLine(core, apart(47)),
+        async () => { const r = await core.run('rectangle', { corners: level(0, 0, 20, 14) }); [face] = r.value.faces; return r; },
+        async () => { const r = await core.run('inset', { face, distance: 0.5 * FT }); message = r.message; return r; },
+    ]);
+    assert.equal(message, 'The undo list was shortened: it goes back 47 steps now.');
+    assert.equal(await backAndForth(core, states), 47);
+});
+
+test('the newest step is kept, even when it alone is longer than the limit', async () => {
+    const other = await createCore(), core = await createCore();
+    await box(other, 0, 0, 4, 4, 4);
+    await ok(core.open(other.save()));
+    let message;
+    const states = await record(core, [
+        ...lineByLine(core, apart(3)),
+        async () => { const r = await core.run('lines', { lines: apart(45, 10) }); message = r.message; return r; },
+    ]);
+    assert.deepEqual(core.history().undo, ['Lines']);
+    assert.equal(message, 'The undo list was shortened: it goes back 1 step now.');
+    assert.equal(await backAndForth(core, states), 1);
+});
+
+/** Edits that draw a 40' by 40' face around this many 2' by 2' faces, each of which fills a hole in it. */
+const facade = (core, count) => [
+    ...Array.from({ length: count }, (_, i) => [1 + i % 10 * 3.9, 1 + Math.floor(i / 10) * 3.9]).map(([x, y]) => level(x, y, x + 2, y + 2)),
+    level(0, 0, 40, 40),
+].map((corners) => () => core.run('rectangle', { corners }));
+async function savedFacade(count) {
+    const core = await createCore();
+    for (const edit of facade(core, count)) await ok(edit());
+    return core.save();
+}
+/** The face around the others. Its walls close only when the faces in its holes move out first (workaround 1). */
+const around = (core) => core.faces().find((f) => f.holes.length).id;
+const ZERO = 1e-6;   // the kernel takes a push of a millionth of a meter for zero, and refuses it
+
+// Each filled hole was once a step of its own, so that this push emptied the undo list (BUG-24).
+for (const [where, left, setUp] of [
+    // each of the 61 rectangles is a step, and the push costs two
+    ['a new model', 47, async (core) => facade(core, 60)],
+    // 47 steps on the model before it, then Open
+    ['an opened model', 48, async (core) => { const text = await savedFacade(60); return [...lineByLine(core, apart(47)), () => core.open(text)]; }],
+]) {
+    test(`a push with 60 filled holes in ${where} is one step on a full list, and refused corrections leave it so`, async () => {
+        const core = await createCore();
+        const states = await record(core, await setUp(core), model);
+        assert.equal(core.history().undo.length, CAP);
+        const face = around(core);
+        await ok(core.run('push', { face, distance: 3 * FT }));
+        states.push(model(core));
+        assert.equal(core.history().undo.length, left);
+        for (const distance of [ZERO, -ZERO]) {
+            const refused = await core.run('push', { face, distance, correct: true });
+            assert.deepEqual([refused.ok, refused.message], [false, 'Offset needs a distance other than zero.']);
+            assert.equal(core.history().undo.length, left);
+        }
+        // the push ran again, so what it made has new ids
+        assert.equal(await backAndForth(core, states, model), left);
+    });
+}
+
+// The kernel keeps 50 steps of an opened model, and a refused edit uses some of them before it is taken back (ARCH-23).
+for (const [what, message, edit] of [
+    ['a push of a face with eight filled holes', /a distance other than zero/, (core) => core.run('push', { face: around(core), distance: ZERO })],
+    ['an edit refused after eight steps in the kernel', /has no length/, (core) => core.run('lines', { lines: [...apart(8, 100), [ft(0, 0, 0), ft(0, 0, 0)]] })],
+]) {
+    test(`${what} takes no earlier step out of a full list of an opened model`, async () => {
+        const core = await createCore();
+        await ok(core.open(await savedFacade(8)));
+        const states = await record(core, lineByLine(core, apart(48)));
+        const refused = await edit(core);
+        assert.equal(refused.ok, false);
+        assert.match(refused.message, message);
+        assert.equal(await backAndForth(core, states), SHORT_CAP);
     });
 }
 

@@ -102,9 +102,9 @@ Except in Saved, leaving with unsaved changes asks the browser to confirm.
 | Rule | Fix |
 | --- | --- |
 | The newest step is never dropped (API-7) | `trimHistory` stops at it and says when it shortens the list. Push/Pull moves all filled holes into one group, in one kernel step. |
-| A refused edit cannot outrun kernel history (ARCH-23) | Loaded and cloned models keep only 50 kernel steps (KA-15). For them the list is trimmed to 42 before each transaction. No operation then needs more than 3. |
-| The kernel's answer is read (BUG-5) | A `false` from `undo` or `redo`, ignored today, clears both lists and tells the user. |
-| A refused correction restores the step it replaced (BUG-5) | If kernel redo is gone, the function that made the step runs again. |
+| A refused edit cannot outrun kernel history (ARCH-23) | Loaded and cloned models keep only 50 kernel steps (KA-15). For them the list is trimmed to 42 after each transaction. No operation needs more than 3. |
+| The kernel's answer is read (BUG-5) | A `false` from `undo` or `redo` clears both lists and tells the user. |
+| A refused correction restores the step it replaced (BUG-5) | If kernel redo is gone, the step's function runs again and the redo list is cleared. |
 | A typed value corrects only its own edit (ARCH-2, BUG-4) | A tool remembers its transaction id and definition, not a label. A replacement needs that id to be the newest step, in the same edit context. |
 | Tool memory ends with its context (BUG-2, BUG-22) | Every tool forgets on undo, redo, New, Open, and entering or leaving a group. |
 | An operation checks its targets when it runs (API-19, COLLAB-18) | It checks its document, edit context, instances, definitions and placements (16 finite numbers, non-zero determinant). |
@@ -218,3 +218,4 @@ The owner accepted the recommendation on 31 December 2026.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2026-12-31 | The open question is marked as answered. Two sentences lost four words between them, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendation. The shorter wording changes no meaning. |
+| 2026-12-31 | The list is trimmed after each transaction, not before: the next one starts from the same 42 steps, and a refused edit shortens nothing. An edit refused after a kernel step also clears the redo list, because the kernel would redo the refused step instead. Three rows are shorter, to stay within the word limit. | Corrections found while building D001-5. |
