@@ -163,6 +163,7 @@ Every finding of medium severity or above is addressed by a design or listed the
   | Direction design | 900 | 1,500 |
   | Overview design | 2,500 | 3,500 |
   | Decision record | 300 | 600 |
+  | Readme | 800 | 900 |
   | `AGENTS.md` | 500 | 800 |
   | Runbook | 500 | 700 |
   | Lesson | 200 | 300 |
