@@ -25,6 +25,8 @@ const LIMITED = {
     'Overview design': (f) => isOverview(f),
     'Decision record': (f) => RECORD.test(f),
     '`AGENTS.md`': (f) => f === 'AGENTS.md',
+    'Runbook': (f) => /^docs\/runbooks\/(?!README\.md$)/.test(f),
+    'Lesson': (f) => /^docs\/lessons\/(?!README\.md$)/.test(f),
 };
 const isOverview = (f) => f.startsWith('docs/designs/D000-');
 const isDirection = (doc) => /\bdirection design\b/i.test(sections(doc.text).find((s) => s.name === 'Summary')?.body || '');
@@ -130,6 +132,7 @@ export function checkDocs(root, base) {
     };
     checkShape(matching(DESIGN), 'docs/designs/TEMPLATE.md', DESIGN_STATUS, CHANGES);
     checkShape(matching(RECORD), 'docs/decisions/TEMPLATE.md', RECORD_STATUS);
+    for (const [file, { text }] of docs) for (const m of text.matchAll(/^(?:<{7}|>{7})(?= |$)/gm)) fail(file, lineAt(text, m.index), 'a merge left its marks here');
     for (const [file, { text }] of docs)
         for (const { header, rows } of tables(text))
             for (const row of rows) if (row.cells.length !== header.length) fail(file, row.line, `the table row has ${row.cells.length} cells and its header ${header.length}`);

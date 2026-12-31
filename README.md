@@ -53,23 +53,14 @@ The build fails if a package has no license text, or a license that [D006](docs/
 
 ## Deployment
 
-Cloudflare Pages project `cpk-model`, built by Cloudflare's GitHub app: a push
-to `release` deploys to https://cpk-model.pages.dev/ and every other branch gets
-a preview.
-
-| Setting | Value |
-| --- | --- |
-| Production branch | `release` |
-| Framework preset | None |
-| Build command | `npm run build:site` |
-| Build output directory | `dist` |
-| Root directory | (repository root) |
+Cloudflare Pages builds the branch `release` to https://cpk-model.pages.dev/, and every other branch to a preview.
+[Deploying](docs/runbooks/deploying.md) holds its settings, and what to do when a deployment fails.
 
 `npm run build:site` rebuilds `vendor.js` and the notices, and copies the files the site
 needs into `dist/`. `wrangler.toml` names the project and the output folder;
 `_headers` sets the content security policy and the other response headers.
 The browser tests send the same headers, so `npm test` also proves the app runs
-under them. No API token or GitHub secret is involved.
+under them.
 
 ## Versions
 

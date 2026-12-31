@@ -28,8 +28,10 @@ The [map](../README.md) says where each document is.
 | Decision record | What rule did we adopt, and what did we reject? | `docs/decisions/` | Frozen when accepted |
 | Roadmap | In what order do we build? | `docs/roadmap.md` | Living |
 | Architecture | How does the system work today? | `docs/architecture/` | Living |
+| Runbook | How is this done, step by step, and how is it undone? | `docs/runbooks/` | Living |
+| Lesson | What went wrong once, and what stops it from happening again? | `docs/lessons/` | Frozen when merged |
 
-Further types are planned: the user guide, generated reference, a limitations register, a lessons log and runbooks in [D027](../designs/D027-documentation-system.md), and the changelog in [D006](../designs/D006-release-delivery.md).
+Further types are planned: the user guide, generated reference and a limitations register in [D027](../designs/D027-documentation-system.md), and the changelog in [D006](../designs/D006-release-delivery.md).
 A folder is created when its first document is written, not before.
 
 **Design, decision record or architecture?**
@@ -161,6 +163,8 @@ Every finding of medium severity or above is addressed by a design or listed the
   | Overview design | 2,500 | 3,500 |
   | Decision record | 300 | 600 |
   | `AGENTS.md` | 500 | 800 |
+  | Runbook | 500 | 700 |
+  | Lesson | 200 | 300 |
 
 - **One sentence per source line.** A diff then shows the sentences that changed.
 - **Short paragraphs.** Four sentences at most, one idea each.
@@ -185,6 +189,7 @@ It is required on every pull request, and it fails when:
 - a document is over its limit of words or diagrams;
 - a table row has more or fewer cells than its header, or the glossary defines a term twice;
 - a table that repeats other documents is out of date;
+- a merge left its marks in a document;
 - a word on its list of British spellings appears outside a review, or a file under `docs/` names a temporary folder;
 - a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands.
 

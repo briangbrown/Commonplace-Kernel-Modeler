@@ -17,6 +17,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Report a security weakness | [`SECURITY.md`](../SECURITY.md) |
 | Know how the code works today | [Architecture as built](architecture/README.md) |
 | Run the tests, or add one | [Testing](architecture/testing.md) |
+| Deploy the site, or take a new kernel | [Runbooks](runbooks/README.md) |
 | Know why a rule exists | [Decision records](decisions/README.md) |
 | Look up a term | [Glossary](glossary.md) |
 | Write or change a document | [Documentation standard](standards/documentation.md) |
@@ -29,6 +30,8 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | [`decisions/`](decisions/README.md) | One rule per record, with what was rejected | Frozen when accepted |
 | [`reviews/`](reviews/README.md) | Dated reviews with their evidence | Frozen when published |
 | [`architecture/`](architecture/README.md) | How the code works today, how it is tested, the kernel workaround register, and the [requests to the kernel's project](architecture/kernel-requests.md) | Living |
+| [`runbooks/`](runbooks/README.md) | Procedures, step by step | Living |
+| [`lessons/`](lessons/README.md) | What went wrong once, and the rule that came of it | Frozen when merged |
 | [`standards/`](standards/documentation.md) | How documents are written and kept | Living |
 | [`roadmap.md`](roadmap.md) | The order of work, by phase | Living |
 | [`glossary.md`](glossary.md) | One meaning per term | Living |
