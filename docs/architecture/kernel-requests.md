@@ -19,7 +19,7 @@ A security weakness is never listed here, because it goes to the kernel's projec
 ## Requests
 
 In the order of what Plumbline gains.
-The numbers under Register are rows of the [workaround register](kernel-workarounds.md).
+The numbers under Register are entries of the [workaround register](kernel-workarounds.md).
 
 | Request | State | Upstream | Register | Case |
 | --- | --- | --- | --- | --- |

@@ -329,7 +329,10 @@ async function eraseLoose(tx, part, faceIds, edgeIds) {
     if (wires.length) await tx.k(part, (m) => K.erase(m, { entityIds: wires }));
 }
 
-/** Apply a matrix to a whole detached model: rigidly when it is rigid, else through transformEntities. */
+/**
+ * Apply a matrix to a whole detached model.
+ * Workaround 10: `move` takes only turns and shifts, so any other matrix goes through transformEntities.
+ */
 async function bake(model, matrix) {
     const e = matrix.elements;
     if (e.every((v, i) => Math.abs(v - IDENT.elements[i]) < 1e-12)) return model;
@@ -547,6 +550,7 @@ const ops = {
             if (!bodies.length || !bodies.every((b) => b.closed)) throw new Refusal('Only groups that are closed solids can be exploded.');
             const other = await bake(d.part.model.clone(), inst.matrix);
             const root = doc.root;
+            // Workaround 9: `unite` refuses an empty model, so an empty root takes the group's model as its own.
             if (!root.q.counts().faceCount && !root.q.counts().edgeCount) {
                 const oldM = root.model, oldC = root.colors, colors = new Map(d.part.colors);
                 tx.app(() => { root.model = other; root.colors = colors; }, () => { root.model = oldM; root.colors = oldC; });
