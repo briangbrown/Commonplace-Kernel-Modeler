@@ -190,6 +190,7 @@ It is required on every pull request, and it fails when:
 - a table row has more or fewer cells than its header, or the glossary defines a term twice;
 - a table that repeats other documents is out of date;
 - a merge left its marks in a document;
+- the [register of kernel workarounds](../architecture/kernel-workarounds.md), the code that it names and the probes disagree;
 - a word on its list of British spellings appears outside a review, or a file under `docs/` names a temporary folder;
 - a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands.
 

@@ -29,6 +29,7 @@ const DESIGN = 'docs/designs/D999-sample.md', INDEX = 'docs/designs/README.md';
 const RECORD = 'docs/decisions/9999-sample.md', RECORDS = 'docs/decisions/README.md';
 const STANDARD = 'docs/standards/documentation.md';
 const RUNBOOK = 'docs/runbooks/deploying.md', LESSON = 'docs/lessons/0001-a-setting-named-a-missing-script.md';
+const REGISTER = 'docs/architecture/kernel-workarounds.md';
 const ARCHITECTURE = 'docs/architecture/README.md';   // it describes the present, and has no limit that a sentence more could break
 const fromTemplate = (folder, number, status) => fs.readFileSync(file(`docs/${folder}/TEMPLATE.md`), 'utf8')
   .replace(/n{3,}/g, number).replace(/^\| Status \|.*$/m, `| Status | ${status} |`);
@@ -105,6 +106,13 @@ const FAULTS = [
   ['instructions for agents over their limit', 'AGENTS.md', append(over('`AGENTS.md`')), 'AGENTS.md', `words, over the limit of ${limit('`AGENTS.md`')}`],
   ['a runbook over its limit', RUNBOOK, append(over('Runbook')), RUNBOOK, `words, over the limit of ${limit('Runbook')}`],
   ['a lesson over its limit', LESSON, append(over('Lesson')), LESSON, `words, over the limit of ${limit('Lesson')}`],
+  ['a workaround in the code that the register lacks', REGISTER, (t) => t.replace(/^## Workaround 5:[\s\S]*?(?=^## )/m, ''), 'app.js', /Workaround 5 has no live entry/],
+  ['a workaround whose mark left the code', 'app.js', (t) => t.replace(/workaround 5\b/gi, 'note'), REGISTER, /no comment in the code marks Workaround 5/],
+  ['a workaround without its probe', 'tests/contract/probes.mjs', (t) => t.replace('probe(5,', 'other(5,'), REGISTER, /has no probe `register row 5` for Workaround 5/],
+  ['a workaround that is retired but still marked in the code', REGISTER, (t) => t.replace(/(^## Workaround 5:[\s\S]*?\| Status \| )Live/m, '$1Retired at kernel 0.3.0'), 'app.js', /Workaround 5 has no live entry/],
+  ['a workaround in a function that was renamed', 'app.js', (t) => t.replace(/\bdropCollinear\b/g, 'withoutCollinear'), REGISTER, /the code defines no dropCollinear/],
+  ['a workaround that is listed twice', REGISTER, (t) => `${t}\n${t.match(/^## Workaround 5:[\s\S]*?(?=^## )/m)[0]}`, REGISTER, /Workaround 5 is listed twice/],
+  ['a workaround without the condition that ends it', REGISTER, (t) => t.replace(/(^## Workaround 5:[\s\S]*?)\| Retire when .*\n/m, '$1'), REGISTER, /the entry has no row "Retire when"/],
   ['the marks of a merge', ARCHITECTURE, append('<<<<<<< HEAD'), ARCHITECTURE, /a merge left its marks here/],
   ['a third diagram', 'docs/glossary.md', append('```mermaid\nflowchart LR\n```\n'.repeat(3)), 'docs/glossary.md', /3 diagrams, over the limit of 2/],
   ['a limit that the check does not know', STANDARD, (t) => t.replace(/^( *\| Design \|[^|]*\|[^|]*\|)$/m, '$1\n  | Poem | 10 | 20 |'), STANDARD, /cannot apply the limit of "Poem"/],

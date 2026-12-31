@@ -42,8 +42,9 @@ test('every verb that app.js uses has a history case and its refusal codes store
     assert.deepEqual(verbsAmong(uses, kernel.K).filter((name) => !(verbs.includes(name) && refusalCodes[name])), []);
 });
 
-test('every row of the workaround register has a probe', () => {
-    const rows = [...read('docs/architecture/kernel-workarounds.md').matchAll(/^\| (\d+) \|(?!.*\bRetired\b)/gm)].map((m) => Number(m[1]));
+test('every live entry of the workaround register has a probe', () => {
+    const entries = read('docs/architecture/kernel-workarounds.md').split(/^## (?=Workaround \d+:)/m).slice(1).filter((entry) => !/^\| Status \| Retired\b/m.test(entry));
+    const rows = entries.map((entry) => Number(entry.match(/\d+/)[0]));
     assert.deepEqual(probes.map((p) => p.row), rows);
 });
 

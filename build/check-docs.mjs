@@ -17,6 +17,8 @@ const MEASUREMENTS = /^docs\/reviews\/[^/]+\/measurements\.md$/;
 const DESIGN_STATUS = /^(Draft|Proposed|Accepted|Implemented|Superseded|Rejected)$/;
 const RECORD_STATUS = /^(Proposed|Accepted|Rejected)$|^(Superseded|Accepted, in part superseded) by \[?ADR-\d{4}\b/;
 const MOST_DIAGRAMS = 2;
+const WORKAROUND = ['Plumbline', 'Kind', 'Observed at', 'Upstream', 'Code', 'Probe', 'Findings', 'Retire when', 'Status'];
+const KINDS = ['Missing option', 'Kernel design', 'Gap'];
 
 // Which row of the standard's table of limits holds for a file. The check fails on a row that is not here.
 const LIMITED = {
@@ -161,6 +163,8 @@ export function checkDocs(root, base) {
             else terms.set(term, row.line);
         }
 
+    checkRegister(docs, files, read, fail);
+
     // Limits
     const standard = 'docs/standards/documentation.md';
     const limits = tables(docs.get(standard)?.text || '').find((t) => t.header.join() === 'Document,Target words,Limit');
@@ -228,6 +232,30 @@ export function checkDocs(root, base) {
 
     if (base) checkChanges(root, base, { fail, warn });
     return { documents: docs.size, errors, warnings };
+}
+
+/** The register of kernel workarounds: each live entry has its mark in the code and its probe, and each mark its entry. */
+function checkRegister(docs, files, read, fail) {
+    const register = 'docs/architecture/kernel-workarounds.md', probes = 'tests/contract/probes.mjs';
+    const code = files.filter((f) => /\.(?:js|mjs|ts)$/.test(f) && !/^(?:build|docs|tests)\/|^vendor\.js$/.test(f)).map((f) => ({ file: f, text: read(f) }));
+    const isDefined = (name) => code.some(({ text }) => new RegExp(`\\b(?:function\\*?|class|const|let) ${name}\\b|^\\s*(?:async )?${name}(?::| ?\\()`, 'm').test(text));
+    const marks = code.flatMap(({ file, text }) => [...text.matchAll(/\bworkaround (\d+)\b/gi)].map((m) => ({ number: m[1], file, line: lineAt(text, m.index) })));
+    const live = new Set(), all = new Set();
+    for (const { name, line, body } of sections(docs.get(register)?.text || '').filter((s) => s.name.startsWith('Workaround'))) {
+        const number = name.match(/^Workaround (\d+): \S/)?.[1], entry = facts(body), names = (key) => [...(entry[key] || '').matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+        if (!number) { fail(register, line, `"${name}" must be like "Workaround 4: what the kernel does"`); continue; }
+        if (all.has(number)) fail(register, line, `Workaround ${number} is listed twice`);
+        all.add(number);
+        for (const key of WORKAROUND) if (!entry[key]) fail(register, line, `the entry has no row "${key}"`);
+        if (entry.Kind && !KINDS.includes(entry.Kind)) fail(register, line, `"${entry.Kind}" is not a kind: ${KINDS.join(', ')}`);
+        if (/^Retired at kernel \d/.test(entry.Status)) continue;
+        if (entry.Status && entry.Status !== 'Live') fail(register, line, `"${entry.Status}" is not a valid status`);
+        live.add(number);
+        if (!marks.some((m) => m.number === number)) fail(register, line, `no comment in the code marks Workaround ${number}`);
+        for (const path of names('Code')) for (const part of path.split('.')) if (!isDefined(part)) fail(register, line, `the code defines no ${part}, of ${path}`);
+        if (entry.Probe && !(names('Probe')[0] === `register row ${number}` && new RegExp(`\\bprobe\\(${number},`).test(files.includes(probes) ? read(probes) : ''))) fail(register, line, `${probes} has no probe ${entry.Probe} for Workaround ${number}`);
+    }
+    for (const { number, file, line } of marks) if (!live.has(number)) fail(file, line, `Workaround ${number} has no live entry in ${register}`);
 }
 
 /** What a branch may change: an acceptance is nothing but status lines, and a frozen document only gets corrections. */
