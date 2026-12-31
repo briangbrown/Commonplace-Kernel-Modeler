@@ -1,0 +1,57 @@
+# Instructions for coding agents
+
+Plumbline is a direct 3D modeler for architects that runs in a browser, built on the Commonplace geometry kernel.
+Read this file before changing anything.
+It is short on purpose: the documents it links to hold the detail.
+
+## Before you change code
+
+1. Find the work item in the issue title, for example `D004-2`, and read its design in [`docs/designs/`](docs/designs/README.md). The design is the source of truth. The issue only points to it.
+2. Read [D000](docs/designs/D000-overview.md) for the rules every change follows.
+3. Check the design's Status line. Build only from a design marked **Accepted**, unless the owner tells you otherwise in words.
+4. If the design is wrong or unclear, say so and change the design in the same pull request. Do not work around it silently.
+
+## Rules in force
+
+These come from accepted [decision records](docs/decisions/README.md).
+
+- The kernel makes all geometry. Never build or edit solids yourself (ADR-0002).
+- The application is static files. No server code (ADR-0003).
+- Models are stored in meters, with Z up (ADR-0004).
+- Every edit runs through the one edit queue, inside a transaction (ADR-0007).
+- Odd-looking code around a kernel call may be a workaround. Check the [workaround register](docs/architecture/kernel-workarounds.md) before changing it.
+
+These hold whatever a design says:
+
+- Never put text from a file, an address or the user into the page as markup.
+- Never weaken, skip or delete a test to make a change pass.
+- Never write a secret, a personal detail or anything from another repository into this one.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm ci` | Installs the pinned dependencies. |
+| `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`. `vendor.js` is committed: rebuild and commit it when a dependency changes, and never edit it by hand. |
+| `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
+| `npm test` | Runs the acceptance suite in headless Chromium. It needs Playwright, which is not yet a declared dependency (finding OPS-10). |
+| `npm run build:site` | Builds `dist/`, the folder that is deployed. |
+
+## Where things are
+
+| Path | Holds |
+| --- | --- |
+| `app.js` | The whole application, in 14 numbered sections. [Architecture as built](docs/architecture/README.md) describes them. |
+| `index.html` | The page and all styles. |
+| `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
+| `build/` | The vendor bundle entry and the site build. |
+| `_headers`, `wrangler.toml` | Response headers and hosting configuration. |
+| `docs/` | All documentation. Start at [`docs/README.md`](docs/README.md). |
+
+## Documents
+
+- Follow the [documentation standard](docs/standards/documentation.md).
+- A pull request that changes behavior also changes the living documents it makes untrue.
+- A pull request description says `Implements D004-2` and closes that issue.
+- Never set a design or a decision record to Accepted on your own judgment. Only the owner accepts. You may prepare the change when the owner has said so, and you cite their words.
+- Progress lives in issues, not in documents.

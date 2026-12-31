@@ -1,0 +1,43 @@
+# ADR-0005 Plain JavaScript modules, with no interface framework
+
+| | |
+| --- | --- |
+| Status | Accepted |
+| Date | 2026-12-29 |
+| Source | Founding brief, 29 December 2026 (held by the owner) |
+
+## Context
+
+The brief asks for a small, complete application that runs as static files ([ADR-0003](0003-static-files-no-server-code.md)).
+Most of its interface is one drawing canvas, with few ordinary controls around it.
+
+## Decision
+
+- **D1.** Application code is plain JavaScript modules that the browser runs as written.
+- **D2.** The interface uses the browser's own elements, with no interface framework.
+- **D3.** Third-party code is bundled by esbuild into one file, `vendor.js`.
+
+## Consequences
+
+- The application can be read, changed and run without a build. Only a dependency change needs one.
+- There are no types and no written contracts between parts (ARCH-14), and no lint or type check runs (OPS-9).
+- All application code is one module with 190 shared names, so nothing enforces its layers (ARCH-4).
+- Interface updates are called by hand after each change of state (ARCH-16), and some of the page is built from text, which let file content become markup (ARCH-3).
+- `vendor.js` is committed as well as built, so the two could differ unnoticed (OPS-14).
+
+[D002](../designs/D002-architecture.md) proposes to replace the language part of this rule.
+
+## Rejected alternatives
+
+The brief records no alternatives.
+The rule excludes these, and the reasons are inferred.
+
+- **TypeScript.** It adds a build step to application code.
+- **An interface framework.** It adds a dependency for a small set of controls.
+
+## In the code
+
+- `index.html`: the page, its styles, and one script tag for `app.js`.
+- `app.js`: one import, from `vendor.js`; `buildInterface` and `updatePanel` build the controls.
+- `package.json`: the `build` script; `build/vendor-entry.js` lists what is bundled.
+- No test holds this rule.

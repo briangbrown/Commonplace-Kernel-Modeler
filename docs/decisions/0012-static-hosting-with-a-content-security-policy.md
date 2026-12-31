@@ -1,0 +1,44 @@
+# ADR-0012 Cloudflare Pages serves the site with a content security policy
+
+| | |
+| --- | --- |
+| Status | Accepted |
+| Date | 2026-12-30 |
+| Source | Owner's instruction and pull request #2 |
+
+## Context
+
+Plumbline is static files ([ADR-0003](0003-static-files-no-server-code.md)) and needs a host.
+It opens files that other people wrote, so the page needs a defense if a file's content reaches it as code.
+
+## Decision
+
+- **D1.** The Cloudflare Pages project `cpk-model` builds each push with `npm run build:site` and serves `dist/`. A push to `main` goes live; other branches get a preview.
+- **D2.** `dist/` holds five named files and nothing else.
+- **D3.** `_headers` sends a content security policy. Scripts and connections are limited to the site's own origin, and other sites cannot frame the page.
+- **D4.** Deployment uses no token or secret in the repository.
+
+## Consequences
+
+- Deployment needs no manual step, and in the review no injected script ran under this policy.
+- Nothing tests a push before it goes live (OPS-1, SEC-6).
+- The policy still allows inline styles, because `index.html` carries its styles inline (SEC-7).
+- A copy served elsewhere has no policy (SEC-8).
+- WebAssembly and some import libraries are blocked (IO-12, ECO-7).
+- File names are fixed and no cache rule is set, so an old and a new file could meet (OPS-7).
+
+Not verified: the project settings held by the host.
+
+## Rejected alternatives
+
+The commit of pull request #2 records no alternatives.
+The rule excludes these, and the reasons are inferred.
+
+- **Deploying from a workflow.** It would need a token stored as a secret.
+- **A host that cannot send headers.** The policy would be lost.
+
+## In the code
+
+- `wrangler.toml`: project name and output folder. `package.json`: `build:site`. `build/site.mjs`: the five files.
+- `_headers`: the policy and the other response headers.
+- `tests/acceptance.mjs`: its server sends the `_headers` values, so the suite runs under the policy. It serves the repository root, not `dist/` (OPS-6).

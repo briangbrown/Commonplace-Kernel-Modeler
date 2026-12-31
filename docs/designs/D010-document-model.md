@@ -1,0 +1,326 @@
+# D010 Document model
+
+| | |
+| --- | --- |
+| Status | Proposed |
+| Area | Data |
+| Phase | 1 to 2 |
+| Depends on | Phase 1: D002, D003. Phase 2: D004, D006. |
+| Addresses | 2026-12 review: ARCH-7, BUG-6, COLLAB-5, DATA-7, FEAT-8, API-9, API-18, COLLAB-16, ARCH-24, BUG-21, FEAT-3, FEAT-17, DATA-15, COLLAB-6, COLLAB-10 |
+| Tracking issue | Added when issues are created |
+
+## Summary
+
+A document becomes plain data: identity, settings, definitions, instances and document objects, with the kernel's models held beside it by the adapter.
+The root is a definition, and instances are records of their own that can nest.
+One resolver carries a reference to a face, edge or vertex through later edits, or refuses it as stale.
+One attribute mechanism and one object envelope serve tags, materials, scenes, guides, section planes and annotations.
+Ids are random and safe across sessions and people.
+
+## Problem
+
+Today's document is `{ root, defs, insts }` in `app.js`, and each `Part` mixes saved data with a live kernel model and a display cache (DATA-7).
+
+- **Ids.** Clones keep ids, so one `push` call changed a box or its copy, whichever was open (API-18, ARCH-7).
+- **Sharing.** `newId` uses the clock, and a document has no identity, document version or author (COLLAB-5, API-9).
+- **Structure.** Nothing nests, and 32 of the 85 capabilities not fully present wait on a place in the document (FEAT-8).
+- **Side data.** Face colors sit in a map that is replaced whole (COLLAB-16), and unused definitions are dropped at save (ARCH-24).
+- **Placements.** In a cube stretched to twice its length a 32 ft² face reads 16 ft² (BUG-6), and a mirrored group cannot be exploded (BUG-21).
+
+## Goals
+
+1. A document is plain data, checked without a kernel or a page, and its invariants hold after every transaction.
+2. A reference reaches the entity it was made for, or is refused.
+3. Ids are unique across sessions and people, and a test can supply them.
+4. Nesting, components, groups and every document object of D000 fit without another structural change.
+5. The four sizes of BUG-6 read true.
+
+## Non-goals
+
+- Files: [D011](D011-file-format.md). Storage: [D012](D012-storage.md). Commands and undo: [D004](D004-command-model.md). The session: [D002](D002-architecture.md). Merging document versions: [D032](D032-sharing-history.md).
+- The behavior of each feature: [D013](D013-units-typed-input.md), [D016](D016-objects.md) to [D020](D020-views-scenes.md), [D028](D028-interoperability.md).
+- Mirroring geometry: no kernel verb does it, and [D003](D003-kernel-boundary.md) holds the request.
+
+## Design
+
+### The document is plain data
+
+**A document is one record of plain values: no kernel object, display cache or session state.**
+This replaces [ADR-0006](../decisions/0006-root-model-plus-groups-sharing-definitions.md), and the comments marked "today" map `{ root, defs, insts }` onto it.
+It drops only the colors of faces that no longer exist, which today's code keeps after two faces merge (measured).
+In Phase 1 nothing a user sees changes, and version 1 ids stay valid.
+
+```mermaid
+flowchart LR
+    doc[Document<br/>id, name, settings,<br/>document version]
+    doc --> defs[Definitions<br/>root, components, groups]
+    doc --> insts[Instances<br/>parent, definition, matrix]
+    doc --> objs[Document objects<br/>tags, materials, scenes, guides]
+    insts -- placed in, places --> defs
+    defs --> attrs[Attributes<br/>by face and edge id]
+    objs -- anchors --> refs[Entity references]
+    refs --> defs
+    defs -. definition id .-> models[(Kernel models<br/>in the adapter)]
+```
+
+```ts
+type Id = string         // opaque: no reader parses one
+type Matrix = number[]   // 16 numbers, column-major, meters: as today, and as the kernel's PlacedModel
+type Vec3 = [number, number, number]
+
+interface Document {
+  id: Id                                 // kept by save, open and autosave; a duplicate gets a new one (D012),
+                                         // and a version 1 file gets one when it is migrated (D011)
+  name: string
+  settings: Settings
+  root: Id                               // the root definition; today: doc.root
+  definitions: Record<Id, Definition>    // today: doc.defs, as components that keep their ids
+  instances: Record<Id, Instance>        // today: doc.insts, each with the root as parent
+  objects: Record<Id, DocumentObject>
+  version: {                             // the current document version
+    id: Id; parents: Id[]                // two parents after a merge (D032)
+    ancestors?: Id[]                     // up to 64 marked document versions before it, newest first: D032's merges
+    time: number                         // from the host's clock (D002)
+    author?: string                      // only when the user has set a display name
+    name?: string                        // set on a named version
+  }
+  ext: Record<string, unknown>           // one entry per extension namespace (D030), and "plumbline" for our own marks (D032);
+                                         // every record below may carry one too
+}
+interface Definition {
+  id: Id
+  kind: "root" | "component" | "group"
+  name?: string                          // components only
+  version: Id                            // the current definition version
+  faces: Record<string, Attributes>      // by kernel face id; today: Part.colors, under the key "paint"
+  edges: Record<string, Attributes>      // by kernel edge id
+  attributes: Attributes
+}
+interface Instance {
+  id: Id
+  parent: Id                             // the definition it is placed in
+  definition: Id                         // the definition it places
+  matrix: Matrix                         // in the parent's frame
+  name?: string
+  attributes: Attributes
+}
+interface DocumentObject {
+  id: Id
+  type: string                           // "tag", "material", "scene", "guide", "section-plane", "annotation",
+                                         // "schedule", "sheet", "placed-view", "reference-content", "comment",
+                                         // or "<namespace>:<type>". Ours hold no colon. A namespace holds
+                                         // lower-case letters, digits, dots and hyphens (D030)
+  name?: string
+  parent?: Id                            // a placed object: the definition whose frame it uses
+  matrix?: Matrix                        // its pose in that frame; a type may require a rigid one
+  anchors?: Anchor[]
+  attributes: Attributes
+  data: unknown                          // the type's own fields; binary content by asset id (D011).
+                                         // An id in it that names nothing is read as absent, with a notice.
+                                         // It never refuses a file: an older release, which kept the object
+                                         // without reading it, may have erased the record it names
+}
+type Attributes = Record<string, unknown>
+interface Anchor {
+  ref?: EntityRef                        // absent: a free or detached point
+  point: Vec3                            // in the frame of ref.definition; with no ref, of the object's parent
+}
+interface EntityRef {
+  definition: Id
+  kind: "face" | "edge" | "vertex"
+  id: string                             // the kernel's id
+  version?: Id                           // the definition version it was read at
+  path?: Id[]                            // instances from the root, or from an object's parent, down to the placement
+}
+interface Settings {                     // declared keys, changed only by command
+  "units.length": string                 // today: state.units; values and behavior: D013
+  "units.precision": number
+  // reserved: "site.origin", "site.north" (D020); "annotations.style" (D019); "drawings.title-block" (D021); "kernel.tolerances", the only way to change the kernel's
+  // tolerances (COLLAB-17, D033)
+}
+// Leaving the document: Part.model goes to the adapter and Part.geo to the read model (D003);
+// state.editInst and selection go to the session, as an instance path and entity references (D002).
+```
+
+### Ids
+
+**Every id is random, minted by its creator and opaque to readers.**
+
+| Id | Form |
+| --- | --- |
+| Every record and version label | 20 characters of a 32-symbol lowercase alphabet: 100 random bits, safe as a file name. |
+| Kernel writer, new at each start (D002) | A lowercase letter `a` to `y`, then 11 lowercase letters or digits. The kernel puts it at the start of every entity id (D003). |
+
+An entity id is unique only within its definition, because `Model.clone()` keeps ids.
+Against the kernel's 8-character tag, that adds 1.5% to a compressed 2,400-face save ([measured](../reviews/2026-12/measurements.md)).
+Two runs given the same ids and writer made the same entity ids (API-9, measured).
+
+### Entity references and the resolver
+
+**Nothing names an entity by a bare id: selections hold references (D002) and commands take them (D004).**
+One core function, `resolve`, carries a reference forward to the current definition version, or refuses it.
+It replaces the entity checks of D001-7.
+
+```ts
+resolve(ref: EntityRef): Result<EntityRef[]>
+// Answers the entity itself, or its successors: the pieces of a split, or the entity that absorbed it.
+// The command's schema says whether several are accepted (D004).
+// Refused with kind "stale" (D003), the reason as data: the entity is gone with no successor,
+// or its definition version, definition or path is not known here.
+
+interface LineageStep {                  // one per definition version; a change record carries it (D004)
+  definition: Id; version: Id; parent: Id | null
+  from: { definition: Id; version: Id }[]
+  // other definitions whose entities this definition version took in, ids kept unless an entry below says otherwise:
+  // a Boolean, Explode, Make Group, Make Unique
+  faces: Record<string, Source[]>        // a face made or changed in this definition version, and what it came from;
+  edges: Record<string, Source[]>        // an entity that only moved has no entry
+  removed: { faces: string[]; edges: string[]; vertices: string[] }   // no longer in this definition
+}
+type Source = string | { definition: Id; id: string }   // an id in the parent definition version, or in one of `from`
+```
+
+- **Lineage.** Lineage is the kernel's report of what each face and edge became. At each commit the core folds it into one step per changed definition. A step names what came from another definition, so a reference follows a face into a new group. Steps are walked both ways, so a reference still resolves after an undo.
+- **Vertices.** The kernel reports no lineage for a vertex (`VerbBecame`) or a healed edge (D003): both resolve by id alone. On flat shapes a vertex kept its id unless the edit removed it (measured).
+- **Omitted definition version.** It means "the entity with this id now". A stored reference, or one from an agent or another session, is refused without one.
+- **Retention.** Memory keeps each definition's last 256 steps, and every step undo can reach. Storage keeps, per kept definition version, the steps since the one before (D012).
+
+### Definition versions and document versions
+
+**A definition version is a random label that names content: the kernel model and its entity attributes.**
+A commit that changes either gives a new label, and undo and redo return to the labels they restore.
+Equal labels mean equal content, which answers "did this change?" without a save (API-9).
+Kernel undo and redo restored byte-equal content, 8 of 8 times (measured).
+
+A document version is the document record as it was, labeled the same way, with one label per definition.
+Moving an instance changes the document version and no definition version (COLLAB-10).
+
+### Kinds, nesting and removal
+
+**A definition may hold instances of any other definition, 32 deep at most, and never of itself, directly or through others.**
+
+| Kind | Name | Lives until |
+| --- | --- | --- |
+| Component | On the definition, unique among components | A purge command removes it. It may have no instance. |
+| Group | On each instance | Its last instance is removed, in the same transaction. |
+
+Copies of a group may share its definition (D016).
+No definition is dropped at save, and new names are chosen among those present (ARCH-24).
+A component name that repeats in a version 1 file gains a number.
+An instance made inside a definition is placed in it, never at the top (DATA-7).
+A version 1 file cannot hold kinds, nesting or document objects, so a flag hides them (D006-7) until D011 writes version 2.
+
+### Attributes and document objects
+
+**Data on faces, edges, instances and objects lives in Plumbline's tables, under keys declared once.**
+
+```ts
+interface AttributeKey {                 // one row of the attribute table, in the schema source (D002)
+  key: string                            // "paint"; an extension's is "<namespace>:<key>"
+  on: ("face" | "edge" | "definition" | "instance" | "object")[]
+  value: Schema
+  carry: "first-source" | "none"         // what an entity that lacks the key takes from its sources;
+                                         // a key with a colon is always "first-source", with or without a row
+  owner: string                          // the design that owns its meaning
+}
+// First key: paint, today's color; D018 moves its carry onto this rule.
+// Reserved: material (D018); tags, hidden, locked, properties (D016); soft, reversed (D015).
+```
+
+A change to one face's entry gives a new definition version (COLLAB-16).
+At commit, an entity that lacks a key takes it from its first source that has it, in either operand of a Boolean (the kernel names the operand, measured).
+
+Every document object shares one envelope, and its feature design fixes only its `data`.
+Positions live only in `matrix` and `anchors`, so the core can move any object when geometry is grouped, exploded or stretched.
+Unknown types, keys, members of `data` and `ext` entries are kept and written back ([D030](D030-extensions.md)).
+
+After each commit the resolver updates every anchor.
+Of several successors it takes the one at the anchor's `point`, unless the object's type sets another rule (D019).
+With none, it takes one created there, or detaches the anchor.
+A detached anchor keeps its point, loses its `ref` and is named in the change record.
+
+### Placements
+
+**An instance's matrix may scale, mirror or stretch, but geometry is never edited in a stretched frame.**
+
+- **Rigid, or scaled** by one factor *s*: lengths, areas and volumes inside read times *s*, *s*² and *s*³.
+- **Mirrored:** edited like any other. Explode and Booleans are refused while they would have to mirror geometry.
+- **Stretched,** by the Scale tool's side grips, or skewed by a stretched parent: entered only once the stretch is applied.
+
+A stretch does not keep right angles.
+A push on a sloped face would come out skewed, and no correction makes it true (BUG-6).
+Entering a stretched instance applies the stretch to its definition, with `transformEntities` and as one undoable step, and leaves rotation, reflection and position in the matrix.
+Child instances and placed objects take the stretch in their matrices and points.
+An instance that shares its definition first gets its own.
+If undo restores the stretch, the session leaves the instance (D002).
+
+This replaces the warning of D001-10.
+On six small shapes the kernel applied 22 of 24 such maps with every id kept, and refused every mirror (measured).
+
+### Invariants
+
+**A checker, and D011's reader, enforce these.**
+
+1. No id is used twice, and no instance places the root.
+2. Every `parent` and `definition` exists, and no definition contains itself or nests deeper than 32.
+3. A matrix is 16 finite numbers with the last row 0, 0, 0, 1, and does not flatten: its determinant is not zero.
+4. Every group definition has an instance, and component names are unique (from D010-5).
+5. Every face or edge with attributes exists, and a known key holds a valid value.
+6. Every stored reference carries the current definition version, or its anchor is detached.
+
+Assumption: 32 levels and 256 steps are ample.
+
+## Decisions
+
+| # | Decision | Why | Rejected alternative |
+| --- | --- | --- | --- |
+| 1 | The root is an ordinary definition with a random id; instances are records in one table. | A command queued for a replaced document finds no root to change (ARCH-7). | A reserved root id (COLLAB-5). Instances kept inside geometry. |
+| 2 | Ids are random: 100 bits for records, a 12-character writer per session. | No coordination, and no clock in a file. | Clock and counter. The kernel's own tag: two sessions in one hour share it once in 46,656 (DATA report, Opportunities). |
+| 3 | A definition version's label names content; bytes and a hash are made later. Undo returns to the earlier label. | A label is free at commit; saving and hashing 2,400 faces takes about 17 ms (D000's measurement). | A content hash. A counter, which two people would both advance. |
+| 4 | One resolver, over lineage kept for 256 steps. | The lineage of a local edit took 0.5 to 2.1 kB (measured). | Bare ids with the edit context. Matching by shape. |
+| 5 | Attributes live in Plumbline's tables; the kernel record holds geometry and ids only. | No public verb sets the kernel's face `color` or `tags`, and the internal one lost a color on redo (KA-5). | The kernel's face record now. A map replaced whole ([ADR-0009](../decisions/0009-face-colors-kept-by-the-application.md)). |
+| 6 | One envelope holds every object's positions; `data` waits for each feature design. | One mechanism serves ten features (FEAT-8). | A table per feature. Fixing every shape now. |
+| 7 | Stretch is applied when an instance is entered. Scaled and mirrored placements stay. | Edits in a stretched frame cannot be true. Mirrored copies are daily work (FEAT-10). | Editable stretched frames, as in SketchUp (not verified). Applying at every stretch: about 2.5 s for 2,400 faces (measured), and copies leave their component. |
+| 8 | Any definition nests any other. Components stay until purged; a group's definition leaves with its last instance. | Real projects nest (owner decision 8). Nothing lingers unseen or is lost at save (ARCH-24, COLLAB-5). | One level, as today. Dropping unused definitions at save. |
+
+## Cross-cutting effects
+
+| Concern | Effect |
+| --- | --- |
+| File format | This design fixes what version 2 must hold, and D011 writes it. |
+| Performance | The resolver and the attribute and anchor passes read only what a commit reported. |
+| Security and privacy | New ids and writers hold no clock, device or personal data. The depth limit and the caps of [D008](D008-security-privacy.md) bound nested files. |
+| Accessibility | Instance and component names label the text outline of [D025](D025-accessibility-i18n.md). |
+| Help and documentation | The [glossary](../glossary.md) gains anchor, attribute, placement class and writer. |
+| Tests | The checker runs after every transaction in the suite ([D005](D005-quality-engineering.md)). Tests take references through random edits and undo. |
+| Kernel | Lineage on verb results, `loadKernel({ writer })` and `transformEntities` with a stretch: all experimental, stable by 2027-Q2, each verified for this design at 2,400 flat faces. Fallbacks: resolve by id only; the kernel's own tag; a stretched instance stays closed. Kept ids: kernel decision 301. Missing, and requested through D003: vertex lineage, a mirror verb, a face attribute setter. |
+
+## Risks
+
+| Risk | Response |
+| --- | --- |
+| Kernel lineage has gaps, such as a face that only gained a hole (measured). | Kept ids carry identity, and D010-3 tests each case. |
+| Not verified: lineage on curved faces and after Follow Me; costs above 2,400 faces. | D010-3 probes them first. |
+| Applying a stretch is slow, and the kernel refuses one that moves no vertex. | It runs once, on entry. Adding a shift and taking it back worked (measured), and joins the [workaround register](../architecture/kernel-workarounds.md). |
+| The model is fixed before most features that use it are designed. | Only the envelope is fixed, and D011 migrates. |
+
+## Work items
+
+| ID | Deliverable | Phase | Size | Depends on | Done when |
+| --- | --- | --- | --- | --- | --- |
+| D010-1 | Plain-data document: schemas, mapping from `doc`, `Part` and `state.units`, invariant checker | 1 | M | D002-6, D003-6 | The suite passes unchanged, `structuredClone` copies the open document, and the checker passes after every scenario, one of which merges a painted face. |
+| D010-2 | Ids from the host replace `newId`; the writer's form; document id and name | 1 | S | D010-1 | With supplied ids two runs of a script give the same ids, and no new id holds a clock value. |
+| D010-3 | Definition and document version labels; lineage steps; this design's lineage cases in the kernel contract suite | 1 | M | D010-1, D003-1 | After commit, undo and redo, each label is the one the commit gave, and a divided face's step names both pieces. |
+| D010-4 | Entity references and the resolver; selection and edit context hold them | 1 | M | D010-3, D002-7 | For API-18's box and copy a selected face names its definition, a reference read before a split resolves to both pieces, and one to an erased face is refused. |
+| D010-5 | Component and group kinds; unused group definitions removed; purge; unique component names; until D016-1 a copied group becomes a component | 2 | M | D010-1, D004, D006-7 | After three groups are made and erased (ARCH-24) no group definition remains, undo restores each, and two group copies still change together. |
+| D010-6 | Nesting: any definition as `parent`, cycle and depth checks, nested instances drawn, picked, and entered by today's double-click ([D016](D016-objects.md) completes entering) | 2 | L | D010-5 | A document three levels deep passes the checker and draws every level, the Groups list shows what the open group holds, exports include nested instances, a copy made inside a group stays in it, and closing a cycle is refused. |
+| D010-7 | Document objects: envelope, kept unknown data, anchors updated at commit | 2 | M | D010-4, D004, D006-7 | An object of an unknown type survives edits unchanged, and an anchor follows a split and a replaced corner, moves with an exploded group and detaches at an erase. |
+| D010-8 | Attribute table and carry rule, across both operands of a Boolean | 2 | M | D010-4, D004 | With a test key on every face of both operands, union, subtract, intersect and explode leave each face its source's value, also for a key with a colon and no row. |
+| D010-9 | Placement classes: stretch applied on entry; mirrored instances refused in Explode and Booleans | 2 | M | D010-6, D010-7 | Entering the stretched cube of BUG-6 shows 32 ft², 8', 128 ft³ and a round circle, and exploding a mirrored instance is refused with its own code. |
+
+## Open questions
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| 1 | What happens when a stretched copy of a component is entered? | It becomes independent and takes the stretch. Its definition opens unstretched, apart from the model. It stays editable, with some untrue sizes. | Independent, with a notice (D016). |
+| 2 | Should a file record who made each document version? | Never. When a display name is set. Always. | When a name is set (owner decision 2). |

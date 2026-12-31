@@ -6,6 +6,12 @@ and edge is made and edited by
 [`@commonplace-technologies/kernel`](https://github.com/commonplace-technologies/kernel) 0.2.0;
 three.js only draws it.
 
+## Documentation
+
+Where the product may go, how it works today and the proposed order of work are in [`docs/`](docs/README.md).
+Start with the [overview](docs/designs/D000-overview.md) and the [roadmap](docs/roadmap.md).
+Coding agents start with [`AGENTS.md`](AGENTS.md).
+
 ## Run it
 
 The app is three static files: `index.html`, `app.js` and the bundled `vendor.js`.
