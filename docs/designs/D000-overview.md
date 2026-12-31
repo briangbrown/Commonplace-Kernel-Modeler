@@ -17,14 +17,14 @@ The central proposal is that every change to a document becomes a *command*, a p
 
 ## Where Plumbline is today
 
-The designs build on four strengths.
+Four strengths:
 
 - **Exact, safe geometry.** All solids come from the kernel. A refused edit changes nothing. Undoing 118 random edits restored every recorded state.
 - **One write path in embryo.** Every tool commits through 18 operations on one queue, and that code already runs in Node.
 - **Good layering inside one file.** 96% of references between the 14 sections point to an earlier section.
 - **Privacy by default.** The page contacts no third party, and under its content security policy no injected script ran.
 
-The weaknesses fall into eight clusters; the [review summary](../reviews/2026-12/README.md) gives the findings.
+The weaknesses, in eight clusters ([findings](../reviews/2026-12/README.md)):
 
 | Cluster | What the review found |
 | --- | --- |
@@ -153,7 +153,7 @@ These terms mean the same in every design; the [glossary](../glossary.md) lists 
 | Document version | One version of each definition, plus the instances, document objects and settings. A named version is one the user labeled. "Revision" is kept for issued drawings. |
 | Read model | Per definition, the plain data the client draws, picks and snaps against: display mesh, exact points, curves and planes, and what adjoins what. |
 
-Three consequences shape many designs.
+Three consequences:
 
 - **The client holds no kernel object.** Code that runs at pointer rate reads only the read model, which the adapter patches from what each kernel frame re-emits. Every other read is a core query. Commands, queries and previews return promises, so the core can move to a worker when measurement says so ([D007](D007-performance.md)).
 - **Undo uses kernel history first.** Measured for this design ([measurements](../reviews/2026-12/measurements.md)) on one 2,400-face model, the kernel's own undo took about 5 ms with its redraw, and restoring a stored state about 160 ms. Stored definition versions serve undo only where kernel history cannot: past its depth, or for one collaborator's own steps ([D004](D004-command-model.md)).
@@ -173,7 +173,7 @@ Three consequences shape many designs.
 
 Numbers are names, not an order.
 [The roadmap](../roadmap.md) gives the order, the [documentation map](../README.md#designs-by-concern) the designs by concern.
-D030 and D033 are *direction designs*: they fix the approach and what earlier work must keep open, and leave the detail until their trigger is met.
+D030 and D033 are *direction designs*, detailed only when their trigger is met.
 
 | ID | Design | Phase | What it proposes |
 | --- | --- | --- | --- |
@@ -248,22 +248,22 @@ flowchart LR
 
 Each sub-design lists its own narrower questions.
 
-| # | Question | Recommendation | Shapes |
-| --- | --- | --- | --- |
-| 1 | Should Plumbline stop at a model and pictures, or also print the scaled drawings a planning or permit application needs? | Print them, generated from the model. Not drafting, not BIM authoring. | D019, D021, D028 |
-| 2 | Is "your work stays on your device unless you choose to send it" a written promise? | Yes. Optional services, such as share links, are then opt-in, deployed separately and never needed for single-user work. | D008 to D010, D020, D031 to D033 |
-| 3 | TypeScript, or plain JavaScript with checked type comments? | TypeScript limited to syntax that can be erased, shipped as static files. The founding brief said plain JavaScript. | D002, D005 |
-| 4 | Which license, and are outside contributions wanted? | Apache-2.0, like the kernel, and contributions with a sign-off. Decide in Phase 0. | D006 |
-| 5 | Is there a channel to the kernel's maintainers? | The designs assume gaps are reported upstream with runnable cases, and security gaps privately, SEC-4 and KB-16 first. | D003 |
-| 6 | Which browsers and devices are supported? | Current desktop Chrome, Edge, Firefox and Safari, with trackpads. Tablet and phone for review in Phase 4. Full touch editing is decided after that. | D005, D006, D023, D025 |
-| 7 | What model size must stay smooth? | Smooth at 20,000 faces (House), workable at 100,000 (Building). | D007, D011, D012 |
-| 8 | May the founding brief be reopened: nested groups, guides, section planes, copies of loose geometry that become a group, and New as an undo step? | Yes, all five. Real projects need them. | D010, D012, D014, D016, D017 |
-| 9 | Feet and inches first, or defaults by locale? | Defaults by locale, with both systems first-class. | D013, D025 |
-| 10 | How do SketchUp and DWG files get in, and must IFC go out? | By conversion outside Plumbline, to Collada or glTF and to DXF. IFC is read as context; no kernel package writes it. | D021, D028 |
-| 11 | Keep the tool names Push/Pull, Follow Me and Tape Measure, which another product also uses? | Keep them: users look for these words. The owner may want a legal view. | D015, D026 |
-| 12 | Is sharing without simultaneous editing enough for the first years? | Yes. Build links, comments and version history first. Design live editing in full only when they are in use. | D032, D033 |
-| 13 | How far are programs let in at first? | User scripts, and a local agent server driven by the user's own agent. An in-app assistant and third-party extensions wait for their own decisions. | D026, D029 to D031 |
-| 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address and do not follow a move. | D006, D012, D032 |
+| # | Question | Recommendation | Answer | Shapes |
+| --- | --- | --- | --- | --- |
+| 1 | Should Plumbline stop at a model and pictures, or also print the scaled drawings a planning or permit application needs? | Print them, generated from the model. Not drafting, not BIM authoring. | Open | D019, D021, D028 |
+| 2 | Is "your work stays on your device unless you choose to send it" a written promise? | Yes. Optional services, such as share links, are then opt-in, deployed separately and never needed for single-user work. | Yes, 2026-12-31. [ADR-0014](../decisions/0014-work-stays-on-the-device.md) | D008 to D010, D020, D031 to D033 |
+| 3 | TypeScript, or plain JavaScript with checked type comments? | TypeScript limited to syntax that can be erased, shipped as static files. The founding brief said plain JavaScript. | Open | D002, D005 |
+| 4 | Which license, and are outside contributions wanted? | Apache-2.0, like the kernel, and contributions with a sign-off. | As recommended, 2026-12-31. [ADR-0015](../decisions/0015-apache-license-and-sign-off.md) | D006 |
+| 5 | Is there a channel to the kernel's maintainers? | The designs assume gaps are reported upstream with runnable cases, and security gaps privately, SEC-4 and KB-16 first. | Yes, 2026-12-31 | D003 |
+| 6 | Which browsers and devices are supported? | Current desktop Chrome, Edge, Firefox and Safari, with trackpads. Tablet and phone for review in Phase 4. Full touch editing is decided after that. | As recommended, 2026-12-31. [ADR-0016](../decisions/0016-four-desktop-browsers.md). Touch editing stays open. | D005, D006, D023, D025 |
+| 7 | What model size must stay smooth? | Smooth at 20,000 faces (House), workable at 100,000 (Building). | Open | D007, D011, D012 |
+| 8 | May the founding brief be reopened: nested groups, guides, section planes, copies of loose geometry that become a group, and New as an undo step? | Yes, all five. Real projects need them. | Open | D010, D012, D014, D016, D017 |
+| 9 | Feet and inches first, or defaults by locale? | Defaults by locale, with both systems first-class. | By region, 2026-12-31. [ADR-0017](../decisions/0017-units-follow-the-region.md) | D013, D025 |
+| 10 | How do SketchUp and DWG files get in, and must IFC go out? | By conversion outside Plumbline, to Collada or glTF and to DXF. IFC is read as context; no kernel package writes it. | Open | D021, D028 |
+| 11 | Keep the tool names Push/Pull, Follow Me and Tape Measure, which another product also uses? | Keep them: users look for these words. The owner may want a legal view. | Open | D015, D026 |
+| 12 | Is sharing without simultaneous editing enough for the first years? | Yes. Build links, comments and version history first. Design live editing in full only when they are in use. | Open | D032, D033 |
+| 13 | How far are programs let in at first? | User scripts, and a local agent server driven by the user's own agent. An in-app assistant and third-party extensions wait for their own decisions. | Open | D026, D029 to D031 |
+| 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address and do not follow a move. | Open | D006, D012, D032 |
 
 ## Not planned
 

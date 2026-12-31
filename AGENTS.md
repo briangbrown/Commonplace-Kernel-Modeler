@@ -19,6 +19,8 @@ These come from accepted [decision records](docs/decisions/README.md).
 - The application is static files. No server code (ADR-0003).
 - Models are stored in meters, with Z up (ADR-0004).
 - Every edit runs through the one edit queue, inside a transaction (ADR-0007).
+- A user's work stays on their device. No analytics, no automatic error reports, and nothing is sent until the user chooses to send it (ADR-0014).
+- All kernel packages have one exact version and are upgraded together, in a pull request that changes nothing else (ADR-0019).
 - Never push to the branch `v0`. The branch `release` is the live site: it moves only when the owner approves a release (ADR-0013).
 - Odd-looking code around a kernel call may be a workaround. Check the [workaround register](docs/architecture/kernel-workarounds.md) before changing it.
 

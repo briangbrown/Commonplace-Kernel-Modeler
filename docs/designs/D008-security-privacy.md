@@ -191,11 +191,11 @@ A trial copy ran with them on (measured).
 
 The 4.5 MB bundle rebuilds byte for byte with every package's install script switched off (SEC report).
 So D008-1 switches them off, D006-4 compares the bundle in CI, and D006-5 on the live site.
-Kernel fixes arrive only in its newest release, so [D003](D003-kernel-boundary.md) takes every release (KC-8).
+Every kernel release is taken (KC-8, [ADR-0019](../decisions/0019-take-every-kernel-release.md)).
 
 ### Privacy
 
-**Decision: the promise is one sentence with five facts, in `docs/guide/explanation/privacy.md`, linked from the application (owner decision 2).**
+**Decision: the promise is one sentence with five facts, in `docs/guide/explanation/privacy.md`, linked from the application ([ADR-0014](../decisions/0014-work-stays-on-the-device.md)).**
 
 > **Your work stays on your device unless you choose to send it.**
 >
@@ -205,7 +205,7 @@ Kernel fixes arrive only in its newest release, so [D003](D003-kernel-boundary.m
 > - The hosting service sees requests for the application's files, never your models.
 > - A feature that sends anything stays off until you turn it on, and says where it sends.
 
-It also lists what a user can send.
+It lists what a user can send.
 
 | Sent | Holds | Leaves out |
 | --- | --- | --- |
@@ -291,6 +291,8 @@ A test file that would reveal an unfixed weakness is replaced by a harmless stan
 | D008-8 | Erasing covers the library, kept versions and offline copy | 2 | S | D006-9, D008-4, D012-11 | Erasing lists the documents kept only here, then leaves no database, key or cache. |
 
 ## Open questions
+
+Settled as recommended on 31 December 2026, when the owner approved Phase 0 (D006-2).
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |

@@ -84,12 +84,12 @@ The pointer gives the direction and the typed value the size; a minus sign rever
 
 **The promise: under the same settings, an accepted text never changes its meaning. A refused text may gain one.**
 
-Measured ([measurements](../reviews/2026-12/measurements.md)): none of the 40,384 generated texts that today's parser and the new one both accept changed size.
+Measured ([measurements](../reviews/2026-12/measurements.md)): none of the 40,384 generated texts that today's and the new parser both accept changed size.
 The new one refuses 8,405 that today's accepts.
 No text counted as two kinds for one tool, and all 168,000 printed lengths read back.
 
 **In Phase 0** (D013-1) only lengths and pairs follow these rules, in the point format for everyone.
-One exception: if the browser's language writes a decimal comma, a bare `8,10` in Rectangle is refused: "Type 8;10 for two sizes, or 8.10 for one."
+But if the browser's language writes a decimal comma, a bare `8,10` in Rectangle is refused: "Type 8;10 for two sizes, or 8.10 for one."
 
 ### Refusals
 
@@ -158,13 +158,13 @@ Every core query reports SI values, where `stats()` reports cubic feet today (AP
 
 | Default | United States | Elsewhere |
 | --- | --- | --- |
-| Units | Feet and inches | Meters |
+| Units ([ADR-0017](../decisions/0017-units-follow-the-region.md)) | Feet and inches | Meters |
 | Number format | Point | The locale's decimal mark, from `Intl.NumberFormat` |
 | Paper, for [D021](D021-drawings-output.md) | US sizes | A sizes; US sizes in Canada and Mexico |
 
 At first start, the notice bar names the units in use and offers the others.
-The number format is set beside the units, later in D022's Settings.
-Assumption: the regions above.
+The number format is set beside the units, later in D022.
+Assumption: the paper regions.
 
 ### The measurements box
 
@@ -199,7 +199,7 @@ The tool converts a typed length, measured as the user sees it, to the definitio
 
 **Decision: after a tool commits, a typed value resizes that shape, until the next step, another commit, undo, redo, or a change of tool, group or document.**
 
-The tool runs the new size with `replaces` and the transaction's id (D004), so one undo step remains and corrections can follow one another.
+The tool runs the new size with `replaces` and the transaction's id (D004), so one undo step remains and corrections can repeat.
 D004-6 replaces D001-6's transaction memory; this design adds the missing tools.
 
 | Tool | Kept from the drawn shape | The value sets |
@@ -269,8 +269,10 @@ Coordinates follow the drawing axes of [D014](D014-inference-guides.md), and unt
 
 ## Open questions
 
+With D013-1, the owner approved question 1's recommendation on 31 December 2026.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| 1 | May `8,10` stop meaning two sizes for users whose locale writes a decimal comma (part of owner decision 9)? | Yes. No. | Yes. Phase 0 refuses it. |
+| 1 | May `8,10` stop meaning two sizes for users whose locale writes a decimal comma? | Yes. No. | Yes. Phase 0 refuses it. |
 | 2 | Which unit do new metric documents use? | Meters. Millimeters, as in many working drawings. | Meters; the notice offers millimeters. |
 | 3 | May a person read another's document in their own units without changing it? | Never. In view-only links. Everywhere. | In view-only links, decided with [D032](D032-sharing-history.md). |

@@ -26,7 +26,7 @@ The strict reader (D011-1) fixes the fifth.
 - A paint value from a file reaches the info panel as markup (SEC-1).
 - A file whose display fails blocks every later start (SEC-2).
 
-Also, a typed length can change a different object (BUG-4), and Follow Me returned a wrong solid on 80 of 210 L-shaped paths (BUG-3).
+A typed length can change a different object (BUG-4), and Follow Me returned a wrong solid on 80 of 210 L-shaped paths (BUG-3).
 
 ## Goals
 
@@ -110,7 +110,7 @@ Except in Saved, leaving with unsaved changes asks the browser to confirm.
 | An operation checks its targets when it runs (API-19, COLLAB-18) | It checks its document, edit context, instances, definitions and placements (16 finite numbers, non-zero determinant). |
 | The display cannot change an outcome (API-20) | `syncView` skips and reports an instance it cannot draw. After an edit, a display error is a notice, not a failure. |
 
-An operation run again gives new entities new ids (measured for this design), so its test compares geometry and paint.
+An operation run again gives new entities new ids (measured), so its test compares geometry and paint.
 
 ### Input and first-session fixes
 
@@ -207,6 +207,14 @@ For closed paths, volume also defined "right", so only the position test is inde
 
 ## Open questions
 
+The owner accepted the recommendation on 31 December 2026.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | May `?sample` and `?empty` links stop autosaving until the user chooses? | Yes. A slot per link, in the same 5 MB (DATA-2). | Yes: a link must never replace a stored model (SEC-3). |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2026-12-31 | The open question is marked as answered. Two sentences lost four words between them, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendation. The shorter wording changes no meaning. |
