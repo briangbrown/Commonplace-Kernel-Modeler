@@ -868,6 +868,28 @@ await run(12, 'Third-party licenses open beside the model', 7, async () => {
     await page.setViewportSize(wide);
 });
 
+await run(13, 'Paint is a color, and the info panel shows text', 4, async () => {
+    await fresh();
+    await boxFromOrigin(4, 4, 4);
+    const paint = (color) => page.evaluate(async (color) => {
+        const { ops, doc, history } = plumbline, front = doc.root.q.faceIds().find((f) => doc.root.q.face(f).normal[1] < -0.9), steps = history.undo.length;
+        const done = await ops.paint([front], color);
+        return { done, steps: history.undo.length - steps, colors: [...doc.root.colors.values()] };
+    }, color);
+    const refused = [];
+    for (const value of ['<b>red</b>', 'red', '#12345', '#1234567', 'url(x)', 7, {}]) { const r = await paint(value); refused.push(r.done === null && r.steps === 0 && !r.colors.length); }
+    check('paint that is not written as #rrggbb is refused, and nothing changes', refused.every(Boolean) && /#rrggbb/.test(await status()), `${refused} ${await status()}`);
+    const kept = [await paint('#C96F4A'), await paint(null)];
+    check('a color paints the face, and no color takes it off', kept[0].done && kept[0].colors.join() === '#C96F4A' && kept[1].done && !kept[1].colors.length, JSON.stringify(kept));
+    // a file whose paint value is not a color: the panel shows what is written there
+    await paint('#c96f4a');
+    await page.evaluate(() => plumbline.openText(JSON.stringify(plumbline.serialize()).replace('"#c96f4a"', '"<b>red</b>"')));
+    await drawn();
+    await tool('Space'); await click(ft(2, 0, 2));
+    const panel = await page.evaluate(() => { const e = document.querySelector('#info'); return { text: e.textContent, inside: [...new Set([...e.querySelectorAll('*')].map((x) => x.tagName))].join() }; });
+    check('a paint value from a file is shown as text', panel.inside === 'DT,DD' && panel.text.endsWith('Paint<b>red</b>'), JSON.stringify(panel));
+});
+
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r.ok);
