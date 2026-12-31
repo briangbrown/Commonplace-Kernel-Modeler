@@ -7,7 +7,7 @@
 | Phase | 1 to 2 |
 | Depends on | Phase 1: D002, D003. Phase 2: D004, D006. |
 | Addresses | 2026-12 review: ARCH-7, BUG-6, COLLAB-5, DATA-7, FEAT-8, API-9, API-18, COLLAB-16, ARCH-24, BUG-21, FEAT-3, FEAT-17, DATA-15, COLLAB-6, COLLAB-10 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#15](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/15) |
 
 ## Summary
 

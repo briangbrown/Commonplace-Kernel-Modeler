@@ -7,7 +7,7 @@
 | Phase | 1 |
 | Depends on | D001, D002, D003, D004, D005, D006, D010, D011, D013 |
 | Addresses | 2026-12 review: ARCH-20, UX-8, VIS-7, OPS-13, DOCS-2, DOCS-8, DOCS-18, KC-1, BUG-22, KA-7, KC-4, KC-5, A11Y-14, A11Y-16, ARCH-9, ARCH-5, SEC-2, DATA-20, BUG-9 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#14](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/14) |
 
 ## Summary
 

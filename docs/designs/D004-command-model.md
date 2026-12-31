@@ -7,7 +7,7 @@
 | Phase | 1 |
 | Depends on | D001, D002, D003, D009, D010 |
 | Addresses | 2026-12 review: API-2, API-5, API-6, API-8, API-10, API-15, API-16, API-17, ARCH-10, ARCH-11, COLLAB-2, COLLAB-3, COLLAB-19, DOCS-19, KA-15, PERF-13, UX-15, ARCH-2, ARCH-5, ARCH-7, ARCH-16, ARCH-20, ARCH-23, BUG-4, BUG-5, API-7, API-9, API-18, API-19, API-20, COLLAB-4, COLLAB-9, COLLAB-10, COLLAB-18, A11Y-14, DATA-15, DATA-16, DOCS-9 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#9](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/9) |
 
 ## Summary
 

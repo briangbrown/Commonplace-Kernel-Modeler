@@ -7,7 +7,7 @@
 | Phase | 1 to 3 |
 | Depends on | D002, D003, D004, D005, D006, D009, D010, D011 |
 | Addresses | 2026-12 review: KA-3, PERF-3, PERF-4, ARCH-12, BUG-15, COLLAB-9, KA-8, KA-9, KA-13, PERF-5, PERF-6, PERF-7, PERF-8, PERF-9, PERF-11, PERF-14, PERF-16, KA-17, KC-5, PERF-12, PERF-15, PERF-13 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#12](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/12) |
 
 ## Summary
 

@@ -7,7 +7,7 @@
 | Phase | 0 to 1 |
 | Depends on | Phase 0: D001, D005. Phase 1: D002, D010, D027. |
 | Addresses | 2026-12 review: ARCH-6, ARCH-13, BUG-9, OPS-4, KA-2, KA-6, KA-7, KA-10, KA-18, KC-2, KC-4, KC-6, KC-7, KC-8, KC-13, ECO-2, ARCH-10, ARCH-20, BUG-22, COLLAB-6, DOCS-6, DOCS-8, FEAT-10, KA-5, KA-13, PERF-16, SEC-4 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#8](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/8) |
 
 ## Summary
 

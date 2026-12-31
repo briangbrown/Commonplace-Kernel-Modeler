@@ -7,7 +7,7 @@
 | Phase | 6 |
 | Depends on | D003, D004, D006, D008, D009, D010, D011, D012, D016, D020, D022, D023, D024, D029 |
 | Addresses | 2026-12 review: COLLAB-11, FEAT-18, KA-14, DATA-10 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#37](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/37) |
 
 ## Summary
 

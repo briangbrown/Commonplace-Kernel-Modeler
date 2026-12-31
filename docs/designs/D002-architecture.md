@@ -7,7 +7,7 @@
 | Phase | 1 |
 | Depends on | Phase 0 work of D001, D003, D005 and D006 |
 | Addresses | 2026-12 review: ARCH-4, ARCH-5, ARCH-14, ARCH-16, ARCH-18, ARCH-19, ARCH-21, ARCH-22, API-3, DOCS-15, COLLAB-4, ECO-6, ARCH-17, API-4, OPS-8, OPS-9 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#7](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/7) |
 
 ## Summary
 
