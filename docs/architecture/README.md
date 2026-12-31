@@ -7,6 +7,7 @@ This is a living document: a change that makes a statement here untrue also chan
 
 It is for people and agents about to change the code, and it describes the code, not the plans.
 The rules behind it are in the [decision records](../decisions/README.md), and the code that exists because of the kernel is in the [kernel workaround register](kernel-workarounds.md).
+[Kernel requests](kernel-requests.md) lists what Plumbline asks of the kernel's project.
 The code's "part", a kernel model with its colors, is close to the [glossary](../glossary.md)'s definition.
 
 ## Files
@@ -28,6 +29,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/site.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/` and of the license rule, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each row of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
+| `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 
 ## The fourteen sections of app.js
@@ -112,7 +114,7 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap and the coverage page |
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the document and the operations), then the browser tests in headless Chromium |
+| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the document and the operations), then the browser tests in headless Chromium |
 | `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 

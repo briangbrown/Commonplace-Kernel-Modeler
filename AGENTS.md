@@ -53,6 +53,7 @@ These hold whatever a design says:
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
+| `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
 | `build/` | The vendor bundle entry, the bundle and notices build, the site build and the documentation check. |
 | `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` and `v0`, and the templates for issues and pull requests. |
 | `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, with their sign-off, and how to report a weakness in private. |
