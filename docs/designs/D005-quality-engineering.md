@@ -92,7 +92,7 @@ interface TestHook {
   run(name: string, args: unknown): Promise<Result<unknown>>   // an operation today, a command from D004
   open(file: string | Uint8Array): Promise<Result<void>>
   save(): Promise<string | Uint8Array>                   // text until D011-8, then the archive's bytes
-  export(format: string): Promise<string | Uint8Array>   // "step", "stl" or "pdf"; later a row of D028's table
+  export(format: string): Promise<string | Uint8Array>   // "step", "stl", "pdf" or "png"; later a row of D028's table
   view(name: string): void         // a named view, or "fit"
   stats(): ViewStats               // counts for the benchmark: added by D007-2
   problems(): string[]             // from validate and, after D010-1, its invariant checker, run after each transaction;
@@ -297,3 +297,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2026-12-31 | The seeded defects, their runner and their job on every pull request come with D005-1, so that anyone can repeat its proof. D005-6 moves them to Playwright's runner and adds the nightly run of the whole suite. | A correction found while building D005-1. |
 | 2026-12-31 | STL is also compared by its corners. The seeded defect `stl-ignores-placement` leaves the volume and bounds of plain boxes unchanged. | A correction found while building D005-1. |
 | 2026-12-31 | The seeded defects move to Playwright's runner with D005-2, which removes the script they used. Each names the titles of the tests that must fail. D005-6 keeps the nightly run of the whole suite. | A correction found while building D005-2. |
+| 2026-12-31 | The test hook's `export` also takes "png". | D021-1 adds the picture. |

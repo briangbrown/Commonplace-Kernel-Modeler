@@ -19,6 +19,7 @@
         "tools.spec.mjs": 16,
         "undo-integrity.spec.mjs": 12,
         "units.spec.mjs": 6,
+        "picture.spec.mjs": 5,
         "view.spec.mjs": 6
     }
 }

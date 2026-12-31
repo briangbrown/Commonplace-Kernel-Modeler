@@ -839,7 +839,7 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
 /* ───────────────────────────── 6. Display ───────────────────────────── */
 
 const viewEl = $('#view');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -2486,6 +2486,7 @@ const commands = {
     step: () => exportText('step').then((t) => t && download('model.step', t, 'model/step')),
     stl: () => exportText('stl').then((t) => t && download('model.stl', t, 'model/stl')),
     pdf: () => exportText('pdf').then((t) => t && download('flat-pattern.pdf', Uint8Array.from(t, (ch) => ch.charCodeAt(0) & 255), 'application/pdf')),
+    png: () => exportPicture().then((b) => b && download('model.png', b, 'image/png')),
     undo: undoAction, redo: redoAction, fit: zoomFit,
     'view-iso': () => setView('iso'), 'view-top': () => setView('top'), 'view-front': () => setView('front'),
     'view-right': () => setView('right'), 'view-back': () => setView('back'), 'view-left': () => setView('left'),
@@ -2848,12 +2849,45 @@ function exportText(kind) {
             const paper = K.paperModel(part.model, faces, { paper: { size: 'A3', orientation: 'landscape' } });
             if (!paper?.pages?.length) throw new Refusal('None of these faces could be laid flat.');
             return K.paperPdf(paper, title);
-        } catch (e) {
-            if (!(e instanceof Refusal)) console.error(e);
-            setStatus(e instanceof Refusal ? e.message : `Export failed: ${e.message}`, true);
-            return null;
-        }
+        } catch (e) { return exportFailed(e); }
     });
+}
+function exportFailed(e) {
+    if (!(e instanceof Refusal)) console.error(e);
+    setStatus(e instanceof Refusal ? e.message : `Export failed: ${e.message}`, true);
+    return null;
+}
+
+/** The view as PNG bytes, without selection or tool marks. Runs on the edit queue. */
+function exportPicture() {
+    return enqueue(async () => {
+        try {
+            if (![...placements.values()].some((pl) => pl.part.geo.count || pl.part.geo.lines)) throw new Refusal('There is nothing to export.');
+            if (Math.min(viewEl.clientWidth, viewEl.clientHeight) < 50) throw new Refusal('The view is too small for a picture. Make the window larger.');
+            const file = await pictureOfView();
+            if (!file) throw new Refusal('The browser could not make the picture. Try a smaller window.');
+            return new Uint8Array(await file.arrayBuffer());
+        } catch (e) { return exportFailed(e); }
+    });
+}
+/** Draws the model as it is in the document, reads the canvas, and puts the marks back. Answers null when the browser refuses. */
+function pictureOfView() {
+    resize();   // the canvas follows a new size of the view only with the next frame
+    const marks = [selGroup, hoverMesh, overlayObj, previewPl.g].map((o) => ({ o, visible: o.visible }));
+    const before = [...placements.values()].map((pl) => ({ pl, visible: pl.g.visible, matrix: pl.g.matrix.clone(), faded: pl.front.material === mats.frontFade }));
+    try {
+        for (const { o } of marks) o.visible = false;
+        for (const { pl } of before) { pl.g.visible = true; pl.g.matrix.copy(pl.matrix); setPlacementGeo(pl, pl.part.geo, false); }
+        return new Promise((done) => {
+            // drawn and read in one turn: the browser may clear the canvas once it has shown it
+            renderer.render(scene, camera); canvas.toBlob(done, 'image/png');
+            if (renderer.getContext().isContextLost()) throw new Refusal('The 3D view has stopped. Save your model, then reload the page.');
+        });
+    } finally {
+        for (const { o, visible } of marks) o.visible = visible;
+        for (const { pl, visible, matrix, faded } of before) { pl.g.visible = visible; pl.g.matrix.copy(matrix); setPlacementGeo(pl, pl.part.geo, faded); }
+        requestRender();   // before the browser shows the canvas again
+    }
 }
 
 /* ───────────────────────────── 13. The sample building ───────────────────────────── */
@@ -3013,9 +3047,9 @@ const testHook = {
     open: (file) => resultOf(openText(typeof file === 'string' ? file : new TextDecoder().decode(file))),
     save: () => enqueue(() => JSON.stringify(serializeDoc())),
     async export(format) {
-        const text = ['step', 'stl', 'pdf'].includes(format) ? await exportText(format) : null;
-        if (text === null) throw new Error(`Export to ${format} failed. ${$('#status').textContent}`);
-        return format === 'pdf' ? Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 255) : text;
+        const made = format === 'png' ? await exportPicture() : ['step', 'stl', 'pdf'].includes(format) ? await exportText(format) : null;
+        if (made === null) throw new Error(`Export to ${format} failed. ${$('#status').textContent}`);
+        return format === 'pdf' ? Uint8Array.from(made, (ch) => ch.charCodeAt(0) & 255) : made;
     },
     view: (name) => { if (name === 'fit') zoomFit(); else setView(name); },
     /** Everything found so far. The first call starts the checking, so nobody else pays for it. */

@@ -30,6 +30,7 @@ export const DEFECTS = [
             'STEP reads back as nine closed solids, with the volume and bounds of the model',
             'STL reads back with the volume and corners of the model, every group in its place',
             'the flat pattern arrives as a whole PDF',
+            'the picture has the pixels of the view, and a selected face in its own color, at density 1',
         ],
     },
     {
