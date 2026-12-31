@@ -114,11 +114,7 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap and the coverage page |
-<<<<<<< HEAD
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the document and the operations), then the browser tests in headless Chromium |
-=======
 | `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the document and the operations), then the browser tests in headless Chromium |
->>>>>>> wt/D003-3m
 | `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 
