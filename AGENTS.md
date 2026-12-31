@@ -36,6 +36,7 @@ These hold whatever a design says:
 | `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`. `vendor.js` is committed: rebuild and commit it when a dependency changes, and never edit it by hand. |
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the acceptance suite in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. |
+| `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are
@@ -46,6 +47,7 @@ These hold whatever a design says:
 | `index.html` | The page and all styles. |
 | `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
 | `tests/*.test.mjs` | Node tests. |
+| `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
 | `build/` | The vendor bundle entry and the site build. |
 | `.github/` | The workflow whose check `gate` every pull request must pass, and the rules of `main` as an importable file. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |

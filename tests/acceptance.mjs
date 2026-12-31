@@ -1,19 +1,21 @@
 // Acceptance checks, driven through the real interface in headless Chromium:
 // mouse clicks at projected model points, tool shortcuts, and typed measurements.
-//   node tests/acceptance.mjs [--only <group>,<group>] [--shots <dir>]
+//   node tests/acceptance.mjs [--only <group>,<group>] [--shots <dir>] [--root <folder of another copy of the app>]
 // The run fails when its result cannot be trusted: an error on the page, a
 // selection that matches no group, or a group that ran fewer or more checks
 // than it states.
 import { chromium } from '@playwright/test';
+import * as K from '@commonplace-technologies/kernel';
+import { readStep } from '@commonplace-technologies/kernel-step';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const shotsAt = process.argv.indexOf('--shots');
-const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
-const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null;
+const flag = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
+const root = path.resolve(flag('--root') || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
+const shots = flag('--shots');
+const only = flag('--only')?.split(',') ?? null;
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.txt': 'text/plain' };
 // The headers Cloudflare Pages will send (`_headers`), so the suite also proves
@@ -97,6 +99,53 @@ async function boxFromOrigin(w, d, h, on = [w / 2, d / 2]) {
     await page.mouse.move(s.x, s.y - 70, { steps: 4 });
     await type(`${h}'`);
     await page.evaluate(() => plumbline.zoomFit());
+}
+
+/** What a toolbar button downloads, or null when nothing arrives. */
+async function downloadOf(cmd) {
+    const arrives = page.waitForEvent('download', { timeout: 10000 }).catch(() => null);
+    await page.click(`[data-cmd="${cmd}"]`);
+    const d = await arrives;
+    return d && { name: d.suggestedFilename(), path: await d.path(), bytes: fs.readFileSync(await d.path()) };
+}
+/** Volume, bounds and corners of everything placed in the document, in feet, from the kernel. */
+const documentSize = () => page.evaluate(() => {
+    const { doc, defOf, THREE } = plumbline, F = 0.3048, box = new THREE.Box3(), corners = [];
+    let volume = 0;
+    for (const [part, matrix] of [[doc.root, new THREE.Matrix4()], ...doc.insts.map((i) => [defOf(i).part, i.matrix])]) {
+        if (!part.q.counts().faceCount) continue;
+        volume += part.q.massProperties().volume * Math.abs(matrix.determinant()) / F ** 3;
+        for (const v of part.q.vertexIds()) { const p = new THREE.Vector3(...part.q.position(v)).applyMatrix4(matrix); box.expandByPoint(p); corners.push(p.toArray().map((c) => c / F)); }
+    }
+    return { volume, box: [...box.min.toArray(), ...box.max.toArray()].map((c) => c / F), corners };
+});
+const sameSize = (a, b) => near(a.volume, b.volume, 0.01) && a.box.every((c, i) => near(c, b.box[i], 0.001));
+const sizeText = (s) => `${s.volume.toFixed(2)} ft³ in ${s.box.map((c) => c.toFixed(2)).join(', ')}`;
+/** Every point of each list has a point of the other within a thousandth of a foot. */
+function samePlaces(a, b) {
+    const missing = (from, to) => from.filter((p) => !to.some((q) => p.every((c, i) => near(c, q[i], 0.001)))).length;
+    return !missing(a, b) && !missing(b, a);
+}
+/** Volume, bounds and corners of a text STL in millimeters, in feet, from its triangles. */
+function stlSize(text) {
+    const n = [...text.matchAll(/vertex (\S+) (\S+) (\S+)/g)].map((m) => m.slice(1).map((c) => Number(c) / 304.8));
+    const box = [0, 1, 2].map((k) => n.reduce((a, p) => Math.min(a, p[k]), Infinity)).concat([0, 1, 2].map((k) => n.reduce((a, p) => Math.max(a, p[k]), -Infinity)));
+    let volume = 0;
+    for (let i = 0; i + 2 < n.length; i += 3) {
+        const [a, b, c] = [n[i], n[i + 1], n[i + 2]];
+        volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+    }
+    return { volume, box, corners: [...new Map(n.map((p) => [p.map((c) => c.toFixed(4)).join(), p])).values()] };
+}
+/** Colors the user sees at points of the page, as [red, green, blue]. */
+async function colorsAt(points) {
+    const png = (await page.screenshot()).toString('base64');
+    return page.evaluate(async ({ png, points }) => {
+        const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+        const c = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        c.drawImage(image, 0, 0);
+        return points.map(({ x, y }) => [...c.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3)]);
+    }, { png, points });
 }
 
 /** Open the application afresh. */
@@ -421,13 +470,17 @@ await run(7, 'Reload: the model comes back unchanged', 4, async () => {
 
 await run(8, 'Extras: inference, selection, exports, New is undoable', 17, async () => {
     await open('?sample');
-    const out = await page.evaluate(async () => {
-        const step = await plumbline.exportText('step'), stl = await plumbline.exportText('stl'), pdf = await plumbline.exportText('pdf');
-        return { step: step?.slice(0, 12), stepLen: step?.length, stl: stl?.slice(0, 15), stlLen: stl?.length, pdf: pdf?.slice(0, 8), pdfLen: pdf?.length };
-    });
-    check('STEP export', out.step === 'ISO-10303-21' && out.stepLen > 5000, `${out.stepLen} chars`);
-    check('STL export', out.stl === 'solid plumbline' && out.stlLen > 5000, `${out.stlLen} chars`);
-    check('flat-pattern PDF export', out.pdf === '%PDF-1.4' && out.pdfLen > 1000, `${out.pdfLen} chars`);
+    // the files as the buttons deliver them, read back
+    const size = await documentSize(), step = await downloadOf('step'), stl = await downloadOf('stl'), pdf = await downloadOf('pdf');
+    await K.loadKernel();
+    const back = step && await readStep(step.bytes);
+    const solids = back?.ok ? back.bodies.flatMap(({ model }) => { const q = K.query(model); return q.bodies().map((b) => ({ closed: b.closed, points: b.vertexIds.map((v) => q.position(v).map((c) => c / FT)), volume: q.massProperties().volume })); }) : [];
+    const stepBox = [0, 1, 2].map((k) => Math.min(...solids.flatMap((s) => s.points.map((p) => p[k])))).concat([0, 1, 2].map((k) => Math.max(...solids.flatMap((s) => s.points.map((p) => p[k])))));
+    const stepSize = { volume: back?.ok ? back.bodies.reduce((a, { model }) => a + K.query(model).massProperties().volume / FT ** 3, 0) : 0, box: stepBox };
+    check('STEP reads back as nine closed solids, with the volume and bounds of the model', step?.name === 'model.step' && solids.length === 9 && solids.every((s) => s.closed) && sameSize(stepSize, size), step ? `${solids.length} solids, ${sizeText(stepSize)}` : 'no file arrived');
+    const mesh = stl && stlSize(stl.bytes.toString('latin1'));
+    check('STL reads back with the volume and corners of the model, every group in its place', stl?.name === 'model.stl' && stl.bytes.toString('latin1', 0, 15) === 'solid plumbline' && sameSize(mesh, size) && samePlaces(mesh.corners, size.corners), stl ? `${sizeText(mesh)}, ${mesh.corners.length} corners` : 'no file arrived');
+    check('the flat pattern arrives as a whole PDF', pdf?.name === 'flat-pattern.pdf' && pdf.bytes.toString('latin1', 0, 8) === '%PDF-1.4' && /%%EOF\s*$/.test(pdf.bytes.toString('latin1')) && pdf.bytes.length > 1000, pdf ? `${pdf.bytes.length} bytes` : 'no file arrived');
     const groups = (await stats()).groups;
     await page.click('[data-cmd="new"]'); await drawn();
     check('New empties the model', (await stats()).groups === 0 && (await stats()).counts.faceCount === 0);
@@ -698,6 +751,82 @@ await run(10, 'Follow Me on an open path, messages, undo limit, touch, themes', 
     const metric = await page.evaluate(() => document.querySelector('#info').textContent);
     check('units switch to meters', /m³/.test(metric), metric);
     await page.selectOption('#units', 'ftin');
+});
+
+await run(11, 'What broken copies of the app once got past these checks', 11, async () => {
+    await open('?sample');
+    // the view shows the model: a red roof, a wall and the ground differ in color
+    const [roof, wall, ground] = await colorsAt([await at(ft(8, 6, 11)), await at(ft(16, 1.5, 3)), await at(ft(18, -4, 0))]);
+    const apart = (a, b) => Math.max(...a.map((c, i) => Math.abs(c - b[i])));
+    check('the view shows the model: roof, wall and ground in their own colors', roof[0] > roof[2] + 60 && apart(roof, wall) > 40 && apart(wall, ground) > 10, `${roof} | ${wall} | ${ground}`);
+
+    // the camera by mouse
+    const camera = () => page.evaluate(() => plumbline.camera());
+    const drag = async (button, dx, dy) => { const a = await at(ft(8, 6, 11)); await page.mouse.move(a.x, a.y); await page.mouse.down({ button }); await page.mouse.move(a.x + dx, a.y + dy, { steps: 5 }); await page.mouse.up({ button }); await drawn(); };
+    const c0 = await camera();
+    await drag('middle', 90, 30);
+    const c1 = await camera();
+    check('a middle-drag turns the camera', Math.abs(c1.yaw - c0.yaw) > 0.1 && Math.abs(c1.pitch - c0.pitch) > 0.03, `yaw ${c0.yaw} → ${c1.yaw}, pitch ${c0.pitch} → ${c1.pitch}`);
+    await page.keyboard.down('Shift'); await drag('right', 80, 20); await page.keyboard.up('Shift');
+    const c2 = await camera();
+    check('a Shift and right-drag slides it without turning', c2.yaw === c1.yaw && c2.pitch === c1.pitch && c2.pos.some((c, i) => Math.abs(c - c1.pos[i]) > 0.1), `${c1.pos} → ${c2.pos}`);
+    await page.evaluate(() => plumbline.setView('iso'));
+
+    // a refusal after the first step: Intersect first gives a shared post its own definition, then finds no overlap with the roof
+    const definitions = () => page.evaluate(() => JSON.stringify([plumbline.doc.insts.map((i) => i.defId), plumbline.doc.defs.size, plumbline.history.undo.length]));
+    const before = await definitions();
+    await tool('Space');
+    await click(ft(4.5, -4.75, 3));
+    await page.keyboard.down('Shift'); await click(ft(8, 6, 11)); await page.keyboard.up('Shift');
+    const pair = await page.evaluate(() => [...plumbline.selection.insts].map((i) => plumbline.defOf(i).name).join());
+    await page.click('[data-cmd="g-intersect"]'); await drawn();
+    const refused = await page.evaluate(() => document.querySelector('#status').classList.contains('err'));
+    check('an action refused at its second step is taken back whole', pair === 'Post,Roof' && refused && (await definitions()) === before, `${pair}: ${await status()}`);
+
+    // save to a file, change the model, open the file
+    const text = () => page.evaluate(() => JSON.stringify(plumbline.serialize(), (k, v) => (k === 'version' || k === 'since' ? undefined : v)));
+    const saved = await downloadOf('save'), was = await text();
+    await page.click('[data-cmd="new"]'); await drawn();
+    if (saved) {
+        const chooser = page.waitForEvent('filechooser');
+        await page.click('[data-cmd="open"]');
+        await (await chooser).setFiles(saved.path);
+        await page.waitForFunction(() => document.querySelector('#status').textContent === 'Opened.');
+    }
+    check('Save delivers a file, and Open brings the same model back from it', saved?.name === 'model.plumbline.json' && (await text()) === was, saved ? `${saved.bytes.length} bytes` : 'no file arrived');
+
+    await fresh();
+    await boxFromOrigin(6, 4, 3);
+    // paint a face, then split it
+    await tool('b'); await click(ft(1.5, 0, 1.5));
+    await tool('l'); await click(ft(3, 0, 0)); await click(ft(3, 0, 3));
+    const halves = await page.evaluate(() => { const { q, colors } = plumbline.doc.root, front = q.faceIds().filter((f) => q.face(f).normal[1] < -0.9); return [front.length, ...front.map((f) => colors.get(f) || 'none')]; });
+    check('a painted face that is split keeps its paint on both halves', halves[0] === 2 && halves[1] !== 'none' && halves[1] === halves[2], halves.join());
+    // Delete
+    await tool('Space'); await click(ft(3, 2, 3)); await key('Delete'); await drawn();
+    check('Delete erases the selected face', (await stats()).counts.faceCount === 6 && !(await stats()).bodies[0].closed, JSON.stringify((await stats()).counts));
+    await key('Control+z'); await drawn();
+    // a negative length goes the other way
+    await tool('p'); await click(ft(3, 2, 3));
+    { const a = await at(ft(3, 2, 3)); await page.mouse.move(a.x, a.y - 40, { steps: 4 }); }
+    await type(`-1'`);
+    const lengths = await page.evaluate(() => [plumbline.parseLength(`-6"`, 'ftin') / 0.0254, plumbline.parseLength(`-1' 6"`, 'ftin') / 0.0254, plumbline.parseLength('-2.4', 'm')]);
+    check('a negative length goes the other way: −1\' takes the 3\' box to 2\'', near((await stats()).volumeFt3, 48) && near(lengths[0], -6) && near(lengths[1], -18) && lengths[2] === -2.4, `${(await stats()).volumeFt3?.toFixed(2)} ft³, ${lengths.map((l) => l.toFixed(2)).join(', ')}`);
+    // turn a group with the pointer to 62°, which snaps to 60°
+    await tool('Space'); await click(ft(1.5, 0, 1), { count: 3 }); await key('g'); await drawn();
+    await page.evaluate(() => plumbline.setView('top'));
+    await tool('q');
+    await click([0, 0, 0]); await click(ft(7, 0, 0));
+    await click(ft(7 * Math.cos(62 * Math.PI / 180), 7 * Math.sin(62 * Math.PI / 180), 0));
+    const turned = await page.evaluate(() => { const e = plumbline.doc.insts[0].matrix.elements; return Math.atan2(e[1], e[0]) * 180 / Math.PI; });
+    check('a turn by the pointer to 62° snaps to 60°', near(turned, 60, 1e-6), `${turned.toFixed(4)}°`);
+
+    // settings outlive the page
+    await page.selectOption('#units', 'mm'); await page.selectOption('#theme', 'dark');
+    await open('?empty');
+    const kept = await page.evaluate(() => [document.querySelector('#units').value, plumbline.state.units, document.querySelector('#theme').value, document.documentElement.dataset.theme]);
+    check('units and theme are remembered after a reload', kept[0] === 'mm' && kept[1] === 'mm' && kept[2] === 'dark', kept.join());
+    await page.selectOption('#units', 'ftin'); await page.selectOption('#theme', 'auto');
 });
 
 await browser.close();
