@@ -20,11 +20,13 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/vendor-entry.js` | What goes into the bundle. |
 | `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | Copies the deployed files into `dist/`. |
+| `build/check-docs.mjs` | The documentation check. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/defects/` | Twelve ways to break the application that the browser tests must notice, and their runner. |
 | `tests/site.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/` and of the license rule, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
+| `tests/check-docs.test.mjs` | Tests of the documentation check: faults put into a copy of the documents. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each row of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 
@@ -108,14 +110,15 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the use of the test hook, the files of the review, the kernel contract, the document and the operations), then the browser tests in headless Chromium |
+| `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
+| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the document and the operations), then the browser tests in headless Chromium |
 | `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 
 `app.js` is deployed as written.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
-`.github/workflows/ci.yml` runs the build and the tests on every pull request and on `main`.
+`.github/workflows/ci.yml` runs the build, the documentation check and the tests on every pull request and on `main`.
 Its last job, `gate`, passes only if all the others did.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares three things:
 

@@ -1,7 +1,7 @@
 # Documentation standard
 
 How this project's documentation is organized, written and kept true.
-It applies to everything under `docs/` and to `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md`.
+It applies to everything under `docs/` and to the documents in the top folder, such as `README.md` and `AGENTS.md`.
 The [map](../README.md) says where each document is.
 
 ## Principles
@@ -144,7 +144,7 @@ A later record supersedes it, and each links to the other.
 
 A review is a dated record of evidence, pinned to a commit.
 Its reports are not edited after publication, so line numbers are allowed there.
-A measurement made later, while a design is written, is added to the review's `measurements.md` with its method, and cited from the design.
+A measurement made later, while a design is written, is added to the review's [measurements](../reviews/2026-12/measurements.md) with its method, and cited from the design.
 Each finding has an identifier, a severity, evidence and a recommendation.
 [`docs/designs/coverage.md`](../designs/coverage.md) lists the design that addresses each finding.
 Every finding of medium severity or above is addressed by a design or listed there as not planned, with a reason.
@@ -175,10 +175,24 @@ Every finding of medium severity or above is addressed by a design or listed the
 
 ## Before merging a document
 
-Until the automated checks proposed in D027 exist, the author checks by hand:
+Run `npm run check:docs`.
+It is required on every pull request, and it fails when:
 
-1. The document follows its template and is within its limit.
-2. Every link resolves, and every identifier it cites exists.
-3. The folder's `README.md` index lists it.
-4. Terms match the glossary.
-5. Nothing in it restates a fact whose home is elsewhere.
+- a relative link, in Markdown or HTML, leads to no file or heading, or a cited design, work item, decision record or finding does not exist;
+- a design or decision record leaves its template, its file name does not carry its identifier, or its status is not a valid one;
+- the index above a document does not list it, or gives it another status;
+- a pull request that changes a status to Accepted changes anything but status lines and their index cells;
+- a document is over its limit of words or diagrams;
+- a table row has more or fewer cells than its header, or the glossary defines a term twice;
+- a word on its list of British spellings appears outside a review, or a file under `docs/` names a temporary folder;
+- a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands.
+
+Mark a code block with its language, or with `text`: a block without one is read as shell commands.
+A file name written without its folder passes when any folder holds a file of that name, so write the path where it matters.
+
+It warns, without failing, when a frozen document changes, other than the measurements of a review, and when a new decision record is already Accepted.
+
+The author still checks by hand:
+
+1. Terms match the glossary.
+2. Nothing in the document restates a fact whose home is elsewhere.

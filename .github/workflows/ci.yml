@@ -50,6 +50,23 @@ jobs:
       - run: npm ci
       - run: npm run test:node
 
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # The checkout holds one commit. The check also reads what changed since the branch left `main`.
+      - run: git fetch --no-tags --unshallow origin main:refs/remotes/origin/main
+      - run: npm run check:docs -- --base origin/main
+
   # Three machines share the tests. The job `node` checks that none was lost (tests/count.test.mjs).
   browser:
     strategy:
@@ -96,7 +113,7 @@ jobs:
 
   gate:
     if: always()
-    needs: [build, node, browser, defects]
+    needs: [build, node, static, browser, defects]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

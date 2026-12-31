@@ -75,7 +75,7 @@ The author still checks terms and repeated facts.
 | Acceptance shape | A pull request that sets a status to Accepted changes only status lines and the matching status in the folder index. |
 | Limits | No document exceeds its word limit or holds more than two diagrams. |
 | Language | No British spelling from a fixed list, except in published reviews. No temporary path in any file under `docs/`. |
-| Paths and commands | Every repository path and `npm run` script named in a living document exists. |
+| Paths and commands | Every repository path and `npm run` script named in a living document, except the roadmap, exists. |
 | Registers | The rules for workarounds and limitations below, added by D027-4 and D027-5. |
 | Generated pages | Running the generator changes nothing. Added by D027-7. |
 
