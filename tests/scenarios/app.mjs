@@ -13,17 +13,29 @@ const feet = (p) => p.map((c) => c / FT);
 
 /** Waits until the application has started. The page loads first: boot.js loads the application then, or says why it cannot. */
 export async function started(page) {
-    const failure = await page.waitForFunction(() => ('plumbline' in window ? 'none' : document.querySelector('#loading [role=alert]')?.innerText));
-    if (await failure.jsonValue() !== 'none') throw new Error(await failure.jsonValue());
+    const failure = await page.waitForFunction(() =>
+        'plumbline' in window ? 'none' : document.querySelector('#loading [role=alert]')?.textContent,
+    );
+    if ((await failure.jsonValue()) !== 'none') throw new Error(await failure.jsonValue());
     await page.evaluate(() => plumbline.ready);
 }
 
 export class App {
-    #address; #direct; #opened = false; #errors = []; #problems = []; #pointer = { x: 0, y: 0 }; #tabs = [];
+    #address;
+    #direct;
+    #opened = false;
+    #errors = [];
+    #problems = [];
+    #pointer = { x: 0, y: 0 };
+    #tabs = [];
     constructor(page, address, direct) {
-        this.page = page; this.#address = address; this.#direct = direct;
+        this.page = page;
+        this.#address = address;
+        this.#direct = direct;
         page.on('pageerror', (e) => this.#errors.push(e.message));
-        page.on('console', (m) => { if (m.type() === 'error') this.#errors.push(m.text()); });
+        page.on('console', (m) => {
+            if (m.type() === 'error') this.#errors.push(m.text());
+        });
     }
 
     // ── Opening ──
@@ -42,7 +54,8 @@ export class App {
     /** Opens the page again as a returning user does, once the autosave is written. The scenario starts with `open('')`. */
     async reload() {
         await this.idle();
-        if (new URL(this.page.url()).search) throw new Error('A tab that a link opened is not autosaved: begin with `await app.open(\'\')`.');
+        if (new URL(this.page.url()).search)
+            throw new Error("A tab that a link opened is not autosaved: begin with `await app.open('')`.");
         await this.open('');
     }
     /** A second tab, not yet opened. It shares the storage of the first. */
@@ -53,13 +66,18 @@ export class App {
     }
     /** Takes what the page noted. The first call on a page also starts the check of the document after every edit. */
     async #collect() {
-        const { errors, problems } = await this.page.evaluate(() => ({ errors: plumbline.errors(), problems: plumbline.problems() }));
-        this.#errors.push(...errors); this.#problems.push(...problems);
+        const { errors, problems } = await this.page.evaluate(() => ({
+            errors: plumbline.errors(),
+            problems: plumbline.problems(),
+        }));
+        this.#errors.push(...errors);
+        this.#problems.push(...problems);
     }
     /** After every scenario: nothing was thrown, and the kernel finds nothing wrong with any state the model was in. */
     async finish() {
         if (!this.#opened) throw new Error('The scenario did not open the application: begin with `await app.open()`.');
-        await this.drawn(); await this.#collect();
+        await this.drawn();
+        await this.#collect();
         expect([...new Set(this.#errors)], 'no error on the page').toEqual([]);
         expect(this.#problems, 'no problem in the model after any edit').toEqual([]);
         for (const tab of this.#tabs) if (!tab.page.isClosed()) await tab.finish();
@@ -68,25 +86,42 @@ export class App {
     // ── Waiting ──
 
     /** The queue is empty and the view shows its result. Every action below ends with this. */
-    async drawn() { await this.page.evaluate(() => plumbline.drawn()); }
+    async drawn() {
+        await this.page.evaluate(() => plumbline.drawn());
+    }
     /** Also no autosave is waiting, and no point is about to be remembered for snapping. */
-    async idle() { await this.page.evaluate(() => plumbline.idle()); }
+    async idle() {
+        await this.page.evaluate(() => plumbline.idle());
+    }
 
     // ── Pointer and keyboard ──
 
     /** Where a model point is on the page, seen or not. */
-    screenOf(p) { return this.page.evaluate((q) => plumbline.screenOf(q), meters(p)); }
+    screenOf(p) {
+        return this.page.evaluate((q) => plumbline.screenOf(q), meters(p));
+    }
     /** Where the pointer reaches a model point. A point it cannot reach fails the scenario by name. */
     async at(p) {
         const s = await this.screenOf(p);
-        if (!s.onCanvas) throw new Error(`the point ${p.map((c) => c.toFixed(2)).join(', ')} (feet) is not on the canvas: it falls at ${s.x.toFixed(0)}, ${s.y.toFixed(0)}`);
+        if (!s.onCanvas)
+            throw new Error(
+                `the point ${p.map((c) => c.toFixed(2)).join(', ')} (feet) is not on the canvas: it falls at ${s.x.toFixed(0)}, ${s.y.toFixed(0)}`,
+            );
         return s;
     }
-    async #moveTo({ x, y }) { this.#pointer = { x, y }; await this.page.mouse.move(x, y, { steps: 4 }); await this.drawn(); }
+    async #moveTo({ x, y }) {
+        this.#pointer = { x, y };
+        await this.page.mouse.move(x, y, { steps: 4 });
+        await this.drawn();
+    }
     /** Rests the pointer on a model point. */
-    async hover(p) { await this.#moveTo(await this.at(p)); }
+    async hover(p) {
+        await this.#moveTo(await this.at(p));
+    }
     /** Moves the pointer by pixels from where it is: for a direction when the size is typed. */
-    async nudge(dx, dy) { await this.#moveTo({ x: this.#pointer.x + dx, y: this.#pointer.y + dy }); }
+    async nudge(dx, dy) {
+        await this.#moveTo({ x: this.#pointer.x + dx, y: this.#pointer.y + dy });
+    }
     /** Clicks a model point `count` times, with a key held if `hold` names one. */
     async click(p, { count = 1, hold = null } = {}) {
         if (hold) await this.page.keyboard.down(hold);
@@ -98,7 +133,8 @@ export class App {
     }
     /** Presses on a model point, moves by pixels or to another point, and releases. */
     async drag(from, to, { button = 'left', hold = null } = {}) {
-        const a = await this.at(from), b = Array.isArray(to) ? await this.at(to) : { x: a.x + to.dx, y: a.y + to.dy };
+        const a = await this.at(from),
+            b = Array.isArray(to) ? await this.at(to) : { x: a.x + to.dx, y: a.y + to.dy };
         await this.page.mouse.move(a.x, a.y);
         if (hold) await this.page.keyboard.down(hold);
         await this.page.mouse.down({ button });
@@ -111,42 +147,80 @@ export class App {
     /** Turns the wheel over a model point: away from the user is negative and zooms in. Waits for the view to follow. */
     async wheel(p, delta) {
         await this.hover(p);
-        const near = p.map((c) => c + 1), was = await this.screenOf(near);
+        const near = p.map((c) => c + 1),
+            was = await this.screenOf(near);
         await this.page.mouse.wheel(0, delta);
         await this.page.waitForFunction(([q, x]) => plumbline.screenOf(q).x !== x, [meters(near), was.x]);
         await this.drawn();
     }
     /** Presses keys one after another: `r`, `Space`, `ArrowUp`, `Control+z`. */
-    async press(...keys) { for (const k of keys) { await this.page.keyboard.press(k); await this.drawn(); } }
+    async press(...keys) {
+        for (const k of keys) {
+            await this.page.keyboard.press(k);
+            await this.drawn();
+        }
+    }
     /** Types into the measurements box and presses Enter. */
-    async type(text) { await this.page.keyboard.type(text); await this.press('Enter'); }
+    async type(text) {
+        await this.page.keyboard.type(text);
+        await this.press('Enter');
+    }
     /** Clicks a button by its command, such as `undo` or `g-union`. */
-    async command(name) { await this.page.click(`[data-cmd="${name}"]`); await this.drawn(); }
+    async command(name) {
+        await this.page.click(`[data-cmd="${name}"]`);
+        await this.drawn();
+    }
     /** What a button downloads, or null when nothing arrives. */
     async download(name) {
         const arrives = this.page.waitForEvent('download', { timeout: 10_000 }).catch(() => null);
         await this.command(name);
         const file = await arrives;
-        return file && { name: file.suggestedFilename(), path: await file.path(), bytes: fs.readFileSync(await file.path()) };
+        return (
+            file && {
+                name: file.suggestedFilename(),
+                path: await file.path(),
+                bytes: fs.readFileSync(await file.path()),
+            }
+        );
     }
     /** Opens a file with the Open button: a path, or `{ name, mimeType, buffer }`. */
     async openFile(file) {
-        const { undo, status } = await this.session(), chooser = this.page.waitForEvent('filechooser');
+        const { undo, status } = await this.session(),
+            chooser = this.page.waitForEvent('filechooser');
         await this.page.click('[data-cmd="open"]');
         await (await chooser).setFiles(file);
         // it was opened, or the user is told why not
-        await this.page.waitForFunction(([u, text]) => { const s = plumbline.session(); return s.undo !== u || s.status.text !== text; }, [undo, status.text]);
+        await this.page.waitForFunction(
+            ([u, text]) => {
+                const s = plumbline.session();
+                return s.undo !== u || s.status.text !== text;
+            },
+            [undo, status.text],
+        );
         await this.drawn();
     }
 
     // ── Reading ──
 
-    status() { return this.page.evaluate(() => plumbline.session().status.text); }
-    session() { return this.page.evaluate(() => plumbline.session()); }
+    status() {
+        return this.page.evaluate(() => plumbline.session().status.text);
+    }
+    session() {
+        return this.page.evaluate(() => plumbline.session());
+    }
     /** The label beside the cursor, or '' when there is none. */
-    snap() { return this.page.evaluate(() => { const e = document.querySelector('#snaplabel'); return e.style.display === 'none' ? '' : e.textContent; }); }
+    snap() {
+        return this.page.evaluate(() => {
+            const e = /** @type {HTMLElement} */ (document.querySelector('#snaplabel'));
+            return e.style.display === 'none' ? '' : e.textContent;
+        });
+    }
     /** The entity info panel as text: its title, then its rows. */
-    info() { return this.page.evaluate(() => ['#info-title', '#info'].map((s) => document.querySelector(s).textContent).join('|')); }
+    info() {
+        return this.page.evaluate(() =>
+            ['#info-title', '#info'].map((s) => document.querySelector(s).textContent).join('|'),
+        );
+    }
 
     /**
      * The model in feet: `{ faces, edges, vertices, solids, open, volume, box }` of the ungrouped geometry, and
@@ -156,14 +230,30 @@ export class App {
         const { root, definitions, instances } = await this.page.evaluate(() => plumbline.read());
         const byId = new Map(definitions.map((d) => [d.id, d]));
         const placed = ({ counts, volume, bounds }, m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) => {
-            const corners = !bounds ? [] : [0, 1, 2, 3, 4, 5, 6, 7].map((i) => place(m, [0, 1, 2].map((k) => (i >> k & 1 ? bounds.max : bounds.min)[k])));
-            return { ...counts, volume: volume === null ? null : volume * Math.abs(determinant(m)) / FT ** 3, box: boxOf(corners.map(feet)) };
+            const corners = !bounds
+                ? []
+                : [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+                      place(
+                          m,
+                          [0, 1, 2].map((k) => ((i >> k) & 1 ? bounds.max : bounds.min)[k]),
+                      ),
+                  );
+            return {
+                ...counts,
+                volume: volume === null ? null : (volume * Math.abs(determinant(m))) / FT ** 3,
+                box: boxOf(corners.map(feet)),
+            };
         };
-        return { ...placed(byId.get(root)), groups: instances.map((i) => ({ ...i, ...placed(byId.get(i.definition), i.matrix) })) };
+        return {
+            ...placed(byId.get(root)),
+            groups: instances.map((i) => ({ ...i, ...placed(byId.get(i.definition), i.matrix) })),
+        };
     }
     /** The document as it would be saved, without the stamps that differ between two saves of one model. */
     async contents() {
-        return JSON.parse(await this.page.evaluate(() => plumbline.save()), (k, v) => (k === 'version' || k === 'since' ? undefined : v));
+        return JSON.parse(await this.page.evaluate(() => plumbline.save()), (k, v) =>
+            k === 'version' || k === 'since' ? undefined : v,
+        );
     }
     /** The saved document read by the kernel here in Node, for questions the hook does not answer: `root` first, then each group. */
     async parts() {
@@ -171,22 +261,33 @@ export class App {
         const { root, defs, insts } = JSON.parse(await this.page.evaluate(() => plumbline.save()));
         const part = ({ mesh, colors }, rest) => {
             const r = K.loadModel(mesh, { tolerances: 'keep' });
-            if (!r.ok) throw new Error(`The kernel could not read the saved model: ${r.error?.message}`);
+            if (r.ok === false) throw new Error(`The kernel could not read the saved model: ${r.error?.message}`);
             return { ...rest, q: K.query(r.model), colors: new Map(colors) };
         };
-        return [part(root, { name: 'Model', matrix: null }), ...insts.map((i) => { const d = defs.find((x) => x.id === i.defId); return part(d, { name: d.name, matrix: i.matrix }); })];
+        return [
+            part(root, { name: 'Model', matrix: null }),
+            ...insts.map((i) => {
+                const d = defs.find((x) => x.id === i.defId);
+                return part(d, { name: d.name, matrix: i.matrix });
+            }),
+        ];
     }
 
     // ── Set-up without the pointer, and direct scenarios ──
 
     /** Turns the view: `iso`, `top`, `front`, `right`, `back`, `left`, or `fit` to show the whole model. */
-    async view(name) { await this.page.evaluate((v) => plumbline.view(v), name); await this.drawn(); }
+    async view(name) {
+        await this.page.evaluate((v) => plumbline.view(v), name);
+        await this.drawn();
+    }
     /** Runs an operation of the application by name. Only for a scenario with "direct" in its title. */
     async run(name, args) {
         if (!this.#direct) throw new Error('A scenario that acts through run() has "direct" in its title.');
         return this.#run(name, args);
     }
-    async #run(name, args) { return this.page.evaluate(([n, a]) => plumbline.run(n, a), [name, args]); }
+    async #run(name, args) {
+        return this.page.evaluate(([n, a]) => plumbline.run(n, a), [name, args]);
+    }
     async #setUp(name, args) {
         const r = await this.#run(name, args);
         if (!r.ok) throw new Error(`Set-up failed: ${name}: ${r.error.message}`);
@@ -194,7 +295,14 @@ export class App {
     }
     /** Set-up: a rectangle on the ground with a corner at the origin. Answers with its face. */
     async rectangle(w, d) {
-        const { faces } = await this.#setUp('rectangle', { corners: [[0, 0, 0], [w, 0, 0], [w, d, 0], [0, d, 0]].map(meters) });
+        const { faces } = await this.#setUp('rectangle', {
+            corners: [
+                [0, 0, 0],
+                [w, 0, 0],
+                [w, d, 0],
+                [0, d, 0],
+            ].map(meters),
+        });
         await this.view('fit');
         return faces[0];
     }
@@ -205,42 +313,59 @@ export class App {
     }
     /** Set-up: half a cylinder that stands on the red axis from the origin. */
     async halfCylinder(radius, h) {
-        await this.#setUp('arc', { start: [0, 0, 0], end: meters([2 * radius, 0, 0]), bulge: meters([radius, radius, 0]) });
+        await this.#setUp('arc', {
+            start: [0, 0, 0],
+            end: meters([2 * radius, 0, 0]),
+            bulge: meters([radius, radius, 0]),
+        });
         const { faces } = await this.#setUp('line', { points: [[0, 0, 0], meters([2 * radius, 0, 0])] });
         await this.#setUp('push', { face: faces[0], distance: h * FT });
         await this.view('fit');
     }
     /** Set-up: separate lines, each a step to undo. */
-    async lines(list) { for (const points of list) await this.#setUp('line', { points: points.map(meters) }); }
+    async lines(list) {
+        for (const points of list) await this.#setUp('line', { points: points.map(meters) });
+    }
 }
 
 // matrices as the application saves them: 16 numbers, column by column
+/** @type {(matrix: number[], point: number[]) => number[]} */
 const place = (m, [x, y, z]) => [0, 1, 2].map((k) => m[k] * x + m[k + 4] * y + m[k + 8] * z + m[k + 12]);
-const determinant = (m) => m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
+const determinant = (m) =>
+    m[0] * (m[5] * m[10] - m[9] * m[6]) - m[4] * (m[1] * m[10] - m[9] * m[2]) + m[8] * (m[1] * m[6] - m[5] * m[2]);
 /** The lowest x, y and z of some points, then the highest. */
-export const boxOf = (points) => [Math.min, Math.max].flatMap((f) => [0, 1, 2].map((k) => f(...points.map((p) => p[k]))));
+export const boxOf = (points) =>
+    [Math.min, Math.max].flatMap((f) => [0, 1, 2].map((k) => f(...points.map((p) => p[k]))));
 /** Volume, bounds and corners of all that is placed in the document, in feet, from the kernel's reading of a save. */
 export function sizeOf(parts) {
     let volume = 0;
     const corners = [];
     for (const { q, matrix } of parts) {
         if (!q.counts().faceCount) continue;
-        volume += q.massProperties().volume * (matrix ? Math.abs(determinant(matrix)) : 1) / FT ** 3;
+        volume += (q.massProperties().volume * (matrix ? Math.abs(determinant(matrix)) : 1)) / FT ** 3;
         for (const v of q.vertexIds()) corners.push(feet(matrix ? place(matrix, q.position(v)) : q.position(v)));
     }
     return { volume, box: boxOf(corners), corners };
 }
 
-export const test = base.extend({
+/** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions} PageArgs */
+/** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
+/** @type {import('@playwright/test').Fixtures<{ app: App }, { root: string, address: string }, PageArgs, WorkerArgs>} */
+const fixtures = {
     root: [null, { option: true, scope: 'worker' }],
-    address: [async ({ root }, use) => {
-        const server = await serve(root);
-        await use(`http://127.0.0.1:${server.address().port}/`);
-        server.close(); server.closeAllConnections();
-    }, { scope: 'worker' }],
+    address: [
+        async ({ root }, use) => {
+            const server = await serve(root);
+            await use(`http://127.0.0.1:${server.address().port}/`);
+            server.close();
+            server.closeAllConnections();
+        },
+        { scope: 'worker' },
+    ],
     app: async ({ page, address }, use, info) => {
         const app = new App(page, address, /\bdirect\b/.test(info.title));
         await use(app);
         await app.finish();
     },
-});
+};
+export const test = base.extend(fixtures);

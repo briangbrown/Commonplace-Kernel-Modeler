@@ -171,10 +171,10 @@ D006-2 states which browsers are supported.
 **Decision: one tool, Biome, formats and lints; the compiler checks types, loosely in `app.js` and strictly in D002's layers.**
 
 - **Formatter and linter.** Biome parses TypeScript itself, so no rule reads types (ECO-6). Line width is 120, cognitive complexity at most 15, and every enabled rule is an error.
-- **Project rules** are pattern files: no fixed wait in a test, and D008-1's rule against markup built from data (a trial found all 4 cases in `app.js`).
-- **Today's code** has 3 errors, 16 warnings and 24 functions over the limit (measured). D005-3 fixes the first two and lists the 24 as exceptions that may only shrink. D002-1 formats `app.js`, which grows to 4,536 lines (measured).
+- **Project rules** are pattern files: no fixed wait in a test, and D008-1's rule against markup built from data (a trial found all 4 cases).
+- **Today's code** has 3 errors, 16 warnings and 24 functions over the limit (measured). D005-3 fixes the first two and lists the 24 as exceptions that may only shrink. D002-1 formats `app.js`.
 - **Types in Phase 0.** Compiler 7.x checks `app.js` without `strict`: 45 errors today, against 838 with it (measured for D002). D005-3 clears the 45, kernel calls first, and requires zero.
-- **Hand-over.** Code leaves the loose check as D002 moves it into a strict layer; the check ends with `app.js` (D002-10). Tests are strict from the start.
+- **Hand-over.** Code leaves the loose check as D002 moves it into a strict layer, `app.js` last (D002-10). The check ends once the tests and `build/` are strict (D005-10).
 
 ### CI and the rules on `main`
 
@@ -278,7 +278,7 @@ D005-1 precedes every D001 fix.
 | D005-7 | Pictures: colors at named points, then eight reference pictures made in CI | 0 | M | D005-2 | A wrong face color and a missing shadow each fail, and two CI runs of one commit agree. |
 | D005-8 | Firefox and WebKit: the core set at the gate; the whole suite and the contract cases nightly | 0 | M | D005-2, D005-5, D003-1, D006-2, D027-5 | The core set runs in three engines on every pull request, each failure is fixed or a listed limitation, and D006-2's statement names all three. |
 | D005-9 | Model library with records, the coverage report | 1 | M | D005-4 | A record that worsens fails `node`, and each run reports coverage by file. |
-| D005-10 | Tests follow the layers: none reaches past `core/api`, and D010's checker judges every transaction | 1 | M | D002-5, D010-1, D005-5 | Node tests and random edits reach the core only through `core/api`, and the checker runs after every transaction of both. |
+| D005-10 | Tests follow the layers: none reaches past `core/api`, and D010's checker judges every transaction | 1 | M | D002-5, D010-1, D005-5 | Node tests and random edits reach the core only through `core/api`, the checker runs after every transaction of both, and the tests and `build/` are strictly typed. |
 
 ## Open questions
 
@@ -298,3 +298,6 @@ The owner accepted both recommendations on 31 December 2026.
 | 2026-12-31 | STL is also compared by its corners. The seeded defect `stl-ignores-placement` leaves the volume and bounds of plain boxes unchanged. | A correction found while building D005-1. |
 | 2026-12-31 | The seeded defects move to Playwright's runner with D005-2, which removes the script they used. Each names the titles of the tests that must fail. D005-6 keeps the nightly run of the whole suite. | A correction found while building D005-2. |
 | 2026-12-31 | The test hook's `export` also takes "png". | D021-1 adds the picture. |
+| 2026-12-31 | The tests and `build/` start in the loose type check with `app.js`: made strict, they have about 1,150 errors, 85% of them parameters without a type (measured). D005-10 makes them strict, so the loose check stays until then and does not end with `app.js`. | A correction found while building D005-3. |
+| 2026-12-31 | The loose check reports each of the 162 calls in `app.js` on `K`, a query or a model when its function is renamed (measured). It does not check a value that is handed over without a type, nor three.js and Node's modules, whose type declarations are not installed. | A correction found while building D005-3. |
+| 2026-12-31 | Four recommended lint rules are off, for the reasons given in `biome.jsonc`. They account for 7 of the 16 warnings. The list of functions over the complexity limit has 24 in `app.js` and 6 in `build/` and `tests/`. A comment that hides a finding fails the check. | A correction found while building D005-3. |

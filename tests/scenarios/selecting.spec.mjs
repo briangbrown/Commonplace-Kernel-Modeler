@@ -5,9 +5,17 @@ test('drag right selects what is inside; drag left what is crossed', async ({ ap
     await app.open();
     await app.box(6, 4, 3);
     await app.view('top');
-    const view = await page.locator('#view').boundingBox(), x0 = view.x + 12, y0 = view.y + 12, x1 = view.x + view.width - 12, y1 = view.y + view.height - 12;
+    const view = await page.locator('#view').boundingBox(),
+        x0 = view.x + 12,
+        y0 = view.y + 12,
+        x1 = view.x + view.width - 12,
+        y1 = view.y + view.height - 12;
+    /** @type {(from: [number, number], to: [number, number]) => Promise<any>} */
     const picked = async (from, to) => {
-        await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move(...to, { steps: 6 }); await page.mouse.up();
+        await page.mouse.move(...from);
+        await page.mouse.down();
+        await page.mouse.move(...to, { steps: 6 });
+        await page.mouse.up();
         const { faces, edges } = (await app.session()).selection;
         await app.press('Escape');
         return [faces.length, edges.length];
@@ -29,7 +37,10 @@ test('a painted face that is split keeps its paint on both halves', async ({ app
     await app.click([3, 0, 0]);
     await app.click([3, 0, 3]);
     const [{ q, colors }] = await app.parts();
-    const halves = q.faceIds().filter((f) => q.face(f).normal[1] < -0.9).map((f) => colors.get(f) ?? 'none');
+    const halves = q
+        .faceIds()
+        .filter((f) => q.face(f).normal[1] < -0.9)
+        .map((f) => colors.get(f) ?? 'none');
     expect(halves).toEqual(['#c96f4a', '#c96f4a']);
 });
 

@@ -5,13 +5,19 @@ test.describe('each tool', { tag: '@core' }, () => {
     test('Select: one, two and three clicks', async ({ app }) => {
         await app.open();
         await app.box(6, 4, 3);
-        const picked = async () => { const { faces, edges } = (await app.session()).selection; return [faces.length, edges.length]; };
+        const picked = async () => {
+            const { faces, edges } = (await app.session()).selection;
+            return [faces.length, edges.length];
+        };
         await app.click([3, 0, 1.5]);
         expect(await picked(), 'a click selects the face').toEqual([1, 0]);
         await app.click([4, 0, 1], { count: 2 });
         const double = await picked();
         await app.click([3, 0, 1.5], { count: 3 });
-        expect([double, await picked()], 'double-click: face and its edges; triple-click: the whole body').toEqual([[1, 4], [6, 12]]);
+        expect([double, await picked()], 'double-click: face and its edges; triple-click: the whole body').toEqual([
+            [1, 4],
+            [6, 12],
+        ]);
     });
 
     test('Eraser: an edge takes the faces on it', async ({ app }) => {
@@ -30,10 +36,18 @@ test.describe('each tool', { tag: '@core' }, () => {
         await app.open();
         await app.view('top');
         await app.press('l');
-        for (const p of [[0, 0, 0], [3, 0, 0], [3, 2, 0]]) await app.click(p);
+        for (const p of [
+            [0, 0, 0],
+            [3, 0, 0],
+            [3, 2, 0],
+        ])
+            await app.click(p);
         expect((await app.model()).faces, 'an open chain is only lines').toBe(0);
         await app.click([0, 0, 0]);
-        expect(await app.model(), 'the last point on the first closes a triangle').toMatchObject({ faces: 1, edges: 3 });
+        expect(await app.model(), 'the last point on the first closes a triangle').toMatchObject({
+            faces: 1,
+            edges: 3,
+        });
         await app.hover([1, -1, 0]);
         await app.type(`1'`);
         expect(await app.status(), 'the chain ended').toMatch(/not a value this tool can use/);
@@ -141,37 +155,72 @@ test.describe('each tool', { tag: '@core' }, () => {
         await app.halfCylinder(2, 3);
         await app.press('Control+a', 'g', 's');
         const grips = async () => {
-            const at = await page.evaluate(() => [...document.querySelectorAll('.grip')].filter((g) => g.style.display !== 'none').map((g) => { const r = g.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
-            const b = (await app.model()).groups[0].box, middle = (k) => (b[k] + b[k + 3]) / 2;
-            const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0, 1, 2].map((k) => b[i >> k & 1 ? k + 3 : k]));
+            const at = await page.evaluate(() =>
+                [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.grip'))]
+                    .filter((g) => g.style.display !== 'none')
+                    .map((g) => {
+                        const r = g.getBoundingClientRect();
+                        return [r.x + r.width / 2, r.y + r.height / 2];
+                    }),
+            );
+            const b = (await app.model()).groups[0].box,
+                middle = (k) => (b[k] + b[k + 3]) / 2;
+            const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [0, 1, 2].map((k) => b[(i >> k) & 1 ? k + 3 : k]));
             const sides = [0, 1, 2, 3, 4, 5].map((i) => [0, 1, 2].map((k) => (k === i % 3 ? b[i] : middle(k))));
-            const shown = async (points) => { let n = 0; for (const p of points) { const s = await app.screenOf(p); if (at.some(([x, y]) => Math.hypot(x - s.x, y - s.y) < 2)) n++; } return n; };
+            const shown = async (points) => {
+                let n = 0;
+                for (const p of points) {
+                    const s = await app.screenOf(p);
+                    if (at.some(([x, y]) => Math.hypot(x - s.x, y - s.y) < 2)) n++;
+                }
+                return n;
+            };
             return { all: at.length, corners: await shown(corners), sides: await shown(sides) };
         };
         expect(await grips(), 'scale shows corner and side grips').toEqual({ all: 14, corners: 8, sides: 6 });
         await app.click([4, 0, 3]);
         await app.hover([4.4, -0.2, 3.3]);
         await app.type('2');
-        expect((await app.model()).groups[0].volume, 'corner grip, typed 2: eight times the volume').toBeCloseTo(48 * Math.PI, 2);
+        expect((await app.model()).groups[0].volume, 'corner grip, typed 2: eight times the volume').toBeCloseTo(
+            48 * Math.PI,
+            2,
+        );
         await app.view('fit');
         const [x0, y0, z0, x1, y1, z1] = (await app.model()).groups[0].box;
         await app.drag([(x0 + x1) / 2, (y0 + y1) / 2, z1], [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]);
         const g = (await app.model()).groups[0];
         expect(Math.abs(g.volume - 24 * Math.PI), 'side grip dragged to half height: one axis only').toBeLessThan(0.05);
-        expect([g.box[3] - g.box[0], g.box[4] - g.box[1], g.box[5] - g.box[2]].map((c) => c.toFixed(3)), 'side grip dragged to half height: one axis only').toEqual([x1 - x0, y1 - y0, (z1 - z0) / 2].map((c) => c.toFixed(3)));
+        expect(
+            [g.box[3] - g.box[0], g.box[4] - g.box[1], g.box[5] - g.box[2]].map((c) => c.toFixed(3)),
+            'side grip dragged to half height: one axis only',
+        ).toEqual([x1 - x0, y1 - y0, (z1 - z0) / 2].map((c) => c.toFixed(3)));
     });
 
     test('Follow Me: a profile along an open path', async ({ app }) => {
         await app.open();
         // an L-shaped path on the ground and a 6" square profile standing at its start
-        await app.lines([[[0, 0, 0], [10, 0, 0], [10, 6, 0]]]);
+        await app.lines([
+            [
+                [0, 0, 0],
+                [10, 0, 0],
+                [10, 6, 0],
+            ],
+        ]);
         await app.view('fit');
         await app.press('l');
         await app.click([0, 0, 0]);
-        await app.press('ArrowLeft'); await app.nudge(-20, -5); await app.type(`3"`);
-        await app.press('ArrowUp'); await app.nudge(0, -30); await app.type(`6"`);
-        await app.press('ArrowLeft'); await app.nudge(40, 10); await app.type(`6"`);
-        await app.press('ArrowUp'); await app.nudge(0, 60); await app.type(`6"`);
+        await app.press('ArrowLeft');
+        await app.nudge(-20, -5);
+        await app.type(`3"`);
+        await app.press('ArrowUp');
+        await app.nudge(0, -30);
+        await app.type(`6"`);
+        await app.press('ArrowLeft');
+        await app.nudge(40, 10);
+        await app.type(`6"`);
+        await app.press('ArrowUp');
+        await app.nudge(0, 60);
+        await app.type(`6"`);
         await app.press('ArrowDown');
         await app.click([0, 0, 0]);
         expect((await app.model()).faces, 'the profile is one face').toBe(1);
@@ -195,8 +244,14 @@ test.describe('each tool', { tag: '@core' }, () => {
         await app.hover([3, -2, 2]);
         await app.type(`1'`);
         const [{ q, colors }] = await app.parts();
-        expect([...colors.keys()].map((id) => q.kindOf(id)), 'paint stays on a face through an edit').toContain('face');
-        expect([...colors.keys()].every((id) => q.kindOf(id) === 'face'), 'paint stays on a face through an edit').toBe(true);
+        expect(
+            [...colors.keys()].map((id) => q.kindOf(id)),
+            'paint stays on a face through an edit',
+        ).toContain('face');
+        expect(
+            [...colors.keys()].every((id) => q.kindOf(id) === 'face'),
+            'paint stays on a face through an edit',
+        ).toBe(true);
         const front = q.faceIds().find((f) => q.face(f).normal[1] < -0.9);
         expect(boxOf(q.face(front).outline.map((v) => q.position(v)))[1] / FT, 'the face moved out').toBeCloseTo(-1, 6);
         expect(colors.get(front), 'the face that moved is the painted one').toBe('#c96f4a');
@@ -213,20 +268,27 @@ test.describe('each tool', { tag: '@core' }, () => {
 
     test('Orbit: a drag turns the view about the point under it', async ({ app }) => {
         await app.open('?sample');
-        const roof = [8, 2, 10.2], corner = [16, 12, 8], before = await app.at(roof), was = await app.screenOf(corner);
+        const roof = [8, 2, 10.2],
+            corner = [16, 12, 8],
+            before = await app.at(roof),
+            was = await app.screenOf(corner);
         await app.press('o');
         await app.drag(roof, { dx: 90, dy: 30 });
-        const now = await app.screenOf(corner), pivot = await app.screenOf(roof);
+        const now = await app.screenOf(corner),
+            pivot = await app.screenOf(roof);
         expect(Math.hypot(now.x - was.x, now.y - was.y), 'the rest of the model moves').toBeGreaterThan(50);
         expect(Math.hypot(pivot.x - before.x, pivot.y - before.y), 'the point under the cursor stays').toBeLessThan(1);
     });
 
     test('Pan: a drag slides the view with the pointer', async ({ app }) => {
         await app.open('?sample');
-        const roof = [8, 2, 10.2], before = await app.at(roof);
+        const roof = [8, 2, 10.2],
+            before = await app.at(roof);
         await app.press('h');
         await app.drag(roof, { dx: 80, dy: 20 });
         const now = await app.screenOf(roof);
-        expect([now.x - before.x, now.y - before.y].map(Math.round), 'the point under the cursor goes with it').toEqual([80, 20]);
+        expect([now.x - before.x, now.y - before.y].map(Math.round), 'the point under the cursor goes with it').toEqual(
+            [80, 20],
+        );
     });
 });

@@ -4,5 +4,9 @@ import { execSync } from 'node:child_process';
 import path from 'node:path';
 
 export default function build() {
-    if (!process.env.PLUMBLINE_ROOT) execSync('npm run build:site', { cwd: path.join(import.meta.dirname, '../..'), stdio: ['ignore', 'ignore', 'inherit'] });
+    if (!process.env.PLUMBLINE_ROOT)
+        execSync('npm run build:site', {
+            cwd: path.join(import.meta.dirname, '../..'),
+            stdio: ['ignore', 'ignore', 'inherit'],
+        });
 }

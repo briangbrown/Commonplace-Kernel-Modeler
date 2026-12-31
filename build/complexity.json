@@ -1,0 +1,32 @@
+{
+  "app.js": [
+    "formatLength",
+    "Tx > followColors",
+    "trimHistory > over",
+    "transact > enqueue",
+    "ops > push > transact",
+    "ops > transform > transact",
+    "chainPath",
+    "dropCollinear",
+    "followMeSolid",
+    "buildGeo",
+    "localSnap",
+    "syncView",
+    "edgesNear",
+    "infer",
+    "targetBox",
+    "loosePoint",
+    "tools.select > clickAt",
+    "tools.select > boxSelect",
+    "tools.scale > refresh",
+    "tools.scale > click",
+    "canvas.addEventListener pointerdown",
+    "window.addEventListener keydown",
+    "updatePanel",
+    "exportText > enqueue"
+  ],
+  "build/check-docs.mjs": ["checkDocs", "checkDocs > checkShape", "checkChanges"],
+  "build/doc-tables.mjs": ["updateTables"],
+  "tests/contract/uses.mjs": ["kernelUses"],
+  "tests/scenarios/count.mjs": ["Count > onEnd"]
+}

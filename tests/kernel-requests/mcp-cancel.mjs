@@ -24,9 +24,14 @@ const input = [
     call(2, 'make_box', { corner: [5, 0, 0], size: [1, 1, 1] }),
     { jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 2, reason: 'stopped by the user' } },
     call(3, 'scene_summary'),
-].map((message) => JSON.stringify(message)).join('\n');
+]
+    .map((message) => JSON.stringify(message))
+    .join('\n');
 const run = spawnSync(process.execPath, [command, scene], { input: `${input}\n`, encoding: 'utf8' });
-const answers = run.stdout.trim().split('\n').map((line) => JSON.parse(line));
+const answers = run.stdout
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
 const { faceCount } = answers.find((answer) => answer.id === 3).result.structuredContent.models[0];
 
 console.log(`Now:    two boxes sent, the second canceled at once: the model has ${faceCount} faces`);

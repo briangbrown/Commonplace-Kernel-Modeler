@@ -21,7 +21,8 @@ export function equal(actual, expected, what) {
 
 /** Numbers, or lists of them, equal within a distance. The default is a nanometer. */
 export function near(actual, expected, what, within = 1e-9) {
-    const a = [actual].flat(2), b = [expected].flat(2);
+    const a = [actual].flat(2),
+        b = [expected].flat(2);
     if (a.length !== b.length || !a.every((v, i) => typeof v === 'number' && Math.abs(v - b[i]) <= within))
         throw new Error(`${what}: ${quote(show(actual), show(expected))}`);
 }

@@ -41,6 +41,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
+| `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
 The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
@@ -112,6 +113,7 @@ test('a window cuts through a wall', async ({ app }) => {
 | A test that did not run | `count.mjs`, only in `npm run test:browser` |
 | A forgotten `test.only` | The configuration |
 | A use of `window.plumbline` outside the test hook | `tests/hook.test.mjs` |
+| A fixed wait, or an action that `app` does not have | `npm run check:code` |
 
 A failed test is never run again by itself: a retry would hide a race.
 

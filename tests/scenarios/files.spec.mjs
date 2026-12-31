@@ -4,33 +4,49 @@ import { boxOf, expect, FT, K, sizeOf, test } from './app.mjs';
 
 function sameVolumeAndBounds(a, b) {
     expect(Math.abs(a.volume - b.volume), `${a.volume} ft³ in the file, ${b.volume} in the model`).toBeLessThan(0.01);
-    a.box.forEach((c, i) => expect(Math.abs(c - b.box[i]), `bounds ${a.box} in the file, ${b.box} in the model`).toBeLessThan(0.001));
+    a.box.forEach((c, i) =>
+        expect(Math.abs(c - b.box[i]), `bounds ${a.box} in the file, ${b.box} in the model`).toBeLessThan(0.001),
+    );
 }
 
 test('STEP reads back as nine closed solids, with the volume and bounds of the model', async ({ app }) => {
     await app.open('?sample');
     const file = await app.download('step');
     expect(file?.name).toBe('model.step');
-    const size = sizeOf(await app.parts()), back = await readStep(file.bytes);
+    const size = sizeOf(await app.parts()),
+        back = await readStep(file.bytes);
     expect(back.ok).toBe(true);
-    const models = back.bodies.map(({ model }) => K.query(model));
-    const solids = models.flatMap((q) => q.bodies().map((b) => ({ closed: b.closed, points: b.vertexIds.map((v) => q.position(v).map((c) => c / FT)) })));
+    const models = /** @type {Extract<typeof back, { ok: true }>} */ (back).bodies.map(({ model }) => K.query(model));
+    const solids = models.flatMap((q) =>
+        q.bodies().map((b) => ({ closed: b.closed, points: b.vertexIds.map((v) => q.position(v).map((c) => c / FT)) })),
+    );
     expect(solids.map((s) => s.closed)).toEqual(Array(9).fill(true));
-    sameVolumeAndBounds({ volume: models.reduce((sum, q) => sum + q.massProperties().volume / FT ** 3, 0), box: boxOf(solids.flatMap((s) => s.points)) }, size);
+    sameVolumeAndBounds(
+        {
+            volume: models.reduce((sum, q) => sum + q.massProperties().volume / FT ** 3, 0),
+            box: boxOf(solids.flatMap((s) => s.points)),
+        },
+        size,
+    );
 });
 
 test('STL reads back with the volume and corners of the model, every group in its place', async ({ app }) => {
     await app.open('?sample');
     const file = await app.download('stl');
     expect(file?.name).toBe('model.stl');
-    const text = file.bytes.toString('latin1'), size = sizeOf(await app.parts());
+    const text = file.bytes.toString('latin1'),
+        size = sizeOf(await app.parts());
     expect(text).toMatch(/^solid plumbline/);
     // a text STL in millimeters: each three corners are a triangle
     const n = [...text.matchAll(/vertex (\S+) (\S+) (\S+)/g)].map((m) => m.slice(1).map((c) => Number(c) / 304.8));
     let volume = 0;
     for (let i = 0; i + 2 < n.length; i += 3) {
         const [a, b, c] = [n[i], n[i + 1], n[i + 2]];
-        volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+        volume +=
+            (a[0] * (b[1] * c[2] - b[2] * c[1])
+                + a[1] * (b[2] * c[0] - b[0] * c[2])
+                + a[2] * (b[0] * c[1] - b[1] * c[0]))
+            / 6;
     }
     const corners = [...new Map(n.map((p) => [p.map((c) => c.toFixed(4)).join(), p])).values()];
     sameVolumeAndBounds({ volume, box: boxOf(corners) }, size);
@@ -44,12 +60,13 @@ test('the flat pattern arrives as a whole PDF', async ({ app }) => {
     const file = await app.download('pdf');
     expect(file?.name).toBe('flat-pattern.pdf');
     expect(file.bytes.length).toBeGreaterThan(1000);
-    expect(file.bytes.toString('latin1')).toMatch(/^%PDF-1\.4[^]*%%EOF\s*$/);
+    expect(file.bytes.toString('latin1')).toMatch(/^%PDF-1\.4[\s\S]*%%EOF\s*$/);
 });
 
 test('Save delivers a file, and Open brings the same model back from it', { tag: '@core' }, async ({ app }) => {
     await app.open('?sample');
-    const before = await app.contents(), file = await app.download('save');
+    const before = await app.contents(),
+        file = await app.download('save');
     expect(file?.name).toBe('model.plumbline.json');
     await app.command('new');
     expect((await app.model()).groups).toEqual([]);
@@ -68,7 +85,7 @@ test('a foreign file is refused with a message', async ({ app }) => {
 });
 
 test('reload: the model comes back unchanged', { tag: '@core' }, async ({ app }) => {
-    await app.open('');     // a first visit, which shows the sample: a tab that a link opened is not saved
+    await app.open(''); // a first visit, which shows the sample: a tab that a link opened is not saved
     // change the sample, so that the restored model is not just the default: move a post and paint a wall
     await app.press('m');
     await app.click([4.5, -4.667, 4]);
@@ -84,6 +101,9 @@ test('reload: the model comes back unchanged', { tag: '@core' }, async ({ app })
     expect(await app.status(), 'restored from localStorage').toMatch(/Restored/);
     expect(await app.contents(), 'same faces, groups, placements and colors').toEqual(before.contents);
     const after = await app.model();
-    expect(after.groups.map((g) => g.volume), 'same volumes, no problems').toEqual(before.model.groups.map((g) => g.volume));
+    expect(
+        after.groups.map((g) => g.volume),
+        'same volumes, no problems',
+    ).toEqual(before.model.groups.map((g) => g.volume));
     expect(after.volume, 'same volumes, no problems').toBeCloseTo(before.model.volume, 9);
 });

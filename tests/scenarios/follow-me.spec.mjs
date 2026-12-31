@@ -8,9 +8,15 @@ test('Follow Me all the way around a roof edge', async ({ app }) => {
     await app.press('l');
     await app.click([6, 0, 0]);
     expect(await app.snap(), 'profile starts at the edge midpoint').toBe('Midpoint');
-    await app.press('ArrowUp'); await app.hover([6, 0, 1.5]); await app.type(`1'`);
-    await app.press('ArrowLeft'); await app.hover([6, -1.5, 1]); await app.type(`1'`);
-    await app.press('ArrowUp'); await app.hover([6, -1, 0.2]); await app.type(`1'`);
+    await app.press('ArrowUp');
+    await app.hover([6, 0, 1.5]);
+    await app.type(`1'`);
+    await app.press('ArrowLeft');
+    await app.hover([6, -1.5, 1]);
+    await app.type(`1'`);
+    await app.press('ArrowUp');
+    await app.hover([6, -1, 0.2]);
+    await app.type(`1'`);
     await app.press('ArrowDown');
     await app.click([6, 0, 0]);
     expect((await app.model()).faces, 'profile face formed against the edge').toBe(2);
@@ -18,14 +24,37 @@ test('Follow Me all the way around a roof edge', async ({ app }) => {
     await app.click([3, 4, 0]);
     await app.press('w');
     await app.click([6, -0.5, 0.5]);
-    const m = await app.model(), [g] = m.groups;
+    const m = await app.model(),
+        [g] = m.groups;
     expect(m.groups, 'Follow Me made a group').toHaveLength(1);
     expect(g.volume, '44.00 ft³').toBeCloseTo(44, 2);
     expect(g, 'one closed solid, no problems').toMatchObject({ solids: 1, open: 0 });
-    expect(g.box.map((v) => +v.toFixed(6)), 'it sits where the profile was drawn: x −1…13, y −1…9, z 0…1').toEqual([-1, -1, 0, 13, 9, 1]);
-    const { q } = (await app.parts())[1], where = (points) => points.map((p) => q.classifyPointInBody(p.map((c) => c * FT))).join();
-    expect(where([[6, 4, 0.5], [1, 1, 0.5], [11, 7, 0.5], [0.2, 4, 0.5], [6, 0.2, 0.5]]), 'entirely outside the roof').toBe('out,out,out,out,out');
-    expect(where([[6, -0.5, 0.5], [12.5, 4, 0.5], [-0.5, 4, 0.5], [6, 8.5, 0.5], [12.5, 8.5, 0.5]]), 'entirely outside the roof').toBe('in,in,in,in,in');
+    expect(
+        g.box.map((v) => +v.toFixed(6)),
+        'it sits where the profile was drawn: x −1…13, y −1…9, z 0…1',
+    ).toEqual([-1, -1, 0, 13, 9, 1]);
+    const { q } = (await app.parts())[1],
+        where = (points) => points.map((p) => q.classifyPointInBody(p.map((c) => c * FT))).join();
+    expect(
+        where([
+            [6, 4, 0.5],
+            [1, 1, 0.5],
+            [11, 7, 0.5],
+            [0.2, 4, 0.5],
+            [6, 0.2, 0.5],
+        ]),
+        'entirely outside the roof',
+    ).toBe('out,out,out,out,out');
+    expect(
+        where([
+            [6, -0.5, 0.5],
+            [12.5, 4, 0.5],
+            [-0.5, 4, 0.5],
+            [6, 8.5, 0.5],
+            [12.5, 8.5, 0.5],
+        ]),
+        'entirely outside the roof',
+    ).toBe('in,in,in,in,in');
     expect(m.faces, 'the roof face is still there').toBe(1);
 });
 

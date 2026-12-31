@@ -17,12 +17,22 @@ import { draw, loadKernel, Model, query, sweep, validate } from '@commonplace-te
 
 await loadKernel();
 const model = new Model();
-const profile = await draw.rectangle(model, { corners: [[1.8, -0.2, 0], [2.2, -0.2, 0], [2.2, 0.2, 0], [1.8, 0.2, 0]] });
+const profile = await draw.rectangle(model, {
+    corners: [
+        [1.8, -0.2, 0],
+        [2.2, -0.2, 0],
+        [2.2, 0.2, 0],
+        [1.8, 0.2, 0],
+    ],
+});
 const arch = await draw.arcTwoPoint(model, { start: [2, 0, 0], end: [-2, 0, 0], bulge: [0, 0, 2] });
 const swept = await sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: arch.created.halfEdges });
-const { volume } = query(model).massProperties(), right = 0.16 * 2 * Math.PI;
+const { volume } = query(model).massProperties(),
+    right = 0.16 * 2 * Math.PI;
 
-console.log(`Now:    ok ${swept.ok}, ${swept.notices.length} notices, ${validate(model).problems.length} problems, volume ${volume}`);
+console.log(
+    `Now:    ok ${swept.ok}, ${swept.notices.length} notices, ${validate(model).problems.length} problems, volume ${volume}`,
+);
 console.log(`Wanted: volume ${right.toFixed(4)}, or a refusal`);
 const closed = !swept.ok || Math.abs(volume - right) < 1e-3;
 console.log(closed ? 'The gap is closed.' : 'The gap is open.');

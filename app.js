@@ -7,14 +7,18 @@ import { recordProblem } from './core/formats/records.js';
 import { say, sayStored } from './core/formats/messages.js';
 
 /** The build of this page, which the site build writes into it (D006), or null in a development copy. */
-const BUILD = (({ release, commit, kernel } = {}) => (commit ? { product: 'plumbline', release, commit, kernel } : null))(document.querySelector('#build')?.dataset);
+const BUILD = (({ release, commit, kernel } = {}) => (commit ? { product: 'plumbline', release, commit, kernel } : null))(/** @type {HTMLElement} */ (document.querySelector('#build'))?.dataset);
 
 /* ───────────────────────────── 1. Small helpers ───────────────────────────── */
 
 const FT = 0.3048, IN = 0.0254;
 const V3 = THREE.Vector3, M4 = THREE.Matrix4;
 const $ = (s) => document.querySelector(s);
+/** @returns {NodeListOf<HTMLElement>} */
+const $$ = (s) => document.querySelectorAll(s);
 const vec = (a) => new V3(a[0], a[1], a[2]);
+/** @typedef {[number, number, number]} Point The kernel's form of a point or a direction. */
+/** @returns {Point} */
 const arr = (v) => [v.x, v.y, v.z];
 const AXES = [new V3(1, 0, 0), new V3(0, 1, 0), new V3(0, 0, 1)];
 const AXIS_COLORS = [0xd92d20, 0x2e9e44, 0x2b6fdb];
@@ -52,14 +56,14 @@ function parseLength(text, units = state.units) {
     m = s.match(/^(?:(\d+(?:\.\d+)?|\.\d+)\s*')?\s*(?:(\d+(?:\.\d+)?|\.\d+)(?![\d.]*\s*\/))?\s*(?:(\d+)\s*\/\s*(\d+))?\s*"?$/);
     if (m && (m[1] || m[2] || m[3])) {
         const frac = m[3] ? parseInt(m[3], 10) / parseInt(m[4], 10) : 0;
-        if (!isFinite(frac)) return null;
+        if (!Number.isFinite(frac)) return null;
         return sign * ((m[1] ? parseFloat(m[1]) * FT : 0) + ((m[2] ? parseFloat(m[2]) : 0) + frac) * IN);
     }
     return null;
 }
 
 function formatLength(meters, units = state.units) {
-    if (!isFinite(meters)) return '—';
+    if (!Number.isFinite(meters)) return '—';
     if (units === 'm') return `${meters.toFixed(3)} m`;
     if (units === 'mm') return `${(meters * 1000).toFixed(meters * 1000 % 1 < 0.05 || meters * 1000 % 1 > 0.95 ? 0 : 1)} mm`;
     const neg = meters < 0 ? '-' : '';
@@ -91,12 +95,13 @@ class Part {
     get q() { return K.query(this.model); }
 }
 
+/** @typedef {{ id: string, name: string, part: Part }} Def */
 /**
  * The document: a root part, group definitions, and instances that place a definition by a matrix.
  * New and Open put another model in its place: `id` counts the models up in the order they came, and `by` is
  * 'new' or 'open'. Neither is saved with the model.
  */
-const doc = { id: 0, by: null, root: new Part(), defs: new Map(), insts: [] };
+const doc = { id: 0, by: null, root: new Part(), defs: /** @type {Map<string, Def>} */ (new Map()), insts: [] };
 let modelCount = 0;
 
 const defOf = (inst) => doc.defs.get(inst.defId);
@@ -107,7 +112,6 @@ function ctx() {
 }
 const ctxInv = (c) => new M4().copy(c.matrix).invert();
 const toLocal = (c, p) => arr(p.clone().applyMatrix4(ctxInv(c)));
-const toWorld = (c, a) => vec(a).applyMatrix4(c.matrix);
 /** The length in the context's frame that a world length along a local direction is. */
 function localLength(c, worldLen, localDir) {
     const d = localDir ? new V3(localDir[0], localDir[1], localDir[2]).normalize() : new V3(1, 0, 0);
@@ -147,12 +151,17 @@ async function readDoc(source, words = say) {
 
 /* ───────────────────────────── 4. One edit queue, transactions, undo ───────────────────────────── */
 
+/** @type {Promise<unknown>} */
 let chain = Promise.resolve();
 let previewToken = 0;
 let afterEdit = null;   // called after every transaction, undo and redo once the test hook checks the document
 /** What section 12 does when the document changed, and when New or Open is about to put another model in its place. */
 const onDocument = { changed() {}, replacing() {} };
-/** Everything that touches a model runs here, one at a time. */
+/**
+ * Everything that touches a model runs here, one at a time.
+ * @template T
+ * @param {() => T | Promise<T>} fn
+ */
 function enqueue(fn) {
     const p = chain.then(fn);
     chain = p.catch((e) => { console.error(e); });
@@ -385,7 +394,10 @@ async function isolate(model, faceIds, edgeIds = []) {
     return model;
 }
 
-/** Make a group definition from faces and edges of the context; optionally take them out of it. */
+/**
+ * Make a group definition from faces and edges of the context; optionally take them out of it.
+ * @param {{ part: Part, matrix: THREE.Matrix4 }} c
+ */
 async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix = c.matrix } = {}) {
     const clone = await isolate(c.part.model.clone(), faceIds, edgeIds);
     const colors = new Map([...c.part.colors].filter(([f]) => faceIds.includes(f)));
@@ -395,7 +407,10 @@ async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix 
     return inst;
 }
 
-/** Erase faces, then whichever of their edges (and the named edges) are left as bare wires. */
+/**
+ * Erase faces, then whichever of their edges (and the named edges) are left as bare wires.
+ * @param {Part} part
+ */
 async function eraseLoose(tx, part, faceIds, edgeIds) {
     const q = part.q;
     const edges = new Set(edgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean));
@@ -681,7 +696,10 @@ const ops = {
 
 /* ── Follow Me: a profile swept along a flat, straight-edged path (workarounds 2 and 3) ── */
 
-/** Order straight edges into one chain of local points. Returns { points, closed } or throws. */
+/**
+ * Order straight edges into one chain of local points. Returns { points, closed } or throws.
+ * @param {Part} part
+ */
 function chainPath(part, edgeIds) {
     const q = part.q;
     const edges = [...new Set(edgeIds.map((e) => q.edgeIdOf(e)))].map((id) => ({ id, e: q.edge(id) }));
@@ -722,7 +740,10 @@ function dropCollinear(points, closed) {
     return out;
 }
 
-/** The solid a profile makes along a path, as a new model in the part's frame, where the profile was drawn. */
+/**
+ * The solid a profile makes along a path, as a new model in the part's frame, where the profile was drawn.
+ * @param {Part} part
+ */
 async function followMeSolid(part, pathEdgeIds, profileFaceId) {
     const q = part.q;
     const pf = q.face(profileFaceId);
@@ -954,7 +975,10 @@ function buildGeo(part, frame = null, edgeFilter = null) {
 }
 buildGeo.serial = 0;
 
-/** Points snapping reads, in the part's frame: corners, midpoints, centers, edge polylines. */
+/**
+ * Points snapping reads, in the part's frame: corners, midpoints, centers, edge polylines.
+ * @param {Part} part
+ */
 function localSnap(part) {
     const g = part.geo;
     if (g.snap) return g.snap;
@@ -971,9 +995,12 @@ function localSnap(part) {
             if (cv && (cv.kind === 'arc' || cv.kind === 'ellipse') && cv.center) centers.push({ p: cv.center, edgeId: e.id });
         }
     }
-    return (g.snap = { verts, mids, centers, edges });
+    g.snap = { verts, mids, centers, edges };
+    return g.snap;
 }
 
+/** @typedef {ReturnType<typeof makePlacement>} Placement */
+/** @type {Map<string, Placement>} */
 const placements = new Map();   // 'root' or an instance id → what is drawn for it
 function makePlacement(key) {
     const g = new THREE.Group(); g.matrixAutoUpdate = false;
@@ -982,7 +1009,7 @@ function makePlacement(key) {
     const lines = new LineSegments2(new LineSegmentsGeometry(), mats.edge);
     for (const o of [front, back, lines]) { o.frustumCulled = false; g.add(o); }
     scene.add(g);
-    return { key, g, front, back, lines, inst: null, part: null, matrix: IDENT, inv: new M4(), world: null };
+    return { key, g, front, back, lines, inst: null, part: /** @type {Part} */ (null), matrix: IDENT, inv: new M4(), world: null };
 }
 function setPlacementGeo(pl, geo, faded) {
     pl.front.geometry = geo.faces; pl.back.geometry = geo.faces;
@@ -1006,7 +1033,8 @@ function worldSnap(pl) {
         for (let i = 0; i < e.pts.length; i += 3) pts.push(new V3(e.pts[i], e.pts[i + 1], e.pts[i + 2]).applyMatrix4(m));
         return { id: e.id, pts, curved: e.curved, pl };
     });
-    return (pl.world = { key, verts: s.verts.map(pt), mids: s.mids.map(pt), centers: s.centers.map(pt), edges });
+    pl.world = { key, verts: s.verts.map(pt), mids: s.mids.map(pt), centers: s.centers.map(pt), edges };
+    return pl.world;
 }
 
 const selGroup = new THREE.Group(); scene.add(selGroup);
@@ -1058,6 +1086,7 @@ function updateSelectionOverlay() {
     requestRender();
 }
 
+setHover.id = undefined;   // the face that is lit
 function setHover(faceId) {
     if (setHover.id === faceId) return;
     setHover.id = faceId;
@@ -1119,7 +1148,7 @@ function syncView() {
     const parts = new Set([doc.root, ...doc.insts.map((i) => defOf(i).part)]);
     const old = [];
     for (const p of parts) { if (p.geo) old.push(p.geo); p.geo = buildGeo(p); }
-    const want = new Map([['root', null], ...doc.insts.map((i) => [i.id, i])]);
+    const want = new Map([['root', null], ...doc.insts.map((i) => /** @type {const} */ ([i.id, i]))]);
     for (const [key, pl] of placements) if (!want.has(key)) { scene.remove(pl.g); placements.delete(key); }
     for (const [key, inst] of want) {
         const pl = placements.get(key) || makePlacement(key);
@@ -1245,10 +1274,13 @@ function pickWorld(ray, only = null) {
     }
     return best;
 }
-/** A hit's surface normal in world space, turned toward the viewer unless `raw`. */
+/**
+ * A hit's surface normal in world space, turned toward the viewer unless `raw`.
+ * @param {{ pl: Placement, faceId: string, point: THREE.Vector3, local: Point }} hit
+ */
 function hitNormal(hit, raw = false) {
     const q = hit.pl.part.q, f = q.face(hit.faceId);
-    let n = f?.flat && f.normal ? f.normal : q.tangentPlane(hit.faceId, hit.local)?.normal;
+    const n = f?.flat && f.normal ? f.normal : q.tangentPlane(hit.faceId, hit.local)?.normal;
     if (!n) return AXES[2].clone();
     const w = vec(n).transformDirection(hit.pl.matrix);
     if (!raw && w.dot(cam.pos.clone().sub(hit.point)) < 0) w.negate();
@@ -1308,7 +1340,7 @@ function setView(name) { [cam.yaw, cam.pitch] = VIEWS[name]; zoomFit(); }
 const SNAP = { point: 11, edge: 8 };
 const COLORS = { endpoint: '#22a046', midpoint: '#12b5cb', center: '#b832d6', edge: '#e11d48', face: '#2563eb', origin: '#e0a800' };
 const remembered = [];
-let dwell = { key: '', timer: 0 };
+const dwell = { key: '', timer: 0 };
 const snapDot = $('#snapdot'), snapLabel = $('#snaplabel');
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
@@ -1346,6 +1378,7 @@ function edgesNear(x, y, ray, px = SNAP.edge, onlyPl = null) {
     return out.sort((m, n) => m.dd - n.dd);
 }
 
+infer.last = undefined;   // its last answer
 /**
  * Where the cursor points, by screen-space inference. `from` is the point a rubber line
  * starts at, when there is one. Returns { p, type, label, color, hit, axis?, ref?, pl?, vid?, edgeId? }.
@@ -1476,7 +1509,7 @@ function setTool(id) {
     state.tool = id; state.lockAxis = null; state.shiftAxis = null;
     forgetPoints(); hideSnap(); setOverlay(null); setHover(null); clearPreview();
     setMeasure(tools[id].measure || 'Measurements', '');
-    for (const b of document.querySelectorAll('.tool')) b.classList.toggle('on', b.dataset.tool === id);
+    for (const b of $$('.tool')) b.classList.toggle('on', b.dataset.tool === id);
     $('#hint').innerHTML = `<b>${tools[id].name}</b> — ${tools[id].hint}`;
     canvas.style.cursor = tools[id].cursor || 'crosshair';
     tools[id].activate?.();
@@ -1953,7 +1986,7 @@ tools.offset = {
             }
         }
         const inside = c.part.q.classifyPointOnFace(s.faceId, toLocal(c, p)) !== 'outside';
-        return isFinite(best) ? (inside ? best : -best) : 0;
+        return Number.isFinite(best) ? (inside ? best : -best) : 0;
     },
     move(ev) {
         if (!this.s) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); return; }
@@ -2003,7 +2036,8 @@ tools.offset = {
 function repeatable(tool, label, copyLabel, matrixFor) {
     tool.apply = function (target, amount, copy, replaceLast = false) {
         const pending = ops.transform(copy ? copyLabel : label, target, matrixFor(this, amount), { copy, replaceLast });
-        const last = this.last = { target, amount, copy, pending, made: [], bases: [], arrayed: false, frame: this.frameOf?.() };
+        const last = { target, amount, copy, pending, made: [], bases: [], arrayed: false, frame: this.frameOf?.() };
+        this.last = last;
         pending.then((r) => { if (!r) { if (this.last === last) this.last = null; } else { last.made = r.made; last.bases = r.bases; } });
         this.s = null; setOverlay(null); hideSnap();
     };
@@ -2074,7 +2108,7 @@ tools.move = {
     reset() { this.s = null; this.last = null; setOverlay(null); },
     cancel() { this.s = null; setOverlay(null); clearPreview(); },
 };
-repeatable(tools.move, 'Move', 'Copy', (tool, d) => new M4().makeTranslation(d.x, d.y, d.z));
+repeatable(tools.move, 'Move', 'Copy', (_tool, d) => new M4().makeTranslation(d.x, d.y, d.z));
 
 const rotationAbout = (center, axis, angle) => new M4().makeTranslation(center.x, center.y, center.z)
     .multiply(new M4().makeRotationAxis(axis, angle)).multiply(new M4().makeTranslation(-center.x, -center.y, -center.z));
@@ -2141,7 +2175,7 @@ tools.rotate = {
     value(text) {
         if (this.repeat(text)) return true;
         const deg = parseFloat(text);
-        if (!isFinite(deg) || !/^-?[\d.]+\s*°?$/.test(text.trim())) return false;
+        if (!Number.isFinite(deg) || !/^-?[\d.]+\s*°?$/.test(text.trim())) return false;
         if (this.s?.stage === 2) { this.apply(this.s.target, (this.s.angle < 0 ? -1 : 1) * deg * Math.PI / 180, this.s.copy); return true; }
         const last = this.last;
         if (this.s || !last || last.arrayed || !['Rotate', 'Rotate copy'].includes(history.undo.at(-1)?.label)) return false;
@@ -2232,7 +2266,7 @@ tools.scale = {
     },
     value(text) {
         const f = parseFloat(text);
-        if (!this.s || !isFinite(f) || !(f > 0) || !/^[\d.]+$/.test(text.trim())) return false;
+        if (!this.s || !Number.isFinite(f) || !(f > 0) || !/^[\d.]+$/.test(text.trim())) return false;
         this.commit(f);
         return true;
     },
@@ -2428,7 +2462,7 @@ function applyTyped() {
     if (!ok) setStatus(`“${text}” is not a value this tool can use right now.`, true);
 }
 window.addEventListener('keydown', (e) => {
-    const t = e.target;
+    const t = /** @type {HTMLElement} */ (e.target);
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     const k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (e.ctrlKey || e.metaKey) {
@@ -2549,10 +2583,10 @@ function buildInterface() {
     bar.appendChild($('#licenses')); // the page holds it; its place is under the tools
 
     document.addEventListener('click', (e) => {
-        const c = e.target.closest?.('[data-cmd]');
+        const t = /** @type {Element} */ (e.target), c = /** @type {HTMLElement} */ (t.closest?.('[data-cmd]'));
         if (c && commands[c.dataset.cmd]) commands[c.dataset.cmd]();
         // keep the keyboard with the model: a focused button or link would take Space and Enter
-        if (e.target.closest?.('button, a')) canvas.focus({ preventScroll: true });
+        if (t.closest?.('button, a')) canvas.focus({ preventScroll: true });
     });
     for (const sel of document.querySelectorAll('select')) sel.addEventListener('change', () => canvas.focus({ preventScroll: true }));
     $('#file').addEventListener('change', async (e) => {
@@ -2574,7 +2608,7 @@ function buildInterface() {
     }
     drawSwatches();
 }
-const drawSwatches = () => { for (const b of document.querySelectorAll('.sw')) b.classList.toggle('on', (b.dataset.color || null) === state.paint); };
+const drawSwatches = () => { for (const b of $$('.sw')) b.classList.toggle('on', (b.dataset.color || null) === state.paint); };
 function setTheme(v) {
     if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
     $('#theme').value = v;
@@ -2589,7 +2623,9 @@ function loadPrefs() {
     $('#units').value = state.units;
 }
 
+/** @param {Part} part */
 const volumeOf = (part) => { const q = part.q, b = q.bodies(); return b.length && b.every((x) => x.closed) ? q.massProperties()?.volume ?? null : null; };
+/** @param {Part['q']} q */
 function unrollsFlat(q, id) { try { const r = q.develop(id, { exactOnly: true }); return !!r?.ok; } catch { return false; } }
 function updatePanel() {
     const c = ctx(), q = c.part.q, rows = [];
@@ -2667,7 +2703,7 @@ function updatePanel() {
     const nameBox = $('#group-name');
     nameBox.style.display = one ? '' : 'none';
     if (one && document.activeElement !== nameBox) nameBox.value = defOf(insts[0]).name;
-    for (const b of document.querySelectorAll('#group-actions [data-cmd]')) {
+    for (const b of $$('#group-actions [data-cmd]')) {
         const pair = ['g-union', 'g-subtract', 'g-intersect'].includes(b.dataset.cmd);
         b.style.display = (pair ? two : one) ? '' : 'none';
     }
@@ -2838,7 +2874,7 @@ function exportText(kind) {
                 for (const inst of doc.insts) items.push({ model: await bake(defOf(inst).part.model.clone(), inst.matrix), name: defOf(inst).name });
                 if (!items.length) throw new Refusal('There is nothing to export.');
                 const r = writeStep(items, { name: 'plumbline-model' });
-                if (r.ok === false || !r.text) throw new Refusal(r.error?.message || 'STEP export was refused.');
+                if (!r.text) throw new Refusal('STEP export was refused.');
                 return r.text;
             }
             if (kind === 'stl') {
@@ -2915,7 +2951,9 @@ function pictureOfView() {
 /** A gabled studio with a door, windows, and a porch on four posts that share one definition. */
 async function buildSample() {
     const next = { root: new Part(), defs: new Map(), insts: [] };
+    /** @returns {Point} */
     const P = (x, y, z) => [x * FT, y * FT, z * FT];
+    /** @returns {[Point, Point, Point, Point]} */
     const rect = (x0, y0, x1, y1, z) => [P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)];
     const group = (name, model, colors = new Map(), places = [new M4()]) => {
         const def = { id: newId('d'), name, part: new Part(model, colors) };
@@ -3023,6 +3061,7 @@ const definitions = () => [{ id: 'root', name: 'Model', part: doc.root }, ...doc
 function checkDocument(when) {
     for (const { name, part } of definitions()) for (const p of K.validate(part.model).problems) problems.push(`${when}: ${name}: ${p.message}`);
 }
+/** @param {Def} def */
 function definitionSnapshot({ id, name, part }) {
     const q = part.q, n = q.counts(), bodies = q.bodies(), box = q.bounds();
     const solids = bodies.filter((b) => b.closed).length;

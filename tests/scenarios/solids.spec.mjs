@@ -14,7 +14,10 @@ test('walls from an offset ring, then a window and a door', async ({ app }) => {
     await app.click([2, 7, 0]);
     await app.hover([3, 7, 0]);
     await app.type('6"');
-    expect(await app.model(), 'offset 6" inward leaves one ring and the inner face').toMatchObject({ faces: 2, edges: 8 });
+    expect(await app.model(), 'offset 6" inward leaves one ring and the inner face').toMatchObject({
+        faces: 2,
+        edges: 8,
+    });
     await app.press('p');
     await app.click([0.25, 7, 0]);
     await app.nudge(0, -60);
@@ -23,7 +26,10 @@ test('walls from an offset ring, then a window and a door', async ({ app }) => {
     let m = await app.model();
     expect(m.volume, `ring pushed up 9': 297.00 ft³`).toBeCloseTo(297, 2);
     expect(m, 'walls are closed, no validate problems').toMatchObject({ solids: 1, open: 0 });
-    expect(m.groups.map((g) => [g.name, g.faces]), 'the floor went to its own group and the user is told').toEqual([['Floor', 1]]);
+    expect(
+        m.groups.map((g) => [g.name, g.faces]),
+        'the floor went to its own group and the user is told',
+    ).toEqual([['Floor', 1]]);
     expect(await app.status(), 'the floor went to its own group and the user is told').toMatch(/own group/);
 
     await app.press('r');
@@ -104,7 +110,8 @@ test('rectangle touching a box at one corner', async ({ app }) => {
     expect(await app.snap(), 'starts on the box corner').toBe('Endpoint');
     await app.hover([6, 6, 0]);
     await app.type(`4',4'`);
-    const { groups, ...after } = await app.model(), [{ q }] = (await app.parts()).slice(1);
+    const { groups, ...after } = await app.model(),
+        [{ q }] = (await app.parts()).slice(1);
     expect(groups, 'the face is in its own group').toHaveLength(1);
     expect(groups[0], 'the face is in its own group').toMatchObject({ faces: 1 });
     expect(q.face(q.faceIds()[0]).area / 0.3048 ** 2, 'the face is in its own group').toBeCloseTo(16, 2);

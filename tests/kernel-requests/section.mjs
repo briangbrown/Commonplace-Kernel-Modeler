@@ -23,13 +23,39 @@ const box = async (corners, height) => {
     return model;
 };
 await loadKernel();
-const model = await box([[0, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0]], 2);
-const names = [...Object.keys(kernel), ...Object.getOwnPropertyNames(Object.getPrototypeOf(query(model)))].filter((name) => /section|slice/i.test(name));
-const copy = model.clone(), q = query(copy);
-await subtract(copy, { other: await box([[-1, -1, 1], [5, -1, 1], [5, 4, 1], [-1, 4, 1]], 9) });
-const area = q.faceIds().map((id) => q.face(id)).find((face) => face.normal[2] > 0.9).area;
+const model = await box(
+    [
+        [0, 0, 0],
+        [4, 0, 0],
+        [4, 3, 0],
+        [0, 3, 0],
+    ],
+    2,
+);
+const names = [...Object.keys(kernel), ...Object.getOwnPropertyNames(Object.getPrototypeOf(query(model)))].filter(
+    (name) => /section|slice/i.test(name),
+);
+const copy = model.clone(),
+    q = query(copy);
+await subtract(copy, {
+    other: await box(
+        [
+            [-1, -1, 1],
+            [5, -1, 1],
+            [5, 4, 1],
+            [-1, 4, 1],
+        ],
+        9,
+    ),
+});
+const area = q
+    .faceIds()
+    .map((id) => q.face(id))
+    .find((face) => face.normal[2] > 0.9).area;
 
-console.log(`Now:    functions that cut by a plane: ${names.length}. Subtracting a box from a copy gives the area ${area}`);
+console.log(
+    `Now:    functions that cut by a plane: ${names.length}. Subtracting a box from a copy gives the area ${area}`,
+);
 console.log('Wanted: one read that gives the outline, of area 12, without building a solid');
 const closed = names.length > 0;
 console.log(closed ? 'The gap is closed.' : 'The gap is open.');

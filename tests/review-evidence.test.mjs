@@ -9,30 +9,54 @@ import { fileURLToPath } from 'node:url';
 const review = path.join(path.dirname(fileURLToPath(import.meta.url)), '../docs/reviews/2026-12');
 const evidence = path.join(review, 'evidence');
 // Packages that somebody installed to run a script are not evidence.
-const files = fs.readdirSync(evidence, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
-    .map((f) => path.join(f.parentPath, f.name)).filter((f) => !f.includes(`${path.sep}node_modules${path.sep}`));
+const files = fs
+    .readdirSync(evidence, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => path.join(f.parentPath, f.name))
+    .filter((f) => !f.includes(`${path.sep}node_modules${path.sep}`));
 
-test('the founding brief is the owner\'s first message, byte for byte', () => {
+test("the founding brief is the owner's first message, byte for byte", () => {
     const brief = fs.readFileSync(path.join(review, 'founding-brief.md'));
     assert.equal(brief.length, 9987);
-    assert.equal(crypto.createHash('sha256').update(brief).digest('hex'), '566280674f9e66c213e69e359a574d86df5fa5f212053a5bce26971bc2ab8d67');
+    assert.equal(
+        crypto.createHash('sha256').update(brief).digest('hex'),
+        '566280674f9e66c213e69e359a574d86df5fa5f212053a5bce26971bc2ab8d67',
+    );
 });
 
 /** A temporary folder, a home folder or a drive: a path that only one computer has. */
-const ONE_COMPUTER = /(?<![\w.}])\/(?:private\/)?(?:tmp|home|root|opt|Users|workspaces?|var\/folders)(?![\w-])|\b[A-Z]:\\{1,2}\w|\btmpdir\(|\bmkdtemp|scratchpad/;
+const ONE_COMPUTER =
+    /(?<![\w.}])\/(?:private\/)?(?:tmp|home|root|opt|Users|workspaces?|var\/folders)(?![\w-])|\b[A-Z]:\\{1,2}\w|\btmpdir\(|\bmkdtemp|scratchpad/;
 
 test('no file of the evidence names a path that only one computer has', () => {
-    for (const named of ["'/tmp'", '/tmp/a', 'file:///tmp/a', '/private/tmp/a', 'cd /home/user', '/workspaces/plumbline', '/Users/a', 'C:\\Users\\a', 'os.tmpdir()'])
+    for (const named of [
+        "'/tmp'",
+        '/tmp/a',
+        'file:///tmp/a',
+        '/private/tmp/a',
+        'cd /home/user',
+        '/workspaces/plumbline',
+        '/Users/a',
+        'C:\\Users\\a',
+        'os.tmpdir()',
+    ])
         assert.match(named, ONE_COMPUTER);
     assert.ok(files.length > 600, `${files.length} files`);
     const found = [];
-    for (const file of files) fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-        const hit = line.match(ONE_COMPUTER);
-        if (hit) found.push(`${path.relative(evidence, file)}:${i + 1}: ${line.slice(hit.index, hit.index + 80)}`);
-    });
+    for (const file of files)
+        fs.readFileSync(file, 'utf8')
+            .split('\n')
+            .forEach((line, i) => {
+                const hit = line.match(ONE_COMPUTER);
+                if (hit)
+                    found.push(`${path.relative(evidence, file)}:${i + 1}: ${line.slice(hit.index, hit.index + 80)}`);
+            });
     assert.deepEqual(found, []);
 });
 
 test('no file of the evidence is over 100 KB', () => {
-    assert.deepEqual(files.filter((f) => fs.statSync(f).size > 100_000).map((f) => path.relative(evidence, f)), []);
+    assert.deepEqual(
+        files.filter((f) => fs.statSync(f).size > 100_000).map((f) => path.relative(evidence, f)),
+        [],
+    );
 });
