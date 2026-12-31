@@ -56,6 +56,8 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
 .tool.on { background: var(--active); border-color: var(--accent); }
 .tool kbd { position: absolute; right: 2px; bottom: 0; font: 9px var(--mono); color: var(--ink-2); }
 .tool-gap { grid-column: 1 / -1; height: 1px; background: var(--line); margin: 3px 0; }
+#licenses { grid-column: 1 / -1; justify-self: center; margin-top: 6px; padding: 3px 4px; font-size: 11px; color: var(--ink-2); text-decoration: none; }
+#licenses:hover { color: var(--ink); text-decoration: underline; }
 
 #view { grid-area: view; position: relative; overflow: hidden; background: #e8ecef; touch-action: none; }
 #view canvas { display: block; width: 100%; height: 100%; outline: none; }
@@ -149,7 +151,9 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
     </select>
     <input type="file" id="file" accept=".json,application/json" hidden>
   </div>
-  <div id="tools"></div>
+  <div id="tools">
+    <a id="licenses" href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener" title="Licenses of the software Plumbline includes (opens a new tab)">Licenses</a>
+  </div>
   <div id="view">
     <div id="marquee"></div>
     <div id="snapdot"></div>

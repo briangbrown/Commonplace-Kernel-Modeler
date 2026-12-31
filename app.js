@@ -2346,6 +2346,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
     if (k === 'Alt') { e.preventDefault(); activeTool().modifier?.(true); return; }
+    if (k === 'Enter' && t?.tagName === 'A' && !state.typing) return; // opens the link that has the focus
     if (k === 'Enter') { e.preventDefault(); applyTyped(); return; }
     if (state.typing) {
         if (k === 'Backspace') { e.preventDefault(); state.typing = state.typing.slice(0, -1); drawMeasure(); return; }
@@ -2450,12 +2451,13 @@ function buildInterface() {
     }
     button('fit', 'Zoom to fit', 'Z', zoomFit);
     button('group', 'Make group', 'G', () => ops.makeGroup());
+    bar.appendChild($('#licenses')); // the page holds it; its place is under the tools
 
     document.addEventListener('click', (e) => {
         const c = e.target.closest?.('[data-cmd]');
         if (c && commands[c.dataset.cmd]) commands[c.dataset.cmd]();
-        // keep the keyboard with the model: a focused button would take Space and Enter
-        if (e.target.closest?.('button')) canvas.focus({ preventScroll: true });
+        // keep the keyboard with the model: a focused button or link would take Space and Enter
+        if (e.target.closest?.('button, a')) canvas.focus({ preventScroll: true });
     });
     for (const sel of document.querySelectorAll('select')) sel.addEventListener('change', () => canvas.focus({ preventScroll: true }));
     $('#file').addEventListener('change', async (e) => {

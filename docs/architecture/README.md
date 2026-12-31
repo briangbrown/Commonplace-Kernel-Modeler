@@ -16,13 +16,15 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page and all its styles. It loads `app.js`. |
 | `app.js` | The whole application: one module of about 2,800 lines. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
+| `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
+| `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | Copies the deployed files into `dist/`. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
-| `tests/acceptance.mjs` | 121 checks in 12 groups, run in headless Chromium. |
+| `tests/acceptance.mjs` | 128 checks in 13 groups, run in headless Chromium. |
 | `tests/defects/` | Twelve ways to break the application that the suite must notice, and their runner. |
-| `tests/site.test.mjs` | Checks of `dist/`, run in Node. |
+| `tests/site.test.mjs` | Checks of `dist/` and of the license rule, run in Node. |
 
 ## The fourteen sections of app.js
 
@@ -99,10 +101,10 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Bundles `build/vendor-entry.js` into `vendor.js` with esbuild |
+| `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs the checks of `dist/` in Node, then the acceptance suite in headless Chromium |
+| `npm test` | Runs the checks of `dist/` and of the license rule in Node, then the acceptance suite in headless Chromium |
 | `npm run test:defects` | Runs the suite against each of the twelve broken copies |
 
 `app.js` is deployed as written.

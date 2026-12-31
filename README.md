@@ -38,6 +38,10 @@ node tests/acceptance.mjs --only 1,4         # some groups of the acceptance che
 GitHub runs the same on every pull request, and `main` accepts only a pull request
 whose check `gate` passed.
 
+The build also writes `THIRD-PARTY-NOTICES.txt`, the license texts of those packages and of the packages they use.
+The page links to it as "Licenses", under the tools.
+The build fails if a package has no license text, or a license that [D006](docs/designs/D006-release-delivery.md) does not allow.
+
 ## Deployment
 
 Cloudflare Pages project `cpk-model`, built by Cloudflare's GitHub app: a push
@@ -52,7 +56,7 @@ a preview.
 | Build output directory | `dist` |
 | Root directory | (repository root) |
 
-`npm run build:site` rebuilds `vendor.js` and copies the files the site
+`npm run build:site` rebuilds `vendor.js` and the notices, and copies the files the site
 needs into `dist/`. `wrangler.toml` names the project and the output folder;
 `_headers` sets the content security policy and the other response headers.
 The test server sends the same headers, so `npm test` also proves the app runs

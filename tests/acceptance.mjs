@@ -829,6 +829,45 @@ await run(11, 'What broken copies of the app once got past these checks', 11, as
     await page.selectOption('#units', 'ftin'); await page.selectOption('#theme', 'auto');
 });
 
+await run(12, 'Third-party licenses open beside the model', 7, async () => {
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 600, height: 860 });
+    await open('?empty');
+    await page.evaluate(() => plumbline.ops.line([new plumbline.THREE.Vector3(0, 0, 0), new plumbline.THREE.Vector3(1, 0, 0)]));
+    const focused = () => page.evaluate(() => document.activeElement.id || document.activeElement.tagName);
+    const opened = async (act) => {
+        const [tab] = await Promise.all([context.waitForEvent('page', { timeout: 5000 }), act()]);
+        await tab.waitForLoadState();
+        const t = { url: tab.url(), text: await tab.evaluate(() => document.body.innerText), opener: await tab.evaluate(() => window.opener) };
+        await tab.close();
+        return t;
+    };
+    // backward from the page's last control, as a person with only a keyboard would
+    let stops = 0;
+    while (stops < 60 && (await focused()) !== 'licenses') { await page.keyboard.press('Shift+Tab'); stops++; }
+    const seen = await page.evaluate(() => {
+        const e = document.querySelector('#licenses'); if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return { left: Math.round(r.left), right: Math.round(r.right), hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e };
+    });
+    check('at 600 px, Tab reaches the link and brings it into view', (await focused()) === 'licenses' && seen?.hit && seen.left >= 0 && seen.right <= 600, `${stops} presses, ${JSON.stringify(seen)}`);
+    const byKey = await opened(() => page.keyboard.press('Enter'));
+    check('Enter opens the notices in a new tab', byKey.url.endsWith('/THIRD-PARTY-NOTICES.txt') && byKey.opener === null && byKey.text.includes('Copyright © 2010-2025 three.js authors'), byKey.url);
+    const byClick = await opened(() => page.click('#licenses'));
+    check('a click does too, and the keyboard returns to the model', byClick.url === byKey.url && (await focused()) === 'CANVAS', await focused());
+    check('the page keeps its model', page.url() === base + '?empty' && (await stats()).counts.edgeCount === 1);
+    // a value typed while the link has the focus still belongs to the tool
+    await page.focus('#licenses');
+    await page.keyboard.type('5');
+    await page.keyboard.press('Enter');
+    check('Enter after a typed value applies the value', context.pages().length === 1 && /5/.test(await status()), await status());
+    // a common laptop width: a bar that needs more scrolls, and hides its end
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const top = await page.evaluate(() => { const e = document.querySelector('#top'); return { needs: e.scrollWidth, has: e.clientWidth }; });
+    check('at 1280 px, the top bar shows all it holds', top.needs <= top.has, JSON.stringify(top));
+    await page.setViewportSize(wide);
+});
+
 await browser.close();
 server.close();
 const failed = results.filter((r) => !r.ok);

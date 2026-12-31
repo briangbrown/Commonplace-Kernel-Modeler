@@ -1,15 +1,30 @@
 // The site as it is deployed: every file it names is there, and what each address opens.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRODUCTION = 'https://cpk-model.pages.dev';
-execFileSync(process.execPath, ['build/site.mjs'], { cwd: root });
-const read = (file) => fs.readFileSync(path.join(root, 'dist', file), 'utf8');
+// The project's own build commands, run in folders of their own: a test never writes into the project.
+const folders = [];
+after(() => { for (const dir of folders) fs.rmSync(dir, { recursive: true, force: true }); });
+const folder = () => { folders.push(fs.mkdtempSync(path.join(os.tmpdir(), 'plumbline-build-'))); return folders.at(-1); };
+const run = (script, cwd) => spawnSync('npm', ['run', script], { cwd, encoding: 'utf8' });
+
+// `npm run build:site` from the source files alone, as the host runs it
+const BUILT = ['vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt'];
+const site = folder();
+for (const f of fs.readdirSync(root, { withFileTypes: true }))
+  if (f.isFile() && !BUILT.includes(f.name)) fs.copyFileSync(path.join(root, f.name), path.join(site, f.name));
+fs.cpSync(path.join(root, 'build'), path.join(site, 'build'), { recursive: true });
+fs.symlinkSync(path.join(root, 'node_modules'), path.join(site, 'node_modules'));
+const built = run('build:site', site);
+assert.equal(built.status, 0, built.stderr);
+const read = (file) => fs.readFileSync(path.join(site, 'dist', file), 'utf8');
 
 test('every file that the pages and scripts name is deployed', () => {
   const named = [];
@@ -18,7 +33,7 @@ test('every file that the pages and scripts name is deployed', () => {
       if (!url.startsWith('data:')) named.push(url);
   for (const [, url] of read('app.js').matchAll(/^import[^;]*from '([^']+)'/gm)) named.push(url);
   assert.ok(named.includes('/404.css') && named.some((u) => u.endsWith('app.js')) && named.some((u) => u.endsWith('vendor.js')), named.join(' '));
-  for (const url of named) assert.ok(fs.existsSync(path.join(root, 'dist', url)), `${url} is named but not in dist/`);
+  for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
 });
 
 test('each earlier version opens at an origin of its own (ADR-0013)', () => {
@@ -44,4 +59,65 @@ test('an unknown address gets its own page, not a broken copy of the application
   // it is served at any depth, so every address in it is absolute
   for (const [, url] of page.matchAll(/(?:src|href)="([^"]+)"/g)) assert.ok(url.startsWith('/'), url);
   assert.doesNotMatch(page, /<style|style="|<script/);
+});
+
+test('the notices are deployed and linked, with the license text of all five bundled packages', () => {
+  const [, attributes] = /<a\b([^>]*\bhref="\.\/THIRD-PARTY-NOTICES\.txt"[^>]*)>/.exec(read('index.html')) ?? [];
+  // in this tab it would replace the page, and with it work that is not saved
+  assert.match(attributes ?? '', /\btarget="_blank"/);
+
+  const notices = read('THIRD-PARTY-NOTICES.txt');
+  const titles = [...notices.matchAll(/^={78}\n(.+)\nLicense: .+\n={78}$/gm)];
+  const entries = Object.fromEntries(titles.map((m, i) => [m[1], notices.slice(m.index, titles[i + 1]?.index)]));
+  const kernel = '@commonplace-technologies/kernel', step = '@commonplace-technologies/kernel-step';
+  const installed = (name, file) => fs.readFileSync(path.join(root, 'node_modules', name, file), 'utf8');
+  const names = [kernel, step, 'earcut', 'three', 'zod'];
+  assert.deepEqual(Object.keys(entries), names.map((name) => `${name} ${JSON.parse(installed(name, 'package.json')).version}`));
+  for (const [i, name] of names.entries()) {
+    const entry = Object.values(entries)[i];
+    assert.ok(entry.includes(installed(name, 'LICENSE').trimEnd().replace(/^\n+/, '')), `the license text of ${name}`);
+    // where the kernel names the code it carries from others, such as fdlibm
+    if (name === kernel || name === step) assert.ok(entry.includes(installed(name, 'THIRD_PARTY_NOTICES.md').trimEnd()), `the notices of ${name}`);
+  }
+});
+
+test('the committed notices are the ones the build writes', () => {
+  assert.ok(read('THIRD-PARTY-NOTICES.txt') === fs.readFileSync(path.join(root, 'THIRD-PARTY-NOTICES.txt'), 'utf8'),
+    'THIRD-PARTY-NOTICES.txt differs from what the build writes: run `npm run build` and commit the result');
+});
+
+test('the build stops at a package without a license text or with an unlisted license', () => {
+  const build = (license, files) => {
+    const dir = folder();
+    const at = path.join(dir, 'node_modules', 'fixture');
+    fs.mkdirSync(at, { recursive: true });
+    fs.symlinkSync(path.join(root, 'node_modules', 'esbuild'), path.join(dir, 'node_modules', 'esbuild'));
+    fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
+    fs.cpSync(path.join(root, 'build'), path.join(dir, 'build'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'build', 'vendor-entry.js'), "export * from 'fixture';\n");
+    fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.3', main: 'index.js', license }));
+    fs.writeFileSync(path.join(at, 'index.js'), 'export const answer = 42;\n');
+    for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(at, file), text);
+    const { status, stderr } = run('build', dir);
+    const written = ['vendor.js', 'THIRD-PARTY-NOTICES.txt'].filter((f) => fs.existsSync(path.join(dir, f)));
+    return { status, stderr, written, notices: () => fs.readFileSync(path.join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8') };
+  };
+  const text = 'Permission is granted, says the fixture.\n';
+
+  const good = build('MIT', { 'LICENSE.md': text, NOTICE: 'The fixture carries a part of another package.\n' });
+  assert.equal(good.status, 0, good.stderr);
+  assert.deepEqual(good.written, ['vendor.js', 'THIRD-PARTY-NOTICES.txt']);
+  for (const part of ['fixture 1.2.3', text, 'carries a part of another']) assert.ok(good.notices().includes(part), part);
+
+  for (const [why, license, files, message] of [
+    ['an unlisted license', 'GPL-3.0-only', { LICENSE: text }, /fixture 1\.2\.3: the license "GPL-3\.0-only" is not one of/],
+    ['no stated license', undefined, { LICENSE: text }, /fixture 1\.2\.3: the license \(none stated\) is not one of/],
+    ['no license text', 'MIT', {}, /fixture 1\.2\.3: the package has no license text/],
+    ['an empty license text', 'MIT', { LICENSE: '\n' }, /fixture 1\.2\.3: the package has no license text/],
+  ]) {
+    const bad = build(license, files);
+    assert.equal(bad.status, 1, why);
+    assert.match(bad.stderr, message);
+    assert.deepEqual(bad.written, [], `${why}: nothing is written`);
+  }
 });
