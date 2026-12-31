@@ -500,9 +500,11 @@ const ops = {
             if (live.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: live }));
         });
     },
+    /** Paint faces and whole groups with a color, written #rrggbb, or with none. */
     paint(faceIds, color, insts = []) {
         const c = ctx();
         return transact('Paint', async (tx) => {
+            if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw new Refusal('Paint is a color written as #rrggbb, or nothing.');
             const set = (part, ids) => tx.setColors(part, (map) => { for (const id of ids) { if (color) map.set(id, color); else map.delete(id); } });
             if (faceIds.length) set(c.part, faceIds);
             for (const inst of insts) { const p = defOf(inst).part; set(p, p.q.faceIds()); }
@@ -2498,7 +2500,8 @@ const volumeOf = (part) => { const q = part.q, b = q.bodies(); return b.length &
 function unrollsFlat(q, id) { try { const r = q.develop(id, { exactOnly: true }); return !!r?.ok; } catch { return false; } }
 function updatePanel() {
     const c = ctx(), q = c.part.q, rows = [];
-    const row = (k, v) => rows.push(`<dt>${k}</dt><dd>${v}</dd>`);
+    const cell = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+    const row = (k, v) => rows.push(cell('dt', k), cell('dd', v)); // as text: a value can come from a file
     const sizeOf = (box) => { const s = box.getSize(new V3()); return `${formatLength(s.x)} × ${formatLength(s.y)} × ${formatLength(s.z)}`; };
     const faces = [...selection.faces], edges = [...selection.edges], insts = [...selection.insts];
     let title;
@@ -2564,7 +2567,7 @@ function updatePanel() {
         if (!c.inst) row('Groups', doc.insts.length);
     }
     $('#info-title').textContent = title;
-    $('#info').innerHTML = rows.join('');
+    $('#info').replaceChildren(...rows);
     const one = insts.length === 1 && !faces.length && !edges.length, two = insts.length === 2 && !faces.length && !edges.length;
     $('#group-h').style.display = one || two ? '' : 'none';
     $('#group-actions').style.display = one || two ? 'flex' : 'none';

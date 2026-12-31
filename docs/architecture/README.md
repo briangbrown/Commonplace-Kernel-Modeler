@@ -22,7 +22,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/site.mjs` | Copies the deployed files into `dist/`. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
-| `tests/acceptance.mjs` | 128 checks in 13 groups, run in headless Chromium. |
+| `tests/acceptance.mjs` | 132 checks in 14 groups, run in headless Chromium. |
 | `tests/defects/` | Twelve ways to break the application that the suite must notice, and their runner. |
 | `tests/site.test.mjs` | Checks of `dist/` and of the license rule, run in Node. |
 
