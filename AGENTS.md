@@ -50,6 +50,7 @@ These hold whatever a design says:
 | `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
 | `tests/*.test.mjs` | Node tests. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
+| `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. |
 | `build/` | The vendor bundle entry, the bundle and notices build, and the site build. |
 | `.github/` | The workflow whose check `gate` every pull request must pass, and the rules of `main` as an importable file. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |

@@ -25,6 +25,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/acceptance.mjs` | 132 checks in 14 groups, run in headless Chromium. |
 | `tests/defects/` | Twelve ways to break the application that the suite must notice, and their runner. |
 | `tests/site.test.mjs` | Checks of `dist/` and of the license rule, run in Node. |
+| `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each row of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. |
 
 ## The fourteen sections of app.js
 
@@ -104,7 +105,7 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs the checks of `dist/` and of the license rule in Node, then the acceptance suite in headless Chromium |
+| `npm test` | Runs the checks of `dist/` and of the license rule, and the kernel contract suite, in Node, then the acceptance suite in headless Chromium |
 | `npm run test:defects` | Runs the suite against each of the twelve broken copies |
 
 `app.js` is deployed as written.
