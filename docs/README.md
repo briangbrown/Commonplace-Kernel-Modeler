@@ -76,6 +76,6 @@ Every design has the same sections.
 *Open questions* lists what only the owner can decide, each with a recommendation.
 *Work items* lists the deliverables. Each is one issue.
 
-To accept a design, change its Status line to `Accepted`, and the matching cell of the [designs index](designs/README.md), in a pull request that changes nothing else.
+To accept a design, change its Status line to `Accepted` and run `npm run update:docs`, which changes the matching cell of the [designs index](designs/README.md), in a pull request that changes nothing else.
 Or say which designs you accept in the [design review issue](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), and an agent prepares that pull request.
 To ask for changes, comment on the design's tracking issue.

@@ -7,6 +7,7 @@ import path from 'node:path';
 import test, { after, beforeEach } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkDocs } from '../build/check-docs.mjs';
+import { updateTables } from '../build/doc-tables.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'check-docs-'));
@@ -27,17 +28,20 @@ const git = (...args) => execFileSync('git', ['-C', copy, '-c', 'user.name=Test'
 const DESIGN = 'docs/designs/D999-sample.md', INDEX = 'docs/designs/README.md';
 const RECORD = 'docs/decisions/9999-sample.md', RECORDS = 'docs/decisions/README.md';
 const STANDARD = 'docs/standards/documentation.md';
+const ARCHITECTURE = 'docs/architecture/README.md';   // it describes the present, and has no limit that a sentence more could break
 const fromTemplate = (folder, number, status) => fs.readFileSync(file(`docs/${folder}/TEMPLATE.md`), 'utf8')
   .replace(/n{3,}/g, number).replace(/^\| Status \|.*$/m, `| Status | ${status} |`);
 const table = (header, row) => append(`| ${header} |\n|${header.replace(/[^|]+/g, ' --- ')}|\n| ${row} |`);
-change(DESIGN, () => fromTemplate('designs', '999', 'Proposed'));
-change(RECORD, () => fromTemplate('decisions', '9999', 'Accepted'));
-change(INDEX, table('ID | Design | Status', '[D999](D999-sample.md) | Sample | Proposed'));
-change(RECORDS, table('Record | Decision | Status', '[ADR-9999](9999-sample.md) | Sample | Accepted'));
-const setStatus = (from, to) => {
-  change(DESIGN, (t) => t.replace(`| Status | ${from} |`, `| Status | ${to} |`));
-  change(INDEX, (t) => t.replace(`| Sample | ${from} |`, `| Sample | ${to} |`));
+/** Does what `npm run update:docs` does, in the copy. */
+const update = () => {
+  const docs = fs.readdirSync(file('docs'), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => path.posix.join('docs', f));
+  for (const [name, text] of updateTables(new Map(docs.map((f) => [f, fs.readFileSync(file(f), 'utf8')]))).pages) fs.writeFileSync(file(name), text);
 };
+const today = checkDocs(copy).errors;
+change(DESIGN, () => fromTemplate('designs', '999', 'Proposed').replace('| D999-1 | | | | | |', '| D999-1 | Sample | 0 | S | None | It is there. |'));
+change(RECORD, () => fromTemplate('decisions', '9999', 'Accepted'));
+update();
+const setStatus = (from, to) => { change(DESIGN, (t) => t.replace(`| Status | ${from} |`, `| Status | ${to} |`)); update(); };
 
 const commit = (message) => { git('add', '--all'); git('commit', '--quiet', '--message', message); };
 git('init', '--quiet', '--initial-branch', 'work');
@@ -47,7 +51,6 @@ beforeEach(() => { git('checkout', '--quiet', '--force', '-B', 'work', 'before')
 
 // A fault that a real document has today fails 'the documents pass' and no other test.
 const show = (list) => list.map((e) => `${e.file}:${e.line}: ${e.message}`);
-const today = checkDocs(copy).errors;
 const check = (base) => {
   const { errors, warnings } = checkDocs(copy, base);
   for (const known of today) {
@@ -75,7 +78,7 @@ const FAULTS = [
   ['a link out of the repository', 'README.md', append('[Out](../elsewhere.md)'), 'README.md', /leaves the repository/],
   ['an unknown design', 'docs/glossary.md', append('See D998.'), 'docs/glossary.md', /D998 does not exist/],
   ['an unknown work item', DESIGN, (t) => t.replace('## Goals', 'See D999-99.\n\n## Goals'), DESIGN, /D999-99 does not exist/],
-  ['an unknown decision record', 'AGENTS.md', append('See ADR-0999.'), 'AGENTS.md', /ADR-0999 does not exist/],
+  ['an unknown decision record', ARCHITECTURE, append('See ADR-0999.'), ARCHITECTURE, /ADR-0999 does not exist/],
   ['an unknown finding', 'docs/glossary.md', append('See `PERF-999`.'), 'docs/glossary.md', /PERF-999 does not exist/],
   ['a range that ends in an unknown finding', 'docs/glossary.md', append('See PERF-3 to 999.'), 'docs/glossary.md', /PERF-999 does not exist/],
   ['a number used twice', 'docs/decisions/9999-again.md', () => fromTemplate('decisions', '9999', 'Accepted'), RECORD, /ADR-9999 is already the number of/, RECORDS],
@@ -87,7 +90,7 @@ const FAULTS = [
   ['a design missing from its index', INDEX, (t) => t.replace(/^\| \[D999\].*\n/m, ''), INDEX, /does not list docs\/designs\/D999-sample\.md/],
   ['a record missing from its index', RECORDS, (t) => t.replace(/^\| \[ADR-9999\].*\n/m, ''), RECORDS, /does not list docs\/decisions\/9999-/],
   ['a page missing from the index above its folder', 'docs/standards/new.md', () => '# New\n', 'docs/README.md', /does not list docs\/standards\/new\.md/],
-  ['another status in the index', INDEX, (t) => t.replace('| Sample | Proposed |', '| Sample | Accepted |'), INDEX, /another status than docs\/designs\/D999/],
+  ['another status in the index', INDEX, (t) => t.replace(/^(\| \[D999\].*\| )Proposed/m, '$1Accepted'), INDEX, /another status than docs\/designs\/D999/],
   ['a status that does not exist', RECORD, (t) => t.replace('| Status | Accepted |', '| Status | Agreed |'), RECORD, /"Agreed" is not a valid status/, RECORDS],
   ['an overview with a status that does not exist', 'docs/designs/D000-overview.md', (t) => t.replace(/^\| Status \|.*$/m, '| Status | Agreed |'), 'docs/designs/D000-overview.md', /"Agreed" is not a valid status/, INDEX],
   ['a design without a section', DESIGN, (t) => t.replace('## Risks\n', '### Risks\n'), DESIGN, /the section "Risks" of the template is missing/],
@@ -105,15 +108,16 @@ const FAULTS = [
   ['a table of limits that is missing', STANDARD, (t) => t.replace('| Document | Target words | Limit |', '| Document | Target | Limit |'), STANDARD, /the table "Document, Target words, Limit" is missing/],
   ['a British spelling', 'README.md', append('The colour is right.'), 'README.md', /"colour" is British spelling/],
   ['a path in a temporary folder, in a published review', 'docs/reviews/2026-12/reports/KA.md', append('`/tmp/run.mjs`'), 'docs/reviews/2026-12/reports/KA.md', /temporary folder/],
-  ['a script that package.json lacks', 'AGENTS.md', append('Run `npm run no-such-script`.'), 'AGENTS.md', /package\.json has no script "no-such-script"/],
+  ['a script that package.json lacks', ARCHITECTURE, append('Run `npm run no-such-script`.'), ARCHITECTURE, /package\.json has no script "no-such-script"/],
   ['a missing script in a code block', 'README.md', append('```sh\nnpm run no-such-script\n```'), 'README.md', /package\.json has no script "no-such-script"/],
-  ['a path that does not exist', 'docs/architecture/README.md', append('See `build/gone.mjs`.'), 'docs/architecture/README.md', /no file or folder build\/gone\.mjs/],
-  ['a file name that no folder holds', 'AGENTS.md', append('See `gone.mjs`.'), 'AGENTS.md', /no file or folder gone\.mjs/],
-  ['a file without a type that does not exist', 'AGENTS.md', append('See `_gone`.'), 'AGENTS.md', /no file or folder _gone/],
-  ['a hidden file that does not exist', 'AGENTS.md', append('See `.node-gone`.'), 'AGENTS.md', /no file or folder \.node-gone/],
+  ['a path that does not exist', ARCHITECTURE, append('See `build/gone.mjs`.'), ARCHITECTURE, /no file or folder build\/gone\.mjs/],
+  ['a file name that no folder holds', ARCHITECTURE, append('See `gone.mjs`.'), ARCHITECTURE, /no file or folder gone\.mjs/],
+  ['a file without a type that does not exist', ARCHITECTURE, append('See `_gone`.'), ARCHITECTURE, /no file or folder _gone/],
+  ['a hidden file that does not exist', ARCHITECTURE, append('See `.node-gone`.'), ARCHITECTURE, /no file or folder \.node-gone/],
   ['a missing path in a block of shell commands', 'README.md', append('```bash\nnode build/gone.mjs\n```'), 'README.md', /no file or folder build\/gone\.mjs/],
   ['a missing path in a block without a language', 'README.md', append('```\nnode build/gone.mjs\n```'), 'README.md', /no file or folder build\/gone\.mjs/],
-  ['a pattern that no file matches', 'docs/architecture/README.md', append('See `tests/*.gone.mjs`.'), 'docs/architecture/README.md', /no file or folder tests\/\*\.gone\.mjs/],
+  ['a work item that the roadmap shows as it was', DESIGN, (t) => t.replace('| D999-1 | Sample | 0 | S |', '| D999-1 | Sample | 0 | M |'), 'docs/roadmap.md', /the table is out of date: run npm run update:docs/],
+  ['a pattern that no file matches', ARCHITECTURE, append('See `tests/*.gone.mjs`.'), ARCHITECTURE, /no file or folder tests\/\*\.gone\.mjs/],
 ];
 for (const [name, target, edit, where, message, also] of FAULTS)
   test(`fails on ${name}`, () => {
@@ -142,7 +146,7 @@ test('allows what the standard allows', () => {
   change(DESIGN, append(`## Changes after acceptance\n\n${over('Design')}`));
   change('docs/glossary.md', append('`[Gone](gone)`\n\n```text\n[Gone](gone.md) and the colour of `gone.mjs`\n```\n\n<!-- [Gone](gone.md) -->'));
   change('docs/glossary.md', append('[Map](<README.md> \'Title\'), <a href="decisions/TEMPLATE.md#context">context</a>.'));
-  change('AGENTS.md', append('A call of `.toFixed`, a `.step` file and the field `license`. In `tests/`, `check-docs.test.mjs` is one of `*.test.mjs`.'));
+  change(ARCHITECTURE, append('A call of `.toFixed`, a `.step` file and the field `license`. In `tests/`, `check-docs.test.mjs` is one of `*.test.mjs`.'));
   change('docs/reviews/2026-12/README.md', append('The colour of `gone/gone.mjs`, by `npm run gone`.'));
   assert.deepEqual(show(check().errors), []);
 });
@@ -159,7 +163,7 @@ test('an acceptance changes status lines and their index cells, and nothing else
   assert.deepEqual(show(check('HEAD').errors), []);
 
   change(DESIGN, (t) => t.replace('## Goals', 'One more sentence.\n\n## Goals'));
-  change(INDEX, (t) => t.replace('| Sample |', '| Example |'));
+  change(INDEX, append('One more sentence.'));
   change('README.md', append('One more sentence.'));
   const { errors } = check('HEAD');
   assert.deepEqual(errors.map((e) => e.file).sort(), ['README.md', INDEX, DESIGN].sort());
@@ -187,7 +191,7 @@ test('warns, without failing, about a frozen document and a record that starts o
   change(RECORD, (t) => t.replace('## Decision\n', '## Decision\n\nA correction.\n'));
   change('docs/reviews/2026-12/reports/KA.md', append('A correction.'));
   change('docs/decisions/9998-new.md', () => fromTemplate('decisions', '9998', 'Accepted'));
-  change(RECORDS, append('[New](9998-new.md)'));
+  update();
   assert.deepEqual(warned(), [
     'docs/decisions/9998-new.md: the record is new and already Accepted',
     `${RECORD}: the document is frozen`,

@@ -1,6 +1,6 @@
 # Coverage: which design addresses each review finding
 
-This page is generated from the designs' "Addresses" lines and is not edited by hand.
+`npm run update:docs` fills the tables of findings from the designs' "Addresses" lines.
 It covers the [application review of December 2026](../reviews/2026-12/README.md): 356 findings in 18 reports.
 The first design listed owns the finding. Others take it into account.
 

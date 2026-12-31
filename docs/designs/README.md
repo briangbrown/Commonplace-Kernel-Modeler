@@ -54,7 +54,7 @@ A design's work items are its issues. Progress is tracked there, not here.
 
 1. Copy [`TEMPLATE.md`](TEMPLATE.md) to `Dnnn-short-slug.md` with the next free number.
 2. Write it to the [documentation standard](../standards/documentation.md).
-3. Add it to the table above and to [the roadmap](../roadmap.md).
+3. Run `npm run update:docs`, which adds it to the table above, to [the roadmap](../roadmap.md) and to the [coverage page](coverage.md). In the roadmap, move its rows to where they should be built.
 4. Open issues for its work items once the owner accepts it.
 
 ## Other pages

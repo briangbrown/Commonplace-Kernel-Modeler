@@ -40,7 +40,7 @@ These hold whatever a design says:
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
 | `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change that the test names. |
-| `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, and the paths and commands they name. |
+| `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, and the paths and commands they name. `npm run update:docs` rewrites the tables that repeat other documents. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are

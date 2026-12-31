@@ -91,7 +91,7 @@ Its first work item is that full design.
 | Implemented | Every work item is closed. The design is now history. |
 | Superseded, Rejected | Kept, never deleted, with one line under the title saying why and what replaced it. |
 
-- **Acceptance is the owner's act.** The owner accepts a design by merging a pull request that changes only its status line and the matching cell of the folder's index, or by saying so in an issue or pull request. An agent may prepare that change. It must cite the owner's words. An agent never decides acceptance.
+- **Acceptance is the owner's act.** The owner accepts a design by merging a pull request that changes only its status line, and with `npm run update:docs` the matching cell of the folder's index, or by saying so in an issue or pull request. An agent may prepare that change. It must cite the owner's words. An agent never decides acceptance.
 - **One work item can be approved early.** The owner may approve a single work item of a Proposed design, in words, on its issue or in the design review issue. The design's status does not change.
 - **Progress is not a status.** Which work items are open or done lives in issues, nowhere else.
 - When a design is accepted, each row of its Decisions table that sets a lasting rule becomes a decision record. A row that replaces or narrows an accepted record names it, and its record supersedes that one.
@@ -184,8 +184,13 @@ It is required on every pull request, and it fails when:
 - a pull request that changes a status to Accepted changes anything but status lines and their index cells;
 - a document is over its limit of words or diagrams;
 - a table row has more or fewer cells than its header, or the glossary defines a term twice;
+- a table that repeats other documents is out of date;
 - a word on its list of British spellings appears outside a review, or a file under `docs/` names a temporary folder;
 - a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands.
+
+The tables of the designs index, the records index, the roadmap and the [coverage page](../designs/coverage.md) repeat what designs, records and reviews say.
+Run `npm run update:docs` after changing a header, a summary or a work item, and it rewrites them.
+Three things in them are yours, and it keeps them: the order of work and the issue numbers in the roadmap, which design owns a finding, and the reason why a finding needs no design.
 
 Mark a code block with its language, or with `text`: a block without one is read as shell commands.
 A file name written without its folder passes when any folder holds a file of that name, so write the path where it matters.

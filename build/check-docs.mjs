@@ -7,17 +7,15 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { updateTables } from './doc-tables.mjs';
+import { anchors, CHANGES, DESIGN, facts, lineAt, links, RECORD, REPORT, sections, tables, withoutCode, words } from './docs-lib.mjs';
 
-const DESIGN = /^docs\/designs\/(D\d{3})-[^/]+\.md$/;
-const RECORD = /^docs\/decisions\/(\d{4})-[^/]+\.md$/;
 const TEMPLATE = /\/TEMPLATE\.md$/;
 const NUMBERED = /^docs\/(?:designs|decisions)\/(?!(?:README|TEMPLATE)\.md$|coverage\.md$)/;
-const REPORT = /^docs\/reviews\/[^/]+\/reports\/([A-Z0-9]+)\.md$/;
 const REVIEW = /^docs\/reviews\/[^/]+\//;
 const MEASUREMENTS = /^docs\/reviews\/[^/]+\/measurements\.md$/;
 const DESIGN_STATUS = /^(Draft|Proposed|Accepted|Implemented|Superseded|Rejected)$/;
 const RECORD_STATUS = /^(Proposed|Accepted|Rejected)$|^(Superseded|Accepted, in part superseded) by \[?ADR-\d{4}\b/;
-const CHANGES = 'Changes after acceptance';
 const MOST_DIAGRAMS = 2;
 
 // Which row of the standard's table of limits holds for a file. The check fails on a row that is not here.
@@ -45,74 +43,6 @@ const BARE_NAMES = '_[a-z-]+|\\.(?:git|node|npm)[a-z-]*|LICENSE|NOTICE';
 const PATH = new RegExp(`^(?![/@])(?=.*[A-Za-z])(?!.*nnn)(?:(?:[\\w.*-]+/)+(?:[\\w.*-]+)?|[\\w.*-]+\\.(?:${FILE_TYPES})|${BARE_NAMES})$`);
 // A code block in another language shows data or a drawing.
 const SHELL = ['', 'sh', 'bash', 'shell', 'console'];
-
-// ---- Reading Markdown
-
-/** Replaces each match by spaces, so that what is left keeps its line numbers. */
-const blank = (text, re) => text.replace(re, (m) => m.replace(/[^\n]/g, ' '));
-const withoutFences = (text) => blank(text, /^ *```[\s\S]*?^ *``` *$/gm);
-const withoutCode = (text) => blank(withoutFences(text), /`[^`\n]*`/g);
-const withoutComments = (text) => blank(text, /<!--[\s\S]*?-->/g);
-const lineAt = (text, index) => text.slice(0, index).split('\n').length;
-
-/** The cells of a table row, split as GitHub does: at every pipe without a backslash, even in code. */
-const cells = (line) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
-
-/** Every table, as { line, header, rows: [{ line, cells }] }. The rule under the header is the first row. */
-function tables(text) {
-    const lines = withoutFences(text).split('\n'), found = [];
-    for (let i = 0; i < lines.length; i++) {
-        if (!/^\s*\|/.test(lines[i])) continue;
-        const table = { line: i + 1, header: cells(lines[i]), rows: [] };
-        while (/^\s*\|/.test(lines[++i] || '')) table.rows.push({ line: i + 1, cells: cells(lines[i]) });
-        found.push(table);
-    }
-    return found;
-}
-
-/** The second-level sections, as { name, line, body }. */
-function sections(text) {
-    const lines = withoutFences(text).split('\n');
-    const starts = lines.flatMap((l, i) => (l.startsWith('## ') ? [i] : []));
-    return starts.map((from, k) => ({ name: lines[from].slice(3).trim(), line: from + 1, body: lines.slice(from + 1, starts[k + 1]).join('\n') }));
-}
-
-/** The rows of the table under the title. */
-const facts = (text) => Object.fromEntries((tables(text)[0]?.rows.slice(1) || []).map((r) => [r.cells[0], r.cells.slice(1).join(' | ')]));
-
-/** The words that count toward a limit: no code blocks, comments, link targets or changes after acceptance. */
-function words(text) {
-    const counted = withoutComments(withoutFences(text)).replace(new RegExp(`^## ${CHANGES}\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`, 'm'), ' ')
-        .replace(/\]\([^)]*\)/g, ']').replace(/[|*_`#>[\]]/g, ' ');
-    return (counted.match(/[A-Za-z0-9][A-Za-z0-9'’.,:/%-]*/g) || []).length;
-}
-
-/** The addresses GitHub gives the headings of a document. */
-function anchors(text) {
-    const seen = new Map(), all = new Set();
-    for (const [, heading] of withoutFences(text).matchAll(/^#{1,6} (.+)$/gm)) {
-        const slug = heading.trim().toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
-        const n = seen.get(slug) || 0;
-        seen.set(slug, n + 1);
-        all.add(n ? `${slug}-${n}` : slug);
-    }
-    return all;
-}
-
-// Whatever follows the target, such as a title, does not matter. A target with a space is in angle brackets or quotes.
-const LINK = /(?:\]\(|^ *\[[^\]]+\]:)\s*(?:<([^>\n]+)>|([^)\s<]+))|\s(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/gim;
-
-/** The targets of links and pictures inside the repository, in Markdown or HTML, as { href, file, anchor, index }. */
-function links(from, text) {
-    const prose = withoutComments(withoutCode(text)), found = [];
-    for (const m of prose.matchAll(LINK)) {
-        const href = m.slice(1).find(Boolean);
-        if (/^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
-        const [target, anchor] = href.split('#');
-        found.push({ href, anchor, file: target ? path.posix.join(path.posix.dirname(from), target).replace(/\/$/, '') : from, index: m.index });
-    }
-    return found;
-}
 
 // ---- The check
 
@@ -281,6 +211,16 @@ export function checkDocs(root, base) {
         for (const m of text.matchAll(/^ *```(\w*)[\s\S]*?^ *``` *$|`[^`\n]+`/gm))
             for (const word of m[1] === undefined || SHELL.includes(m[1]) ? m[0].matchAll(/[^\s`"'(),;]+/g) : [])
                 if (PATH.test(word[0]) && !above.some((dir) => isThere(word[0], dir))) fail(file, lineAt(text, m.index + word.index), `no file or folder ${word[0]}`);
+    }
+
+    // The tables that repeat what other documents say. A fault in one of those documents would give a wrong table, so it is settled first.
+    const { pages, problems } = updateTables(new Map([...docs].map(([file, { text }]) => [file, text])));
+    if (!errors.some(({ file }) => pages.has(file) || [DESIGN, RECORD, REPORT].some((re) => re.test(file)))) {
+        for (const { file, line, message } of problems) fail(file, line, message);
+        for (const [file, text] of pages) {
+            const old = docs.get(file).text.split('\n'), line = text.split('\n').findIndex((l, i) => l !== old[i]);
+            if (line >= 0) fail(file, line + 1, 'the table is out of date: run npm run update:docs');
+        }
     }
 
     if (base) checkChanges(root, base, { fail, warn });
