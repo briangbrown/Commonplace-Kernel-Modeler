@@ -34,6 +34,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | [`runbooks/`](runbooks/README.md) | Procedures, step by step | Living |
 | [`lessons/`](lessons/README.md) | What went wrong once, and the rule that came of it | Frozen when merged |
 | [`standards/`](standards/documentation.md) | How documents are written and kept | Living |
+| `images/` | Pictures that a document shows | Living |
 | [`roadmap.md`](roadmap.md) | The order of work, by phase | Living |
 | [`glossary.md`](glossary.md) | One meaning per term | Living |
 

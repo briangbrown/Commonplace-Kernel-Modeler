@@ -343,6 +343,13 @@ const FAULTS = [
         `words, over the limit of ${limit('Decision record')}`,
     ],
     [
+        'a readme over its limit',
+        'README.md',
+        append(over('Readme')),
+        'README.md',
+        `words, over the limit of ${limit('Readme')}`,
+    ],
+    [
         'instructions for agents over their limit',
         'AGENTS.md',
         append(over('`AGENTS.md`')),

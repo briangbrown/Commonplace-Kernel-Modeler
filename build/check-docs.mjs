@@ -49,6 +49,7 @@ const LIMITED = {
     'Direction design': (f, doc) => DESIGN.test(f) && !isOverview(f) && isDirection(doc),
     'Overview design': (f) => isOverview(f),
     'Decision record': (f) => RECORD.test(f),
+    Readme: (f) => f === 'README.md',
     '`AGENTS.md`': (f) => f === 'AGENTS.md',
     Runbook: (f) => /^docs\/runbooks\/(?!README\.md$)/.test(f),
     Lesson: (f) => /^docs\/lessons\/(?!README\.md$)/.test(f),
