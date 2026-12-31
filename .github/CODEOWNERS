@@ -1,0 +1,3 @@
+# Whom GitHub asks to review a pull request. A review is not required to merge:
+# the check `gate` is (docs/decisions/0021-nothing-reaches-main-without-the-gate.md).
+* @briangbrown

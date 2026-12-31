@@ -1,0 +1,26 @@
+# How the files already are, so that an editor keeps them so.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# Code has 4 spaces, except in the two files named below it.
+[*.{js,mjs}]
+indent_size = 4
+
+[{build/vendor.mjs,tests/site.test.mjs}]
+indent_size = 2
+
+# Not written by hand.
+[{LICENSE,THIRD-PARTY-NOTICES.txt,vendor.js,vendor.js.LEGAL.txt}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset

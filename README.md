@@ -25,6 +25,12 @@ python3 -m http.server 8080      # then open http://localhost:8080
 It opens on a small sample building, autosaves to `localStorage`, and restores
 your last model on reload. `?sample` forces the sample; `?empty` starts empty.
 
+## Supported browsers
+
+Plumbline supports Chromium on a desktop computer, the one browser its test suite runs in.
+Chrome and Edge are built on Chromium, but the suite does not run in them.
+Firefox and Safari are planned and not yet tested ([ADR-0016](docs/decisions/0016-four-desktop-browsers.md)).
+
 ## Build and test
 
 ```sh
@@ -122,3 +128,10 @@ The kernel workarounds listed for 0.2.0 are each marked in the code with the wor
   when a line is drawn up from one of its edges), which shows its blue-gray back.
   There is no verb to reverse a face, so the app leaves it.
 - Explode unites a group into the model, so both must be closed solids.
+
+## Contributing and license
+
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to propose a change, and [`SECURITY.md`](SECURITY.md) how to report a weakness in private.
+
+Plumbline is licensed under [Apache-2.0](LICENSE).
+The packages bundled in `vendor.js` keep their own licenses, listed in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).

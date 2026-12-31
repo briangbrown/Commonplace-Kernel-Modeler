@@ -37,7 +37,7 @@ Editing by touch is not decided here. It stays open in D000, owner decision 6.
 ## In the code
 
 - `tests/acceptance.mjs` starts Chromium only.
-- The statement of supported browsers: not yet built (D006-2).
+- `README.md` states the supported browsers. It names Chromium, the one the suite runs in.
 - Firefox and WebKit in the required check: not yet built (D005-8).
 - The list of limitations: not yet built (D027-5). The check in Safari: not yet built (D006-5).
 - Better trackpad gestures: not yet built (D023-2, Phase 3). Viewing on tablets and phones: not yet built (D023-5).
