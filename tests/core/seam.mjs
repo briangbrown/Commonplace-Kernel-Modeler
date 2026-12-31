@@ -1,0 +1,158 @@
+// The seam of D005: one function that returns the core, so that Node tests need no page.
+// Today it loads the document and operations code out of app.js. From D002-5 it returns the real core,
+// and the tests stay, so everything it hands out is plain data: no model, no matrix object, no live document.
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { K, THREE } from '../../vendor.js';
+
+const APP = new URL('../../app.js', import.meta.url);
+const WANTED = { 1: 'Small helpers', 2: 'Units', 3: 'Document', 4: 'One edit queue, transactions, undo', 5: 'Operations', 13: 'The sample building' };
+const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'serializeDoc', 'deserializeDoc', 'history',
+    'undoAction', 'redoAction', 'selection', 'clearSelection', 'ops', 'buildSample'];
+// What sections 1 to 5 and 13 take from the page and from the later sections.
+const PARAMETERS = ['K', 'THREE', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
+
+/** The wanted sections of app.js, with every other line left empty, so that a stack trace gives the real line. */
+export function wantedSections(source) {
+    const lines = source.split('\n'), found = new Map();
+    let last = 0, current = 0;
+    const kept = lines.map((line) => {
+        const banner = line.match(/^\/\* ─+ (\d+)\. (.+?) ─+ \*\/$/);
+        if (banner) {
+            current = Number(banner[1]);
+            if (current !== ++last) throw new Error(`app.js: the banner of section ${last} is missing: section ${current} follows section ${last - 1}`);
+            found.set(current, banner[2]);
+        }
+        return WANTED[current] ? line : '';
+    });
+    for (const [number, title] of Object.entries(WANTED)) {
+        if (found.get(Number(number)) !== title) throw new Error(`app.js: section ${number} should be "${title}", but it is ${found.has(Number(number)) ? `"${found.get(Number(number))}"` : 'missing'}`);
+    }
+    // the section after a wanted one ends it
+    if (!found.has(6) || !found.has(14)) throw new Error('app.js: section 6 or 14 is missing, so the end of section 5 or 13 is unknown');
+    return kept;
+}
+
+function load(page) {
+    const lines = wantedSections(fs.readFileSync(APP, 'utf8'));
+    lines[0] = "'use strict';";   // as in a module; line 1 is a comment
+    const body = `${lines.join('\n')}\nreturn { ${NAMES.join(', ')} };`;
+    return vm.compileFunction(body, PARAMETERS, { filename: APP.href })(...PARAMETERS.map((name) => page[name]));
+}
+
+/**
+ * A new, empty document with its own undo list. Lengths are meters, matrices are 16 numbers by columns.
+ * Edits resolve to `{ ok: true, value, message }`, or to `{ ok: false, message }` when they were refused.
+ * An error that is not a refusal is thrown.
+ */
+export async function createCore() {
+    await K.loadKernel();
+    let message = '';
+    const errors = [];
+    const app = load({
+        K, THREE,
+        console: { error: (e) => { errors.push(e); }, warn: (e) => { errors.push(e); } },
+        setStatus: (text) => { message = text || ''; },
+        clearPreview() {}, syncView() {}, activeTool: () => null,
+    });
+    const { doc, state, selection, ops, history } = app;
+
+    const vec = (p) => new THREE.Vector3(...p), points = (list) => list.map(vec), matrix = (m) => new THREE.Matrix4().fromArray(m);
+    const instance = (id) => {
+        const found = doc.insts.find((i) => i.id === id);
+        if (!found) throw new Error(`No instance ${id}`);
+        return found;
+    };
+    const instances = (ids = []) => ids.map(instance);
+    const part = (id) => {
+        const found = id === 'root' ? doc.root : doc.defs.get(id)?.part;
+        if (!found) throw new Error(`No definition ${id}`);
+        return found;
+    };
+
+    const operations = {
+        line: (a) => ops.line(points(a.points), a.closed),
+        closeChainAsGroup: (a) => ops.closeChainAsGroup(points(a.points), a.edges),
+        rectangle: (a) => ops.rectangle(points(a.corners)),
+        circle: (a) => ops.circle(vec(a.center), a.radius, vec(a.normal), a.face),
+        arc: (a) => ops.arc(vec(a.start), vec(a.end), vec(a.bulge)),
+        push: (a) => ops.push(a.face, a.distance),
+        inset: (a) => ops.inset(a.face, a.distance),
+        transform: (a) => ops.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), { copy: !!a.copy }),
+        erase: (a) => ops.erase(a.entities ?? [], instances(a.instances)),
+        paint: (a) => ops.paint(a.faces ?? [], a.color, instances(a.instances)),
+        makeGroup(a) {
+            app.clearSelection();
+            for (const f of a.faces ?? []) selection.faces.add(f);
+            for (const e of a.edges ?? []) selection.edges.add(e);
+            return ops.makeGroup();
+        },
+        makeUnique: (a) => ops.makeUnique(instance(a.instance)),
+        rename: (a) => ops.rename(instance(a.instance), a.name),
+        explode: (a) => ops.explode(instance(a.instance)),
+        boolean: (a) => ops.boolean(a.kind, instance(a.instance), instance(a.other)),
+        followMe: (a) => ops.followMe(a.path, a.profile),
+    };
+
+    async function result(work) {
+        message = '';
+        const value = await work();
+        if (errors.length) throw errors.splice(0)[0];
+        if (!value) return { ok: false, message };
+        return {
+            ok: true, message,
+            value: value === true ? {} : {
+                ...((value.faces || value.ids) && { faces: [...(value.faces || value.ids)] }),
+                ...(value.halfEdgeIds && { edges: [...value.halfEdgeIds] }),
+                ...(value.inst && { instance: value.inst.id }),
+                ...(value.made && { instances: value.made.map((i) => i.id) }),
+            },
+        };
+    }
+
+    return {
+        /** Run one operation. `inside` names the instance whose definition is edited; without it, that is the root. */
+        async run(name, { inside = null, ...args } = {}) {
+            if (!operations[name]) throw new Error(`No operation ${name}`);
+            state.editInst = inside && instance(inside);
+            return result(() => operations[name](args));
+        },
+        undo: () => result(app.undoAction),
+        redo: () => result(app.redoAction),
+        /** The labels of the steps that can be undone and redone, oldest first. */
+        history: () => ({ undo: history.undo.map((t) => t.label), redo: history.redo.map((t) => t.label) }),
+
+        /** Every definition, whether it is placed or not, and every instance. */
+        read: () => ({
+            definitions: [['root', { name: 'root', part: doc.root }], ...doc.defs].map(([id, { name, part: p }]) => ({
+                id, name, counts: p.q.counts(), bounds: p.q.bounds(), volume: p.q.massProperties()?.volume ?? null,
+                closed: p.q.bodies().map((b) => b.closed), problems: K.validate(p.model).problems.length,
+            })),
+            instances: doc.insts.map((i) => ({ id: i.id, definition: i.defId, name: app.defOf(i).name, matrix: [...i.matrix.elements] })),
+        }),
+        faces(definition = 'root') {
+            const { q, colors } = part(definition), at = (ids) => ids.map((v) => q.position(v));
+            return q.faceIds().map((id) => {
+                const f = q.face(id);
+                return { id, normal: f.normal, outline: at(f.outline), holes: f.holes.map(at), edges: f.edgeIds.map((e) => q.edgeIdOf(e)), color: colors.get(id) ?? null };
+            });
+        },
+        edges(definition = 'root') {
+            const { q } = part(definition);
+            return q.edgeIds().map((id) => { const e = q.edge(id); return { id, start: q.position(e.start), end: q.position(e.end), curve: e.curve, wire: e.wire }; });
+        },
+
+        save: () => JSON.stringify(app.serializeDoc()),
+        /** Replace the document by a saved one, as one step. */
+        async open(text) {
+            let next;
+            try { next = app.deserializeDoc(JSON.parse(text)); }
+            catch (e) { if (e instanceof app.Refusal) return { ok: false, message: e.message }; throw e; }
+            return result(() => ops.replaceDocument('Open', next));
+        },
+        openSample: () => result(async () => ops.replaceDocument('Sample', await app.buildSample())),
+
+        parseLength: app.parseLength,
+        formatLength: app.formatLength,
+    };
+}

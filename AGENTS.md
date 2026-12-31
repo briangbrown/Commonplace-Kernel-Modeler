@@ -48,7 +48,7 @@ These hold whatever a design says:
 | `app.js` | The whole application, in 14 numbered sections. [Architecture as built](docs/architecture/README.md) describes them. |
 | `index.html` | The page and all styles. |
 | `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
-| `tests/*.test.mjs` | Node tests. |
+| `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. |
 | `build/` | The vendor bundle entry, the bundle and notices build, and the site build. |
