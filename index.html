@@ -105,7 +105,8 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
 #hint { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
 #hint b { color: var(--ink); font-weight: 600; }
 #status { max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#status.err { color: var(--danger); }
+#status.err, #unsaved { color: var(--danger); }
+#unsaved { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #vcb-label { color: var(--ink-2); }
 #vcb { width: 150px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2);
   font-family: var(--mono); font-size: 12px; min-height: 24px; white-space: nowrap; overflow: hidden; }
@@ -193,6 +194,7 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
   <div id="bottom">
     <div id="hint"></div>
     <div id="status"></div>
+    <div id="unsaved"></div>
     <span id="vcb-label">Measurements</span>
     <div id="vcb"></div>
   </div>

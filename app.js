@@ -88,8 +88,13 @@ class Part {
     get q() { return K.query(this.model); }
 }
 
-/** The document: a root part, group definitions, and instances that place a definition by a matrix. */
-const doc = { root: new Part(), defs: new Map(), insts: [] };
+/**
+ * The document: a root part, group definitions, and instances that place a definition by a matrix.
+ * New and Open put another model in its place: `id` counts the models up in the order they came, and `by` is
+ * 'new' or 'open'. Neither is saved with the model.
+ */
+const doc = { id: 0, by: null, root: new Part(), defs: new Map(), insts: [] };
+let modelCount = 0;
 
 const defOf = (inst) => doc.defs.get(inst.defId);
 function ctx() {
@@ -141,6 +146,8 @@ function deserializeDoc(data) {
 let chain = Promise.resolve();
 let previewToken = 0;
 let afterEdit = null;   // called after every transaction, undo and redo once the test hook checks the document
+/** What section 12 does when the document changed, and when New or Open is about to put another model in its place. */
+const onDocument = { changed() {}, replacing() {} };
 /** Everything that touches a model runs here, one at a time. */
 function enqueue(fn) {
     const p = chain.then(fn);
@@ -282,6 +289,7 @@ function transact(label, fn, { replaceLast = false } = {}) {
         } finally {
             clearPreview();
             syncView();
+            if (tx.steps.length || replaced) onDocument.changed(); // refused or not: what was taken back may differ from what was there
             afterEdit?.(label);
         }
     });
@@ -295,7 +303,7 @@ function undoAction() {
         const done = tx.undo();
         if (done) { history.redo.push(tx); setStatus(`Undo: ${tx.label}`); } else setStatus(forgetHistory(), true);
         activeTool()?.reset?.();
-        clearPreview(); syncView();
+        clearPreview(); syncView(); onDocument.changed();
         afterEdit?.(`Undo ${tx.label}`);
         return done;
     });
@@ -308,7 +316,7 @@ function redoAction() {
         const done = tx.redo();
         if (done) { history.undo.push(tx); setStatus(`Redo: ${tx.label}`); } else setStatus(forgetHistory(), true);
         activeTool()?.reset?.();
-        clearPreview(); syncView();
+        clearPreview(); syncView(); onDocument.changed();
         afterEdit?.(`Redo ${tx.label}`);
         return done;
     });
@@ -641,12 +649,13 @@ const ops = {
             return { inst };
         });
     },
-    /** Replace the whole document, as one undoable step ("New" and "Open"). */
-    replaceDocument(label, next) {
+    /** Replace the whole document, as one undoable step ("New" and "Open"), and set the units it was saved with. */
+    replaceDocument(label, next, units = null) {
         return transact(label, async (tx) => {
-            const old = { root: doc.root, defs: doc.defs, insts: doc.insts, edit: state.editInst };
-            tx.app(() => { doc.root = next.root; doc.defs = next.defs; doc.insts = next.insts; state.editInst = null; clearSelection(); },
-                () => { doc.root = old.root; doc.defs = old.defs; doc.insts = old.insts; state.editInst = old.edit; clearSelection(); });
+            const old = { ...doc }, edit = state.editInst, now = { ...next, id: ++modelCount, by: label.toLowerCase() };
+            tx.app(() => { onDocument.replacing(); Object.assign(doc, now); state.editInst = null; clearSelection(); },
+                () => { Object.assign(doc, old); state.editInst = edit; clearSelection(); });
+            if (units) state.units = units; // only now: the model that goes was stored in its own
         });
     },
 };
@@ -1112,7 +1121,6 @@ function syncView() {
     updateSelectionOverlay();
     fitShadow();
     updatePanel();
-    scheduleAutosave();
     requestRender();
 }
 
@@ -2667,17 +2675,122 @@ function updatePanel() {
 
 /* ───────────────────────────── 12. Files ───────────────────────────── */
 
-const AUTOSAVE_KEY = 'plumbline.autosave.v1';
-let autosaveTimer = 0, autosaveOn = false;
+/* The autosave rule (D001). The browser keeps one model, the stored model. A tab writes it only when
+   1. the tab is attached to it: it restored the stored model, or found none;
+   2. the tab's document changed since its last write; and
+   3. nobody else has written since: the stored model has the mark that this tab last read or wrote.
+   A write that puts a later model in the place of an earlier one first copies the earlier one to the previous copy.
+   If the copy fails, the write is not made. Nor is any later model written while one that New or Open replaced is not
+   stored with its last change. So no write takes the model that was last replaced out of storage. */
+
+const AUTOSAVE_KEY = 'plumbline.autosave.v1';           // the stored model as text, which every earlier build reads and writes
+const META_KEY = 'plumbline.autosave.v1.meta';          // { stamp, savedAt, size, checksum, previous: { savedAt, replacedBy } | null }
+const PREVIOUS_KEY = 'plumbline.autosave.v1.previous';  // the text of the model last replaced, never an empty one; no key, no copy
+
+/** The state of saving in this tab: saved, detached, paused, unreadable or failed. `reason` is a key of WHY_UNSAVED, or null. */
+const saving = { state: 'detached', reason: null, savedAt: null };
+const WHY_UNSAVED = {
+    link: 'it was opened from a link',
+    otherTab: 'another tab has changed the stored model',
+    unreadable: 'your stored model could not be opened, and was left as it is',
+    full: 'the browser’s storage is full',
+    off: 'storage is off in this browser',
+    error: 'the last attempt failed',
+};
+/** The stored model as this tab last read or wrote it: its mark, the `id` of that document, and whether it is empty. */
+const known = { mark: null, id: 0, empty: true };
+let changed = false;     // the document, since this tab last read or wrote the stored model
+let unstored = Infinity; // the `id` of the earliest model that was replaced before its last change could be stored
+let autosaveTimer = 0;
+const attached = () => saving.state === 'saved' || saving.state === 'failed';
+
+function setSaving(state, reason = null) {
+    Object.assign(saving, { state, reason });
+    const el = $('#unsaved');
+    el.textContent = el.title = reason ? `This tab is not saved automatically: ${WHY_UNSAVED[reason]}. Use Save to keep your work.` : '';
+}
+const whyFailed = (e) => /quota/i.test(e.name) ? 'full' : e.name === 'SecurityError' ? 'off' : 'error';
+
+/** FNV-1a over the characters: 15 to 25 ms for a text of 5 MB, the most the browser keeps. */
+function checksum(text) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+    return h >>> 0;
+}
+/**
+ * The stored model, when it was saved, its mark, which every write changes, and what is known of the previous copy:
+ * null when there is none. The key of the copy decides that, because the record can be missing. Throws when storage is off.
+ */
+function readStored() {
+    const text = localStorage.getItem(AUTOSAVE_KEY);
+    let meta = null;
+    try { meta = JSON.parse(localStorage.getItem(META_KEY)); } catch { /* damaged: the same as none */ }
+    const previous = PREVIOUS_KEY in localStorage ? meta?.previous ?? { savedAt: null, replacedBy: null } : null;
+    if (!text) return { text: null, previous, savedAt: null, mark: 'none' };
+    // An earlier build writes the text alone, so the record can be about a text that is no longer there.
+    const sum = checksum(text), own = meta?.size === text.length && meta.checksum === sum;
+    return { text, previous, savedAt: own ? meta.savedAt : null, mark: own ? meta.stamp : `${text.length} ${sum}` };
+}
+const isEmpty = () => !doc.insts.length && !doc.root.q.counts().vertexCount;
+
+/** Writes the document now if the rule allows it: when the timer ends, when the page is hidden or left, and before New and Open. */
 function autosaveNow() {
     clearTimeout(autosaveTimer); autosaveTimer = 0;
-    if (!autosaveOn) return;
-    try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(serializeDoc())); } catch (e) { console.warn('Autosave did not fit or storage is off.', e); }
+    if (!changed || !attached() || doc.id > unstored) return;
+    try {
+        const text = JSON.stringify(serializeDoc()), sum = checksum(text), next = { id: doc.id, empty: isEmpty() };
+        const stored = readStored(); // only now, so that little time passes before the write
+        if (stored.mark !== known.mark) { setSaving('paused', 'otherTab'); return; }
+        let previous = stored.previous;
+        // Undo goes back to an earlier model. The previous copy may be all that holds it, so then nothing is copied.
+        if (known.id < doc.id && !known.empty) {
+            localStorage.setItem(PREVIOUS_KEY, stored.text);
+            previous = { savedAt: stored.savedAt, replacedBy: doc.by };
+        }
+        const meta = { stamp: crypto.getRandomValues(new Uint32Array(3)).join('-'), savedAt: new Date().toISOString(), size: text.length, checksum: sum, previous };
+        localStorage.setItem(AUTOSAVE_KEY, text);
+        Object.assign(known, next, { mark: meta.stamp });
+        // Without its record the text is still the stored model, as if an earlier build had written it. The old record
+        // goes, because it can be about an earlier previous copy.
+        try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { known.mark = `${text.length} ${sum}`; localStorage.removeItem(META_KEY); }
+        changed = false; unstored = Infinity; saving.savedAt = meta.savedAt;
+        setSaving('saved');
+    } catch (e) { console.warn('Autosave failed.', e); setSaving('failed', whyFailed(e)); }
 }
-function scheduleAutosave() { if (autosaveOn && !autosaveTimer) autosaveTimer = setTimeout(autosaveNow, 300); }
+/** The document changed: write it soon, together with what changes until then. */
+function scheduleAutosave() {
+    changed = true;
+    if (attached() && !autosaveTimer) autosaveTimer = setTimeout(autosaveNow, 300);
+}
+/** New or Open, or a redo of them, is about to replace the document: store it, or remember that it is not stored. */
+function autosaveReplaced() {
+    autosaveNow();
+    if (changed && attached() && !isEmpty()) unstored = Math.min(unstored, doc.id);
+}
+Object.assign(onDocument, { changed: scheduleAutosave, replacing: autosaveReplaced });
 window.addEventListener('pagehide', autosaveNow);
 window.addEventListener('beforeunload', autosaveNow);
 document.addEventListener('visibilitychange', () => { if (document.hidden) autosaveNow(); });
+// Another tab wrote the stored model or cleared storage: say so before more is drawn here.
+window.addEventListener('storage', (e) => {
+    if (attached() && (e.key === AUTOSAVE_KEY || e.key === null) && readStored().mark !== known.mark) setSaving('paused', 'otherTab');
+});
+
+/** Opens the stored model, if there is one. Returns what follows for saving, as `setSaving` takes it. */
+function restore() {
+    let stored;
+    try { stored = readStored(); } catch (e) { console.warn('Storage could not be read.', e); return ['failed', whyFailed(e)]; }
+    if (stored.text) {
+        try {
+            const data = JSON.parse(stored.text);
+            replaceNow(deserializeDoc(data));
+            if (['ftin', 'm', 'mm'].includes(data.units)) { state.units = data.units; $('#units').value = data.units; }
+        } catch (e) { console.warn('The stored model could not be opened.', e); return ['unreadable', 'unreadable']; }
+    }
+    Object.assign(known, { mark: stored.mark, id: doc.id, empty: isEmpty() });
+    saving.savedAt = stored.savedAt;
+    return ['saved'];
+}
 
 function download(name, data, type) {
     const url = URL.createObjectURL(new Blob([data], { type }));
@@ -2690,8 +2803,8 @@ function openText(text) {
     let next;
     try { next = deserializeDoc(JSON.parse(text)); }
     catch (e) { setStatus(e instanceof Refusal ? e.message : 'That file is not valid JSON.', true); return Promise.resolve(null); }
-    try { const u = JSON.parse(text).units; if (['ftin', 'm', 'mm'].includes(u)) { state.units = u; $('#units').value = u; } } catch { /* keep units */ }
-    return ops.replaceDocument('Open', next).then((r) => { if (r) { zoomFit(); setStatus('Opened.'); } return r; });
+    const { units } = JSON.parse(text);
+    return ops.replaceDocument('Open', next, ['ftin', 'm', 'mm'].includes(units) ? units : null).then((r) => { if (r) { $('#units').value = state.units; zoomFit(); setStatus('Opened.'); } return r; });
 }
 
 /** STEP, STL or flat-pattern PDF of the document, as text. Runs on the edit queue. */
@@ -2805,7 +2918,7 @@ async function buildSample() {
 /* ───────────────────────────── 14. Start ───────────────────────────── */
 
 function replaceNow(next) {
-    doc.root = next.root; doc.defs = next.defs; doc.insts = next.insts;
+    Object.assign(doc, next, { id: ++modelCount });
     state.editInst = null; clearSelection();
     history.undo.length = 0; history.redo.length = 0;
 }
@@ -2816,20 +2929,17 @@ async function start() {
     resize();
     await K.loadKernel();
     const params = new URLSearchParams(location.search);
-    let loaded = false;
-    if (!params.has('sample') && !params.has('empty')) {
-        try {
-            const saved = localStorage.getItem(AUTOSAVE_KEY);
-            if (saved) { const data = JSON.parse(saved); replaceNow(deserializeDoc(data)); if (['ftin', 'm', 'mm'].includes(data.units)) { state.units = data.units; $('#units').value = data.units; } loaded = true; }
-        } catch (e) { console.warn('The autosaved model could not be read; starting from the sample.', e); }
-    }
-    if (!loaded && !params.has('empty')) {
+    // A link must never replace the stored model, so a tab opened by one does not touch it.
+    const outcome = params.has('sample') || params.has('empty') ? ['detached', 'link'] : restore();
+    const loaded = doc.id > 0; // restore() opened the stored model
+    if (!loaded && !params.has('empty') && outcome[0] !== 'unreadable') {
         try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
     }
     syncView();
     setView('iso');
     setTool('select');
-    autosaveOn = true;
+    changed = false;
+    setSaving(...outcome);
     $('#loading').remove();
     setStatus(loaded ? 'Restored your last model.' : '');
 }
@@ -2891,7 +3001,7 @@ const testHook = {
         tool: state.tool, editing: state.editInst?.id ?? null, units: state.units,
         selection: { faces: [...selection.faces], edges: [...selection.edges], instances: [...selection.insts].map((i) => i.id) },
         undo: history.undo.length, redo: history.redo.length,
-        save: !autosaveOn ? 'off' : autosaveTimer ? 'waiting' : 'idle',
+        save: saving.state,
         status: { text: $('#status').textContent, error: $('#status').classList.contains('err') },
     }),
     /** Where a model point is on the page, and whether the pointer reaches the canvas there. */

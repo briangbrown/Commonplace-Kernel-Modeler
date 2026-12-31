@@ -25,8 +25,20 @@ npm run serve        # builds the site, then open http://localhost:8080
 It is served as on the live site, with the same response headers, and only to your own computer.
 `npm run serve -- .` serves the source files instead, so that an edit shows after a reload.
 
-It opens on a small sample building, autosaves to `localStorage`, and restores
-your last model on reload. `?sample` forces the sample; `?empty` starts empty.
+A first visit opens on a small sample building.
+
+The browser keeps one model: Plumbline autosaves each change to `localStorage`, and the next visit restores it.
+
+- New and Open keep the model they replace as a previous copy.
+  There is no button yet that brings it back after a reload, so use Undo before you leave, or Save first.
+- When the browser has no room for both, the stored model stays, and the new one is not autosaved.
+- The links `?sample` and `?empty` open the sample building and an empty model.
+  A tab opened by such a link is not autosaved, so a link never replaces your model.
+- When two tabs hold the model and one of them saves a change, the other stops autosaving.
+- A stored model that cannot be opened is left as it is, and an empty model opens.
+
+A tab that is not autosaved says so at the bottom of the window, with the reason.
+Save downloads the model as a file.
 
 ## Supported browsers
 
