@@ -68,7 +68,7 @@ test('a foreign file is refused with a message', async ({ app }) => {
 });
 
 test('reload: the model comes back unchanged', { tag: '@core' }, async ({ app }) => {
-    await app.open('?sample');
+    await app.open('');     // a first visit, which shows the sample: a tab that a link opened is not saved
     // change the sample, so that the restored model is not just the default: move a post and paint a wall
     await app.press('m');
     await app.click([4.5, -4.667, 4]);

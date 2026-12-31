@@ -21,9 +21,10 @@ test('the page and the files it saves name the release, commit and kernel of the
 const failure = (page) => page.getByRole('alert').filter({ has: page.getByRole('heading', { name: 'Plumbline could not start' }) });
 
 test('a bundle that lacks an export ends in a message, and a reload with the right one brings the model back', async ({ page, address }) => {
-    await page.goto(address + '?empty');
+    await page.goto(address);
     await started(page);
-    await page.evaluate(() => plumbline.run('rectangle', { corners: [[0, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0]] }));
+    // beside the sample building, so that the model kept in the browser is not the one a first visit shows
+    await page.evaluate(() => plumbline.run('rectangle', { corners: [[20, 20, 0], [24, 20, 0], [24, 23, 0], [20, 23, 0]] }));
     await page.evaluate(() => plumbline.idle());
     const model = await page.evaluate(() => plumbline.read());
 

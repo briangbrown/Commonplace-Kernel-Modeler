@@ -70,6 +70,10 @@ plumbline.autosave.v1.meta       {
     previous: { savedAt, replacedBy: "new" | "open" | "keep" } | null
 }
 plumbline.autosave.v1.previous   the one model last replaced; never an empty one
+
+Order of a write: the previous copy, the text, the record.
+Undo of New or Open copies nothing: the previous copy may be all that holds the model it goes back to.
+A model replaced while its last change could not be stored blocks later writes, until undo returns to it.
 ```
 
 **A notice bar over the viewport shows the save state at every window width, and narrow windows no longer hide the status line (DOCS-5).**
@@ -219,3 +223,4 @@ The owner accepted the recommendation on 31 December 2026.
 | --- | --- | --- |
 | 2026-12-31 | The open question is marked as answered. Two sentences lost four words between them, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendation. The shorter wording changes no meaning. |
 | 2026-12-31 | The list is trimmed after each transaction, not before: the next one starts from the same 42 steps, and a refused edit shortens nothing. An edit refused after a kernel step also clears the redo list, because the kernel would redo the refused step instead. Three rows are shorter, to stay within the word limit. | Corrections found while building D001-5. |
+| 2026-12-31 | The sketch of the storage keys gives the order of the writes, and says that Undo of New or Open copies nothing, and that a model whose last change was not stored blocks later writes. Either write would overwrite the earlier model before it is stored. | A correction found while building and reviewing D001-2. |

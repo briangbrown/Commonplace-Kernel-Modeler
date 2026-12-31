@@ -16,7 +16,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | --- | --- |
 | `index.html` | The page and all its styles. It loads `boot.js`. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. |
-| `app.js` | The whole application: one module of about 2,800 lines. |
+| `app.js` | The whole application: one module of about 3,000 lines. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
@@ -46,7 +46,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
 | 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `serializeDoc`, `deserializeDoc` |
-| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `transact`, `undoAction`, `redoAction` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `transact`, `undoAction`, `redoAction`, `onDocument` |
 | 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
@@ -54,7 +54,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pointerEnd`, `applyTyped` |
 | 11 Interface | Toolbar, 24 commands, info panel, preferences | `commands`, `buildInterface`, `updatePanel` |
-| 12 Files | Autosave, open, download, exports | `autosaveNow`, `openText`, `exportText` |
+| 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `restore`, `openText`, `exportText` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `start` |
 
@@ -70,9 +70,10 @@ This is Push/Pull; the other modeling tools commit the same way.
 6. On the queue, `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
 7. If all steps succeed, the transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
 8. If a step is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
-9. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, updates the panel, and schedules an autosave 300 ms later.
+9. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
+10. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `scheduleAutosave`, which starts an autosave 300 ms later.
 
-Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView`.
+Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView` and `onDocument.changed`.
 If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
 
 A typed correction, `replaceLast`, takes the place of the newest transaction.
@@ -89,7 +90,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 
 | State | Holds | Changed by |
 | --- | --- | --- |
-| `doc` | The root part, a map of definitions, a flat list of instances | `ops` and their helpers, inside transactions; `replaceNow` at start |
+| `doc` | The root part, a map of definitions, a flat list of instances, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `replaceNow` at start |
 | `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`, `ops.explode`; `syncView` for `geo` |
 | `history` | Undo and redo lists of transactions | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
@@ -101,9 +102,52 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `pointer` | The press, camera drag and touches in progress | Section 10 |
 | Fields on tools | The gesture in progress and the last operation | Each tool |
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
-| `localStorage` | `plumbline.autosave.v1` (the document) and `plumbline.prefs` (units, theme) | `autosaveNow`; `savePrefs` |
+| `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
+| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `autosaveNow`; `savePrefs` |
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
+
+## Autosave
+
+The browser keeps one model, the stored model, under `plumbline.autosave.v1`.
+`autosaveNow` runs 300 ms after a change, when the page is hidden or left, and before New and Open replace the document.
+It writes only when all three conditions of [D001](../designs/D001-stabilization.md) hold:
+
+1. The tab is attached: it opened at the plain address, and restored the stored model or found none.
+2. Its document changed since its last write.
+3. Nobody else has written since.
+
+| Key | Holds |
+| --- | --- |
+| `plumbline.autosave.v1` | The document as text. Every earlier build reads and writes it. |
+| `plumbline.autosave.v1.meta` | `stamp`, new at each write; `savedAt`; `size` and `checksum` of the text; `previous`, which says when the previous copy was saved and whether New or Open replaced it. |
+| `plumbline.autosave.v1.previous` | The text of the model last replaced. Never an empty model. |
+
+The key of the previous copy says whether there is one.
+The record only adds when it was saved and what replaced it, and can lack both, because storage can be full, or the page can end, before the record is written.
+`readStored` puts the two together in `previous`: `null` without a copy, and otherwise an object whose members can be `null`.
+
+`readStored` gives the stored model a mark: its stamp, or its size and checksum when the record is about another text.
+An earlier build writes the text alone, so that is how its writes are noticed.
+`known` holds the mark this tab last read or wrote, and a write is made only while the two are equal.
+
+A write that puts a later model in the place of an earlier one copies the earlier one first, then writes the text, then the record.
+If the copy does not fit, nothing is written.
+`onDocument.replacing` runs before New, Open and a redo of them replace the document, and stores the last change.
+If that write fails, `unstored` keeps the number of the model, and no later model is written until undo returns to it, or to an earlier one, and that is stored.
+So no write takes the model that was last replaced out of storage, even if the page ends between two writes.
+Undo of New or Open copies nothing, because the previous copy may be all that holds the model it goes back to.
+`doc.id` counts the models up in the order they came, and tells which one is later.
+
+`saving.state` says what is true of the tab, and `setSaving` shows the reason at the end of the status line (`#unsaved`), unless the state is `saved`.
+
+| State | When | Writes |
+| --- | --- | --- |
+| `saved` | The tab is attached. | Yes |
+| `detached` | `?sample` or `?empty` opened the tab. | Never |
+| `paused` | Another tab, or an earlier build, wrote the stored model. | Never |
+| `unreadable` | The stored model could not be opened. The tab starts with an empty model. | Never |
+| `failed` | Storage is full or off, or the write failed. | Tries again at the next change, unless `unstored` forbids it |
 
 ## The test hook window.plumbline
 
@@ -115,7 +159,8 @@ They include the live document, `state`, `history`, `ops`, `tools`, `commands` a
 Neither set is a public interface, and neither has a version (API-4).
 
 `?empty` starts with a blank model and `?sample` with the sample.
-Otherwise `start` restores the autosave, or builds the sample when there is none or it cannot be read.
+Neither tab is autosaved.
+Otherwise `start` restores the stored model, or builds the sample when there is none.
 
 ## Build and deployment
 

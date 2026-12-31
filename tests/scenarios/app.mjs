@@ -19,7 +19,7 @@ export async function started(page) {
 }
 
 export class App {
-    #address; #direct; #opened = false; #errors = []; #problems = []; #pointer = { x: 0, y: 0 };
+    #address; #direct; #opened = false; #errors = []; #problems = []; #pointer = { x: 0, y: 0 }; #tabs = [];
     constructor(page, address, direct) {
         this.page = page; this.#address = address; this.#direct = direct;
         page.on('pageerror', (e) => this.#errors.push(e.message));
@@ -28,7 +28,10 @@ export class App {
 
     // ── Opening ──
 
-    /** Opens the application: an empty model, or `?sample` for the sample building. */
+    /**
+     * Opens the application: an empty model, or `?sample` for the sample building. A tab opened by such a link is
+     * not autosaved. '' is the plain address: the stored model, or the sample when there is none, and autosave.
+     */
     async open(query = '?empty') {
         if (this.#opened) await this.#collect();
         await this.page.goto(this.#address + query);
@@ -36,8 +39,18 @@ export class App {
         this.#opened = true;
         await this.#collect();
     }
-    /** Opens the page again as a returning user does, once the autosave is written. */
-    async reload() { await this.idle(); await this.open(''); }
+    /** Opens the page again as a returning user does, once the autosave is written. The scenario starts with `open('')`. */
+    async reload() {
+        await this.idle();
+        if (new URL(this.page.url()).search) throw new Error('A tab that a link opened is not autosaved: begin with `await app.open(\'\')`.');
+        await this.open('');
+    }
+    /** A second tab, not yet opened. It shares the storage of the first. */
+    async another() {
+        const tab = new App(await this.page.context().newPage(), this.#address, this.#direct);
+        this.#tabs.push(tab);
+        return tab;
+    }
     /** Takes what the page noted. The first call on a page also starts the check of the document after every edit. */
     async #collect() {
         const { errors, problems } = await this.page.evaluate(() => ({ errors: plumbline.errors(), problems: plumbline.problems() }));
@@ -49,6 +62,7 @@ export class App {
         await this.drawn(); await this.#collect();
         expect([...new Set(this.#errors)], 'no error on the page').toEqual([]);
         expect(this.#problems, 'no problem in the model after any edit').toEqual([]);
+        for (const tab of this.#tabs) if (!tab.page.isClosed()) await tab.finish();
     }
 
     // ── Waiting ──

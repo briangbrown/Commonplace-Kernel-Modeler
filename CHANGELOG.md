@@ -18,6 +18,7 @@ This will be release 0.1.0, the first with a number.
 
 ### Fixed
 
+- Autosave no longer replaces work that the browser keeps: not from an older tab, not when a stored model cannot be opened, and not when storage is full. New and Open keep the model they replace as a previous copy.
 - Undo and redo always lead back to a state the model was in. After a refused edit they could skip a step, or lead to a state that never existed.
 - A push of a face with many filled openings can be undone. With 48 or more, it used to empty the undo list.
 - After a refused height, the next typed height goes the same way as before.
@@ -26,6 +27,8 @@ This will be release 0.1.0, the first with a number.
 
 ### Changed
 
+- A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps.
+- A tab that is not autosaved says so at the bottom of the window, with the reason.
 - In a model that was opened or restored, and in most groups, 42 steps can be undone. A new model keeps 48.
 
 ## The original modeler
