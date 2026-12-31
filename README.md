@@ -75,6 +75,9 @@ Models kept in the browser belong to one version: to carry one over, save it to
 a file and open that file in the other version.
 [ADR-0013](docs/decisions/0013-each-version-has-its-own-address.md) says why.
 
+The original modeler was built from one prompt.
+It is kept word for word as the [founding brief](docs/reviews/2026-12/founding-brief.md).
+
 ## Tools
 
 | Key | Tool | Key | Tool |

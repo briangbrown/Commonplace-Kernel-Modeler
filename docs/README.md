@@ -8,6 +8,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | I want to | Read |
 | --- | --- |
 | Understand where the product is going | [D000 Overview](designs/D000-overview.md) |
+| Read the prompt that the original modeler was built from | [Founding brief](reviews/2026-12/founding-brief.md) |
 | See what the December 2026 review found | [Application review](reviews/2026-12/README.md) |
 | Know what to build next | [Roadmap](roadmap.md) |
 | Review and accept the designs | [Reviewing the designs](#reviewing-the-designs) |
