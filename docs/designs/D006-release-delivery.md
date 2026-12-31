@@ -47,9 +47,9 @@ A written policy admits dependencies, and one flag table holds unfinished featur
 
 ### What stays the same
 
-Plumbline remains static files with no server code and no deployment secret.
+Plumbline remains static files: no server code, no deployment secret.
 The hosting service still builds the repository with `npm run build:site`.
-That name is frozen: two deployments failed because a commit lacked it (DOCS-3).
+That name is frozen (DOCS-3).
 
 ### Release identity
 
@@ -76,7 +76,7 @@ interface BuildManifest extends BuildInfo {
 ```
 
 The site build writes the stamp into `index.html`, so a new commit renames no unchanged file.
-The page shows it as one line until D026 adds the About box.
+The page shows it as one line until D026's About box.
 Saved files gain `generator: BuildInfo` for diagnosis only, in the place D011 gives it: no reader branches on it.
 
 `CHANGELOG.md` has an Unreleased section and one per release, written in the pull request that changes behavior.
@@ -84,7 +84,7 @@ Each release ends with a rollback line: `safe`, or `barrier` when it writes file
 
 ### Channels and the deployment proof
 
-**Production follows release tags, every branch gets a preview, and a smoke test (a short check of the live site) proves each deployment by hash.**
+**Production follows release tags, every branch gets a preview, and a smoke test proves each deployment by hash.**
 An origin is the web address that browser storage belongs to.
 
 ```mermaid
@@ -107,16 +107,17 @@ flowchart LR
 | Production | Branch `release`, moved only to a tagged commit of `main` | The one public address |
 
 The page works out its channel from its origin at run time, so the same bytes serve both.
+Earlier versions keep addresses of their own, such as `/v0/` ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 
 CI builds `dist/` and keeps its `build.json`.
 Once the origin's `build.json` names the same commit, the smoke test compares the hash of every listed file, checks response headers against `_headers`, and starts the page without errors.
 A mismatch fails the release; later a missed budget does too (D007-10, D007-11).
 The proof needs a reproducible build: two clean rebuilds matched the committed bundle byte for byte (OPS report).
-Not verified: that the hosting service's build matches CI's, and that every branch gets a preview.
+Not verified: that the hosting service's build matches CI's.
 
 A release follows a runbook, `docs/runbooks/releasing.md` ([D027](D027-documentation-system.md) sets its format).
-A pull request closes the Unreleased section and opens it with a few sentences for users (D026-8), the owner tags the merged commit, and a workflow checks tag and changelog, moves `release` and publishes the notes.
-Not verified: that the repository's rules can let only this workflow move `release`; if not, the owner moves it by hand.
+A pull request closes the Unreleased section and opens it with a few sentences for users (D026-8), the owner tags the merged commit, and a workflow checks tag and changelog, keeps the replaced minor release at its address, moves `release` and publishes the notes.
+Not verified: that a repository rule can let only this workflow move `release`; if not, the owner does.
 
 **Roll forward by default.**
 A rollback moves `release` to an earlier tag, never past a `barrier`.
@@ -124,7 +125,7 @@ That is safe only once an older build refuses newer data without overwriting it 
 
 ### File names, caching and updates
 
-**Every file except a short fixed list carries a content hash in its name and is cached for good; fixed names are always revalidated.**
+**Every file except a short list carries a content hash in its name and is cached for good; fixed names are always revalidated.**
 
 | Files | Name | `Cache-Control` |
 | --- | --- | --- |
@@ -134,7 +135,7 @@ That is safe only once an older build refuses newer data without overwriting it 
 - **Boot loader.** `index.html` names one small script, which loads the application and shows a readable message if that fails. Phase 0 ships it with today's names and `no-cache` on every file.
 - **Update prompt.** The page reads `build.json` at start, on regaining focus and when a lazy load fails. Any other `commit`, newer or older, shows "Update available"; accepting writes pending saves, then reloads.
 - **One file list,** derived from the build output, not from fixed names (OPS-6).
-- **Hosting rules.** One cache rule matches each path, and the build ships `404.html`. Not verified: otherwise the service joins the values of both rules and answers a missing file with the start page. The smoke test checks both.
+- **Hosting rules.** One cache rule matches each path. Not verified: otherwise the service joins the values of both rules. The build ships `404.html`, without which a missing file gets the start page. The smoke test checks both.
 - **One local server** serves `dist/` on `localhost` with `_headers` applied by path, for `npm run serve` and the suite (OPS-6, SEC-8).
 - **`vendor.js` leaves the repository** in D002-1. Until then CI fails if the committed copy differs from a rebuild (SEC-6).
 - **Source maps.** Only the application's are deployed: the kernel's is 13.8 MB (D002).
@@ -143,7 +144,7 @@ That is safe only once an older build refuses newer data without overwriting it 
 
 **A small hand-written service worker stores one whole release and activates a new one only when the user accepts.**
 A service worker is a script the browser keeps to serve an application's files without a network.
-The build writes the release's file names and hashes into it.
+The build writes the file names and hashes into it.
 
 ```mermaid
 sequenceDiagram
@@ -162,7 +163,7 @@ sequenceDiagram
 ```
 
 1. One cache per build, installed only if every listed file arrives with the right hash.
-2. Nothing else is cached, `build.json` is always read from the network, no other origin is contacted, and document storage is never touched ([D012](D012-storage.md)).
+2. Nothing else is cached, `build.json` always comes from the network, no other origin is contacted, and document storage is never touched ([D012](D012-storage.md)).
 3. Other open tabs show "This tab runs an older version", and the old cache stays until no page uses it.
 4. `sw.js` is always fetched fresh, and the failure screen offers "Reload without the offline copy", which removes only the worker and its caches.
 
@@ -217,7 +218,7 @@ interface FlagDeclaration {
 }
 ```
 
-A flag is never written to a file, and a flagged feature writes only data that the production build preserves (D000 rule 9).
+No file records a flag, and a flagged feature writes only data that the production build preserves (D000 rule 9).
 CI runs the suite at production defaults, and a feature's own tests switch its flag on.
 A flag at `on` is deleted in the next release.
 
@@ -225,7 +226,7 @@ A flag at `on` is deleted in the next release.
 
 - **Files:** `LICENSE`, `SECURITY.md` (private reporting; fixes in the latest release), `CONTRIBUTING.md`, `CODEOWNERS`, pull request template, a bug form asking for the build stamp, `.editorconfig`.
 - **Rules:** tags `v*` never move, and only the release procedure moves `release`.
-- **Supported browsers:** the README names only browsers the suite runs in (owner decision 6): "tested in Chromium" until D005 adds Firefox and WebKit.
+- **Supported browsers:** the README names only browsers the suite runs in: Chromium until D005 adds Firefox and WebKit.
 
 ## Decisions
 
@@ -250,13 +251,13 @@ A flag at `on` is deleted in the next release.
 | Accessibility | The update prompt and failure screen follow D025. |
 | Help and documentation | `CHANGELOG.md` feeds D026's "what's new". `AGENTS.md` and `README.md` change when `vendor.js` leaves. |
 | Tests | A smoke test per deployment; offline start, updates and mismatched files in the browser. |
-| Kernel | None needed. The declarations export only a format version (`MESH_FORMAT_VERSION`, experimental, stable by 2027-Q2), so the build reads the package's `package.json`. |
+| Kernel | None needed: the build reads the version in the package's `package.json`. |
 
 ## Risks
 
 | Risk | Response |
 | --- | --- |
-| The hosting service's build and CI's build differ in bytes. | Pin Node and every tool. CI builds the branch head, not a merge commit. |
+| The hosting service's build and CI's build differ in bytes. | Pin Node and every tool. CI builds the branch head. |
 | A faulty worker strands users on a broken build. | Keep it small and tested, never cache `sw.js`, and offer the recovery action. |
 | Not verified: the hosting service drops old hashed files while a page needs one. | A failed lazy load shows the update prompt. From Phase 2 the worker holds the whole release. |
 
@@ -274,6 +275,7 @@ A flag at `on` is deleted in the next release.
 | D006-8 | Hashed file names, cache rules, update prompt, deployed source maps | 1 | M | D002-1, D006-5 | In a test, two builds served in turn never mix files, and an open page reloads only after the user accepts. |
 | D006-9 | Offline start and installation: service worker (registered through D008's policy), manifest, recovery action | 2 | M | D006-8, D008-5, D011-1 | A reload without a network opens the stored document, a new release waits until accepted, and the recovery action leaves documents intact. |
 | D006-10 | Production at the owner's permanent address; the earlier one points to it | 1 | S | D006-5 | Releases deploy there, and the earlier address still exports its stored model. |
+| D006-11 | Earlier versions: `/v0/` opens the original modeler; a page for unknown addresses | 0 | S | None | `/v0/` opens commit `9f80c51` at its own origin, a test refuses any version on the live site's origin, and an unknown address answers 404. |
 
 ## Open questions
 
@@ -281,3 +283,10 @@ A flag at `on` is deleted in the next release.
 | --- | --- | --- | --- |
 | 1 | May `vendor.js` leave the repository, so that a clone needs a build to run? | Build only; keep committing | Build only, from Phase 1. |
 | 2 | Are weak-copyleft dependencies (changes to the library must be published) acceptable when loaded on demand? | Never; case by case; yes | Case by case, each with a decision record. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2026-12-31 | Earlier versions keep addresses of their own: a sentence under "Channels", a step of the release procedure, and D006-11. | The owner asked for it, and answered "Create both" about the branches `v0` and `release`. |
+| 2026-12-31 | Two statements marked "Not verified" were checked: every branch gets a preview, and a missing file is answered with the start page unless the site has `404.html`. | Corrections of fact. |

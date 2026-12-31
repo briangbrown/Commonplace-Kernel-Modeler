@@ -19,6 +19,7 @@ These come from accepted [decision records](docs/decisions/README.md).
 - The application is static files. No server code (ADR-0003).
 - Models are stored in meters, with Z up (ADR-0004).
 - Every edit runs through the one edit queue, inside a transaction (ADR-0007).
+- Never push to the branch `v0`. The branch `release` is the live site: it moves only when the owner approves a release (ADR-0013).
 - Odd-looking code around a kernel call may be a workaround. Check the [workaround register](docs/architecture/kernel-workarounds.md) before changing it.
 
 These hold whatever a design says:
@@ -34,7 +35,7 @@ These hold whatever a design says:
 | `npm ci` | Installs the pinned dependencies. |
 | `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`. `vendor.js` is committed: rebuild and commit it when a dependency changes, and never edit it by hand. |
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
-| `npm test` | Runs the acceptance suite in headless Chromium. It needs Playwright, which is not yet a declared dependency (finding OPS-10). |
+| `npm test` | Runs the Node tests, then the acceptance suite in headless Chromium. The suite needs Playwright, which is not yet a declared dependency (finding OPS-10). |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are
@@ -44,8 +45,9 @@ These hold whatever a design says:
 | `app.js` | The whole application, in 14 numbered sections. [Architecture as built](docs/architecture/README.md) describes them. |
 | `index.html` | The page and all styles. |
 | `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
+| `tests/*.test.mjs` | Node tests. |
 | `build/` | The vendor bundle entry and the site build. |
-| `_headers`, `wrangler.toml` | Response headers and hosting configuration. |
+| `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
 | `docs/` | All documentation. Start at [`docs/README.md`](docs/README.md). |
 
 ## Documents

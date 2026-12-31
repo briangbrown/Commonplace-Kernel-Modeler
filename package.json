@@ -8,7 +8,7 @@
     "build": "esbuild build/vendor-entry.js --bundle --format=esm --minify --target=es2022 --legal-comments=linked --outfile=vendor.js",
     "build:site": "npm run build && node build/site.mjs",
     "serve": "python3 -m http.server 8080",
-    "test": "node tests/acceptance.mjs"
+    "test": "node --test tests/*.test.mjs && node tests/acceptance.mjs"
   },
   "dependencies": {
     "@commonplace-technologies/kernel": "0.2.0",

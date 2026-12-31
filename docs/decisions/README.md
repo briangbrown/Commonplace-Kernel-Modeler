@@ -20,7 +20,8 @@ Several designs propose to replace or narrow one of them. The design's Decisions
 | [ADR-0009](0009-face-colors-kept-by-the-application.md) | Face colors are kept by the application | Accepted | 2026-12-29 |
 | [ADR-0010](0010-familiar-interaction-own-identity.md) | Interaction is familiar to SketchUp users, and the identity is Plumbline's own | Accepted | 2026-12-29 |
 | [ADR-0011](0011-first-version-exclusions.md) | The first version leaves out guides, section planes, nested groups and curved Follow Me paths | Accepted | 2026-12-29 |
-| [ADR-0012](0012-static-hosting-with-a-content-security-policy.md) | Cloudflare Pages serves the site with a content security policy | Accepted | 2026-12-30 |
+| [ADR-0012](0012-static-hosting-with-a-content-security-policy.md) | Cloudflare Pages serves the site with a content security policy | Accepted, in part superseded by [ADR-0013](0013-each-version-has-its-own-address.md): what a push to `main` does, and the number of files | 2026-12-30 |
+| [ADR-0013](0013-each-version-has-its-own-address.md) | The front address opens the current release, and each earlier version has an address of its own | Accepted | 2026-12-31 |
 
 ## Adding a record
 

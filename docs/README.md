@@ -53,8 +53,8 @@ The [documentation standard](standards/documentation.md) says how it is organize
 ## Reviewing the designs
 
 One overview and 33 designs were written in December 2026.
-All are **Proposed**: nothing is agreed until the owner accepts it.
-Nobody builds from a Proposed design.
+Each is **Proposed** until the owner accepts it, and nobody builds from a Proposed design.
+The [index](designs/README.md) shows which are accepted.
 
 A suggested order, in three batches:
 
