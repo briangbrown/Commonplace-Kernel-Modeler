@@ -124,7 +124,7 @@ The "Depends on" line of a design's header names the designs to read with it, an
 | --- | --- |
 | S | One small pull request. |
 | M | One substantial pull request. |
-| L | Two to four pull requests. Split into issues before starting. |
+| L | Two to four pull requests. Its issue lists the parts before work starts. |
 | XL | Needs its own breakdown. Do not start as written. |
 
 Work items in distant phases are large on purpose.

@@ -28,13 +28,15 @@ your last model on reload. `?sample` forces the sample; `?empty` starts empty.
 ## Build and test
 
 ```sh
-npm install
-npm run build     # bundles the kernel, kernel-step and three into vendor.js with esbuild
-npm test          # the acceptance checks, driven through the real interface in headless Chromium
+npm ci                                       # the pinned dependencies, with the Node version in .node-version
+npx playwright install chromium              # once: the browser the tests drive (add --with-deps on a bare Linux machine)
+npm run build                                # bundles the kernel, kernel-step and three into vendor.js with esbuild
+npm test                                     # the Node tests, then the acceptance checks in headless Chromium
+node tests/acceptance.mjs --only 1,4         # some groups of the acceptance checks
 ```
 
-`npm test` needs Playwright with a Chromium it can launch (`require('playwright')`).
-It is not a dependency of this package.
+GitHub runs the same on every pull request, and `main` accepts only a pull request
+whose check `gate` passed.
 
 ## Deployment
 

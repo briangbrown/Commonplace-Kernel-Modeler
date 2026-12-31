@@ -1336,11 +1336,12 @@ function infer(x, y, { from = null, noLock = false } = {}) {
     // Resting on a point remembers it for alignment.
     const key = ['endpoint', 'midpoint', 'center'].includes(res.type) ? `${res.p.x.toFixed(6)},${res.p.y.toFixed(6)},${res.p.z.toFixed(6)}` : '';
     if (key !== dwell.key) {
-        clearTimeout(dwell.timer);
+        clearTimeout(dwell.timer); dwell.timer = 0;
         dwell.key = key;
         if (key) {
             const p = res.p.clone();
             dwell.timer = setTimeout(() => {
+                dwell.timer = 0;
                 if (remembered.some((r) => r.distanceTo(p) < 1e-6)) return;
                 remembered.push(p);
                 if (remembered.length > 4) remembered.shift();
@@ -1358,7 +1359,7 @@ function showSnap(res, x, y) {
     else snapLabel.style.display = 'none';
 }
 const hideSnap = () => showSnap(null);
-function forgetPoints() { remembered.length = 0; clearTimeout(dwell.timer); dwell.key = ''; }
+function forgetPoints() { remembered.length = 0; clearTimeout(dwell.timer); dwell.timer = 0; dwell.key = ''; }
 /** The dotted reference a snap leans on: back to a remembered point. */
 const refLine = (res) => res?.ref ? [{ a: res.ref, b: res.p, color: res.axis != null ? AXIS_COLORS[res.axis] : 0x888888 }] : [];
 
@@ -2763,12 +2764,25 @@ async function start() {
     setStatus(loaded ? 'Restored your last model.' : '');
 }
 
+/** Resolves when the queue is empty and the view shows its result. */
+async function drawn() {
+    for (let seen; seen !== chain || renderQueued;) {
+        seen = chain;
+        await seen;
+        if (renderQueued) await new Promise((done) => requestAnimationFrame(done));
+    }
+}
+/** Resolves when nothing is pending: no edit, no frame, no autosave, no point about to be remembered. */
+async function idle() {
+    for (await drawn(); autosaveTimer || dwell.timer; await drawn()) await new Promise((done) => setTimeout(done, 10));
+}
+
 /** For tests and the console: the same operations the tools call. */
 window.plumbline = {
     K, THREE, doc, state, ops, tools, selection, history, commands, ctx, defOf, infer,
     parseLength, formatLength, setTool, setView, zoomFit, undo: undoAction, redo: redoAction,
     serialize: serializeDoc, openText, exportText, autosaveNow, syncView,
-    idle: () => chain.then(() => chain),
+    drawn, idle,
     camera: () => ({ pos: arr(cam.pos).map((v) => +v.toFixed(4)), yaw: +cam.yaw.toFixed(4), pitch: +cam.pitch.toFixed(4) }),
     screenOf: (p) => project(vec(p)),
     stats(part = ctx().part) {

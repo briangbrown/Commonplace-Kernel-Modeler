@@ -35,7 +35,7 @@ These hold whatever a design says:
 | `npm ci` | Installs the pinned dependencies. |
 | `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`. `vendor.js` is committed: rebuild and commit it when a dependency changes, and never edit it by hand. |
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
-| `npm test` | Runs the Node tests, then the acceptance suite in headless Chromium. The suite needs Playwright, which is not yet a declared dependency (finding OPS-10). |
+| `npm test` | Runs the Node tests (`npm run test:node`), then the acceptance suite in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are
@@ -47,6 +47,7 @@ These hold whatever a design says:
 | `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
 | `tests/*.test.mjs` | Node tests. |
 | `build/` | The vendor bundle entry and the site build. |
+| `.github/` | The workflow whose check `gate` every pull request must pass, and the rules of `main` as an importable file. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
 | `docs/` | All documentation. Start at [`docs/README.md`](docs/README.md). |
 

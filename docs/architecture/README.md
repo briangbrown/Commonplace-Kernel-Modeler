@@ -1,6 +1,6 @@
 # Architecture as built
 
-How Plumbline works today, at commit `1ee354c`.
+How Plumbline works today.
 This is a living document: a change that makes a statement here untrue also changes the statement.
 
 ## Purpose and scope
@@ -14,13 +14,13 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | File | Role |
 | --- | --- |
 | `index.html` | The page and all its styles. It loads `app.js`. |
-| `app.js` | The whole application: one module of 2,784 lines. |
+| `app.js` | The whole application: one module of about 2,800 lines. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
 | `build/site.mjs` | Copies the deployed files into `dist/`. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
-| `tests/acceptance.mjs` | 99 checks, run in headless Chromium. |
+| `tests/acceptance.mjs` | 110 checks in 11 groups, run in headless Chromium. |
 | `tests/site.test.mjs` | Checks of `dist/`, run in Node. |
 
 ## The fourteen sections of app.js
@@ -84,9 +84,11 @@ Selection holds bare ids: they mean something only together with the edit contex
 
 ## The test hook window.plumbline
 
-Section 14 puts 29 members on `window.plumbline` for tests and the console.
+Section 14 puts 30 members on `window.plumbline` for tests and the console.
 They include the live document, `state`, `history`, `ops`, `tools`, `commands` and the whole kernel as `K`.
-`ready` resolves when start-up is done, `idle()` when the queue is empty, and `stats()` summarizes a part.
+`ready` resolves when start-up is done, and `stats()` summarizes a part.
+`drawn()` resolves when the queue is empty and the view shows its result.
+`idle()` also waits for the autosave and for a point about to be remembered.
 It is not a public interface: it has no version, and writing through it can bypass undo (ARCH-17, API-4).
 
 `?empty` starts with a blank model and `?sample` with the sample.
@@ -99,12 +101,14 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build` | Bundles `build/vendor-entry.js` into `vendor.js` with esbuild |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs the checks of `dist/`, then the acceptance suite. Playwright must be present but is not a declared dependency. |
+| `npm test` | Runs the checks of `dist/` in Node, then the acceptance suite in headless Chromium |
 
 `app.js` is deployed as written.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
-There is no CI, so no test runs before a deployment (OPS-1).
+`.github/workflows/ci.yml` runs the build and the tests on every pull request and on `main`.
+Its last job, `gate`, passes only if all the others did.
+`.github/rulesets/main.json` holds the rules for `main`: a pull request, and a passed `gate`.
 
 ## Where this is going
 
