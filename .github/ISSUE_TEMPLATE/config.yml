@@ -1,0 +1,9 @@
+# Blank issues stay on: work items, proposals and questions use them.
+blank_issues_enabled: true
+contact_links:
+  - name: Security weakness
+    url: https://github.com/briangbrown/Commonplace-Kernel-Modeler/security/policy
+    about: Report it in private. The security policy says how.
+  - name: Question about using Plumbline
+    url: https://github.com/briangbrown/Commonplace-Kernel-Modeler#readme
+    about: The README lists the tools, the keys and the known limits. If it does not answer you, open a blank issue.

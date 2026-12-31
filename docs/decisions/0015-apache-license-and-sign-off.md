@@ -36,5 +36,6 @@ That is settled with `CONTRIBUTING.md` (D006-2), where the practice starts.
 
 ## In the code
 
-- `LICENSE`, and `CONTRIBUTING.md`: not yet built (D006-2).
+- `LICENSE` is the license's text, unchanged. `NOTICE` holds the copyright line, and `package.json` names the license.
+- `CONTRIBUTING.md` says who signs off, and how. The owner's own commits and those of coding agents working for the owner need no sign-off.
 - No commit carries a sign-off yet.

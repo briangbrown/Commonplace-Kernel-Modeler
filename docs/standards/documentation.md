@@ -1,7 +1,7 @@
 # Documentation standard
 
 How this project's documentation is organized, written and kept true.
-It applies to everything under `docs/` and to `README.md`, `AGENTS.md` and `CHANGELOG.md`.
+It applies to everything under `docs/` and to `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md` and `CHANGELOG.md`.
 The [map](../README.md) says where each document is.
 
 ## Principles
@@ -18,6 +18,8 @@ The [map](../README.md) says where each document is.
 | --- | --- | --- | --- |
 | Readme | What is this, and how do I try it? | `README.md` | Living |
 | Agent instructions | What must a coding agent know before changing this repository? | `AGENTS.md` | Living |
+| Contributing guide | How does somebody outside the project propose a change? | `CONTRIBUTING.md` | Living |
+| Security policy | How is a weakness reported, and what gets fixes? | `SECURITY.md` | Living |
 | Map | Where is each document? | `docs/README.md` | Living |
 | Standard | How do we write and keep documents? | `docs/standards/` | Living |
 | Glossary | What does this word mean here? | `docs/glossary.md` | Living |

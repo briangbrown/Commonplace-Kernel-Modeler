@@ -52,7 +52,9 @@ These hold whatever a design says:
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. |
 | `build/` | The vendor bundle entry, the bundle and notices build, and the site build. |
-| `.github/` | The workflow whose check `gate` every pull request must pass, and the rules of `main` as an importable file. |
+| `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` as an importable file, and the templates for issues and pull requests. |
+| `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, with their sign-off, and how to report a weakness in private. |
+| `LICENSE`, `NOTICE` | Apache-2.0, word for word, and the copyright line. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
 | `docs/` | All documentation. Start at [`docs/README.md`](docs/README.md). |
 

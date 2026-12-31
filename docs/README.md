@@ -13,6 +13,8 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Know what to build next | [Roadmap](roadmap.md) |
 | Review and accept the designs | [Reviewing the designs](#reviewing-the-designs) |
 | Change the code | [`AGENTS.md`](../AGENTS.md), then the design named in your issue |
+| Contribute from outside the project | [`CONTRIBUTING.md`](../CONTRIBUTING.md) |
+| Report a security weakness | [`SECURITY.md`](../SECURITY.md) |
 | Know how the code works today | [Architecture as built](architecture/README.md) |
 | Know why a rule exists | [Decision records](decisions/README.md) |
 | Look up a term | [Glossary](glossary.md) |
