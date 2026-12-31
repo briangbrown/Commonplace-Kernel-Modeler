@@ -1,0 +1,26 @@
+const K = await import(process.env.PLUMBLINE + '/node_modules/@commonplace-technologies/kernel/index.js');
+await K.loadKernel();
+const id=(tx=0,ty=0,tz=0)=>({elements:[1,0,0,0,0,1,0,0,0,0,1,0,tx,ty,tz,1]});
+const H=new Map(); const mk=(n)=>{const hi=new K.MeshHistory(n?{maxStackSize:n}:{}); const m=new K.Model({history:hi}); H.set(m,hi); return m;}; const h=(m)=>{const x=H.get(m); return `u${x.undoCount()} r${x.canRedo()} max${x.maxStackSize}`};
+const m=mk(400); console.log('default',h(mk()));
+let macrotask=0; 
+const t=async(name,fn)=>{ let fired=false; const to=setImmediate(()=>{fired=true}); const r=await fn(); clearImmediate(to); console.log(name,'ok',r.ok,r.error?.code||'',(r.error?.message||'').slice(0,90),h(m),'macrotask',fired); return r;};
+const q=K.query(m);
+let r=await t('rect',()=>K.draw.rectangle(m,{corners:[[0,0,0],[4,0,0],[4,3,0],[0,3,0]]})); const f=r.created.faces[0];
+await t('rect same again',()=>K.draw.rectangle(m,{corners:[[0,0,0],[4,0,0],[4,3,0],[0,3,0]]}));
+await t('line on existing edge',()=>K.draw.line(m,{points:[[0,0,0],[4,0,0]]}));
+await t('transform identity',()=>K.transformEntities(m,{entityIds:[f],matrix:id()},{bend:'fold'}));
+await t('push .0000001',()=>K.offset(m,{mode:'push',faceIds:[f],distance:1e-7}));
+await t('push 0',()=>K.offset(m,{mode:'push',faceIds:[f],distance:0}));
+await t('push 1e12',()=>K.offset(m,{mode:'push',faceIds:[f],distance:1e12}));
+await t('push Inf',()=>K.offset(m,{mode:'push',faceIds:[f],distance:Infinity}));
+r=await t('push 2',()=>K.offset(m,{mode:'push',faceIds:[f],distance:2}));
+await t('push -5 through',()=>K.offset(m,{mode:'push',faceIds:[r.value.ids[0]],distance:-5}));
+await t('push -2 flat',()=>K.offset(m,{mode:'push',faceIds:[r.value.ids[0]],distance:-2}));
+await t('erase none',()=>K.erase(m,{entityIds:[]}));
+console.log('counts',q.counts(), 'undo ret', K.undo(m), 'redo', K.redo(m), K.redo(m));
+K.undo(m); console.log('undone',h(m)); await t('refused after undo',()=>K.offset(m,{mode:'push',faceIds:['nope'],distance:2})); console.log(h(m));
+await t('inset too big',()=>K.offset(m,{mode:'inset',faceIds:[q.faceIds()[0]],distance:50})); console.log(h(m));
+console.log('ids',q.faceIds(), q.edgeIds().slice(0,3), q.vertexIds().slice(0,2)); const m2=new K.Model(); r=await K.draw.rectangle(m2,{corners:[[0,0,0],[4,0,0],[4,3,0],[0,3,0]]}); console.log('m2 ids', r.created.faces, r.created.vertices.slice(0,2));
+// overflow cap: 60 lines on default
+const m3=new K.Model(); for(let i=0;i<60;i++) await K.draw.line(m3,{points:[[i,0,0],[i,1,0]]}); let n=0; while(K.undo(m3)&&n<100)n++; console.log('default undo steps',n, 'left edges',K.query(m3).edgeIds().length);

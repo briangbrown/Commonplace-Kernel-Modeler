@@ -1,0 +1,11 @@
+const K = await import(process.env.PLUMBLINE + '/node_modules/@commonplace-technologies/kernel/index.js');
+await K.loadKernel({ writer: 'abcdefghijkl' });
+const soft=(model)=>{const s=JSON.parse(JSON.stringify(K.saveModel(model))); for(const h of s.mesh.halfEdges) h.isSoft=true; return K.loadModel({format:s.format,formatVersion:s.formatVersion,mesh:s.mesh}).model;};
+const bay=new K.Model(); for(let i=0;i<5;i++) await K.draw.cuboid(bay,{base:{kind:'rectangle',corners:[[i*.8,0,0],[i*.8+.5,0,0],[i*.8+.5,.4,0],[i*.8,.4,0]]},height:2.8});
+const sb=soft(bay), paper={...K.viewStyles.technical,vertexEmphasis:false}, none={...paper,faces:'none'};
+const mk=(x,n)=>Array.from({length:n},(_,i)=>({model:x,matrix:[1,0,0,0,0,1,0,0,0,0,1,0,(i%20)*4.5,(Math.floor(i/20)%4)*5,Math.floor(i/80)*3,1]}));
+const near=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1e-12;const u=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L));return Math.hypot(p[0]-a[0]-u*dx,p[1]-a[1]-u*dy)};
+for(const n of [80,400]) for(const d of [[0,1,0],[-1,1,-.8]]) for(const [w,x,style] of [['all, shaded paper',bay,paper],['all, no fills',bay,none],['outline pass, no fills',sb,none]]){const t=performance.now(); const v=K.viewDrawing(mk(x,n),{direction:d,scale:10,page:{width:841,height:594},style}); console.log(d.join(),w,n*30,'faces',Math.round(performance.now()-t),'ms',v.lines.length,'lines',v.fills.length,'fills')}
+// classify the lines of the first drawing by the second
+const m=new K.Model(); await K.draw.cuboid(m,{base:{kind:'rectangle',corners:[[0,0,0],[6,0,0],[6,4,0],[0,4,0]]},height:3}); await K.draw.cuboid(m,{base:{kind:'sector',center:[12,2,0],rim:[13,2,0],normal:[0,0,1],sweepDegrees:360},height:3});
+for(const d of [[0,1,0],[0,0,-1],[-1,1,-.8]]){const a=K.viewDrawing(m,{direction:d,scale:10,style:none}),b=K.viewDrawing(soft(m),{direction:d,scale:10,style:none}); const on=(p)=>b.lines.some(l=>l.points.some((q,i)=>i&&near(p,l.points[i-1],q)<0.06)); let full=0,none_=0,part=0; for(const l of a.lines){const s=[]; for(let i=1;i<l.points.length;i++) s.push(on([(l.points[i-1][0]+l.points[i][0])/2,(l.points[i-1][1]+l.points[i][1])/2])); if(s.every(Boolean))full++; else if(s.some(Boolean))part++; else none_++;} console.log('classify',d.join(),'lines',a.lines.length,'outline',full,'edge',none_,'partly',part)}

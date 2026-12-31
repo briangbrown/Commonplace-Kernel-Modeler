@@ -1,0 +1,632 @@
+{
+ "variant": "root",
+ "N": 200,
+ "when": "2026-12-30T03:18:57.404Z",
+ "load": {
+  "build": 2.13,
+  "tess": 2.04,
+  "edit": 2.04,
+  "marginal": 2.03,
+  "infer": 2.03,
+  "save": 2.17,
+  "open": 2.17,
+  "reload": 2.17
+ },
+ "heap_empty": {
+  "jsHeapUsed": 7601040,
+  "arrayBuffers": 4885343,
+  "embedder": 929688
+ },
+ "rss_empty": 153812992,
+ "build": {
+  "kernelBuild_ms": 2159,
+  "verbs": 200,
+  "verb_first_ms": 35.89999999990687,
+  "verb_avgFirst10_ms": 8.45,
+  "verb_avgLast10_ms": 14.5,
+  "install_ms": 114.10000000009313,
+  "firstSyncView_ms": 113.60000000009313,
+  "firstTessellate_ms": 59,
+  "firstBuildGeo_ms": 65.29999999981374,
+  "firstUpdatePanel_ms": 47.89999999990687,
+  "firstMassProps_ms": 42.5,
+  "notices": {}
+ },
+ "counts": {
+  "parts": 1,
+  "defs": 0,
+  "insts": 0,
+  "placements": 1,
+  "faces": 1200,
+  "edges": 2400,
+  "verts": 1600,
+  "placedFaces": 1200,
+  "placedVerts": 1600
+ },
+ "heap_built": {
+  "jsHeapUsed": 20505888,
+  "arrayBuffers": 6468311,
+  "embedder": 945016
+ },
+ "rss_built": 180965376,
+ "render": {
+  "glDrawCallsPerFrame": 7,
+  "drawCalls": 6,
+  "triangles": 19344,
+  "lineSegmentsDrawn": 6,
+  "geometriesOnGpu": 5,
+  "textures": 1,
+  "programs": 7,
+  "sceneObjects": 18,
+  "meshes": 10,
+  "lineObjects": 4,
+  "uniqueGeometries": 10,
+  "geometryBytes": 323276
+ },
+ "renderTimes_ms": {
+  "n": 8,
+  "min": 0.8,
+  "median": 0.9,
+  "max": 1.2
+ },
+ "tessellate": {
+  "partFaces": 1200,
+  "clone_ms": {
+   "n": 5,
+   "min": 8,
+   "median": 23.7,
+   "max": 29.7
+  },
+  "fullFrame_ms": {
+   "n": 5,
+   "min": 32.6,
+   "median": 42.5,
+   "max": 64.8
+  },
+  "unchangedFrame_ms": {
+   "n": 5,
+   "min": 0.1,
+   "median": 0.2,
+   "max": 2.7
+  },
+  "buildGeoFromFrame_ms": {
+   "n": 5,
+   "min": 1.8,
+   "median": 2,
+   "max": 3.7
+  }
+ },
+ "push": {
+  "ok": true,
+  "first_total_ms": 186.4,
+  "total_ms": {
+   "n": 7,
+   "min": 61.2,
+   "median": 88.5,
+   "max": 140.9
+  },
+  "syncView_ms": {
+   "n": 7,
+   "min": 12.7,
+   "median": 16.4,
+   "max": 27.8
+  },
+  "kernelVerb_ms": {
+   "n": 7,
+   "min": 48.3,
+   "median": 69,
+   "max": 112.9
+  },
+  "tessellate_ms": {
+   "n": 7,
+   "min": 0.7,
+   "median": 0.8,
+   "max": 1.5
+  },
+  "buildGeo_ms": {
+   "n": 7,
+   "min": 2,
+   "median": 2.2,
+   "max": 3.5
+  },
+  "updatePanel_ms": {
+   "n": 7,
+   "min": 10.4,
+   "median": 14.1,
+   "max": 24.3
+  },
+  "massProps_ms": {
+   "n": 7,
+   "min": 8.2,
+   "median": 11.3,
+   "max": 19.4
+  },
+  "fitShadow_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0.2
+  },
+  "selOverlay_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "txUndo_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "txRedo_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "buildGeo_calls": 1
+ },
+ "undo": {
+  "ok": true,
+  "first_total_ms": 26.8,
+  "total_ms": {
+   "n": 7,
+   "min": 59.3,
+   "median": 64.4,
+   "max": 84.4
+  },
+  "syncView_ms": {
+   "n": 7,
+   "min": 40.5,
+   "median": 52.4,
+   "max": 59.7
+  },
+  "kernelVerb_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "tessellate_ms": {
+   "n": 7,
+   "min": 28.8,
+   "median": 39.7,
+   "max": 45.1
+  },
+  "buildGeo_ms": {
+   "n": 7,
+   "min": 30.2,
+   "median": 41.3,
+   "max": 46.4
+  },
+  "updatePanel_ms": {
+   "n": 7,
+   "min": 9.9,
+   "median": 10.2,
+   "max": 19
+  },
+  "massProps_ms": {
+   "n": 7,
+   "min": 7.9,
+   "median": 8.1,
+   "max": 16.2
+  },
+  "fitShadow_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0.1
+  },
+  "selOverlay_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "txUndo_ms": {
+   "n": 7,
+   "min": 11.9,
+   "median": 18.1,
+   "max": 26.9
+  },
+  "txRedo_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "buildGeo_calls": 1
+ },
+ "redo": {
+  "ok": true,
+  "first_total_ms": 66.6,
+  "total_ms": {
+   "n": 7,
+   "min": 55.7,
+   "median": 59.3,
+   "max": 69
+  },
+  "syncView_ms": {
+   "n": 7,
+   "min": 44.2,
+   "median": 46.7,
+   "max": 55.2
+  },
+  "kernelVerb_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "tessellate_ms": {
+   "n": 7,
+   "min": 24.1,
+   "median": 25.4,
+   "max": 33.7
+  },
+  "buildGeo_ms": {
+   "n": 7,
+   "min": 25.5,
+   "median": 26.7,
+   "max": 35.2
+  },
+  "updatePanel_ms": {
+   "n": 7,
+   "min": 17.3,
+   "median": 19.6,
+   "max": 20.7
+  },
+  "massProps_ms": {
+   "n": 7,
+   "min": 15.3,
+   "median": 17.7,
+   "max": 18.2
+  },
+  "fitShadow_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0.2
+  },
+  "selOverlay_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "txUndo_ms": {
+   "n": 7,
+   "min": 0,
+   "median": 0,
+   "max": 0
+  },
+  "txRedo_ms": {
+   "n": 7,
+   "min": 10.6,
+   "median": 12.1,
+   "max": 15.1
+  },
+  "buildGeo_calls": 1
+ },
+ "undoMemory": {
+  "before": {
+   "jsHeapUsed": 27697956,
+   "arrayBuffers": 6423851,
+   "embedder": 955000
+  },
+  "after1": {
+   "jsHeapUsed": 29539352,
+   "arrayBuffers": 6425867,
+   "embedder": 1006016
+  },
+  "after21": {
+   "jsHeapUsed": 28415964,
+   "arrayBuffers": 6609051,
+   "embedder": 955392
+  },
+  "perStep_jsHeap_bytes": -56169,
+  "perStep_arrayBuffer_bytes": 9159,
+  "step1_jsHeap_bytes": 1841396,
+  "step1_arrayBuffer_bytes": 2016,
+  "undoStack": 30
+ },
+ "marginal": {
+  "rectangle": {
+   "ok": true,
+   "first_total_ms": 130.6,
+   "total_ms": {
+    "n": 3,
+    "min": 42.8,
+    "median": 44.8,
+    "max": 119.9
+   },
+   "syncView_ms": {
+    "n": 3,
+    "min": 14.3,
+    "median": 15.9,
+    "max": 18.4
+   },
+   "kernelVerb_ms": {
+    "n": 3,
+    "min": 28.4,
+    "median": 28.8,
+    "max": 101.4
+   },
+   "isolate_ms": {
+    "n": 3,
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "updatePanel_ms": {
+    "n": 3,
+    "min": 12.1,
+    "median": 13.3,
+    "max": 13.6
+   },
+   "buildGeo_ms": {
+    "n": 3,
+    "min": 2,
+    "median": 2.2,
+    "max": 5
+   }
+  },
+  "push": {
+   "ok": true,
+   "first_total_ms": 164.8,
+   "total_ms": {
+    "n": 3,
+    "min": 63.4,
+    "median": 74.3,
+    "max": 89
+   },
+   "syncView_ms": {
+    "n": 3,
+    "min": 14.7,
+    "median": 18,
+    "max": 22
+   },
+   "kernelVerb_ms": {
+    "n": 3,
+    "min": 48.5,
+    "median": 52.2,
+    "max": 70.8
+   },
+   "isolate_ms": {
+    "n": 3,
+    "min": 0,
+    "median": 0,
+    "max": 0
+   },
+   "updatePanel_ms": {
+    "n": 3,
+    "min": 12.3,
+    "median": 14.5,
+    "max": 17.5
+   },
+   "buildGeo_ms": {
+    "n": 3,
+    "min": 2.3,
+    "median": 3.4,
+    "max": 4.4
+   }
+  }
+ },
+ "heap_beforeInfer": {
+  "jsHeapUsed": 31525412,
+  "arrayBuffers": 6477563,
+  "embedder": 946848
+ },
+ "infer": {
+  "firstAfterCommit_ms": 26.7,
+  "perCall_ms": {
+   "n": 105,
+   "min": 6.3,
+   "median": 7.5,
+   "max": 23.3
+  },
+  "withRubberLine_perCall_ms": {
+   "n": 105,
+   "min": 6.6,
+   "median": 7.2,
+   "max": 23.9
+  },
+  "breakdown_perCall": {
+   "infer_ms": 8.617142857145518,
+   "pickWorld_ms": 0.5600000000159655,
+   "pickWorld_calls": 1.2857142857142858,
+   "isVisible_calls": 0.2857142857142857,
+   "edgesNear_ms": 4.3914285714072845,
+   "worldSnap_ms": 0.005714285719607558,
+   "pickFace_ms": 0.5514285714631634,
+   "pickFace_calls": 1.2857142857142858
+  },
+  "breakdownFrom_perCall": {
+   "infer_ms": 9.428571428571429,
+   "pickWorld_ms": 0.5942857143070016,
+   "pickWorld_calls": 1.2857142857142858,
+   "isVisible_calls": 0.2857142857142857,
+   "edgesNear_ms": 4.942857142843838,
+   "worldSnap_ms": 0.01714285715882267,
+   "pickFace_ms": 0.5857142857275903,
+   "pickFace_calls": 1.2857142857142858
+  },
+  "snapTypesHit": {
+   "ground": 27,
+   "endpoint": 8
+  },
+  "points": 35
+ },
+ "pick": {
+  "pickWorld_perCall_ms": {
+   "n": 105,
+   "min": 0.1,
+   "median": 0.3,
+   "max": 0.8
+  },
+  "pickWorld_passMean_ms": {
+   "n": 3,
+   "min": 0.306,
+   "median": 0.337,
+   "max": 0.34
+  },
+  "pickEntity_perCall_ms": {
+   "n": 105,
+   "min": 3.4,
+   "median": 3.7,
+   "max": 5.3
+  },
+  "pickEntity_passMean_ms": {
+   "n": 3,
+   "min": 3.643,
+   "median": 3.843,
+   "max": 3.854
+  }
+ },
+ "heap_afterInfer": {
+  "jsHeapUsed": 33578332,
+  "arrayBuffers": 6477563,
+  "embedder": 944224
+ },
+ "mouseMove": {
+  "lineTool": {
+   "moves": 40,
+   "infer_mean_ms": 9.35,
+   "infer_max_ms": 15.9,
+   "pickWorld_calls_perMove": 1.7
+  },
+  "pushTool": {
+   "moves": 40,
+   "pickEntity_mean_ms": 0.62,
+   "pickEntity_max_ms": 1.2
+  }
+ },
+ "save": {
+  "serialize_ms": {
+   "n": 5,
+   "min": 2.4,
+   "median": 4.2,
+   "max": 5.1
+  },
+  "stringify_ms": {
+   "n": 5,
+   "min": 4.3,
+   "median": 4.6,
+   "max": 5.6
+  },
+  "autosaveNow_ms": {
+   "n": 5,
+   "min": 9.1,
+   "median": 9.8,
+   "max": 11.4
+  },
+  "json_chars": 1115838,
+  "json_utf8_bytes": 1115838,
+  "json_gzip_bytes": 115778,
+  "json_brotli_bytes": 54965,
+  "autosaveStoredChars": 1115838,
+  "autosaveFits": true,
+  "warnings": 0,
+  "breakdown": {
+   "root_mesh_chars": 1115742,
+   "defs_chars": 2,
+   "insts_chars": 2,
+   "rootKeys": [
+    "format",
+    "formatVersion",
+    "tolerances",
+    "mesh",
+    "version"
+   ],
+   "hasSince": false
+  }
+ },
+ "open": {
+  "ok": true,
+  "jsonParse_ms": {
+   "n": 3,
+   "min": 3,
+   "median": 3.1,
+   "max": 3.4
+  },
+  "total_ms": {
+   "n": 3,
+   "min": 65.9,
+   "median": 83,
+   "max": 131.4
+  },
+  "deserializeDoc_ms": {
+   "n": 3,
+   "min": 19.1,
+   "median": 22.9,
+   "max": 40.3
+  },
+  "syncView_ms": {
+   "n": 3,
+   "min": 41.3,
+   "median": 55.4,
+   "max": 82.5
+  },
+  "tessellate_ms": {
+   "n": 3,
+   "min": 27.6,
+   "median": 36.7,
+   "max": 66.5
+  }
+ },
+ "heap_afterOpens": {
+  "jsHeapUsed": 46669440,
+  "arrayBuffers": 9463760,
+  "embedder": 972000
+ },
+ "rss_afterOpens": 225845248,
+ "render_afterOpens": {
+  "glDrawCallsPerFrame": 7,
+  "drawCalls": 6,
+  "triangles": 19344,
+  "lineSegmentsDrawn": 6,
+  "geometriesOnGpu": 7,
+  "textures": 1,
+  "programs": 9,
+  "sceneObjects": 18,
+  "meshes": 10,
+  "lineObjects": 4,
+  "uniqueGeometries": 10,
+  "geometryBytes": 323348
+ },
+ "reload": {
+  "autosaveFit": true,
+  "status": "Restored your last model.",
+  "groups": 0,
+  "ready_ms": {
+   "n": 3,
+   "min": 418,
+   "median": 465,
+   "max": 586
+  },
+  "restore_ms": {
+   "n": 3,
+   "min": 38,
+   "median": 41,
+   "max": 67
+  },
+  "deserializeDoc_ms": {
+   "n": 3,
+   "min": 38,
+   "median": 41,
+   "max": 66
+  },
+  "syncView_ms": {
+   "n": 3,
+   "min": 113,
+   "median": 120,
+   "max": 151
+  }
+ },
+ "errors": [],
+ "warnings": [
+  "[.WebGL-0x21dc003c1a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels",
+  "[.WebGL-0x21dc003c1a00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+ ]
+}

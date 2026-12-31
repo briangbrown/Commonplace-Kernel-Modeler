@@ -1,0 +1,1 @@
+postMessage('ready'); onmessage = () => postMessage({ ok: true, DOMParser: typeof DOMParser, FileReader: typeof FileReader, document: typeof document, OffscreenCanvas: typeof OffscreenCanvas, createImageBitmap: typeof createImageBitmap, DecompressionStream: typeof DecompressionStream });

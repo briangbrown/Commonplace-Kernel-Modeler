@@ -1,0 +1,22 @@
+// a week-one workflow by mouse and keyboard, plus leftovers
+import { open } from './browser.mjs';
+const FT=.3048, P=(x,y,z=0)=>[x*FT,y*FT,z*FT];
+const b = await open({ query: '?empty' }); const { page, at, click, move, idle } = b; page.setDefaultTimeout(120000);
+const log=(k,v)=>console.log(k+': '+JSON.stringify(v));
+const st=()=>page.evaluate(()=>({status:document.querySelector('#status').textContent, vcb:document.querySelector('#vcb').textContent, tool:plumbline.state.tool}));
+const S=()=>page.evaluate(()=>{const s=plumbline.stats();return {f:s.counts.faceCount,e:s.counts.edgeCount,vol:s.volumeFt3&&+s.volumeFt3.toFixed(2),g:s.groups,u:s.undo,p:s.problems}});
+const sect=async(n,f)=>{try{await f()}catch(e){log('SECTION-ERR '+n,e.message.slice(0,300))}};
+const T=async(t)=>{await page.keyboard.type(t);await page.keyboard.press('Enter');await idle()};
+const K=async(...k)=>{for(const x of k)await page.keyboard.press(x);await idle()};
+await sect('empty first look',async()=>{await page.screenshot({path:'e-empty.png'}); log('empty',[await page.textContent('#side')]);});
+await sect('move Ctrl hold then release',async()=>{ await K('r'); await click(P(0,0)); await move(P(3,2)); await T('48,48'); await K('Space'); await click(P(2,2)); await K('g'); await page.evaluate(()=>plumbline.zoomFit());
+ await K('m'); await click(P(0,0)); await page.keyboard.down('Control'); for(let i=0;i<3;i++)await page.keyboard.down('Control'); await page.keyboard.up('Control'); await move(P(2,-1)); const s=await S(); await click(P(2,-1)); log('hold Ctrl (4 keydowns), release, click: groups before/after (want 2)',[s.g,(await S()).g]);
+ await K('Control+z'); await K('Escape','Space'); await click(P(2,2)); await K('m'); await click(P(0,0)); await page.keyboard.press('Control'); await move(P(2,-1)); await click(P(2,-1)); log('tap Ctrl once: groups',(await S()).g); });
+await sect('G on group',async()=>{ await K('Escape','Escape','Space'); await click(P(3.5,3.5)); log('sel',await page.textContent('#info-title')); await K('g'); log('G on a selected group',await st()); });
+await sect('escape while drawing in a group',async()=>{ await K('Escape'); await page.waitForTimeout(500); const p=await at(P(3.5,3.5)); await page.mouse.dblclick(p.x,p.y); await idle(); log('in',await page.textContent('#ctxname')); await K('l'); await click(P(1,1)); await K('Escape'); log('Esc 1: still in group, tool',await page.evaluate(()=>[!!plumbline.state.editInst,plumbline.state.tool])); await K('Escape'); log('Esc 2',await page.evaluate(()=>[!!plumbline.state.editInst,plumbline.state.tool])); });
+await sect('browser keys',async()=>{ const r=await page.evaluate(()=>{const o={};for(const [n,i] of Object.entries({'Ctrl+O':{key:'o',ctrlKey:true},'Ctrl+C':{key:'c',ctrlKey:true},'Ctrl+V':{key:'v',ctrlKey:true},'Ctrl+D':{key:'d',ctrlKey:true},'Ctrl+N':{key:'n',ctrlKey:true},'Ctrl+S':{key:'S',ctrlKey:true},'?':{key:'?'},'F1':{key:'F1'}})){if(n==='Ctrl+S')continue;const e=new KeyboardEvent('keydown',{...i,bubbles:true,cancelable:true});document.body.dispatchEvent(e);o[n]=e.defaultPrevented?'handled':'not handled'}return o}); log('keys',r); });
+await sect('mm big',async()=>{ await page.goto(b.base+'?sample'); await page.evaluate(()=>plumbline.ready); await page.selectOption('#units','mm'); log('mm',await page.textContent('#info')); await page.screenshot({path:'e-mm.png',clip:{x:1124,y:38,width:236,height:200}}); 
+ const h=await page.evaluate(()=>[document.title,document.querySelectorAll('a').length,[...document.querySelectorAll('button')].filter(b=>!b.title).map(b=>b.textContent)]); log('title, links, buttons without tooltip',h); });
+await sect('partial open',async()=>{ await page.evaluate(()=>plumbline.openText('{"a":1}')); log('bad file',await st()); await page.evaluate(()=>plumbline.openText('hello')); log('not json',await st()); });
+await sect('snap label',async()=>{ await K('l'); const p=await at(P(0,0,8)); const q=await at(P(16,0,0)); await page.mouse.move(q.x,q.y,{steps:4}); await page.waitForTimeout(150); await page.screenshot({path:'e-snap.png',clip:{x:q.x-150,y:q.y-90,width:300,height:160}}); });
+console.log('errors',b.errors); await b.close();

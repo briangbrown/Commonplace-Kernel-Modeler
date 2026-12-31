@@ -1,0 +1,3 @@
+{ "extends": "../../../tsconfig.options.json",
+  "compilerOptions": { "lib": ["ES2023"], "outDir": "../../../.types/core/document", "rootDir": "." },
+  "include": ["**/*.ts"], "references": [{ "path": "../../base" },{ "path": "../kernel" }] }

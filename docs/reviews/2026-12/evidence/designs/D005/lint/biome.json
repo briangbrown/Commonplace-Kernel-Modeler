@@ -1,0 +1,5 @@
+{
+  "plugins": ["./no-markup.grit"],
+  "formatter": { "enabled": true, "lineWidth": 120, "indentStyle": "space", "indentWidth": 4 },
+  "linter": { "enabled": true, "rules": { "recommended": true, "complexity": { "noExcessiveCognitiveComplexity": { "level": "error", "options": { "maxAllowedComplexity": 15 } } } } }
+}

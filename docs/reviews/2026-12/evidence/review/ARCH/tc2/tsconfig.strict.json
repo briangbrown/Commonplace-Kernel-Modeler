@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "allowJs": true, "checkJs": true, "noEmit": true, "strict": true, "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"], "skipLibCheck": true, "types": [],
+    "paths": {
+      "@commonplace-technologies/kernel": ["../../../../../../../node_modules/@commonplace-technologies/kernel/types/kernel/index.d.ts"],
+      "@commonplace-technologies/kernel/math": ["../../../../../../../node_modules/@commonplace-technologies/kernel/types/kernel/math.d.ts"],
+      "@commonplace-technologies/kernel-step": ["../../../../../../../node_modules/@commonplace-technologies/kernel-step/types/index.d.ts"],
+      "three": ["./node_modules/@types/three"],
+      "three/*": ["./node_modules/@types/three/*"]
+    }
+  },
+  "files": ["app.js", "vendor.d.ts"]
+}

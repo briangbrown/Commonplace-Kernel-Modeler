@@ -1,0 +1,2 @@
+const P=process.env.PLUMBLINE + '/node_modules/@commonplace-technologies/kernel/';import fs from 'fs';const j=JSON.parse(fs.readFileSync(P+'package.json'));const e=j.exports['.'];const K=await import(P+(e.import?.default||e.import||e.default||e));
+console.log(Object.keys(K).filter(k=>/sect|slice|hidden|silh|draw|view|render|material|tess|paper|cut|outline/i.test(k)).join(' '), Object.keys(j.exports).join(' '));

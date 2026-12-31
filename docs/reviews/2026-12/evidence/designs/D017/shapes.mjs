@@ -1,0 +1,16 @@
+import { K } from './slice.mjs';
+const FT = .3048, P = (x, y, z) => [x*FT, y*FT, z*FT], rect = (x0, y0, x1, y1, z) => [P(x0,y0,z), P(x1,y0,z), P(x1,y1,z), P(x0,y1,z)];
+export const must = (r, w = '') => { if (!r.ok) throw new Error(w + ' ' + r.error.code + ': ' + r.error.message); return r; };
+export async function box(m, x, y, z, a, b, c) { must(await K.draw.cuboid(m, { base: { kind: 'rectangle', corners: [[x,y,z],[x+a,y,z],[x+a,y+b,z],[x,y+b,z]] }, height: c }), 'box'); }
+export async function cyl(m, x, y, z, r, h) { const c = must(await K.draw.circle(m, { center: [x,y,z], radius: r, normal: [0,0,1] }), 'circle'); must(await K.offset(m, { mode: 'push', faceIds: c.created.faces, distance: h }), 'push'); }
+/** The sample's walls: a ring with a door and five windows (as buildSample in app.js). */
+export async function walls() { const m = new K.Model(), q = K.query(m); let r = must(await K.draw.rectangle(m, { corners: rect(0,0,16,12,0) })); r = must(await K.offset(m, { mode: 'inset', faceIds: r.created.faces, distance: .5*FT })); const inner = r.value.ids[0], fresh = new Set(r.created.vertices);
+  must(await K.erase(m, { entityIds: q.edgeIds().filter((id) => { const e = q.edge(id); return fresh.has(e.start) !== fresh.has(e.end); }) })); must(await K.erase(m, { entityIds: [inner] })); must(await K.offset(m, { mode: 'push', faceIds: [q.faceIds()[0]], distance: 8*FT }));
+  for (const c of [[P(6.5,0,0),P(9.5,0,0),P(9.5,0,6.75),P(6.5,0,6.75)],[P(1.75,0,3),P(4.75,0,3),P(4.75,0,6.5),P(1.75,0,6.5)],[P(11.25,0,3),P(14.25,0,3),P(14.25,0,6.5),P(11.25,0,6.5)],[P(16,4,3),P(16,8,3),P(16,8,6.5),P(16,4,6.5)],[P(0,8,3),P(0,4,3),P(0,4,6.5),P(0,8,6.5)],[P(10,12,3),P(6,12,3),P(6,12,6.5),P(10,12,6.5)]]) { const o = must(await K.draw.rectangle(m, { corners: c })); must(await K.offset(m, { mode: 'push', faceIds: [o.created.faces[0]], distance: -.5*FT })); } return m; }
+export async function roof() { const m = new K.Model(); let r = must(await K.draw.rectangle(m, { corners: rect(-1,-1,17,13,8) })); must(await K.offset(m, { mode: 'push', faceIds: r.created.faces, distance: .4*FT })); r = must(await K.draw.line(m, { points: [P(-1,6,8.4), P(17,6,8.4)] })); must(await K.transformEntities(m, { entityIds: r.value.halfEdgeIds, matrix: { elements: [1,0,0,0,0,1,0,0,0,0,1,0,0,0,4.2*FT,1] } }, { bend: 'fold' })); return m; }
+export async function revolved(kind) { const m = new K.Model(); let prof;
+  if (kind === 'ring') { const p = must(await K.draw.line(m, { points: [[2,0,0],[3,0,0],[3,0,2],[2,0,2]], closed: true })); prof = { kind: 'face', faceId: p.created.faces[0] }; }
+  if (kind === 'cone') { const p = must(await K.draw.line(m, { points: [[1,0,0],[3,0,0],[2,0,2],[1,0,2]], closed: true })); prof = { kind: 'face', faceId: p.created.faces[0] }; }
+  if (kind === 'torus') { const p = must(await K.draw.circle(m, { center: [3,0,0], radius: 1, normal: [0,1,0] })); prof = { kind: 'face', faceId: p.created.faces[0] }; }
+  must(await K.revolve(m, { profile: prof, axis: { from: [0,0,0], to: [0,0,1] }, degrees: 360 }), kind); return m; }
+export async function tube() { const m = new K.Model(); await box(m, 0,0,0, 4,3,.3); const o = new K.Model(); await cyl(o, 2, 1.5, -1, .8, 3); must(await K.subtract(m, { other: o })); return m; }

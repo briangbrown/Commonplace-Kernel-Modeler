@@ -1,0 +1,6 @@
+// "Combined" on one solid with n recesses: one more recess from each side. One run each. Shows how the cost grows with the solid.
+import { readFileSync } from 'node:fs'; import { K, save, open, stored, push, rect, facts } from './lib.mjs';
+const bool = async (verb, a, other) => K[verb](a, { other }, { exactOnly: true }).catch((e) => ({ ok: false, error: { code: 'threw' } }));
+for (const n of [6, 24, 49, 99]) { let B; try { B = stored(JSON.parse(readFileSync(`${import.meta.dirname}/../../review/COLLAB/e6-wall-${n}.json`, 'utf8'))); } catch { continue; }
+  const recess = async (m, x) => { const r = await rect(m, [[x, 0, 0.05], [x + 0.1, 0, 0.05], [x + 0.1, 0, 0.3], [x, 0, 0.3]]); await push(m, r.created.faces[0], -0.05); };
+  const a = open(B), b = open(B); await recess(a, 0.05); await recess(b, 0.2); const dy = stored(save(b)); const t = performance.now(); const rem = open(B); const r1 = await bool('subtract', rem, open(dy)); const add = open(dy); const r2 = await bool('subtract', add, open(B)); let r3; if (r1.ok) r3 = await bool('subtract', a, rem); console.log(n, 'recesses,', B.mesh.faces.length, 'faces:', Math.round(performance.now() - t), 'ms', r3?.ok, r2.ok ? 'added' : r2.error.code, JSON.stringify(facts(a))); }

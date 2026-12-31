@@ -1,0 +1,9 @@
+// The three refusals of the method, and three wrong results the kernel accepts that a tool must catch itself.
+import {K,V3,vec,arr,follow,judge,Refusal} from './lib.mjs';
+const sq=(w,x,y)=>[[x,y,0],[x,y,w],[x,y+w,w],[x,y+w,0]];
+const go=async(n,P,poly)=>{const m=new K.Model();const pr=await K.draw.line(m,{points:poly,closed:true});try{const r=await follow(m,pr.created.faces[0],P.map(vec),true);console.log(n,'right',judge(r,poly.map(vec),0,.1).ok);}catch(e){if(!(e instanceof Refusal))throw e;console.log(n,'refused',e.message);}};
+await go('1 m profile inside a 1.5 m wide loop',[[0,0,0],[6,0,0],[6,1.5,0],[0,1.5,0]],sq(1,3,0));
+await go('1 m profile inside a 2.5 m wide loop',[[0,0,0],[6,0,0],[6,2.5,0],[0,2.5,0]],sq(1,3,0));
+const s=Math.sin(.05),c=Math.cos(.05);await go('profile 3 degrees off square',[[0,0,0],[6,0,0],[6,4,0],[0,4,0]],[[3,0,0],[3,0,1],[3+s,c,1],[3+s,c,0]]);
+{const m=new K.Model();const p=await K.draw.line(m,{points:[[-1,0,0],[3,0,0],[3,0,2],[-1,0,2]],closed:true});const r=await K.revolve(m,{profile:{kind:'face',faceId:p.created.faces[0]},axis:{from:[0,0,0],to:[0,0,1]},degrees:180});console.log('profile across the axis, half turn: ok',r.ok,'volume',K.query(m).massProperties().volume,'the solid it covers',Math.PI/2*2*(9+1),'bodies closed',K.query(m).bodies().map(b=>b.closed),'problems',K.validate(m).problems.length);}
+{const m=new K.Model();const p=await K.draw.line(m,{points:[[-.2,0,-.2],[.2,0,-.2],[.2,0,.2],[-.2,0,.2]],closed:true});const l=await K.draw.line(m,{points:[[0,0,0],[0,3,0]]});const a=await K.draw.arcTwoPoint(m,{start:[0,3,0],end:[4,3,0],bulge:[2,4,0]});const r=await K.sweep(m,{profileFaceId:p.created.faces[0],pathEdgeIds:[...l.value.halfEdgeIds,...a.value.edgeIds]});const q=K.query(m);console.log('corner between a line and an arc: ok',r.ok,'volume',q.massProperties().volume,'area times path length',.16*(3+2.5*2*Math.asin(.8)),'curved faces',q.faceIds().filter(f=>!q.face(f).flat).length,'notices',r.notices.length);}

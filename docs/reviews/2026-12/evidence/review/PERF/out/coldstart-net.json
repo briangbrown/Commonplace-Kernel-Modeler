@@ -1,0 +1,158 @@
+{
+ "repeat": {},
+ "network": {
+  "cable 20 Mbit/s, 20 ms, brotli": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 825,
+    "median": 844,
+    "max": 1028
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 654,
+    "median": 668,
+    "max": 834
+   },
+   "vendorTransferBytes": 1150089,
+   "load": 4.52
+  },
+  "cable 20 Mbit/s, 20 ms, gzip": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 920,
+    "median": 941,
+    "max": 997
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 746,
+    "median": 757,
+    "max": 786
+   },
+   "vendorTransferBytes": 1487131,
+   "load": 4.32
+  },
+  "cable 20 Mbit/s, 20 ms, uncompressed": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 2225,
+    "median": 2250,
+    "max": 2365
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 2052,
+    "median": 2066,
+    "max": 2151
+   },
+   "vendorTransferBytes": 4691898,
+   "load": 3.79
+  },
+  "slow 4G 4 Mbit/s, 100 ms, brotli": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 2912,
+    "median": 2971,
+    "max": 3099
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 2711,
+    "median": 2789,
+    "max": 2848
+   },
+   "vendorTransferBytes": 1150089,
+   "load": 3.58
+  },
+  "slow 4G 4 Mbit/s, 100 ms, gzip": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 3591,
+    "median": 3741,
+    "max": 3837
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 3415,
+    "median": 3476,
+    "max": 3553
+   },
+   "vendorTransferBytes": 1487131,
+   "load": 3.67
+  },
+  "slow 4G 4 Mbit/s, 100 ms, uncompressed": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 10282,
+    "median": 10341,
+    "max": 10882
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 10059,
+    "median": 10090,
+    "max": 10271
+   },
+   "vendorTransferBytes": 4691898,
+   "load": 4.35
+  },
+  "3G 1.6 Mbit/s, 150 ms, brotli": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 6588,
+    "median": 6611,
+    "max": 6637
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 6419,
+    "median": 6420,
+    "max": 6427
+   },
+   "vendorTransferBytes": 1150089,
+   "load": 3.01
+  },
+  "3G 1.6 Mbit/s, 150 ms, gzip": {
+   "n": 5,
+   "ready_ms": {
+    "n": 5,
+    "min": 8314,
+    "median": 8328,
+    "max": 8343
+   },
+   "vendorResponseEnd_ms": {
+    "n": 5,
+    "min": 8137,
+    "median": 8143,
+    "max": 8152
+   },
+   "vendorTransferBytes": 1487131,
+   "load": 2.11
+  },
+  "3G 1.6 Mbit/s, 150 ms, uncompressed": {
+   "n": 3,
+   "ready_ms": {
+    "n": 3,
+    "min": 24986,
+    "median": 25037,
+    "max": 25052
+   },
+   "vendorResponseEnd_ms": {
+    "n": 3,
+    "min": 24756,
+    "median": 24762,
+    "max": 24806
+   },
+   "vendorTransferBytes": 4691898,
+   "load": 1.92
+  }
+ }
+}
