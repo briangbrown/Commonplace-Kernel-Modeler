@@ -10,7 +10,7 @@ const WANTED = { 1: 'Small helpers', 2: 'Units', 3: 'Document', 4: 'One edit que
 const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'serializeDoc', 'deserializeDoc', 'history',
     'undoAction', 'redoAction', 'selection', 'clearSelection', 'ops', 'buildSample'];
 // What sections 1 to 5 and 13 take from the page and from the later sections.
-const PARAMETERS = ['K', 'THREE', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
+const PARAMETERS = ['K', 'THREE', 'BUILD', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
 
 /** The wanted sections of app.js, with every other line left empty, so that a stack trace gives the real line. */
 export function wantedSections(source) {
@@ -50,7 +50,7 @@ export async function createCore() {
     let message = '';
     const errors = [];
     const app = load({
-        K, THREE,
+        K, THREE, BUILD: null,
         console: { error: (e) => { errors.push(e); }, warn: (e) => { errors.push(e); } },
         setStatus: (text) => { message = text || ''; },
         clearPreview() {}, syncView() {}, activeTool: () => null,

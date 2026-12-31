@@ -29,9 +29,8 @@ body:
     id: build
     attributes:
       label: Build
-      # The page shows no build stamp until D006-3. That item changes this text.
-      description: The build stamp, if the page shows one. If not, the address you opened and the date.
-      placeholder: https://cpk-model.pages.dev/ on 31 December 2026
+      description: The line at the bottom of the panel on the right. If there is none, the address you opened and the date.
+      placeholder: Version 0.1.0 (1a2b3c4), kernel 0.2.0
     validations:
       required: true
   - type: input

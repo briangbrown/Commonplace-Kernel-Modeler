@@ -15,6 +15,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Change the code | [`AGENTS.md`](../AGENTS.md), then the design named in your issue |
 | Contribute from outside the project | [`CONTRIBUTING.md`](../CONTRIBUTING.md) |
 | Report a security weakness | [`SECURITY.md`](../SECURITY.md) |
+| See what changed between releases | [`CHANGELOG.md`](../CHANGELOG.md) |
 | Know how the code works today | [Architecture as built](architecture/README.md) |
 | Run the tests, or add one | [Testing](architecture/testing.md) |
 | Deploy the site, or take a new kernel | [Runbooks](runbooks/README.md) |

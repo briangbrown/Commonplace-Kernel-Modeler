@@ -3,6 +3,9 @@
 // the host around it: document, undo, display, inference, tools and interface.
 import { K, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial } from './vendor.js';
 
+/** The build of this page, which the site build writes into it (D006), or null in a development copy. */
+const BUILD = (({ release, commit, kernel } = {}) => (commit ? { product: 'plumbline', release, commit, kernel } : null))(document.querySelector('#build')?.dataset);
+
 /* ───────────────────────────── 1. Small helpers ───────────────────────────── */
 
 const FT = 0.3048, IN = 0.0254;
@@ -103,6 +106,7 @@ function serializeDoc() {
     const part = (p) => ({ mesh: K.saveModel(p.model), colors: [...p.colors] });
     return {
         app: 'plumbline', version: 1, units: state.units,
+        ...(BUILD && { generator: BUILD }),   // for a problem report: no reader depends on it
         root: part(doc.root),
         defs: [...doc.defs.values()].filter((d) => used.has(d.id)).map((d) => ({ id: d.id, name: d.name, ...part(d.part) })),
         insts: doc.insts.map((i) => ({ id: i.id, defId: i.defId, matrix: Array.from(i.matrix.elements) })),

@@ -20,6 +20,7 @@ The [map](../README.md) says where each document is.
 | Agent instructions | What must a coding agent know before changing this repository? | `AGENTS.md` | Living |
 | Contributing guide | How does somebody outside the project propose a change? | `CONTRIBUTING.md` | Living |
 | Security policy | How is a weakness reported, and what gets fixes? | `SECURITY.md` | Living |
+| Changelog | What changed for the people who use Plumbline? | `CHANGELOG.md` | Living |
 | Map | Where is each document? | `docs/README.md` | Living |
 | Standard | How do we write and keep documents? | `docs/standards/` | Living |
 | Glossary | What does this word mean here? | `docs/glossary.md` | Living |
@@ -31,7 +32,7 @@ The [map](../README.md) says where each document is.
 | Runbook | How is this done, step by step, and how is it undone? | `docs/runbooks/` | Living |
 | Lesson | What went wrong once, and what stops it from happening again? | `docs/lessons/` | Frozen when merged |
 
-Further types are planned: the user guide, generated reference and a limitations register in [D027](../designs/D027-documentation-system.md), and the changelog in [D006](../designs/D006-release-delivery.md).
+Further types are planned in [D027](../designs/D027-documentation-system.md): the user guide, generated reference and a limitations register.
 A folder is created when its first document is written, not before.
 
 **Design, decision record or architecture?**

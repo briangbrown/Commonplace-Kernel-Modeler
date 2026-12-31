@@ -69,9 +69,9 @@ Open the check "Cloudflare Pages" on the commit, and from there the build log.
 
 ## Check
 
-1. The check "Cloudflare Pages" on the commit is green and names that commit.
-2. The address in it opens the sample building.
-3. After a change to the live site, https://cpk-model.pages.dev/ and `/v0/` both open.
+1. The check "Cloudflare Pages" on the commit is green.
+2. The address in it opens the sample building, and the line at the bottom right names the commit.
+3. On the live site, https://cpk-model.pages.dev/ and `/v0/` both open.
 
 ## Undo
 
