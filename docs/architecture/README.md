@@ -24,7 +24,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/defects/` | Twelve ways to break the application that the browser tests must notice, and their runner. |
-| `tests/site.test.mjs`, `tests/hook.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/` and of the license rule, of how the tests use the test hook, and of what is filed with the December 2026 review. Run in Node. |
+| `tests/site.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/` and of the license rule, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each row of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 
@@ -123,7 +123,7 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 - **Names.** Every export of the kernel packages, and the members Plumbline reaches through them, equal the list in `tests/contract/stored-names.mjs`. The test says of each name that went whether Plumbline uses it.
 - **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
 
-`.github/rulesets/` holds two files that the owner imports under Settings, Rules, Rulesets: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`.
+`.github/rulesets/` holds the two rules that have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`. A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
 
 ## Where this is going
 
