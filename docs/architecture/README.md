@@ -1,0 +1,109 @@
+# Architecture as built
+
+How Plumbline works today, at commit `1ee354c`.
+This is a living document: a change that makes a statement here untrue also changes the statement.
+
+## Purpose and scope
+
+It is for people and agents about to change the code, and it describes the code, not the plans.
+The rules behind it are in the [decision records](../decisions/README.md), and the code that exists because of the kernel is in the [kernel workaround register](kernel-workarounds.md).
+The code's "part", a kernel model with its colors, is close to the [glossary](../glossary.md)'s definition.
+
+## Files
+
+| File | Role |
+| --- | --- |
+| `index.html` | The page and all its styles. It loads `app.js`. |
+| `app.js` | The whole application: one module of 2,784 lines. |
+| `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
+| `build/vendor-entry.js` | What goes into the bundle. |
+| `build/site.mjs` | Copies the five deployed files into `dist/`. |
+| `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
+| `tests/acceptance.mjs` | 99 checks, run in headless Chromium. |
+
+## The fourteen sections of app.js
+
+References mostly point to earlier sections; 35 of 969 point to later ones (ARCH, Appendix A).
+Importing the module builds the renderer and attaches listeners, so it cannot load without a page.
+
+| Section | What it holds | Main functions |
+| --- | --- | --- |
+| 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
+| 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `serializeDoc`, `deserializeDoc` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction`, `redoAction` |
+| 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
+| 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
+| 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
+| 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
+| 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `enterGroup`, `pickEntity` |
+| 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pointerEnd`, `applyTyped` |
+| 11 Interface | Toolbar, 24 commands, info panel, preferences | `commands`, `buildInterface`, `updatePanel` |
+| 12 Files | Autosave, open, download, exports | `autosaveNow`, `openText`, `exportText` |
+| 13 Sample building | The model shown on a first visit | `buildSample` |
+| 14 Start | Start-up and the test hook | `replaceNow`, `start` |
+
+## An edit, end to end
+
+This is Push/Pull; the other modeling tools commit the same way.
+
+1. The `pointerdown` handler makes a plain event with `evOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture.
+2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs.
+3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `ops.push`.
+4. `ops.push` reads the edit context with `ctx()`, before anything is queued, and calls `transact`.
+5. `transact` cancels waiting previews and puts the work on the queue with `enqueue`.
+6. On the queue, `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
+7. If all steps succeed, the transaction joins `history.undo`, the redo list is emptied, and `trimHistory` applies the limits.
+8. If a step is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
+9. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, updates the panel, and schedules an autosave 300 ms later.
+
+Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView`.
+
+## State
+
+All state is global to the module, and whoever changes it must call the refresh functions (ARCH-16).
+
+| State | Holds | Changed by |
+| --- | --- | --- |
+| `doc` | The root part, a map of definitions, a flat list of instances | `ops` and their helpers, inside transactions; `replaceNow` at start |
+| `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`, `ops.explode`; `syncView` for `geo` |
+| `history` | Undo and redo lists of transactions | Section 4; `replaceNow` |
+| `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
+| `state` | Units, tool, edited group, axis locks, paint, typed text | Sections 5, 6, 9 to 12 and 14 |
+| `selection` | Sets of face ids, edge ids and instances | Sections 5, 6, 9 to 11 and 14 |
+| `cam` | Eye position and direction | Section 7 |
+| `placements` | What is drawn, by instance id | `syncView` |
+| `remembered`, `dwell` | Points kept for alignment | Section 8 |
+| `pointer` | The press, camera drag and touches in progress | Section 10 |
+| Fields on tools | The gesture in progress and the last operation | Each tool |
+| `localStorage` | `plumbline.autosave.v1` (the document) and `plumbline.prefs` (units, theme) | `autosaveNow`; `savePrefs` |
+
+Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
+
+## The test hook window.plumbline
+
+Section 14 puts 29 members on `window.plumbline` for tests and the console.
+They include the live document, `state`, `history`, `ops`, `tools`, `commands` and the whole kernel as `K`.
+`ready` resolves when start-up is done, `idle()` when the queue is empty, and `stats()` summarizes a part.
+It is not a public interface: it has no version, and writing through it can bypass undo (ARCH-17, API-4).
+
+`?empty` starts with a blank model and `?sample` with the sample.
+Otherwise `start` restores the autosave, or builds the sample when there is none or it cannot be read.
+
+## Build and deployment
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Bundles `build/vendor-entry.js` into `vendor.js` with esbuild |
+| `npm run build:site` | Runs the build, then `build/site.mjs` |
+| `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
+| `npm test` | Runs the acceptance suite. Playwright must be present but is not a declared dependency. |
+
+`app.js` is deployed as written.
+The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
+There is no CI, so no test runs before a deployment (OPS-1).
+
+## Where this is going
+
+[D000 Overview](../designs/D000-overview.md) proposes the target architecture and the order of work.
+[D002 Code architecture](../designs/D002-architecture.md) proposes the module structure that replaces this one.
