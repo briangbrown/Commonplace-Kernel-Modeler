@@ -11,7 +11,8 @@
     "serve": "python3 -m http.server 8080",
     "test": "npm run test:node && npm run test:browser",
     "test:node": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/acceptance.mjs"
+    "test:browser": "node tests/acceptance.mjs",
+    "test:defects": "node tests/defects/run.mjs"
   },
   "dependencies": {
     "@commonplace-technologies/kernel": "0.2.0",

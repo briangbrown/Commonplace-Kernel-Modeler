@@ -20,7 +20,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/site.mjs` | Copies the deployed files into `dist/`. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
-| `tests/acceptance.mjs` | 110 checks in 11 groups, run in headless Chromium. |
+| `tests/acceptance.mjs` | 121 checks in 12 groups, run in headless Chromium. |
+| `tests/defects/` | Twelve ways to break the application that the suite must notice, and their runner. |
 | `tests/site.test.mjs` | Checks of `dist/`, run in Node. |
 
 ## The fourteen sections of app.js
@@ -102,6 +103,7 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
 | `npm test` | Runs the checks of `dist/` in Node, then the acceptance suite in headless Chromium |
+| `npm run test:defects` | Runs the suite against each of the twelve broken copies |
 
 `app.js` is deployed as written.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).

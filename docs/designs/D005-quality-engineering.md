@@ -292,3 +292,5 @@ D005-1 precedes every D001 fix.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2026-12-31 | The test hook gains `drawn()`. Waiting for the snap timer on every pointer step would make Plumbline remember each point the test passes, which changes what snaps next. | A correction found while building D005-1. |
+| 2026-12-31 | The seeded defects, their runner and their job on every pull request come with D005-1, so that anyone can repeat its proof. D005-6 moves them to Playwright's runner and adds the nightly run of the whole suite. | A correction found while building D005-1. |
+| 2026-12-31 | STL is also compared by its corners. The seeded defect `stl-ignores-placement` leaves the volume and bounds of plain boxes unchanged. | A correction found while building D005-1. |
