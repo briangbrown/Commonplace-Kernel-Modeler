@@ -26,11 +26,14 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/defects/` | Twelve ways to break the application that the suite must notice, and their runner. |
 | `tests/site.test.mjs` | Checks of `dist/` and of the license rule, run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each row of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. |
+| `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 
 ## The fourteen sections of app.js
 
 References mostly point to earlier sections; 35 of 969 point to later ones (ARCH, Appendix A).
 Importing the module builds the renderer and attaches listeners, so it cannot load without a page.
+Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the four functions they call in later sections (`setStatus`, `clearPreview`, `syncView`, `activeTool`).
+A section that is renamed, moved or given a new call to a later section needs a change in `tests/core/seam.mjs` too.
 
 | Section | What it holds | Main functions |
 | --- | --- | --- |
@@ -105,7 +108,7 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs the checks of `dist/` and of the license rule, and the kernel contract suite, in Node, then the acceptance suite in headless Chromium |
+| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the founding brief, the kernel contract, the document and the operations), then the acceptance suite in headless Chromium |
 | `npm run test:defects` | Runs the suite against each of the twelve broken copies |
 
 `app.js` is deployed as written.
