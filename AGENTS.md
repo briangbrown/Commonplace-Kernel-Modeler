@@ -35,11 +35,12 @@ These hold whatever a design says:
 | Command | What it does |
 | --- | --- |
 | `npm ci` | Installs the pinned dependencies. |
-| `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`, and `THIRD-PARTY-NOTICES.txt` from the licenses of what went into it. Both are committed: rebuild and commit them when a dependency changes, and never edit them by hand. It fails on a license that [D006](docs/designs/D006-release-delivery.md) does not allow. |
+| `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. It fails on a license that [D006](docs/designs/D006-release-delivery.md) does not allow. |
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
 | `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
-| `npm run contract:update` | Stores the names and refusal codes of the installed kernel, which `npm test` compares. Run it in a kernel upgrade, after looking at each change that the test names. It refuses to run in CI. |
+| `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change that the test names. |
+| `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, and the paths and commands they name. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are
@@ -51,9 +52,9 @@ These hold whatever a design says:
 | `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
-| `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a kernel name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
-| `build/` | The vendor bundle entry, the bundle and notices build, and the site build. |
-| `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` and of `v0` as importable files, and the templates for issues and pull requests. |
+| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
+| `build/` | The vendor bundle entry, the bundle and notices build, the site build and the documentation check. |
+| `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` and `v0`, and the templates for issues and pull requests. |
 | `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, with their sign-off, and how to report a weakness in private. |
 | `LICENSE`, `NOTICE` | Apache-2.0, word for word, and the copyright line. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
@@ -61,7 +62,7 @@ These hold whatever a design says:
 
 ## Documents
 
-- Follow the [documentation standard](docs/standards/documentation.md).
+- Follow the [documentation standard](docs/standards/documentation.md), and run `npm run check:docs`.
 - A pull request that changes behavior also changes the living documents it makes untrue.
 - A pull request description says `Implements D004-2` and closes that issue.
 - Never set a design or a decision record to Accepted on your own judgment. Only the owner accepts. You may prepare the change when the owner has said so, and you cite their words.

@@ -39,6 +39,7 @@ npx playwright install chromium              # once: the browser the tests drive
 npm run build                                # bundles the kernel, kernel-step and three into vendor.js with esbuild
 npm test                                     # the Node tests, then the browser tests in headless Chromium
 npx playwright test groups                   # the browser tests of one file
+npm run check:docs                           # the links, identifiers, structure and limits of the documents
 ```
 
 [Testing](docs/architecture/testing.md) lists every command and shows how to add a test.
