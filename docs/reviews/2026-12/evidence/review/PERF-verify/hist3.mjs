@@ -1,0 +1,12 @@
+import fs from 'node:fs'; import v8 from 'node:v8';
+const R=process.env.PLUMBLINE + '/node_modules/@commonplace-technologies/kernel/';
+const K=await import(R+'index.js'); await K.loadKernel();
+const N=process.argv[2]; const doc=JSON.parse(fs.readFileSync('out/doc-root-200.json','utf8'));
+const m=K.loadModel(doc.root.mesh,{tolerances:'keep'}).model;
+const q=K.query(m);const f=q.faceIds().find(id=>q.face(id).normal?.[2]>0.9);
+const h=()=>{gc();gc();return process.memoryUsage().heapUsed};
+let e=0;const run=async n=>{for(let i=0;i<n;i++){const r=await K.offset(m,{mode:'push',faceIds:[f],distance:e++%2?-0.1:0.1});if(!r.ok)throw Error();K.tessellate(m).frame({curvature:false,faceDebug:false}).faces.length}};
+const snap=()=>{const p=v8.writeHeapSnapshot('out/h.heapsnapshot');const s=JSON.parse(fs.readFileSync(p));const F=s.snapshot.meta.node_fields,n=F.length,T=s.snapshot.meta.node_types[0],o={};for(let i=0;i<s.nodes.length;i+=n){const t=T[s.nodes[i]];const k=t+':'+(t==='string'||t==='code'?'':s.strings[s.nodes[i+1]].slice(0,60));(o[k]??=[0,0])[0]++;o[k][1]+=s.nodes[i+3]}return o};
+await run(100);const a=snap();let p=h();await run(200);const c=h();console.log('KB/edit',((c-p)/200/1e3).toFixed(1));const b=snap();
+console.log(Object.keys(b).map(k=>[k,b[k][0]-(a[k]?.[0]||0),Math.round((b[k][1]-(a[k]?.[1]||0))/1e3)]).sort((x,y)=>y[2]-x[2]).slice(0,14).map(x=>x.join(' ')).join('\n'));
+p=h();await run(700);console.log('next 700 edits KB/edit',((h()-p)/700/1e3).toFixed(1));fs.rmSync('out/h.heapsnapshot');

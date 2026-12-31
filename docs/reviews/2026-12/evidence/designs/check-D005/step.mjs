@@ -1,0 +1,14 @@
+import { open } from './browser.mjs';
+const { page, close } = await open({ query: '?sample' });
+await page.evaluate(() => plumbline.ready);
+const text = await page.evaluate(() => plumbline.exportText('step'));
+const n = await page.evaluate(() => ({ insts: plumbline.doc.insts.length, vol: plumbline.stats().volumeFt3 + plumbline.doc.insts.reduce((s,i)=>s+plumbline.stats(plumbline.defOf(i).part).volumeFt3*Math.abs(i.matrix.determinant()),0) }));
+await close();
+const B=process.env.PLUMBLINE + '/node_modules/@commonplace-technologies/';
+const K = await import(B+'kernel/'+JSON.parse((await import('node:fs')).readFileSync(B+'kernel/package.json')).exports['.'].import);
+await K.loadKernel();
+const S = await import(B+'kernel-step/index.js');
+const r = await S.readStep(new TextEncoder().encode(text));
+console.log(n, r.ok, 'bodies', r.bodies?.length, 'placements', r.placements?.length, 'solids in text', (text.match(/MANIFOLD_SOLID_BREP/g)||[]).length);
+console.log(Object.keys(r), r.bodies?.[0] && Object.keys(r.bodies[0]), JSON.stringify(r.placements)?.slice(0,300));
+const q=K.query(r.bodies[0].model); console.log("shells in the one body", q.bodies().length, "closed", q.bodies().filter(b=>b.closed).length, "volume ft3", q.massProperties().volume/0.3048**3, r.bodies[0].open);

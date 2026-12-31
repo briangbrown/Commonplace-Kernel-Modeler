@@ -1,0 +1,22 @@
+import fs from 'node:fs'; import { createRequire } from 'node:module';
+const r = createRequire(import.meta.dirname + '/npm/'); const acorn = r('acorn'), walk = r('acorn-walk');
+const src = fs.readFileSync(process.env.PLUMBLINE + '/app.js', 'utf8'); const ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
+const secs = [[1, 'helpers'], [34, 'units'], [72, 'document'], [129, 'queue'], [263, 'operations'], [769, 'display'], [1101, 'camera'], [1218, 'inference'], [1365, 'tools'], [2241, 'input'], [2381, 'interface'], [2597, 'files'], [2675, 'sample'], [2734, 'start']];
+const sec = (l) => secs.filter((s) => s[0] <= l).at(-1)[1]; const found = [];
+const text = (n) => n.type === 'Literal' ? (typeof n.value === 'string' ? n.value : null) : n.quasis.map((q) => q.value.cooked).join('{}');
+walk.fullAncestor(ast, (n, _, anc) => {
+  if (n.type !== 'Literal' && n.type !== 'TemplateLiteral') return; const t = text(n); if (!t) return;
+  const p = anc.at(-2); if (p?.type === 'ImportDeclaration' || p?.type === 'MemberExpression' && p.computed) return;
+  const wordy = /[A-Za-z]{2,}.*\s.*[A-Za-z]{2,}|^[A-Z][a-z]+/.test(t); const call = [...anc].reverse().find((a) => a.type === 'CallExpression' && a !== n); const cn = call?.callee?.name || call?.callee?.property?.name || '';
+  const inThrow = anc.some((a) => a.type === 'ThrowStatement' || (a.type === 'NewExpression' && a.callee.name === 'Refusal'));
+  if (/^</.test(t) && !/[a-z]{3,} [a-z]{3,}/.test(t.replace(/<[^>]*>/g, ''))) return; if (/^[MmLl]?[\d.\s,-]+$/.test(t)) return;
+  if (['querySelector', 'querySelectorAll', '$', 'addEventListener', 'createElement', 'warn'].includes(cn) && !inThrow) return;
+  const key = p?.type === 'Property' ? p.key.name || p.key.value : '';
+  if (wordy || ['name', 'hint', 'measure'].includes(key) && /[A-Z]/.test(t) || cn === 'row' && /[a-z]/.test(t)) found.push({ line: n.loc.start.line, sec: sec(n.loc.start.line), cn, key, t: t.replace(/\s+/g, ' ').slice(0, 90), tpl: n.type === 'TemplateLiteral' });
+});
+const skip = /^(ArrowRight|ArrowLeft|ArrowUp|ArrowDown|Alt|Enter|Backspace|Escape|Shift|Delete|Control|Meta|INPUT|SELECT|TEXTAREA|Float|Autosave|solid plumbline|outer loop|endsolid|facet|vertex|A3)/;
+const F = found.filter((f) => !skip.test(f.t)); const by = {}; for (const f of F) by[f.sec] = (by[f.sec] || 0) + 1;
+console.log('app.js', F.length, 'unique', new Set(F.map((f) => f.t)).size, 'templates', F.filter((f) => f.tpl).length, by); fs.writeFileSync(import.meta.dirname + '/strings.json', JSON.stringify(F, null, 0).replace(/\},/g, '},\n'));
+const h = fs.readFileSync(process.env.PLUMBLINE + '/index.html', 'utf8'); const body = h.slice(h.indexOf('<body>')).replace(/<script[\s\S]*?<\/script>/g, '');
+const txt = [...body.matchAll(/>([^<>]*[A-Za-z][^<>]*)</g)].map((m) => m[1].trim()).filter(Boolean), tit = [...body.matchAll(/title="([^"]+)"/g)].map((m) => m[1]); console.log('index.html text', txt.length, 'title attrs', tit.length, '+ 1 <title>');
+console.log('plural by hand', (src.match(/> 1 \? 's' : ''/g) || []).length);

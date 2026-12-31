@@ -1,0 +1,4 @@
+// Why the notch refuses: which profile and side, and what the kernel makes there without the refusal. Also: time of one closed and one open run.
+import {K,vec,follow,judge,Refusal} from './lib.mjs';
+const P=[[0,0,0],[8,0,0],[8,6,0],[5,6,0],[5,4,0],[3,4,0],[3,6,0],[0,6,0]];
+for(const w of [.6,1,1.4,1.9,2.1])for(const out of [0,1]){const m=new K.Model();const x=3.5,y=out?-w:0;const poly=[[x,y,0],[x,y+w,0],[x,y+w,.5],[x,y,.5]];const p=await K.draw.line(m,{points:poly,closed:true});const t=performance.now();try{const r=await follow(m,p.created.faces[0],P.map(vec),true);const j=judge(r,poly.map(vec),0,w*.5);console.log('width',w,out?'outside':'inside','bodies',K.query(r.model).bodies().length,'closed',K.query(r.model).bodies().every(b=>b.closed),'ms',Math.round(performance.now()-t));}catch(e){if(!(e instanceof Refusal))throw e;console.log('width',w,out?'outside':'inside','refused',e.message);}}

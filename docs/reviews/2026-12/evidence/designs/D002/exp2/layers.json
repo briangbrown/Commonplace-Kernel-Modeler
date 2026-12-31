@@ -1,0 +1,12 @@
+{
+  "layers": [
+    { "id": "base", "title": "Base", "summary": "Results, math and small helpers with no dependencies.", "path": "src/base", "imports": [], "packages": [], "runsIn": "anywhere" },
+    { "id": "core.kernel", "title": "Kernel adapter", "summary": "Every kernel call.", "path": "src/core/kernel", "imports": ["base"], "packages": ["@commonplace-technologies/kernel"], "runsIn": "anywhere" },
+    { "id": "core.document", "title": "Document model", "summary": "Definitions and instances.", "path": "src/core/document", "imports": ["base", "core.kernel"], "packages": [], "runsIn": "anywhere" },
+    { "id": "core.api", "title": "Core API", "summary": "Commands, queries and events.", "path": "src/core/api", "imports": ["base", "core.kernel", "core.document"], "packages": [], "runsIn": "anywhere" },
+    { "id": "client.view", "title": "View", "summary": "Scene and picking.", "path": "src/client/view", "imports": ["base", "core.api"], "packages": ["three"], "runsIn": "page" },
+    { "id": "client.shell", "title": "Shell", "summary": "Actions and panels.", "path": "src/client/shell", "imports": ["base", "core.api", "client.view"], "packages": [], "runsIn": "page" },
+    { "id": "hosts.browser", "title": "Browser host", "summary": "Starts the page.", "path": "src/hosts/browser", "imports": ["base", "core.api", "client.view", "client.shell"], "packages": [], "runsIn": "page" }
+  ],
+  "baseline": []
+}

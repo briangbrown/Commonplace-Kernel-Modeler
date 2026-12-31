@@ -1,0 +1,13 @@
+import { createRequire } from 'node:module';
+const R=process.env.PLUMBLINE + '/'; const esbuild=createRequire(R+'package.json')('esbuild');
+const ext={name:'x',setup(b){b.onResolve({filter:/^(zod|@commonplace-technologies\/kernel)$/},a=>({path:a.path,external:true}))}};
+const b=async(e)=>{const r=await esbuild.build({entryPoints:[e],bundle:true,format:'esm',minify:true,target:'es2022',outdir:'o2',metafile:true,nodePaths:[R+'node_modules'],plugins:[ext]});const o=Object.values(r.metafile.outputs)[0];
+const k=Object.entries(o.inputs).filter(([p])=>/technologies\/kernel\//.test(p));return [o.bytes,k.length,k.reduce((s,[,v])=>s+v.bytesInOutput,0),new Set(k.map(([p])=>p))]};
+import {writeFileSync} from 'node:fs';
+writeFileSync('e/kernelonly.js',`export * from '@commonplace-technologies/kernel/index.js';`);
+const s=await b('e/step.js'); console.log('step apart: bytes, kernel files, kernel bytes',s.slice(0,3));
+const ext2=[...s[3]]; 
+writeFileSync('e/k2.js',`export * from '${R}node_modules/@commonplace-technologies/kernel/index.js';`);
+const k=await b('e/k2.js'); console.log('kernel alone',k.slice(0,3),'files in both',ext2.filter(p=>k[3].has(p)).length);
+writeFileSync('e/both2.js',`export * from '${R}node_modules/@commonplace-technologies/kernel/index.js'; export { writeStep } from '@commonplace-technologies/kernel-step';`);
+console.log('together',(await b('e/both2.js')).slice(0,3));

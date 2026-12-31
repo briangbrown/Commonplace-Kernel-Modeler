@@ -13,3 +13,12 @@ Designs cite its findings by identifier, for example `PERF-3`.
 The [founding brief](2026-12/founding-brief.md) is filed with the December 2026 review.
 It is the owner's first message, word for word: the prompt that the original modeler, now at `/v0/`, was built from.
 Nobody edits it, and a test compares it with a stored hash.
+
+Two more things are filed with that review:
+
+- [Measurements](2026-12/measurements.md): what was measured after the review, while the designs were written.
+- [Evidence](2026-12/evidence/README.md): the scripts and small results behind the reports and the measurements, and how to run them.
+
+The review itself is frozen and says that its scripts are not part of the repository.
+They were added on 31 December 2026, after the owner agreed.
+Scripts about weaknesses that are not fixed yet are kept back.

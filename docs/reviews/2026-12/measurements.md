@@ -9,7 +9,8 @@
 The review's reports hold the measurements made during the review.
 This page holds the measurements made afterwards, while the designs were written, to settle a design question.
 Each section names the design it was made for and states its method.
-The scripts ran on the review machine and are not part of the repository.
+The scripts are in the [evidence folder](evidence/README.md), whose page says which ones are kept back or left out.
+"The review's working folder for D010" is `evidence/designs/D010/`, and a folder for the check of a design is `evidence/designs/check-D010/`.
 
 ## D000: what a stored definition version costs next to the kernel's own undo
 

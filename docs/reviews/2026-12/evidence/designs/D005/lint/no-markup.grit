@@ -1,0 +1,3 @@
+`$el.innerHTML = $value` where {
+  register_diagnostic(span = $el, message = "Build the page from text and elements, never from markup.", severity = "error")
+}

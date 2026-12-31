@@ -1,0 +1,3 @@
+{ "files": [], "references": [
+  { "path": "src/base" }, { "path": "src/core/kernel" }, { "path": "src/core/document" }, { "path": "src/core/api" },
+  { "path": "src/client/view" }, { "path": "src/client/shell" }, { "path": "src/hosts/browser" } ] }

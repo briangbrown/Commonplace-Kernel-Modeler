@@ -1,0 +1,11 @@
+export const lin=(c)=>{c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4};
+export const enc=(l)=>Math.round(255*(l<=.0031308?12.92*l:1.055*l**(1/2.4)-.055));
+export const rgb=(h)=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+export const rl=(h)=>rgb(h).map(lin);
+export const Y=(a)=>.2126*a[0]+.7152*a[1]+.0722*a[2];
+export const cr=(a,b)=>{const x=Y(typeof a==='string'?rl(a):a)+.05,y=Y(typeof b==='string'?rl(b):b)+.05;return Math.max(x,y)/Math.min(x,y)};
+export const lab=(a)=>{const X=(.4124*a[0]+.3576*a[1]+.1805*a[2])/.95047,Yy=.2126*a[0]+.7152*a[1]+.0722*a[2],Z=(.0193*a[0]+.1192*a[1]+.9505*a[2])/1.08883;const f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;return[116*f(Yy)-16,500*(f(X)-f(Yy)),200*(f(Yy)-f(Z))]};
+const M={protan:[[.152286,1.052583,-.204868],[.114503,.786281,.099216],[-.003882,-.048116,1.051998]],deutan:[[.367322,.860646,-.227968],[.280085,.672501,.047413],[-.01182,.04294,.968881]],tritan:[[1.255528,-.076749,-.178779],[-.078411,.930809,.147602],[.004733,.691367,.3039]]};
+export const sim=(a,k)=>k?M[k].map(r=>Math.min(1,Math.max(0,r[0]*a[0]+r[1]*a[1]+r[2]*a[2]))):a;
+export const dE=(a,b,k)=>{const p=lab(sim(rl(a),k)),q=lab(sim(rl(b),k));return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])};
+export const hsl=(h,s,l)=>{const f=(n)=>{const k=(n+h/30)%12;const a=s*Math.min(l,1-l);return l-a*Math.max(-1,Math.min(k-3,9-k,1))};return '#'+[0,8,4].map(n=>Math.round(255*f(n)).toString(16).padStart(2,'0')).join('')};

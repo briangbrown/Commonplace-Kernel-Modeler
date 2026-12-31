@@ -1,0 +1,10 @@
+import { open } from './browser.mjs';
+const o=await open({query:'?sample'});const{page}=o;page.setDefaultTimeout(60000);
+const d=()=>page.evaluate(()=>{const e=document.querySelector('#snapdot');return [e.style.display,Math.round(parseFloat(e.style.left)),Math.round(parseFloat(e.style.top)),plumbline.infer.last&&(()=>{const s=plumbline.screenOf(plumbline.infer.last.p.toArray());return [Math.round(s.x),Math.round(s.y)]})(),JSON.stringify(plumbline.camera()).slice(0,120)]});
+await page.keyboard.press('l');await page.mouse.move(600,430,{steps:3});await page.waitForTimeout(300);console.log('start',await d());
+await page.mouse.down({button:'right'});await page.mouse.move(760,330,{steps:5});console.log('orbit',await d());await page.mouse.up({button:'right'});
+await page.mouse.move(600,430,{steps:3});await page.waitForTimeout(200);console.log('again',await d());
+await page.keyboard.down('Shift');await page.mouse.down({button:'right'});await page.mouse.move(760,330,{steps:5});console.log('pan',await d());await page.mouse.up({button:'right'});await page.keyboard.up('Shift');
+await page.mouse.move(600,430,{steps:3});await page.waitForTimeout(200);console.log('again',await d());await page.keyboard.press('z');await page.waitForTimeout(200);console.log('fit key',await d());
+const m=async w=>{await page.setViewportSize({width:w,height:844});await page.waitForTimeout(300);return page.evaluate(()=>[document.querySelector('#tools').offsetWidth,document.querySelector('#top').scrollWidth,document.querySelector('#top').clientWidth,[...document.querySelectorAll('#top button,#top select')].filter(b=>b.getBoundingClientRect().right>innerWidth).map(b=>b.dataset.cmd||b.id).join(' '),document.querySelector('#hint').scrollWidth>document.querySelector('#hint').clientWidth]);};
+for(const w of [1360,900,390])console.log(w,await m(w));await o.close();

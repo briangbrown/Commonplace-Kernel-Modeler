@@ -1,0 +1,14 @@
+import { open } from './browser.mjs';
+const FT=.3048,P=(x,y,z=0)=>[x*FT,y*FT,z*FT];
+const b=await open({query:'?empty'});const {page,at,click,move,idle}=b;page.setDefaultTimeout(120000);
+const log=(k,v)=>console.log(k+': '+JSON.stringify(v));
+const K=async(...k)=>{for(const x of k)await page.keyboard.press(x);await idle()};
+const T=async(t)=>{await page.keyboard.type(t);await page.keyboard.press('Enter');await idle()};
+const st=()=>page.evaluate(()=>{const v=(m)=>{const q=plumbline.K.query(m);return +((q.massProperties()?.volume||0)/.3048**3).toFixed(2)};return{status:document.querySelector('#status').textContent,undo:plumbline.history.undo.map(t=>t.label),editing:!!plumbline.state.editInst,original:v(plumbline.doc.root.model),copies:plumbline.doc.insts.map(i=>v(plumbline.defOf(i).part.model))}});
+await K('r');await click(P(0,0));await move(P(3,3));await T('48,48');await K('p');await click(P(2,2));const u0=await at(P(2,2,2));await page.mouse.move(u0.x,u0.y,{steps:4});await T("4'");
+await page.evaluate(()=>plumbline.setView('iso'));await page.mouse.move(600,430);for(let i=0;i<4;i++)await page.mouse.wheel(0,240);await idle();
+await K('Space');await page.keyboard.press('Control+a');await K('m');await click(P(0,0));await page.keyboard.press('Control');await move(P(8,0));await click(P(8,0));log('box and copy',await st());
+await K('Escape','Escape','Escape','Space');await page.waitForTimeout(600);const c=await at(P(10,2,4));await page.mouse.dblclick(c.x,c.y);await idle();await page.waitForTimeout(500);
+await K('p');await click(P(10,2,4));const u=await at(P(10,2,5));await page.mouse.move(u.x,u.y,{steps:4});await T("2'");log('copy pushed 2 ft',await st());
+await K('Escape','Escape');log('left group',await st());await T("3'");log("typed 3' after leaving",await st());await K('Control+z');log('undo',await st());
+console.log('errors',b.errors);await b.close();
