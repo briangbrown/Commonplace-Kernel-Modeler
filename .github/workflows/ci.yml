@@ -63,6 +63,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
+      - run: npm run check:code
       # The checkout holds one commit. The check also reads what changed since the branch left `main`.
       - run: git fetch --no-tags --unshallow origin main:refs/remotes/origin/main
       - run: npm run check:docs -- --base origin/main

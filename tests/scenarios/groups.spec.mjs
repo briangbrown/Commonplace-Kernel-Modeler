@@ -10,9 +10,15 @@ test('subtract one group from another', async ({ app }) => {
     expect([m.groups.length, m.faces], 'first box grouped').toEqual([1, 0]);
     // move it to x 6…10, y 2…6 by typed distances along locked axes
     await app.press('m');
-    await app.click([0, 0, 0]); await app.press('ArrowRight'); await app.hover([3, 0, 0]); await app.type(`6'`);
+    await app.click([0, 0, 0]);
+    await app.press('ArrowRight');
+    await app.hover([3, 0, 0]);
+    await app.type(`6'`);
     await app.view('fit');
-    await app.click([6, 0, 0]); await app.press('ArrowLeft'); await app.hover([6, 3, 0]); await app.type(`2'`);
+    await app.click([6, 0, 0]);
+    await app.press('ArrowLeft');
+    await app.hover([6, 3, 0]);
+    await app.type(`2'`);
     await app.view('fit');
     await app.wheel([4, 4, 0], 500);
     expect((await app.screenOf([0, 0, 0])).onCanvas, 'the wheel zooms out to bring the origin into view').toBe(true);
@@ -22,7 +28,7 @@ test('subtract one group from another', async ({ app }) => {
     await app.type(`8',8'`);
     await app.view('fit');
     await app.press('p');
-    await app.click([2, 1, 0]);     // where the first group does not hide the ground face
+    await app.click([2, 1, 0]); // where the first group does not hide the ground face
     await app.nudge(0, -70);
     await app.type(`5'`);
     await app.view('fit');
@@ -30,12 +36,18 @@ test('subtract one group from another', async ({ app }) => {
     await app.click([4, 0, 2.5], { count: 3 });
     await app.press('g');
     m = await app.model();
-    expect(m.groups.map((g) => g.volume.toFixed(2)), 'two groups: 4×4×8 and 8×8×5').toEqual(['128.00', '320.00']);
+    expect(
+        m.groups.map((g) => g.volume.toFixed(2)),
+        'two groups: 4×4×8 and 8×8×5',
+    ).toEqual(['128.00', '320.00']);
     await app.view('fit');
-    await app.click([2, 0, 2.5]);                       // the 8×8×5 group first: it keeps the result
-    await app.click([9, 2, 7], { hold: 'Shift' });      // then the 4×4×8 group
+    await app.click([2, 0, 2.5]); // the 8×8×5 group first: it keeps the result
+    await app.click([9, 2, 7], { hold: 'Shift' }); // then the 4×4×8 group
     const volumes = new Map(m.groups.map((g) => [g.id, g.volume.toFixed(0)]));
-    expect((await app.session()).selection.instances.map((id) => volumes.get(id)), 'both selected, large one first').toEqual(['320', '128']);
+    expect(
+        (await app.session()).selection.instances.map((id) => volumes.get(id)),
+        'both selected, large one first',
+    ).toEqual(['320', '128']);
     await app.command('g-subtract');
     m = await app.model();
     expect(m.groups, 'subtract leaves one group of 280.00 ft³').toHaveLength(1);
@@ -50,7 +62,8 @@ test('an action refused at its second step is taken back whole', async ({ app })
     await app.click([8, 6, 11], { hold: 'Shift' });
     const names = new Map((await app.model()).groups.map((g) => [g.id, g.name]));
     expect((await app.session()).selection.instances.map((id) => names.get(id))).toEqual(['Post', 'Roof']);
-    const before = await app.contents(), { undo } = await app.session();
+    const before = await app.contents(),
+        { undo } = await app.session();
     await app.command('g-intersect');
     const after = await app.session();
     expect(after.status.error, await app.status()).toBe(true);
@@ -72,13 +85,19 @@ test('posts that share a definition: edit one, make one unique, unite one', asyn
     await app.press('Escape');
     expect((await app.session()).editing).toBe(null);
     let all = await posts();
-    expect(all.map((p) => p.volume.toFixed(6)), 'editing one post edits every copy').toEqual(Array(4).fill((8 / 9).toFixed(6)));
+    expect(
+        all.map((p) => p.volume.toFixed(6)),
+        'editing one post edits every copy',
+    ).toEqual(Array(4).fill((8 / 9).toFixed(6)));
     const shared = all[0].definition;
     await app.press('Escape', 'Space');
     await app.click([11.5, -0.667, 4]);
     await app.command('g-unique');
     all = await posts();
-    expect(all.map((p) => p.definition === shared), 'make unique separates one copy').toEqual([true, true, true, false]);
+    expect(
+        all.map((p) => p.definition === shared),
+        'make unique separates one copy',
+    ).toEqual([true, true, true, false]);
     await app.click([8, -5, 0.25]);
     await app.click([4.5, -4.667, 4], { hold: 'Shift' });
     await app.command('g-union');
@@ -87,7 +106,10 @@ test('posts that share a definition: edit one, make one unique, unite one', asyn
     const wording = 'union of deck and a post: one group, 20.89 ft³; the other posts keep their definition';
     expect(deck.volume, wording).toBeCloseTo(20 + 8 / 9, 2);
     expect(deck, wording).toMatchObject({ solids: 1, open: 0 });
-    expect(all.map((p) => p.definition === shared), wording).toEqual([true, true, false]);
+    expect(
+        all.map((p) => p.definition === shared),
+        wording,
+    ).toEqual([true, true, false]);
 });
 
 test('explode unites a solid group into the model', async ({ app }) => {

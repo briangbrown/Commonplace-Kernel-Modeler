@@ -16,11 +16,20 @@ import { draw, loadKernel, Model, offset } from '@commonplace-technologies/kerne
 await loadKernel();
 console.warn = () => {}; // a refused offset also writes to the console: a request of its own
 const model = new Model();
-const sheet = await draw.rectangle(model, { corners: [[0, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0]] });
+const sheet = await draw.rectangle(model, {
+    corners: [
+        [0, 0, 0],
+        [4, 0, 0],
+        [4, 3, 0],
+        [0, 3, 0],
+    ],
+});
 const { error } = await offset(model, { mode: 'inset', faceIds: sheet.created.faces, distance: 5 });
 
 console.log(`Now:    stops ${error.stops}, and the sentence "${error.message}"`);
 console.log('Wanted: 1.5 as a number on the refusal');
-const closed = Object.values(error).flat().some((value) => typeof value === 'number' && Math.abs(value - 1.5) < 1e-6);
+const closed = Object.values(error)
+    .flat()
+    .some((value) => typeof value === 'number' && Math.abs(value - 1.5) < 1e-6);
 console.log(closed ? 'The gap is closed.' : 'The gap is open.');
 process.exitCode = closed ? 0 : 1;

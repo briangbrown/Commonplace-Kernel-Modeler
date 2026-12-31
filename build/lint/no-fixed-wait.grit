@@ -1,0 +1,17 @@
+language js
+
+// A test waits for a condition: a fixed time is too short on a slow machine and wasted on a fast one (D005, OPS-11).
+or {
+  `$_.waitForTimeout($...)`,
+  `setTimeout($...)`,
+  `$object.setTimeout($...)` where {
+    $object <: or {
+      `window`,
+      `globalThis`
+    }
+  },
+  `"node:timers/promises"`,
+  `"timers/promises"`
+} as $wait where {
+  register_diagnostic(span=$wait, message="A test never waits a fixed time. Wait for a condition: app.drawn(), app.idle(), or waitForFunction.", severity="error")
+}

@@ -4,10 +4,19 @@ import { draw, loadKernel, Model, offset } from '@commonplace-technologies/kerne
 
 await loadKernel();
 const model = new Model();
-const sheet = await draw.rectangle(model, { corners: [[0, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0]] });
+const sheet = await draw.rectangle(model, {
+    corners: [
+        [0, 0, 0],
+        [4, 0, 0],
+        [4, 3, 0],
+        [0, 3, 0],
+    ],
+});
 const { warn } = console;
 let lines = 0;
-console.warn = () => { lines++; };
+console.warn = () => {
+    lines++;
+};
 const { error } = await offset(model, { mode: 'inset', faceIds: sheet.created.faces, distance: 5 }, { dryRun: true });
 console.warn = warn;
 

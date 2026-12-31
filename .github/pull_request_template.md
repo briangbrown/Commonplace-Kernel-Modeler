@@ -4,7 +4,7 @@
 
 ## Checked
 
-- [ ] `npm test` passes.
+- [ ] `npm run check:code` and `npm test` pass.
 - [ ] A change of behavior has a test that fails without it.
 - [ ] The documents that this change makes untrue are changed too.
 - [ ] A change that users notice has a line in `CHANGELOG.md`.

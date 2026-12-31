@@ -9,21 +9,41 @@ async function typedLengths(app, list) {
     await app.press('ArrowRight');
     await app.hover([1, 0, 0]);
     const out = [];
-    let units = 'ftin', end = 0;
+    let units = 'ftin',
+        end = 0;
     for (const [text, unit = 'ftin'] of list) {
-        if (unit !== units) { await app.page.selectOption('#units', unit); units = unit; }
+        if (unit !== units) {
+            await app.page.selectOption('#units', unit);
+            units = unit;
+        }
         await app.type(text);
-        const { box } = await app.model(), next = Math.abs(box[0]) > Math.abs(box[3]) ? box[0] : box[3];
-        out.push(next - end); end = next;
+        const { box } = await app.model(),
+            next = Math.abs(box[0]) > Math.abs(box[3]) ? box[0] : box[3];
+        out.push(next - end);
+        end = next;
     }
     return out;
 }
 
 test(`lengths parse: 12'6", 5' 3 1/2", bare numbers, 2.4m, 300mm`, async ({ app }) => {
     await app.open();
-    const cases = [[`12'6"`, 12.5], [`5' 3 1/2"`, 5 + 3.5 * IN], ['8', 8 * IN], ['2.4m', 2.4 / FT], ['300mm', 0.3 / FT],
-        ['8', 8 / FT, 'm'], ['8', 0.008 / FT, 'mm'], ['1/2"', 0.5 * IN], [`1'6"`, 1.5], ['12/16', 0.75 * IN]];
-    const lengths = await typedLengths(app, cases.map(([text, , unit]) => [text, unit]));
+    /** @type {[string, number, string?][]} */
+    const cases = [
+        [`12'6"`, 12.5],
+        [`5' 3 1/2"`, 5 + 3.5 * IN],
+        ['8', 8 * IN],
+        ['2.4m', 2.4 / FT],
+        ['300mm', 0.3 / FT],
+        ['8', 8 / FT, 'm'],
+        ['8', 0.008 / FT, 'mm'],
+        ['1/2"', 0.5 * IN],
+        [`1'6"`, 1.5],
+        ['12/16', 0.75 * IN],
+    ];
+    const lengths = await typedLengths(
+        app,
+        cases.map(([text, , unit]) => [text, unit]),
+    );
     cases.forEach(([text, long, unit = 'ftin'], i) => expect(lengths[i], `${text} in ${unit}`).toBeCloseTo(long, 9));
 });
 
@@ -46,7 +66,11 @@ test(`a negative length goes the other way: −1' takes the 3' box to 2'`, async
 test('lengths format in each unit', async ({ app, page }) => {
     await app.open();
     const shown = [];
-    for (const [text, unit] of [[`12' 6 1/2"`, 'ftin'], ['2.4m', 'm'], ['300mm', 'mm']]) {
+    for (const [text, unit] of [
+        [`12' 6 1/2"`, 'ftin'],
+        ['2.4m', 'm'],
+        ['300mm', 'mm'],
+    ]) {
         await app.command('new');
         await app.press('l');
         await app.click([0, 0, 0]);
@@ -70,6 +94,11 @@ test('units and theme are remembered after a reload', async ({ app, page }) => {
     await page.selectOption('#units', 'mm');
     await page.selectOption('#theme', 'dark');
     await app.open();
-    expect(await page.evaluate(() => [document.querySelector('#units').value, document.querySelector('#theme').value, document.documentElement.dataset.theme])).toEqual(['mm', 'dark', 'dark']);
+    expect(
+        await page.evaluate(() => [
+            ...['#units', '#theme'].map((s) => /** @type {HTMLSelectElement} */ (document.querySelector(s)).value),
+            document.documentElement.dataset.theme,
+        ]),
+    ).toEqual(['mm', 'dark', 'dark']);
     expect((await app.session()).units).toBe('mm');
 });

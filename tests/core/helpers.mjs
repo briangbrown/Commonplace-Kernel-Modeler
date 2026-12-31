@@ -1,5 +1,6 @@
 // What the core tests share. Everything here goes through the members of the core and holds no state.
-export const FT = 0.3048, IN = 0.0254;
+export const FT = 0.3048,
+    IN = 0.0254;
 export const UP = [0, 0, 1];
 
 /** A point, or any list of lengths, given in feet. */
@@ -26,7 +27,8 @@ export function faceToward(core, direction, definition) {
 
 /** The volume of the definition that an instance places, in its own size. */
 export function volumeOf(core, instance) {
-    const { definitions, instances } = core.read(), { definition } = instances.find((i) => i.id === instance);
+    const { definitions, instances } = core.read(),
+        { definition } = instances.find((i) => i.id === instance);
     return definitions.find((d) => d.id === definition).volume;
 }
 
@@ -50,7 +52,9 @@ const byId = (a, b) => (a.id < b.id ? -1 : 1);
 export const everything = (core) => {
     const { definitions, instances } = core.read();
     return {
-        definitions: definitions.sort(byId).map((d) => ({ ...d, faces: core.faces(d.id).sort(byId), edges: core.edges(d.id).sort(byId) })),
+        definitions: definitions
+            .sort(byId)
+            .map((d) => ({ ...d, faces: core.faces(d.id).sort(byId), edges: core.edges(d.id).sort(byId) })),
         instances,
         // the kernel stamps every save anew
         saved: JSON.parse(core.save(), (key, value) => (key === 'version' || key === 'since' ? undefined : value)),
@@ -61,10 +65,20 @@ export const everything = (core) => {
 export const model = (core) => {
     const { definitions, instances } = core.read();
     const sorted = (list) => list.map((x) => JSON.stringify(x)).sort();
-    const shape = new Map(definitions.map(({ id, ...facts }) => [id, {
-        ...facts,
-        faces: sorted(core.faces(id).map(({ normal, outline, holes, color }) => ({ normal, outline, holes, color }))),
-        edges: sorted(core.edges(id).map(({ start, end, curve, wire }) => ({ start, end, curve, wire }))),
-    }]));
-    return { root: shape.get('root'), placed: instances.map((i) => ({ matrix: i.matrix, ...shape.get(i.definition) })) };
+    const shape = new Map(
+        definitions.map(({ id, ...facts }) => [
+            id,
+            {
+                ...facts,
+                faces: sorted(
+                    core.faces(id).map(({ normal, outline, holes, color }) => ({ normal, outline, holes, color })),
+                ),
+                edges: sorted(core.edges(id).map(({ start, end, curve, wire }) => ({ start, end, curve, wire }))),
+            },
+        ]),
+    );
+    return {
+        root: shape.get('root'),
+        placed: instances.map((i) => ({ matrix: i.matrix, ...shape.get(i.definition) })),
+    };
 };

@@ -12,17 +12,41 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRODUCTION = 'https://cpk-model.pages.dev';
 // The project's own build commands, run in folders of their own: a test never writes into the project.
 const folders = [];
-after(() => { for (const dir of folders) fs.rmSync(dir, { recursive: true, force: true }); });
-const folder = () => { folders.push(fs.mkdtempSync(path.join(os.tmpdir(), 'plumbline-build-'))); return folders.at(-1); };
+after(() => {
+  for (const dir of folders) fs.rmSync(dir, { recursive: true, force: true });
+});
+const folder = () => {
+  folders.push(fs.mkdtempSync(path.join(os.tmpdir(), 'plumbline-build-')));
+  return folders.at(-1);
+};
 const run = (script, cwd) => spawnSync('npm', ['run', script], { cwd, encoding: 'utf8' });
 
 // `npm run build:site` as the host runs it: in a folder of its own, with the source files alone and in one commit.
 // What the build writes is left out, so that an old file cannot pass for a new one.
-const LEFT_OUT = new Set(['.git', '.github', 'dist', 'docs', 'node_modules', 'test-results', 'tests', 'vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt']);
+const LEFT_OUT = new Set([
+  '.git',
+  '.github',
+  'dist',
+  'docs',
+  'node_modules',
+  'test-results',
+  'tests',
+  'vendor.js',
+  'vendor.js.LEGAL.txt',
+  'THIRD-PARTY-NOTICES.txt',
+]);
 const site = folder();
-for (const name of fs.readdirSync(root)) if (!LEFT_OUT.has(name)) fs.cpSync(path.join(root, name), path.join(site, name), { recursive: true });
-const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: site, encoding: 'utf8' }).trim();
-git('init', '--quiet'); git('add', '--all'); git('commit', '--quiet', '--message', 'The source files');
+for (const name of fs.readdirSync(root))
+  if (!LEFT_OUT.has(name)) fs.cpSync(path.join(root, name), path.join(site, name), { recursive: true });
+const git = (...args) =>
+  execFileSync(
+    'git',
+    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+    { cwd: site, encoding: 'utf8' },
+  ).trim();
+git('init', '--quiet');
+git('add', '--all');
+git('commit', '--quiet', '--message', 'The source files');
 const commit = git('rev-parse', 'HEAD');
 fs.symlinkSync(path.join(root, 'node_modules'), path.join(site, 'node_modules'));
 const built = run('build:site', site);
@@ -34,22 +58,40 @@ test('every file that the pages and scripts name is deployed', () => {
   for (const page of ['index.html', '404.html'])
     for (const [, url] of read(page).matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g))
       if (!url.startsWith('data:')) named.push(url);
-  const scripts = ['boot.js'];   // and every module that one of them imports, but for the built one
+  const scripts = ['boot.js']; // and every module that one of them imports, but for the built one
   for (const script of scripts)
     for (const [, url] of read(script).matchAll(/^(?:import|export)\b(?:[^;(]*from |\()'([^']+)'/gm)) {
       const file = path.posix.join(path.posix.dirname(script), url);
       named.push(file);
-      if (file !== 'vendor.js' && !scripts.includes(file)) { assert.ok(fs.existsSync(path.join(site, 'dist', file)), `${file} is imported but not in dist/`); scripts.push(file); }
+      if (file !== 'vendor.js' && !scripts.includes(file)) {
+        assert.ok(fs.existsSync(path.join(site, 'dist', file)), `${file} is imported but not in dist/`);
+        scripts.push(file);
+      }
     }
-  for (const url of ['/404.css', './boot.js', 'app.js', 'vendor.js', 'core/formats/read.js', 'core/formats/version-1.js']) assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
+  for (const url of [
+    '/404.css',
+    './boot.js',
+    'app.js',
+    'vendor.js',
+    'core/formats/read.js',
+    'core/formats/version-1.js',
+  ])
+    assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
 });
 
 test('build.json names the build, and every file that is served with its hash (D006)', () => {
   const dist = path.join(site, 'dist');
-  const served = fs.readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !['_headers', '_redirects', 'build.json'].includes(f.name))
-    .map((f) => path.join(f.parentPath, f.name)).sort()
-    .map((file) => ({ path: path.relative(dist, file), sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex'), bytes: fs.statSync(file).size }));
+  const served = fs
+    .readdirSync(dist, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile() && !['_headers', '_redirects', 'build.json'].includes(f.name))
+    .map((f) => path.join(f.parentPath, f.name))
+    .sort()
+    .map((file) => ({
+      path: path.relative(dist, file),
+      sha256: createHash('sha256').update(fs.readFileSync(file)).digest('hex'),
+      bytes: fs.statSync(file).size,
+    }));
   const { product, commit: of, files } = JSON.parse(read('build.json'));
   assert.deepEqual([product, of], ['plumbline', commit]);
   assert.deepEqual(files, served);
@@ -57,13 +99,25 @@ test('build.json names the build, and every file that is served with its hash (D
 
 test('the page names the release, the commit and the kernel of its build (D006)', () => {
   const version = (name) => JSON.parse(fs.readFileSync(path.join(root, name, 'package.json'), 'utf8')).version;
-  const release = version('.'), kernel = version('node_modules/@commonplace-technologies/kernel');
-  const stamp = () => /<p id="build" data-release="(.+?)" data-commit="(.+?)" data-kernel="(.+?)">(.+?)<\/p>/.exec(read('index.html'))?.slice(1);
+  const release = version('.'),
+    kernel = version('node_modules/@commonplace-technologies/kernel');
+  const stamp = () =>
+    /<p id="build" data-release="(.+?)" data-commit="(.+?)" data-kernel="(.+?)">(.+?)<\/p>/
+      .exec(read('index.html'))
+      ?.slice(1);
   assert.match(release, /^\d+\.\d+\.\d+$/);
   assert.deepEqual(stamp(), [release, commit, kernel, `Version ${release} (${commit.slice(0, 7)}), kernel ${kernel}`]);
 
-  const again = (env = {}) => { execFileSync(process.execPath, ['build/site.mjs'], { cwd: site, env: { ...process.env, CF_PAGES_COMMIT_SHA: '', ...env } }); return stamp()[1]; };
-  const page = path.join(site, 'index.html'), before = fs.readFileSync(page, 'utf8'), list = read('build.json');
+  const again = (env = {}) => {
+    execFileSync(process.execPath, ['build/site.mjs'], {
+      cwd: site,
+      env: { ...process.env, CF_PAGES_COMMIT_SHA: '', ...env },
+    });
+    return stamp()[1];
+  };
+  const page = path.join(site, 'index.html'),
+    before = fs.readFileSync(page, 'utf8'),
+    list = read('build.json');
   try {
     fs.appendFileSync(page, '<!-- not committed -->\n');
     assert.equal(again(), `${commit}+changes`, 'files that differ from the commit are not that commit');
@@ -79,14 +133,20 @@ test('the page names the release, the commit and the kernel of its build (D006)'
 });
 
 test('each earlier version opens at an origin of its own (ADR-0013)', () => {
-  const rules = Object.fromEntries(read('_redirects').split('\n').filter((l) => l && !l.startsWith('#')).map((l) => {
-    const [from, to, status] = l.split(/\s+/);
-    return [from, { to: new URL(to, PRODUCTION), status }];
-  }));
+  const rules = Object.fromEntries(
+    read('_redirects')
+      .split('\n')
+      .filter((l) => l && !l.startsWith('#'))
+      .map((l) => {
+        const [from, to, status] = l.split(/\s+/);
+        return [from, { to: new URL(to, PRODUCTION), status }];
+      }),
+  );
   const versions = Object.keys(rules).filter((from) => !from.endsWith('/*'));
   assert.deepEqual(versions, ['/v0']);
   for (const v of versions) {
-    const { to, status } = rules[v], deep = rules[`${v}/*`];
+    const { to, status } = rules[v],
+      deep = rules[`${v}/*`];
     assert.notEqual(to.origin, PRODUCTION, `${v} must not share browser storage with the current release`);
     assert.equal(to.pathname, '/');
     assert.equal(deep?.to.href, `${to.origin}/:splat`, `${v}/ and the addresses under it must open the same version`);
@@ -111,21 +171,29 @@ test('the notices are deployed and linked, with the license text of all five bun
   const notices = read('THIRD-PARTY-NOTICES.txt');
   const titles = [...notices.matchAll(/^={78}\n(.+)\nLicense: .+\n={78}$/gm)];
   const entries = Object.fromEntries(titles.map((m, i) => [m[1], notices.slice(m.index, titles[i + 1]?.index)]));
-  const kernel = '@commonplace-technologies/kernel', step = '@commonplace-technologies/kernel-step';
+  const kernel = '@commonplace-technologies/kernel',
+    step = '@commonplace-technologies/kernel-step';
   const installed = (name, file) => fs.readFileSync(path.join(root, 'node_modules', name, file), 'utf8');
   const names = [kernel, step, 'earcut', 'three', 'zod'];
-  assert.deepEqual(Object.keys(entries), names.map((name) => `${name} ${JSON.parse(installed(name, 'package.json')).version}`));
+  assert.deepEqual(
+    Object.keys(entries),
+    names.map((name) => `${name} ${JSON.parse(installed(name, 'package.json')).version}`),
+  );
   for (const [i, name] of names.entries()) {
     const entry = Object.values(entries)[i];
     assert.ok(entry.includes(installed(name, 'LICENSE').trimEnd().replace(/^\n+/, '')), `the license text of ${name}`);
     // where the kernel names the code it carries from others, such as fdlibm
-    if (name === kernel || name === step) assert.ok(entry.includes(installed(name, 'THIRD_PARTY_NOTICES.md').trimEnd()), `the notices of ${name}`);
+    if (name === kernel || name === step)
+      assert.ok(entry.includes(installed(name, 'THIRD_PARTY_NOTICES.md').trimEnd()), `the notices of ${name}`);
   }
 });
 
 test('the committed bundle and notices are the ones the build writes', () => {
   for (const file of ['vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt'])
-    assert.ok(read(file) === fs.readFileSync(path.join(root, file), 'utf8'), `${file} differs from what the build writes: run \`npm run build\` and commit the result`);
+    assert.ok(
+      read(file) === fs.readFileSync(path.join(root, file), 'utf8'),
+      `${file} differs from what the build writes: run \`npm run build\` and commit the result`,
+    );
 });
 
 test('the build stops at a package without a license text or with an unlisted license', () => {
@@ -137,22 +205,36 @@ test('the build stops at a package without a license text or with an unlisted li
     fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
     fs.cpSync(path.join(root, 'build'), path.join(dir, 'build'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'build', 'vendor-entry.js'), "export * from 'fixture';\n");
-    fs.writeFileSync(path.join(at, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.2.3', main: 'index.js', license }));
+    fs.writeFileSync(
+      path.join(at, 'package.json'),
+      JSON.stringify({ name: 'fixture', version: '1.2.3', main: 'index.js', license }),
+    );
     fs.writeFileSync(path.join(at, 'index.js'), 'export const answer = 42;\n');
     for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(at, file), text);
     const { status, stderr } = run('build', dir);
     const written = ['vendor.js', 'THIRD-PARTY-NOTICES.txt'].filter((f) => fs.existsSync(path.join(dir, f)));
-    return { status, stderr, written, notices: () => fs.readFileSync(path.join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8') };
+    return {
+      status,
+      stderr,
+      written,
+      notices: () => fs.readFileSync(path.join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8'),
+    };
   };
   const text = 'Permission is granted, says the fixture.\n';
 
   const good = build('MIT', { 'LICENSE.md': text, NOTICE: 'The fixture carries a part of another package.\n' });
   assert.equal(good.status, 0, good.stderr);
   assert.deepEqual(good.written, ['vendor.js', 'THIRD-PARTY-NOTICES.txt']);
-  for (const part of ['fixture 1.2.3', text, 'carries a part of another']) assert.ok(good.notices().includes(part), part);
+  for (const part of ['fixture 1.2.3', text, 'carries a part of another'])
+    assert.ok(good.notices().includes(part), part);
 
   for (const [why, license, files, message] of [
-    ['an unlisted license', 'GPL-3.0-only', { LICENSE: text }, /fixture 1\.2\.3: the license "GPL-3\.0-only" is not one of/],
+    [
+      'an unlisted license',
+      'GPL-3.0-only',
+      { LICENSE: text },
+      /fixture 1\.2\.3: the license "GPL-3\.0-only" is not one of/,
+    ],
     ['no stated license', undefined, { LICENSE: text }, /fixture 1\.2\.3: the license \(none stated\) is not one of/],
     ['no license text', 'MIT', {}, /fixture 1\.2\.3: the package has no license text/],
     ['an empty license text', 'MIT', { LICENSE: '\n' }, /fixture 1\.2\.3: the package has no license text/],

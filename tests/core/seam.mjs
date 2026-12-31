@@ -9,36 +9,84 @@ import { recordProblem } from '../../core/formats/records.js';
 import { K, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
 
 const APP = new URL('../../app.js', import.meta.url);
-const WANTED = { 1: 'Small helpers', 2: 'Units', 3: 'Document', 4: 'One edit queue, transactions, undo', 5: 'Operations', 13: 'The sample building' };
-const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'ctx', 'serializeDoc', 'readDoc', 'history',
-    'transact', 'undoAction', 'redoAction', 'selection', 'clearSelection', 'ops', 'buildSample'];
+const WANTED = {
+    1: 'Small helpers',
+    2: 'Units',
+    3: 'Document',
+    4: 'One edit queue, transactions, undo',
+    5: 'Operations',
+    13: 'The sample building',
+};
+const NAMES = [
+    'Refusal',
+    'state',
+    'parseLength',
+    'formatLength',
+    'doc',
+    'defOf',
+    'ctx',
+    'serializeDoc',
+    'readDoc',
+    'history',
+    'transact',
+    'undoAction',
+    'redoAction',
+    'selection',
+    'clearSelection',
+    'ops',
+    'buildSample',
+];
 // What sections 1 to 5 and 13 take from the page and from the later sections.
-const PARAMETERS = ['K', 'KERNEL_RELEASE', 'THREE', 'z', 'LIMITS', 'read', 'recordProblem', 'say', 'BUILD', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
+const PARAMETERS = [
+    'K',
+    'KERNEL_RELEASE',
+    'THREE',
+    'z',
+    'LIMITS',
+    'read',
+    'recordProblem',
+    'say',
+    'BUILD',
+    'console',
+    'setStatus',
+    'clearPreview',
+    'syncView',
+    'activeTool',
+];
 
 /** The wanted sections of app.js, with every other line left empty, so that a stack trace gives the real line. */
 export function wantedSections(source) {
-    const lines = source.split('\n'), found = new Map();
-    let last = 0, current = 0;
+    const lines = source.split('\n'),
+        found = new Map();
+    let last = 0,
+        current = 0;
     const kept = lines.map((line) => {
         const banner = line.match(/^\/\* ─+ (\d+)\. (.+?) ─+ \*\/$/);
         if (banner) {
             current = Number(banner[1]);
-            if (current !== ++last) throw new Error(`app.js: the banner of section ${last} is missing: section ${current} follows section ${last - 1}`);
+            if (current !== ++last)
+                throw new Error(
+                    `app.js: the banner of section ${last} is missing: section ${current} follows section ${last - 1}`,
+                );
             found.set(current, banner[2]);
         }
         return WANTED[current] ? line : '';
     });
     for (const [number, title] of Object.entries(WANTED)) {
-        if (found.get(Number(number)) !== title) throw new Error(`app.js: section ${number} should be "${title}", but it is ${found.has(Number(number)) ? `"${found.get(Number(number))}"` : 'missing'}`);
+        if (found.get(Number(number)) !== title)
+            throw new Error(
+                `app.js: section ${number} should be "${title}", but it is ${found.has(Number(number)) ? `"${found.get(Number(number))}"` : 'missing'}`,
+            );
     }
     // the section after a wanted one ends it
-    if (!found.has(6) || !found.has(14)) throw new Error('app.js: section 6 or 14 is missing, so the end of section 5 or 13 is unknown');
+    if (!found.has(6) || !found.has(14))
+        throw new Error('app.js: section 6 or 14 is missing, so the end of section 5 or 13 is unknown');
     return kept;
 }
 
 function load(page) {
     const lines = wantedSections(fs.readFileSync(APP, 'utf8'));
-    lines[0] = "'use strict';";   // as in a module; line 1 is a comment
+    lines[0] = "'use strict';"; // as in a module; line 1 is a comment
     const body = `${lines.join('\n')}\nreturn { ${NAMES.join(', ')} };`;
     return vm.compileFunction(body, PARAMETERS, { filename: APP.href })(...PARAMETERS.map((name) => page[name]));
 }
@@ -53,14 +101,35 @@ export async function createCore() {
     let message = '';
     const errors = [];
     const app = load({
-        K, KERNEL_RELEASE, THREE, z, LIMITS, read, recordProblem, say, BUILD: null,
-        console: { error: (e) => { errors.push(e); }, warn: (e) => { errors.push(e); } },
-        setStatus: (text) => { message = text || ''; },
-        clearPreview() {}, syncView() {}, activeTool: () => null,
+        K,
+        KERNEL_RELEASE,
+        THREE,
+        z,
+        LIMITS,
+        read,
+        recordProblem,
+        say,
+        BUILD: null,
+        console: {
+            error: (e) => {
+                errors.push(e);
+            },
+            warn: (e) => {
+                errors.push(e);
+            },
+        },
+        setStatus: (text) => {
+            message = text || '';
+        },
+        clearPreview() {},
+        syncView() {},
+        activeTool: () => null,
     });
     const { doc, state, selection, ops, history } = app;
 
-    const vec = (p) => new THREE.Vector3(...p), points = (list) => list.map(vec), matrix = (m) => new THREE.Matrix4().fromArray(m);
+    const vec = (p) => new THREE.Vector3(...p),
+        points = (list) => list.map(vec),
+        matrix = (m) => new THREE.Matrix4().fromArray(m);
     const instance = (id) => {
         const found = doc.insts.find((i) => i.id === id);
         if (!found) throw new Error(`No instance ${id}`);
@@ -82,7 +151,10 @@ export async function createCore() {
         // with `correct`, in place of the newest step, as a typed distance is
         push: (a) => ops.push(a.face, a.distance, { replaceLast: !!a.correct }),
         inset: (a) => ops.inset(a.face, a.distance),
-        transform: (a) => ops.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), { copy: !!a.copy }),
+        transform: (a) =>
+            ops.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), {
+                copy: !!a.copy,
+            }),
         erase: (a) => ops.erase(a.entities ?? [], instances(a.instances)),
         paint: (a) => ops.paint(a.faces ?? [], a.color, instances(a.instances)),
         makeGroup(a) {
@@ -99,7 +171,9 @@ export async function createCore() {
         // Not an operation of the application, which has none with so many steps: one edit with a kernel step for each line.
         lines(a) {
             const { part: p } = app.ctx();
-            return app.transact('Lines', async (tx) => { for (const line of a.lines) await tx.k(p, (m) => K.draw.line(m, { points: line })); });
+            return app.transact('Lines', async (tx) => {
+                for (const line of a.lines) await tx.k(p, (m) => K.draw.line(m, { points: line }));
+            });
         },
     };
 
@@ -109,18 +183,26 @@ export async function createCore() {
         if (errors.length) throw errors.splice(0)[0];
         if (!value) return { ok: false, message };
         return {
-            ok: true, message,
-            value: value === true ? {} : {
-                ...((value.faces || value.ids) && { faces: [...(value.faces || value.ids)] }),
-                ...(value.halfEdgeIds && { edges: [...value.halfEdgeIds] }),
-                ...(value.inst && { instance: value.inst.id }),
-                ...(value.made && { instances: value.made.map((i) => i.id) }),
-            },
+            ok: true,
+            message,
+            value:
+                value === true
+                    ? {}
+                    : {
+                          ...((value.faces || value.ids) && { faces: [...(value.faces || value.ids)] }),
+                          ...(value.halfEdgeIds && { edges: [...value.halfEdgeIds] }),
+                          ...(value.inst && { instance: value.inst.id }),
+                          ...(value.made && { instances: value.made.map((i) => i.id) }),
+                      },
         };
     }
 
     return {
-        /** Run one operation. `inside` names the instance whose definition is edited; without it, that is the root. */
+        /**
+         * Run one operation. `inside` names the instance whose definition is edited; without it, that is the root.
+         * @param {string} name
+         * @param {Record<string, any>} [options]
+         */
         async run(name, { inside = null, ...args } = {}) {
             if (!operations[name]) throw new Error(`No operation ${name}`);
             state.editInst = inside && instance(inside);
@@ -134,21 +216,42 @@ export async function createCore() {
         /** Every definition, whether it is placed or not, and every instance. */
         read: () => ({
             definitions: [['root', { name: 'root', part: doc.root }], ...doc.defs].map(([id, { name, part: p }]) => ({
-                id, name, counts: p.q.counts(), bounds: p.q.bounds(), volume: p.q.massProperties()?.volume ?? null,
-                closed: p.q.bodies().map((b) => b.closed), problems: K.validate(p.model).problems.length,
+                id,
+                name,
+                counts: p.q.counts(),
+                bounds: p.q.bounds(),
+                volume: p.q.massProperties()?.volume ?? null,
+                closed: p.q.bodies().map((b) => b.closed),
+                problems: K.validate(p.model).problems.length,
             })),
-            instances: doc.insts.map((i) => ({ id: i.id, definition: i.defId, name: app.defOf(i).name, matrix: [...i.matrix.elements] })),
+            instances: doc.insts.map((i) => ({
+                id: i.id,
+                definition: i.defId,
+                name: app.defOf(i).name,
+                matrix: [...i.matrix.elements],
+            })),
         }),
         faces(definition = 'root') {
-            const { q, colors } = part(definition), at = (ids) => ids.map((v) => q.position(v));
+            const { q, colors } = part(definition),
+                at = (ids) => ids.map((v) => q.position(v));
             return q.faceIds().map((id) => {
                 const f = q.face(id);
-                return { id, normal: f.normal, outline: at(f.outline), holes: f.holes.map(at), edges: f.edgeIds.map((e) => q.edgeIdOf(e)), color: colors.get(id) ?? null };
+                return {
+                    id,
+                    normal: f.normal,
+                    outline: at(f.outline),
+                    holes: f.holes.map(at),
+                    edges: f.edgeIds.map((e) => q.edgeIdOf(e)),
+                    color: colors.get(id) ?? null,
+                };
             });
         },
         edges(definition = 'root') {
             const { q } = part(definition);
-            return q.edgeIds().map((id) => { const e = q.edge(id); return { id, start: q.position(e.start), end: q.position(e.end), curve: e.curve, wire: e.wire }; });
+            return q.edgeIds().map((id) => {
+                const e = q.edge(id);
+                return { id, start: q.position(e.start), end: q.position(e.end), curve: e.curve, wire: e.wire };
+            });
         },
 
         save: () => JSON.stringify(app.serializeDoc()),

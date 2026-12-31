@@ -23,9 +23,14 @@ const input = [
     call(1, 'make_box', { corner: [0, 0, 0], size: [1, 1, 1] }),
     call(2, 'transform_model', { translate: [10, 0, 0], dryRun: true }),
     call(3, 'scene_summary'),
-].map((message) => JSON.stringify(message)).join('\n');
+]
+    .map((message) => JSON.stringify(message))
+    .join('\n');
 const run = spawnSync(process.execPath, [command, scene], { input: `${input}\n`, encoding: 'utf8' });
-const answers = run.stdout.trim().split('\n').map((line) => JSON.parse(line));
+const answers = run.stdout
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line));
 const { min } = answers.find((answer) => answer.id === 3).result.structuredContent.models[0].bounds;
 
 console.log(`Now:    after a dry run that moves a box by 10, the box starts at x ${min[0]}`);

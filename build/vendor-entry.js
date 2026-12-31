@@ -1,5 +1,5 @@
 // Everything the app takes from npm, bundled into vendor.js by `npm run build`.
-export { z } from './schema-library.js';   // first: the kernel makes its schemas as it loads
+export { z } from './schema-library.js'; // first: the kernel makes its schemas as it loads
 export * as K from '@commonplace-technologies/kernel';
 export { Matrix4 as KMatrix4 } from '@commonplace-technologies/kernel/math';
 export { version as KERNEL_RELEASE } from '../node_modules/@commonplace-technologies/kernel/package.json';

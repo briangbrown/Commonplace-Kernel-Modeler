@@ -13,14 +13,18 @@ const MOST = {
 const WORDS = {
     // Refusals: what is wrong, then what to do.
     'file.not-plumbline': () => 'This is not a Plumbline file.',
-    'file.too-large': ({ limit, most }) => `This file is too large for Plumbline: ${MOST[limit](most)}. Open a smaller model.`,
+    'file.too-large': ({ limit, most }) =>
+        `This file is too large for Plumbline: ${MOST[limit](most)}. Open a smaller model.`,
     'file.damaged': () => 'This file is damaged: it ends too early. Try another copy of it.',
     'file.newer': () => 'A newer Plumbline saved this file. Reload the page to get the newest one, then try again.',
     'file.invalid': ({ path }) => `This file is damaged${path && `, at ${path.slice(0, 80)}`}. Try another copy of it.`,
-    'file.geometry': (data, kernel) => `The geometry in this file is damaged. Try another copy of it. ${kernel.message.slice(0, 200)}`,
+    'file.geometry': (_data, kernel) =>
+        `The geometry in this file is damaged. Try another copy of it. ${kernel.message.slice(0, 200)}`,
     // Notices.
-    'file.geometry-problems': ({ problems }) => `The kernel finds ${count(problems, 'problem', 'problems')} in the geometry of this model.`,
-    'file.paint-dropped': ({ faces }) => `The paint of ${count(faces, 'face that is', 'faces that are')} no longer there was left out.`,
+    'file.geometry-problems': ({ problems }) =>
+        `The kernel finds ${count(problems, 'problem', 'problems')} in the geometry of this model.`,
+    'file.paint-dropped': ({ faces }) =>
+        `The paint of ${count(faces, 'face that is', 'faces that are')} no longer there was left out.`,
     'file.name-cut': ({ limit }) => `A name longer than ${limit} characters was cut.`,
 };
 
@@ -33,4 +37,5 @@ const STORED = {
 /** The sentence for a refusal or a notice of the reader. */
 export const say = ({ code, data, kernel }) => WORDS[code](data, kernel);
 /** The sentence for a refusal of the model that the browser keeps. */
-export const sayStored = ({ code, data }) => `Your last model was not opened: ${STORED[code]?.(data) ?? 'it is damaged'}.`;
+export const sayStored = ({ code, data }) =>
+    `Your last model was not opened: ${STORED[code]?.(data) ?? 'it is damaged'}.`;

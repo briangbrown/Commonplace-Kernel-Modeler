@@ -1,0 +1,65 @@
+{
+  // Format and lint (D005). `npm run check:code` runs them. It fails on a finding of any severity, and on a comment that hides one.
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!dist",
+      "!test-results",
+      // Written by a program.
+      "!vendor.js",
+      "!package-lock.json",
+      "!tests/contract/stored-*.mjs",
+      // Evidence, kept as it was measured, and files that earlier releases wrote or that are wrong on purpose.
+      "!docs/reviews",
+      "!tests/fixtures/**/*.json",
+      // Documents have a check of their own, `npm run check:docs`.
+      "!**/*.md"
+    ]
+  },
+  "formatter": {
+    // The indentation comes from .editorconfig, so that editors and this tool agree. The width it cannot take from there.
+    "useEditorconfig": true,
+    "lineWidth": 120,
+    // D002-1 formats app.js, just before it is split. HTML is only linted: the tool still calls its format experimental.
+    "includes": ["**", "!app.js"]
+  },
+  "javascript": {
+    "formatter": { "quoteStyle": "single", "operatorLinebreak": "before" }
+  },
+  // Sorting imports would change lines and prevent no mistake.
+  "assist": { "enabled": false },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        // build/complexity.json lists the functions over the limit, a list that may only shrink.
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": { "maxAllowedComplexity": 15 }
+        },
+        // Off: `!r || !r.ok` says the same as `!r?.ok`.
+        "useOptionalChain": "off"
+      },
+      "suspicious": {
+        // A callback of `forEach` may be one expression. One of `map` must still return.
+        "useIterableCallbackReturn": {
+          "level": "error",
+          "options": { "checkForEach": false }
+        }
+      },
+      "style": {
+        // Off: joining two strings with + is as clear, and no safer the other way.
+        "useTemplate": "off",
+        // Off: it warns about selectors that never match the same element.
+        "noDescendingSpecificity": "off"
+      },
+      "a11y": {
+        // Off: only a button inside a form can submit it, and the page has no form.
+        "useButtonType": "off"
+      }
+    }
+  },
+  // The project's own rules, one pattern file each. D008-1 adds its rule against markup here.
+  "plugins": [{ "path": "./build/lint/no-fixed-wait.grit", "includes": ["tests/**"] }]
+}

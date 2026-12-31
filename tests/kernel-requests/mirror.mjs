@@ -18,13 +18,26 @@ import * as kernel from '@commonplace-technologies/kernel';
 const { draw, loadKernel, Model, move, query, transformEntities } = kernel;
 await loadKernel();
 const model = new Model();
-await draw.cuboid(model, { base: { kind: 'rectangle', corners: [[1, 0, 0], [3, 0, 0], [3, 1, 0], [1, 1, 0]] }, height: 1 });
+await draw.cuboid(model, {
+    base: {
+        kind: 'rectangle',
+        corners: [
+            [1, 0, 0],
+            [3, 0, 0],
+            [3, 1, 0],
+            [1, 1, 0],
+        ],
+    },
+    height: 1,
+});
 const matrix = { elements: [-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };
 const moved = await move(model, { matrix });
 const transformed = await transformEntities(model, { entityIds: query(model).faceIds(), matrix });
 const names = Object.keys(kernel).filter((name) => /mirror|reflect/i.test(name));
 
-console.log(`Now:    move: ${moved.error?.code ?? 'ok'}; transformEntities: ${transformed.error?.code ?? 'ok'}; exports that mirror: ${names.length}`);
+console.log(
+    `Now:    move: ${moved.error?.code ?? 'ok'}; transformEntities: ${transformed.error?.code ?? 'ok'}; exports that mirror: ${names.length}`,
+);
 console.log('Wanted: one verb that mirrors a box');
 const closed = moved.ok || transformed.ok || names.length > 0;
 console.log(closed ? 'The gap is closed.' : 'The gap is open.');

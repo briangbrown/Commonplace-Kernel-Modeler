@@ -3,11 +3,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, started, test } from './app.mjs';
 
-test('the page and the files it saves name the release, commit and kernel of the build', async ({ app, page, root }) => {
+test('the page and the files it saves name the release, commit and kernel of the build', async ({
+    app,
+    page,
+    root,
+}) => {
     const { files, ...build } = JSON.parse(fs.readFileSync(path.join(root, 'build.json'), 'utf8'));
     await app.open();
     await app.box(4, 3, 2);
-    await expect(page.locator('#build')).toHaveText(`Version ${build.release} (${build.commit.replace(/^(.{7})[0-9a-f]{33}/, '$1')}), kernel ${build.kernel}`);
+    await expect(page.locator('#build')).toHaveText(
+        `Version ${build.release} (${build.commit.replace(/^(.{7})[0-9a-f]{33}/, '$1')}), kernel ${build.kernel}`,
+    );
     await expect(page.locator('#build'), 'in sight, without scrolling').toBeInViewport({ ratio: 1 });
 
     const file = await app.download('save');
@@ -18,24 +24,41 @@ test('the page and the files it saves name the release, commit and kernel of the
 });
 
 /** What the page shows in place of the drawing area when it could not start. */
-const failure = (page) => page.getByRole('alert').filter({ has: page.getByRole('heading', { name: 'Plumbline could not start' }) });
+const failure = (page) =>
+    page.getByRole('alert').filter({ has: page.getByRole('heading', { name: 'Plumbline could not start' }) });
 
-test('a bundle that lacks an export ends in a message, and a reload with the right one brings the model back', async ({ page, address }) => {
+test('a bundle that lacks an export ends in a message, and a reload with the right one brings the model back', async ({
+    page,
+    address,
+}) => {
     await page.goto(address);
     await started(page);
     // beside the sample building, so that the model kept in the browser is not the one a first visit shows
-    await page.evaluate(() => plumbline.run('rectangle', { corners: [[20, 20, 0], [24, 20, 0], [24, 23, 0], [20, 23, 0]] }));
+    await page.evaluate(() =>
+        plumbline.run('rectangle', {
+            corners: [
+                [20, 20, 0],
+                [24, 20, 0],
+                [24, 23, 0],
+                [20, 23, 0],
+            ],
+        }),
+    );
     await page.evaluate(() => plumbline.idle());
     const model = await page.evaluate(() => plumbline.read());
 
     await page.route('**/vendor.js', async (route) => {
-        const response = await route.fetch(), whole = await response.text(), body = whole.replace(' as THREE,', ' as THREE2,');
+        const response = await route.fetch(),
+            whole = await response.text(),
+            body = whole.replace(' as THREE,', ' as THREE2,');
         expect(body, 'the bundle has lost an export').not.toBe(whole);
         await route.fulfill({ response, body });
     });
     await page.goto(address);
     await expect(failure(page)).toBeVisible();
-    await expect(failure(page), 'with what a problem report needs').toContainText(/start\.load-failed\. Version \d+\.\d+\.\d+ .*'THREE'/);
+    await expect(failure(page), 'with what a problem report needs').toContainText(
+        /start\.load-failed\. Version \d+\.\d+\.\d+ .*'THREE'/,
+    );
     await expect(failure(page)).toContainText('The model kept in this browser is unchanged.');
 
     await page.unroute('**/vendor.js');
@@ -45,8 +68,11 @@ test('a bundle that lacks an export ends in a message, and a reload with the rig
     expect(await page.evaluate(() => plumbline.read()), 'the same model').toEqual(model);
 });
 
-for (const missing of ['app.js', 'vendor.js']) test(`a site without ${missing} says that it could not start`, async ({ page, address }) => {
-    await page.route(`**/${missing}`, (route) => route.fulfill({ status: 404, contentType: 'text/html', body: 'There is no page at this address' }));
-    await page.goto(address);
-    await expect(failure(page)).toBeVisible();
-});
+for (const missing of ['app.js', 'vendor.js'])
+    test(`a site without ${missing} says that it could not start`, async ({ page, address }) => {
+        await page.route(`**/${missing}`, (route) =>
+            route.fulfill({ status: 404, contentType: 'text/html', body: 'There is no page at this address' }),
+        );
+        await page.goto(address);
+        await expect(failure(page)).toBeVisible();
+    });

@@ -27,7 +27,7 @@ These come from accepted [decision records](docs/decisions/README.md).
 These hold whatever a design says:
 
 - Never put text from a file, an address or the user into the page as markup.
-- Never weaken, skip or delete a test to make a change pass.
+- Never weaken, skip or delete a test or a check to make a change pass.
 - Never write a secret, a personal detail or anything from another repository into this one.
 
 ## Commands
@@ -35,12 +35,13 @@ These hold whatever a design says:
 | Command | What it does |
 | --- | --- |
 | `npm ci` | Installs the pinned dependencies. |
-| `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. It fails on a license that [D006](docs/designs/D006-release-delivery.md) does not allow. |
+| `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. |
 | `npm run serve` | Builds the site and serves it on port 8080; with `-- .`, the sources. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
-| `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
-| `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change that the test names. |
-| `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, and the paths and commands they name. `npm run update:docs` rewrites the tables that repeat other documents. |
+| `npm run test:defects` | Breaks a copy of the application in twelve ways, and demands that the tests notice each. |
+| `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change. |
+| `npm run check:code` | Checks format, lint, complexity and types. `npm run format` repairs the format. |
+| `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, paths and commands. `npm run update:docs` rewrites the tables that repeat other documents. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
 ## Where things are
@@ -55,10 +56,10 @@ These hold whatever a design says:
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
-| `build/` | The vendor bundle entry, the bundle and notices build, the site build and the documentation check. |
-| `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` and `v0`, and the templates for issues and pull requests. |
-| `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, with their sign-off, and how to report a weakness in private. |
-| `LICENSE`, `NOTICE` | The Apache-2.0 text, and the copyright line. |
+| `build/` | The builds of the bundle, notices and site, the local server, and the checks of code and documents. |
+| `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |
+| `.github/` | The workflow with the required check `gate`, the rules of `main` and `v0`, and the templates. |
+| `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, and how to report a weakness in private. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
 | `docs/` | All documentation, from [`docs/README.md`](docs/README.md). |
 

@@ -26,12 +26,16 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/site.mjs` | Copies the deployed files into `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
 | `build/serve.mjs` | Serves a folder to this computer only, with the headers, redirects and page for unknown addresses that the host applies. |
 | `build/check-docs.mjs`, `build/doc-tables.mjs`, `build/docs-lib.mjs` | The documentation check, the generator of the tables that repeat other documents, and how both read Markdown. |
+| `build/check-code.mjs`, `biome.jsonc`, `tsconfig.json` | The check of the code and its rules: [Format, lint and types](#format-lint-and-types). |
+| `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
+| `vendor.d.ts`, `build/globals.d.ts` | Types for the check only: what stands for the minified `vendor.js`, and names it cannot find by itself. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/defects/` | Twelve ways to break the application that the browser tests must notice, and their runner. |
 | `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
+| `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
@@ -176,9 +180,11 @@ There is no way yet to download that model or to store new work again: D001-3 of
 | `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Runs `npm run build:site`, then `build/serve.mjs` on `dist/`, on port 8080. With `-- .` it serves the source files |
+| `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity and types |
+| `npm run format` | Formats the code, except `app.js` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap and the coverage page |
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the documentation check, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the strict reader, the document and the operations), then the browser tests in headless Chromium |
+| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the strict reader, the document and the operations), then the browser tests in headless Chromium |
 | `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 
@@ -186,7 +192,7 @@ There is no way yet to download that model or to store new work again: D001-3 of
 The bundle is committed, and `tests/site.test.mjs` fails when it differs from what the build makes.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
-`.github/workflows/ci.yml` runs the build, the documentation check and the tests on every pull request and on `main`.
+`.github/workflows/ci.yml` runs the build, the checks of code and documents and the tests on every pull request and on `main`.
 Its last job, `gate`, passes only if all the others did.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares three things:
 
@@ -195,6 +201,16 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 - **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
 
 `.github/rulesets/` holds the two rules that have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`. A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
+
+## Format, lint and types
+
+`npm run check:code` runs two tools, and fails on any finding ([D005](../designs/D005-quality-engineering.md)).
+
+- **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted. `app.js` is not formatted before D002-1.
+- **Our own rules** are pattern files in `build/lint/`. The one there refuses a fixed wait in a test.
+- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 24 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
+- **Types.** The TypeScript compiler checks `app.js`, `core/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
+- **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 
 ## Where this is going
 

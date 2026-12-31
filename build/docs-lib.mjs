@@ -14,11 +14,18 @@ export const withoutComments = (text) => blank(text, /<!--[\s\S]*?-->/g);
 export const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 
 /** The cells of a table row, split as GitHub does: at every pipe without a backslash, even in code. */
-export const cells = (line) => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map((c) => c.trim());
+export const cells = (line) =>
+    line
+        .trim()
+        .replace(/^\|/, '')
+        .replace(/(?<!\\)\|$/, '')
+        .split(/(?<!\\)\|/)
+        .map((c) => c.trim());
 
 /** Every table, as { line, header, rows: [{ line, cells }] }. The rule under the header is the first row. */
 export function tables(text) {
-    const lines = withoutFences(text).split('\n'), found = [];
+    const lines = withoutFences(text).split('\n'),
+        found = [];
     for (let i = 0; i < lines.length; i++) {
         if (!/^\s*\|/.test(lines[i])) continue;
         const table = { line: i + 1, header: cells(lines[i]), rows: [] };
@@ -32,24 +39,37 @@ export function tables(text) {
 export function sections(text) {
     const lines = withoutFences(text).split('\n');
     const starts = lines.flatMap((l, i) => (l.startsWith('## ') ? [i] : []));
-    return starts.map((from, k) => ({ name: lines[from].slice(3).trim(), line: from + 1, body: lines.slice(from + 1, starts[k + 1]).join('\n') }));
+    return starts.map((from, k) => ({
+        name: lines[from].slice(3).trim(),
+        line: from + 1,
+        body: lines.slice(from + 1, starts[k + 1]).join('\n'),
+    }));
 }
 
 /** The rows of the table under the title. */
-export const facts = (text) => Object.fromEntries((tables(text)[0]?.rows.slice(1) || []).map((r) => [r.cells[0], r.cells.slice(1).join(' | ')]));
+export const facts = (text) =>
+    Object.fromEntries((tables(text)[0]?.rows.slice(1) || []).map((r) => [r.cells[0], r.cells.slice(1).join(' | ')]));
 
 /** The words that count toward a limit: no code blocks, comments, link targets or changes after acceptance. */
 export function words(text) {
-    const counted = withoutComments(withoutFences(text)).replace(new RegExp(`^## ${CHANGES}\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`, 'm'), ' ')
-        .replace(/\]\([^)]*\)/g, ']').replace(/[|*_`#>[\]]/g, ' ');
+    const counted = withoutComments(withoutFences(text))
+        .replace(new RegExp(`^## ${CHANGES}\\n[\\s\\S]*?(?=^## |(?![\\s\\S]))`, 'm'), ' ')
+        .replace(/\]\([^)]*\)/g, ']')
+        .replace(/[|*_`#>[\]]/g, ' ');
     return (counted.match(/[A-Za-z0-9][A-Za-z0-9'’.,:/%-]*/g) || []).length;
 }
 
 /** The addresses GitHub gives the headings of a document. */
 export function anchors(text) {
-    const seen = new Map(), all = new Set();
+    const seen = new Map(),
+        all = new Set();
     for (const [, heading] of withoutFences(text).matchAll(/^#{1,6} (.+)$/gm)) {
-        const slug = heading.trim().toLowerCase().replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '').replace(/\s/g, '-');
+        const slug = heading
+            .trim()
+            .toLowerCase()
+            .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+            .replace(/[^\p{L}\p{N}\p{M}\s_-]/gu, '')
+            .replace(/\s/g, '-');
         const n = seen.get(slug) || 0;
         seen.set(slug, n + 1);
         all.add(n ? `${slug}-${n}` : slug);
@@ -58,16 +78,23 @@ export function anchors(text) {
 }
 
 // Whatever follows the target, such as a title, does not matter. A target with a space is in angle brackets or quotes.
-const LINK = /(?:\]\(|^ *\[[^\]]+\]:)\s*(?:<([^>\n]+)>|([^)\s<]+))|\s(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/gim;
+const LINK =
+    /(?:\]\(|^ *\[[^\]]+\]:)\s*(?:<([^>\n]+)>|([^)\s<]+))|\s(?:src|href)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))/gim;
 
 /** The targets of links and pictures inside the repository, in Markdown or HTML, as { href, file, anchor, index }. */
 export function links(from, text) {
-    const prose = withoutComments(withoutCode(text)), found = [];
+    const prose = withoutComments(withoutCode(text)),
+        found = [];
     for (const m of prose.matchAll(LINK)) {
         const href = m.slice(1).find(Boolean);
         if (/^[a-z][a-z0-9+.-]*:/i.test(href)) continue;
         const [target, anchor] = href.split('#');
-        found.push({ href, anchor, file: target ? path.posix.join(path.posix.dirname(from), target).replace(/\/$/, '') : from, index: m.index });
+        found.push({
+            href,
+            anchor,
+            file: target ? path.posix.join(path.posix.dirname(from), target).replace(/\/$/, '') : from,
+            index: m.index,
+        });
     }
     return found;
 }

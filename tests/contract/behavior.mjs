@@ -1,84 +1,151 @@
 // What the application takes for granted when a kernel call succeeds: what each verb makes, which fields it
 // returns, what undo restores and what the queries answer. D003's table calls this part "Behavior".
 import { accepted, equal, near, ok, refused } from './check.mjs';
-import { box, box432, cylinder, extent, faceToward, isBox, matrix, newModel, quietly, rect, reloaded, sheet, shift, summary, text, volume, wires } from './shapes.mjs';
+import {
+    box,
+    box432,
+    cylinder,
+    extent,
+    faceToward,
+    isBox,
+    matrix,
+    newModel,
+    quietly,
+    rect,
+    reloaded,
+    sheet,
+    shift,
+    summary,
+    text,
+    volume,
+    wires,
+} from './shapes.mjs';
 
+/** @type {[number, number, number]} */
 const UP = [0, 0, 1];
 const top = (K, model) => faceToward(K.query(model), UP);
 /** A 1 by 2 profile across the start of a 10 m path. Returns the operands of `sweep`. */
 async function profileAndPath(K, model) {
-    const profile = accepted(await K.draw.rectangle(model, { corners: [[0, 0, 0], [1, 0, 0], [1, 0, 2], [0, 0, 2]] }), 'the profile');
-    const path = accepted(await K.draw.line(model, { points: [[0, 0, 0], [0, 10, 0]] }), 'the path');
+    const profile = accepted(
+        await K.draw.rectangle(model, {
+            corners: [
+                [0, 0, 0],
+                [1, 0, 0],
+                [1, 0, 2],
+                [0, 0, 2],
+            ],
+        }),
+        'the profile',
+    );
+    const path = accepted(
+        await K.draw.line(model, {
+            points: [
+                [0, 0, 0],
+                [0, 10, 0],
+            ],
+        }),
+        'the path',
+    );
     return { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds };
 }
 
 /* The verbs the application commits with: how each is called, and a call it must refuse. */
 const VERBS = {
     'draw.line': {
-        run: (K, m, _, options) => K.draw.line(m, { points: [[2, 0, 2], [2, 3, 2]] }, options),
-        refuse: (K, m) => K.draw.line(m, { points: [[0, 0, 2]] }), code: 'invalid-operands',
+        run: (K, m, _, options) =>
+            K.draw.line(
+                m,
+                {
+                    points: [
+                        [2, 0, 2],
+                        [2, 3, 2],
+                    ],
+                },
+                options,
+            ),
+        refuse: (K, m) => K.draw.line(m, { points: [[0, 0, 2]] }),
+        code: 'invalid-operands',
     },
     'draw.rectangle': {
         run: (K, m, _, options) => K.draw.rectangle(m, { corners: rect(1, 1, 2, 2, 2) }, options),
-        refuse: (K, m) => K.draw.rectangle(m, { corners: rect(1, 1, 1, 1, 2) }), code: 'degenerate-rectangle',
+        refuse: (K, m) => K.draw.rectangle(m, { corners: rect(1, 1, 1, 1, 2) }),
+        code: 'degenerate-rectangle',
     },
     'draw.circle': {
-        run: (K, m, _, options) => K.draw.circle(m, { center: [2, 1.5, 2], radius: 1, normal: UP, hostFaceId: top(K, m) }, options),
-        refuse: (K, m) => K.draw.circle(m, { center: [2, 1.5, 2], radius: 0, normal: UP }), code: 'radius-too-small',
+        run: (K, m, _, options) =>
+            K.draw.circle(m, { center: [2, 1.5, 2], radius: 1, normal: UP, hostFaceId: top(K, m) }, options),
+        refuse: (K, m) => K.draw.circle(m, { center: [2, 1.5, 2], radius: 0, normal: UP }),
+        code: 'radius-too-small',
     },
     'draw.arcTwoPoint': {
-        run: (K, m, _, options) => K.draw.arcTwoPoint(m, { start: [1, 1, 2], end: [3, 1, 2], bulge: [2, 2, 2] }, options),
-        refuse: (K, m) => K.draw.arcTwoPoint(m, { start: [1, 1, 2], end: [3, 1, 2], bulge: [2, 1, 2] }), code: 'collinear-points',
+        run: (K, m, _, options) =>
+            K.draw.arcTwoPoint(m, { start: [1, 1, 2], end: [3, 1, 2], bulge: [2, 2, 2] }, options),
+        refuse: (K, m) => K.draw.arcTwoPoint(m, { start: [1, 1, 2], end: [3, 1, 2], bulge: [2, 1, 2] }),
+        code: 'collinear-points',
     },
     'draw.cuboid': {
-        run: (K, m, _, options) => K.draw.cuboid(m, { base: { kind: 'rectangle', corners: rect(6, 0, 7, 1) }, height: 1 }, options),
-        refuse: (K, m) => K.draw.cuboid(m, { base: { kind: 'rectangle', corners: rect(6, 0, 7, 1) }, height: 0 }), code: 'degenerate-height',
+        run: (K, m, _, options) =>
+            K.draw.cuboid(m, { base: { kind: 'rectangle', corners: rect(6, 0, 7, 1) }, height: 1 }, options),
+        refuse: (K, m) => K.draw.cuboid(m, { base: { kind: 'rectangle', corners: rect(6, 0, 7, 1) }, height: 0 }),
+        code: 'degenerate-height',
     },
     offset: {
         run: (K, m, _, options) => K.offset(m, { mode: 'push', faceIds: [top(K, m)], distance: 1 }, options),
-        refuse: (K, m) => K.offset(m, { mode: 'push', faceIds: [top(K, m)], distance: -5 }), code: 'too-far',
+        refuse: (K, m) => K.offset(m, { mode: 'push', faceIds: [top(K, m)], distance: -5 }),
+        code: 'too-far',
     },
     erase: {
         run: (K, m, _, options) => K.erase(m, { entityIds: [top(K, m)] }, options),
-        refuse: (K, m) => K.erase(m, { entityIds: ['nothing-has-this-id'] }), code: 'unknown-entity',
+        refuse: (K, m) => K.erase(m, { entityIds: ['nothing-has-this-id'] }),
+        code: 'unknown-entity',
     },
     move: {
         run: (K, m, _, options) => K.move(m, { matrix: shift(1, 2, 3) }, options),
-        refuse: (K, m) => K.move(m, { matrix: matrix([2, 2, 2]) }), code: 'not-rigid',
+        refuse: (K, m) => K.move(m, { matrix: matrix([2, 2, 2]) }),
+        code: 'not-rigid',
     },
     transformEntities: {
-        run: (K, m, _, options) => K.transformEntities(m, { entityIds: [top(K, m)], matrix: shift(0, 0, 1) }, { bend: 'fold', ...options }),
-        refuse: (K, m) => K.transformEntities(m, { entityIds: [top(K, m)], matrix: matrix([-1, 1, 1]) }, { bend: 'fold' }), code: 'reflects',
+        run: (K, m, _, options) =>
+            K.transformEntities(m, { entityIds: [top(K, m)], matrix: shift(0, 0, 1) }, { bend: 'fold', ...options }),
+        refuse: (K, m) =>
+            K.transformEntities(m, { entityIds: [top(K, m)], matrix: matrix([-1, 1, 1]) }, { bend: 'fold' }),
+        code: 'reflects',
     },
     unite: {
         prepare: (K) => box(K, 1, 1, 5, 4, 1, 2),
         run: (K, m, other, options) => K.unite(m, { other }, options),
-        refuse: (K, m) => K.unite(m, { other: newModel(K) }), code: 'unsupported-input',
+        refuse: (K, m) => K.unite(m, { other: newModel(K) }),
+        code: 'unsupported-input',
     },
     subtract: {
         prepare: (K) => box(K, 1, 1, 5, 4, 1, 2),
         run: (K, m, other, options) => K.subtract(m, { other }, options),
-        refuse: (K, m) => K.subtract(m, { other: newModel(K) }), code: 'unsupported-input',
+        refuse: (K, m) => K.subtract(m, { other: newModel(K) }),
+        code: 'unsupported-input',
     },
     intersect: {
         prepare: (K) => box(K, 1, 1, 5, 4, 1, 2),
         run: (K, m, other, options) => K.intersect(m, { other }, options),
-        refuse: (K, m) => K.intersect(m, { other: newModel(K) }), code: 'unsupported-input',
+        refuse: (K, m) => K.intersect(m, { other: newModel(K) }),
+        code: 'unsupported-input',
     },
     sweep: {
         start: (K) => newModel(K),
         prepare: (K, m) => profileAndPath(K, m),
         run: (K, m, operands, options) => K.sweep(m, operands, options),
-        refuse: (K, m, operands) => K.sweep(m, { ...operands, profileFaceId: 'nothing-has-this-id' }), code: 'unknown-face',
+        refuse: (K, m, operands) => K.sweep(m, { ...operands, profileFaceId: 'nothing-has-this-id' }),
+        code: 'unknown-face',
     },
 };
 
 const steps = Object.entries(VERBS).map(([verb, { start = box432, prepare = () => null, run, refuse, code }]) => ({
     name: `${verb}: one history step; a dry run or a refusal changes nothing`,
     async run({ K }) {
-        const source = await start(K), operands = await prepare(K, source);
+        const source = await start(K),
+            operands = await prepare(K, source);
         // a loaded model has nothing to undo, so every step found below is the verb's
-        const model = reloaded(K, source), before = text(K, model);
+        const model = reloaded(K, source),
+            before = text(K, model);
         const dry = accepted(await run(K, model, operands, { dryRun: true }), `a dry run of ${verb}`);
         ok(dry.value?.frame?.edges.length, 'a dry run returns a frame to draw');
         await quietly(async () => refused(await refuse(K, model, operands), code, verb));
@@ -113,52 +180,110 @@ export const behavior = [
     {
         name: 'draw.line: an open run leaves loose edges, a closed one makes a face',
         async run({ K }) {
-            const model = newModel(K), q = K.query(model);
-            const open = accepted(await K.draw.line(model, { points: [[0, 0, 0], [4, 0, 0], [4, 3, 0]] }), 'an open run');
-            equal([open.created.faces.length, open.created.halfEdges.length, wires(q).length], [0, 4, 2], 'faces, half-edges and loose edges of an open run');
-            equal(open.value.halfEdgeIds.map((id) => q.edgeIdOf(id)).sort(), wires(q).sort(), 'the edges the result names');
-            const closed = accepted(await K.draw.line(model, { points: [[10, 0, 0], [14, 0, 0], [14, 3, 0]], closed: true }), 'a closed run');
-            equal([closed.created.faces.length, closed.value.halfEdgeIds.length], [1, 3], 'faces and edges of a closed run');
+            const model = newModel(K),
+                q = K.query(model);
+            const open = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [0, 0, 0],
+                        [4, 0, 0],
+                        [4, 3, 0],
+                    ],
+                }),
+                'an open run',
+            );
+            equal(
+                [open.created.faces.length, open.created.halfEdges.length, wires(q).length],
+                [0, 4, 2],
+                'faces, half-edges and loose edges of an open run',
+            );
+            equal(
+                open.value.halfEdgeIds.map((id) => q.edgeIdOf(id)).sort(),
+                wires(q).sort(),
+                'the edges the result names',
+            );
+            const closed = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [10, 0, 0],
+                        [14, 0, 0],
+                        [14, 3, 0],
+                    ],
+                    closed: true,
+                }),
+                'a closed run',
+            );
+            equal(
+                [closed.created.faces.length, closed.value.halfEdgeIds.length],
+                [1, 3],
+                'faces and edges of a closed run',
+            );
         },
     },
     {
         name: 'draw.circle: one face, and one closed edge with its center and radius',
         async run({ K }) {
-            const model = newModel(K), q = K.query(model);
+            const model = newModel(K),
+                q = K.query(model);
             const r = accepted(await K.draw.circle(model, { center: [1, 2, 3], radius: 0.5, normal: UP }), 'a circle');
             equal([r.created.faces.length, q.edgeIds().length], [1, 1], 'faces and edges');
-            const edge = q.edge(q.edgeIds()[0]), curve = q.edgeCurve(edge.id);
+            const edge = q.edge(q.edgeIds()[0]),
+                curve = q.edgeCurve(edge.id);
             equal([edge.curve, curve.kind, edge.start === edge.end], ['arc', 'arc', true], 'the edge');
-            near([curve.center, [curve.radius, curve.sweepDegrees]].flat(), [1, 2, 3, 0.5, 360], 'center, radius and sweep in degrees');
+            near(
+                [curve.center, [curve.radius, curve.sweepDegrees]].flat(),
+                [1, 2, 3, 0.5, 360],
+                'center, radius and sweep in degrees',
+            );
             near(q.edgeLength(edge.id), Math.PI, 'its length');
         },
     },
     {
         name: 'draw.circle: a host face puts the circle on a curved wall, where it cuts the wall',
         async run({ K }) {
-            const model = await cylinder(K), q = K.query(model), hostFaceId = q.faceIds().find((id) => !q.face(id).flat);
-            accepted(await K.draw.circle(model, { center: [1, 0, 1.5], radius: 0.3, normal: [1, 0, 0], hostFaceId }), 'a circle on the wall');
+            const model = await cylinder(K),
+                q = K.query(model),
+                hostFaceId = q.faceIds().find((id) => !q.face(id).flat);
+            accepted(
+                await K.draw.circle(model, { center: [1, 0, 1.5], radius: 0.3, normal: [1, 0, 0], hostFaceId }),
+                'a circle on the wall',
+            );
             equal([summary(K, model).faces, summary(K, model).closed], [4, [true]], 'faces and bodies');
         },
     },
     {
         name: 'draw.arcTwoPoint: an arc through its bulge, open until a line closes it',
         async run({ K }) {
-            const model = newModel(K), q = K.query(model);
+            const model = newModel(K),
+                q = K.query(model);
             accepted(await K.draw.arcTwoPoint(model, { start: [0, 0, 0], end: [2, 0, 0], bulge: [1, 1, 0] }), 'an arc');
-            const [id] = q.edgeIds(), curve = q.edgeCurve(id);
-            near([...curve.center, curve.radius, Math.abs(curve.sweepDegrees)], [1, 0, 0, 1, 180], 'center, radius and sweep');
+            const [id] = q.edgeIds(),
+                curve = q.edgeCurve(id);
+            near(
+                [...curve.center, curve.radius, Math.abs(curve.sweepDegrees)],
+                [1, 0, 0, 1, 180],
+                'center, radius and sweep',
+            );
             near(q.edgePointAt(id, 0.5), [1, 1, 0], 'the point half-way along');
-            const chord = accepted(await K.draw.line(model, { points: [[2, 0, 0], [0, 0, 0]] }), 'the chord');
+            const chord = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [2, 0, 0],
+                        [0, 0, 0],
+                    ],
+                }),
+                'the chord',
+            );
             equal(chord.created.faces.length, 1, 'faces the chord made');
         },
     },
 
     /* ── What the editing verbs make ── */
     {
-        name: 'offset: a push of a lone face, and of a solid\'s face, gives a closed solid and keeps the face',
+        name: "offset: a push of a lone face, and of a solid's face, gives a closed solid and keeps the face",
         async run({ K }) {
-            const model = await sheet(K, 0, 0, 4, 3), [face] = K.query(model).faceIds();
+            const model = await sheet(K, 0, 0, 4, 3),
+                [face] = K.query(model).faceIds();
             const r = accepted(await K.offset(model, { mode: 'push', faceIds: [face], distance: 2 }), 'a push');
             isBox(K, model, 'a pushed rectangle');
             near([volume(K, model), extent(K, model)].flat(2), [24, 0, 0, 0, 4, 3, 2], 'its volume and extent');
@@ -171,10 +296,26 @@ export const behavior = [
         name: 'offset: a face drawn on a solid cuts a pocket, or an opening through a wall',
         async run({ K }) {
             const wall = await box(K, 0, 0, 6, 0.5, 0, 3);
-            for (const [depth, left, faces] of [[-0.2, 8.6, 11], [-0.5, 8, 10]]) {
+            for (const [depth, left, faces] of [
+                [-0.2, 8.6, 11],
+                [-0.5, 8, 10],
+            ]) {
                 const model = wall.clone();
-                const outline = accepted(await K.draw.rectangle(model, { corners: [[2, 0, 1], [4, 0, 1], [4, 0, 2], [2, 0, 2]] }), 'a window outline');
-                accepted(await K.offset(model, { mode: 'push', faceIds: [outline.created.faces[0]], distance: depth }), 'the cut');
+                const outline = accepted(
+                    await K.draw.rectangle(model, {
+                        corners: [
+                            [2, 0, 1],
+                            [4, 0, 1],
+                            [4, 0, 2],
+                            [2, 0, 2],
+                        ],
+                    }),
+                    'a window outline',
+                );
+                accepted(
+                    await K.offset(model, { mode: 'push', faceIds: [outline.created.faces[0]], distance: depth }),
+                    'the cut',
+                );
                 const { faces: count, closed } = summary(K, model);
                 equal([count, closed], [faces, [true]], `faces and bodies after a cut of ${depth}`);
                 near(volume(K, model), left, `volume after a cut of ${depth}`);
@@ -184,49 +325,124 @@ export const behavior = [
     {
         name: 'erase: a face leaves its edges, and an edge between two flat faces joins them',
         async run({ K }) {
-            const model = await sheet(K, 0, 0, 4, 3), q = K.query(model);
-            const line = accepted(await K.draw.line(model, { points: [[2, 0, 0], [2, 3, 0]] }), 'a dividing line');
+            const model = await sheet(K, 0, 0, 4, 3),
+                q = K.query(model);
+            const line = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [2, 0, 0],
+                        [2, 3, 0],
+                    ],
+                }),
+                'a dividing line',
+            );
             equal(q.counts().faceCount, 2, 'faces of a divided rectangle');
             accepted(await K.erase(model, { entityIds: [q.edgeIdOf(line.value.halfEdgeIds[0])] }), 'erasing the line');
-            equal(summary(K, model), { faces: 1, edges: 4, vertices: 4, closed: [false], problems: 0 }, 'the joined rectangle');
+            equal(
+                summary(K, model),
+                { faces: 1, edges: 4, vertices: 4, closed: [false], problems: 0 },
+                'the joined rectangle',
+            );
             accepted(await K.erase(model, { entityIds: q.faceIds() }), 'erasing the face');
             equal([q.counts().faceCount, wires(q).length], [0, 4], 'faces and loose edges left');
 
             // the paint of a face goes when the lineage says that the face went
-            const solid = await box432(K), face = top(K, solid);
+            const solid = await box432(K),
+                face = top(K, solid);
             const erased = accepted(await K.erase(solid, { entityIds: [face] }), 'erasing the top of a box');
-            equal(erased.became.faces.map((b) => [b.kind, b.face]), [['removed', face]], 'the lineage of the erased face');
-            equal(K.query(solid).bodies().map((b) => b.closed), [false], 'whether the box is still closed');
+            equal(
+                erased.became.faces.map((b) => [b.kind, b.face]),
+                [['removed', face]],
+                'the lineage of the erased face',
+            );
+            equal(
+                K.query(solid)
+                    .bodies()
+                    .map((b) => b.closed),
+                [false],
+                'whether the box is still closed',
+            );
         },
     },
     {
-        name: 'move: a rigid map of the whole model, also from the math entry\'s Matrix4',
+        name: "move: a rigid map of the whole model, also from the math entry's Matrix4",
         async run({ K, KMatrix4 }) {
             const model = await box432(K);
-            accepted(await K.move(model, { matrix: { elements: [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1] } }), 'a quarter turn');
-            near(extent(K, model), [[7, 0, 0], [10, 4, 2]], 'the extent after a quarter turn and a shift');
+            accepted(
+                await K.move(model, { matrix: { elements: [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1] } }),
+                'a quarter turn',
+            );
+            near(
+                extent(K, model),
+                [
+                    [7, 0, 0],
+                    [10, 4, 2],
+                ],
+                'the extent after a quarter turn and a shift',
+            );
             accepted(await K.move(model, { matrix: new KMatrix4().makeTranslation(-7, 0, 0) }), 'a shift');
-            near([extent(K, model), volume(K, model)].flat(2), [0, 0, 0, 3, 4, 2, 24], 'the extent and volume after a shift');
+            near(
+                [extent(K, model), volume(K, model)].flat(2),
+                [0, 0, 0, 3, 4, 2, 24],
+                'the extent and volume after a shift',
+            );
         },
     },
     {
         name: 'transformEntities: moves part of a model, folding what it is joined to',
         async run({ K }) {
             // the sample's roof: a slab whose ridge line is lifted
-            const model = await box432(K), q = K.query(model);
-            const ridge = accepted(await K.draw.line(model, { points: [[0, 1.5, 2], [4, 1.5, 2]] }), 'the ridge');
-            accepted(await K.transformEntities(model, { entityIds: ridge.value.halfEdgeIds, matrix: shift(0, 0, 1) }, { bend: 'fold' }), 'lifting the ridge');
+            const model = await box432(K),
+                q = K.query(model);
+            const ridge = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [0, 1.5, 2],
+                        [4, 1.5, 2],
+                    ],
+                }),
+                'the ridge',
+            );
+            accepted(
+                await K.transformEntities(
+                    model,
+                    { entityIds: ridge.value.halfEdgeIds, matrix: shift(0, 0, 1) },
+                    { bend: 'fold' },
+                ),
+                'lifting the ridge',
+            );
             near(volume(K, model), 30, 'the volume of the gable');
-            equal([summary(K, model).closed, q.faceIds().filter((id) => !q.face(id).flat).length], [[true], 0], 'bodies, and faces that are not flat');
+            equal(
+                [summary(K, model).closed, q.faceIds().filter((id) => !q.face(id).flat).length],
+                [[true], 0],
+                'bodies, and faces that are not flat',
+            );
         },
     },
     {
         name: 'transformEntities: stretches a whole model, loose edges too, and keeps every id',
         async run({ K }) {
-            const model = await box432(K), q = K.query(model);
-            accepted(await K.draw.line(model, { points: [[10, 0, 0], [11, 0, 0]] }), 'a loose edge');
-            const ids = () => [q.faceIds(), q.edgeIds(), q.vertexIds()], before = ids();
-            accepted(await K.transformEntities(model, { entityIds: [...q.faceIds(), ...wires(q)], matrix: matrix([2, 1, 1]) }, { bend: 'fold', imprint: false }), 'a stretch');
+            const model = await box432(K),
+                q = K.query(model);
+            accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [10, 0, 0],
+                        [11, 0, 0],
+                    ],
+                }),
+                'a loose edge',
+            );
+            const ids = () => [q.faceIds(), q.edgeIds(), q.vertexIds()],
+                before = ids();
+            accepted(
+                await K.transformEntities(
+                    model,
+                    { entityIds: [...q.faceIds(), ...wires(q)], matrix: matrix([2, 1, 1]) },
+                    { bend: 'fold', imprint: false },
+                ),
+                'a stretch',
+            );
             near([extent(K, model), volume(K, model)].flat(2), [0, 0, 0, 22, 3, 2, 48], 'the extent and volume');
             equal(ids(), before, 'the ids');
         },
@@ -234,10 +450,23 @@ export const behavior = [
     {
         name: 'transformEntities: without imprint, what is moved leaves no edges in what it comes to touch',
         async run({ K }) {
-            for (const [options, faces] of [[{ imprint: false }, 7], [{}, 8]]) {
+            for (const [options, faces] of /** @type {[object, number][]} */ ([
+                [{ imprint: false }, 7],
+                [{}, 8],
+            ])) {
                 const model = await box432(K);
-                const square = accepted(await K.draw.rectangle(model, { corners: rect(1, 1, 2, 2, 5) }), 'a square above the box');
-                accepted(await K.transformEntities(model, { entityIds: square.created.faces, matrix: shift(0, 0, -3) }, { bend: 'fold', ...options }), 'lowering it onto the box');
+                const square = accepted(
+                    await K.draw.rectangle(model, { corners: rect(1, 1, 2, 2, 5) }),
+                    'a square above the box',
+                );
+                accepted(
+                    await K.transformEntities(
+                        model,
+                        { entityIds: square.created.faces, matrix: shift(0, 0, -3) },
+                        { bend: 'fold', ...options },
+                    ),
+                    'lowering it onto the box',
+                );
                 equal(summary(K, model).faces, faces, `faces with the options ${JSON.stringify(options)}`);
             }
         },
@@ -245,25 +474,53 @@ export const behavior = [
     {
         name: 'planTransform: previews a transform or says why not, and leaves the model alone',
         async run({ K }) {
-            const model = await box432(K), before = text(K, model), entityIds = [top(K, model)];
+            const model = await box432(K),
+                before = text(K, model),
+                entityIds = [top(K, model)];
             const plan = K.planTransform(model, { entityIds, matrix: shift(0, 0, 1) }, { bend: 'fold' });
             equal(plan.ok, true, 'the plan of a lift');
             near(volume(K, plan.preview), 36, 'the volume of the preview');
-            equal(K.tessellate(plan.preview).frame({ curvature: false, faceDebug: false }).faces.length, 6, 'faces drawn from the preview');
+            equal(
+                K.tessellate(plan.preview).frame({ curvature: false, faceDebug: false }).faces.length,
+                6,
+                'faces drawn from the preview',
+            );
             const mirrored = K.planTransform(model, { entityIds, matrix: matrix([-1, 1, 1]) }, { bend: 'fold' });
             // unlike a verb's refusal, a plan's has its code and sentence at the top level
-            equal([mirrored.ok, mirrored.code, typeof mirrored.message], [false, 'reflects', 'string'], 'the plan of a mirror');
-            equal([text(K, model) === before, K.undo(model), summary(K, model).faces], [true, true, 0], 'the model afterwards, with only the box to undo');
+            equal(
+                [mirrored.ok, mirrored.code, typeof mirrored.message],
+                [false, 'reflects', 'string'],
+                'the plan of a mirror',
+            );
+            equal(
+                [text(K, model) === before, K.undo(model), summary(K, model).faces],
+                [true, true, 0],
+                'the model afterwards, with only the box to undo',
+            );
         },
     },
     {
         name: 'unite, subtract, intersect: exact, closed, and the other model is only read',
         async run({ K }) {
-            for (const [verb, faces, left] of [['unite', 12, 15], ['subtract', 9, 7], ['intersect', 6, 1]]) {
-                const model = await box(K, 0, 0, 2, 2, 0, 2), other = await box(K, 1, 1, 3, 3, 1, 2), before = text(K, other);
+            for (const [verb, faces, left] of [
+                ['unite', 12, 15],
+                ['subtract', 9, 7],
+                ['intersect', 6, 1],
+            ]) {
+                const model = await box(K, 0, 0, 2, 2, 0, 2),
+                    other = await box(K, 1, 1, 3, 3, 1, 2),
+                    before = text(K, other);
                 const r = accepted(await K[verb](model, { other }), verb);
-                equal([r.value.engine, r.value.faceted, r.notices.length], ['exact', 0, 0], `the engine, facets and notices of ${verb}`);
-                equal([summary(K, model).faces, summary(K, model).closed], [faces, [true]], `faces and bodies after ${verb}`);
+                equal(
+                    [r.value.engine, r.value.faceted, r.notices.length],
+                    ['exact', 0, 0],
+                    `the engine, facets and notices of ${verb}`,
+                );
+                equal(
+                    [summary(K, model).faces, summary(K, model).closed],
+                    [faces, [true]],
+                    `faces and bodies after ${verb}`,
+                );
                 near(volume(K, model), left, `the volume after ${verb}`);
                 equal(text(K, other), before, 'the other model');
             }
@@ -282,11 +539,37 @@ export const behavior = [
         name: 'sweep: a bent open path gives one closed solid with a mitered corner',
         async run({ K }) {
             const model = newModel(K);
-            const profile = accepted(await K.draw.rectangle(model, { corners: [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]] }), 'the profile');
-            const path = accepted(await K.draw.line(model, { points: [[0, 0, 0], [0, 10, 0], [10, 10, 0]] }), 'the path');
-            accepted(await K.sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds }), 'sweep');
+            const profile = accepted(
+                await K.draw.rectangle(model, {
+                    corners: [
+                        [-0.5, 0, -0.5],
+                        [0.5, 0, -0.5],
+                        [0.5, 0, 0.5],
+                        [-0.5, 0, 0.5],
+                    ],
+                }),
+                'the profile',
+            );
+            const path = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [0, 0, 0],
+                        [0, 10, 0],
+                        [10, 10, 0],
+                    ],
+                }),
+                'the path',
+            );
+            accepted(
+                await K.sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds }),
+                'sweep',
+            );
             equal(summary(K, model), { faces: 10, edges: 20, vertices: 12, closed: [true], problems: 0 }, 'the solid');
-            near([volume(K, model), extent(K, model)].flat(2), [20, -0.5, 0, -0.5, 10, 10.5, 0.5], 'its volume and extent');
+            near(
+                [volume(K, model), extent(K, model)].flat(2),
+                [20, -0.5, 0, -0.5, 10, 10.5, 0.5],
+                'its volume and extent',
+            );
         },
     },
 
@@ -294,10 +577,14 @@ export const behavior = [
     {
         name: 'a clone and a loaded model keep every id, and live apart from their source',
         async run({ K }) {
-            const model = await box432(K), before = text(K, model);
+            const model = await box432(K),
+                before = text(K, model);
             for (const copy of [model.clone(), reloaded(K, model)]) {
                 equal(text(K, copy), before, 'the copy');
-                accepted(await K.offset(copy, { mode: 'push', faceIds: [top(K, copy)], distance: 1 }), 'a push of the copy');
+                accepted(
+                    await K.offset(copy, { mode: 'push', faceIds: [top(K, copy)], distance: 1 }),
+                    'a push of the copy',
+                );
                 equal(text(K, model), before, 'the source after an edit of the copy');
             }
         },
@@ -313,31 +600,69 @@ export const behavior = [
     {
         name: 'lineage: a push names its faces as kept, a dividing line splits, erasing it merges',
         async run({ K }) {
-            const model = await box432(K), q = K.query(model), face = top(K, model);
+            const model = await box432(K),
+                q = K.query(model),
+                face = top(K, model);
             const push = accepted(await K.offset(model, { mode: 'push', faceIds: [face], distance: 1 }), 'a push');
-            equal([push.created, push.removed].map((e) => [e.vertices.length, e.halfEdges.length, e.faces.length]), [[0, 0, 0], [0, 0, 0]], 'what a push created and removed');
+            equal(
+                [push.created, push.removed].map((e) => [e.vertices.length, e.halfEdges.length, e.faces.length]),
+                [
+                    [0, 0, 0],
+                    [0, 0, 0],
+                ],
+                'what a push created and removed',
+            );
             ok(push.became.faces.length && push.became.faces.every((b) => b.kind === 'kept'), 'a push keeps its faces');
 
-            const line = accepted(await K.draw.line(model, { points: [[2, 0, 3], [2, 3, 3]] }), 'a dividing line');
+            const line = accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [2, 0, 3],
+                        [2, 3, 3],
+                    ],
+                }),
+                'a dividing line',
+            );
             const [half] = line.created.faces;
-            equal(line.became.faces.map((b) => [b.kind, b.face, b.from]).sort(), [['kept', face, [face]], ['split', half, [face]]], 'the pieces of a divided face');
+            equal(
+                line.became.faces.map((b) => [b.kind, b.face, b.from]).sort(),
+                [
+                    ['kept', face, [face]],
+                    ['split', half, [face]],
+                ],
+                'the pieces of a divided face',
+            );
 
             const erased = accepted(await K.erase(model, { entityIds: line.value.halfEdgeIds }), 'erasing the line');
-            equal(erased.became.faces.map((b) => [b.kind, b.face, [...b.from].sort()]), [['merged', face, [face, half].sort()]], 'the joined face');
+            equal(
+                erased.became.faces.map((b) => [b.kind, b.face, [...b.from].sort()]),
+                [['merged', face, [face, half].sort()]],
+                'the joined face',
+            );
             equal([erased.removed.faces, q.kindOf(half)], [[half], null], 'the half that went');
         },
     },
     {
         name: 'lineage: a Boolean names the faces of the other model it used',
         async run({ K }) {
-            const wall = await box(K, 0, 0, 6, 0.3, 0, 3), before = K.query(wall).faceIds();
-            const cutter = await box(K, 2, -1, 3, 1, 1, 1), theirs = new Set(K.query(cutter).faceIds());
+            const wall = await box(K, 0, 0, 6, 0.3, 0, 3),
+                before = K.query(wall).faceIds();
+            const cutter = await box(K, 2, -1, 3, 1, 1, 1),
+                theirs = new Set(K.query(cutter).faceIds());
             const cut = accepted(await K.subtract(wall, { other: cutter }), 'a window cut');
-            equal(cut.became.faces.map((b) => [b.kind, b.fromOther.length, theirs.has(b.fromOther[0])]), Array(4).fill(['made', 1, true]), 'the four sides of the window');
-            ok(before.every((id) => K.query(wall).kindOf(id) === 'face'), 'the wall keeps its own six faces');
+            equal(
+                cut.became.faces.map((b) => [b.kind, b.fromOther.length, theirs.has(b.fromOther[0])]),
+                Array(4).fill(['made', 1, true]),
+                'the four sides of the window',
+            );
+            ok(
+                before.every((id) => K.query(wall).kindOf(id) === 'face'),
+                'the wall keeps its own six faces',
+            );
 
             // a copy brings the ids of its source, so the united model must give new ones
-            const model = await box(K, 0, 0, 2, 2, 0, 2), copy = model.clone();
+            const model = await box(K, 0, 0, 2, 2, 0, 2),
+                copy = model.clone();
             accepted(await K.move(copy, { matrix: shift(5, 0, 0) }), 'moving the copy');
             accepted(await K.unite(model, { other: copy }), 'uniting the copy');
             equal(new Set(K.query(model).faceIds()).size, 12, 'different face ids after uniting a copy');
@@ -348,26 +673,68 @@ export const behavior = [
     {
         name: 'queries of a box: counts, records, positions, bodies and measures',
         async run({ K }) {
-            const model = await box432(K), q = K.query(model), face = top(K, model);
+            const model = await box432(K),
+                q = K.query(model),
+                face = top(K, model);
             equal(q.counts(), { faceCount: 6, edgeCount: 12, vertexCount: 8 }, 'counts');
             equal([q.faceIds().length, q.edgeIds().length, q.vertexIds().length], [6, 12, 8], 'ids');
-            equal([face, q.edgeIds()[0], q.vertexIds()[0], 'nothing-has-this-id'].map((id) => q.kindOf(id)), ['face', 'edge', 'vertex', null], 'kinds');
+            equal(
+                [face, q.edgeIds()[0], q.vertexIds()[0], 'nothing-has-this-id'].map((id) => q.kindOf(id)),
+                ['face', 'edge', 'vertex', null],
+                'kinds',
+            );
             const f = q.face(face);
-            equal([f.flat, f.normal, f.outline.length, f.holes, f.edgeIds.length], [true, UP, 4, [], 4], 'the top face');
+            equal(
+                [f.flat, f.normal, f.outline.length, f.holes, f.edgeIds.length],
+                [true, UP, 4, [], 4],
+                'the top face',
+            );
             near(f.area, 12, 'its area');
-            near(f.outline.map((v) => q.position(v)[2]), [2, 2, 2, 2], 'the height of its corners');
+            near(
+                f.outline.map((v) => q.position(v)[2]),
+                [2, 2, 2, 2],
+                'the height of its corners',
+            );
             for (const id of f.edgeIds.map((half) => q.edgeIdOf(half))) {
                 const e = q.edge(id);
-                equal([e.curve, e.wire, e.faceIds.length, e.faceIds.includes(face), f.outline.includes(e.start), f.outline.includes(e.end)], ['line', false, 2, true, true, true], 'an edge of the top face');
-                near(q.edgeLength(id), Math.hypot(...q.position(e.end).map((v, i) => v - q.position(e.start)[i])), 'its length');
+                equal(
+                    [
+                        e.curve,
+                        e.wire,
+                        e.faceIds.length,
+                        e.faceIds.includes(face),
+                        f.outline.includes(e.start),
+                        f.outline.includes(e.end),
+                    ],
+                    ['line', false, 2, true, true, true],
+                    'an edge of the top face',
+                );
+                near(
+                    q.edgeLength(id),
+                    Math.hypot(...q.position(e.end).map((v, i) => v - q.position(e.start)[i])),
+                    'its length',
+                );
             }
             equal(q.edgeIdOf('nothing-has-this-id') ?? null, null, 'the edge of an unknown half-edge');
             const [body] = q.bodies();
-            equal([q.bodies().length, body.closed, body.faceIds.length, body.edgeIds.length], [1, true, 6, 12], 'bodies');
-            equal([q.bodyOf(face), q.bodyOf(f.edgeIds[0])].map((b) => b.faceIds.length), [6, 6], 'the body of a face and of an edge');
+            equal(
+                [q.bodies().length, body.closed, body.faceIds.length, body.edgeIds.length],
+                [1, true, 6, 12],
+                'bodies',
+            );
+            equal(
+                [q.bodyOf(face), q.bodyOf(f.edgeIds[0])].map((b) => b.faceIds.length),
+                [6, 6],
+                'the body of a face and of an edge',
+            );
             const lone = K.query(await sheet(K, 0, 0, 4, 3));
-            equal([q.bodyOf(face).closed, lone.bodyOf(lone.faceIds()[0]).closed], [true, false], 'whether the body of a face is closed, for a box and a lone face');
-            const all = q.massProperties(), one = q.massProperties({ faceIds: [face] });
+            equal(
+                [q.bodyOf(face).closed, lone.bodyOf(lone.faceIds()[0]).closed],
+                [true, false],
+                'whether the body of a face is closed, for a box and a lone face',
+            );
+            const all = q.massProperties(),
+                one = q.massProperties({ faceIds: [face] });
             near([all.volume, all.area, one.area], [24, 52, 12], 'volume and areas');
             const box = q.bounds();
             near([...box.min, ...box.max], [0, 0, 0, 4, 3, 2], 'the lowest and the highest corner of the box');
@@ -377,17 +744,36 @@ export const behavior = [
     {
         name: 'queries: an outline and its holes are listed apart, and a hole is outside its face',
         async run({ K }) {
-            const model = await sheet(K, 0, 0, 10, 10), q = K.query(model);
+            const model = await sheet(K, 0, 0, 10, 10),
+                q = K.query(model);
             accepted(await K.draw.rectangle(model, { corners: rect(3, 3, 7, 7) }), 'an inner square');
             const ring = q.faceIds().find((id) => q.face(id).holes.length);
-            equal([q.counts().faceCount, q.face(ring).outline.length, q.face(ring).holes.map((h) => h.length), q.face(ring).edgeIds.length], [2, 4, [4], 8], 'faces, and the ring\'s outline, holes and edges');
-            equal([[1, 1, 0], [5, 5, 0], [20, 20, 0]].map((p) => q.classifyPointOnFace(ring, p)), ['inside', 'outside', 'outside'], 'points on the ring, in its hole and beyond it');
+            equal(
+                [
+                    q.counts().faceCount,
+                    q.face(ring).outline.length,
+                    q.face(ring).holes.map((h) => h.length),
+                    q.face(ring).edgeIds.length,
+                ],
+                [2, 4, [4], 8],
+                "faces, and the ring's outline, holes and edges",
+            );
+            equal(
+                [
+                    [1, 1, 0],
+                    [5, 5, 0],
+                    [20, 20, 0],
+                ].map((p) => q.classifyPointOnFace(ring, p)),
+                ['inside', 'outside', 'outside'],
+                'points on the ring, in its hole and beyond it',
+            );
         },
     },
     {
         name: 'pickFace: the first face along a ray, or nothing',
         async run({ K }) {
-            const model = await box432(K), q = K.query(model);
+            const model = await box432(K),
+                q = K.query(model);
             const hit = q.pickFace([1, 1, 10], [0, 0, -1]);
             equal(hit.faceId, top(K, model), 'the face');
             near(hit.point, [1, 1, 2], 'the point');
@@ -397,36 +783,73 @@ export const behavior = [
     {
         name: 'a cylinder: its wall is curved, has a normal at each point, and unrolls exactly',
         async run({ K }) {
-            const model = await cylinder(K), q = K.query(model);
+            const model = await cylinder(K),
+                q = K.query(model);
             equal([summary(K, model).faces, summary(K, model).closed], [3, [true]], 'faces and bodies');
             near(volume(K, model), 3 * Math.PI, 'its volume');
             const wall = q.faceIds().find((id) => !q.face(id).flat);
             equal([q.face(wall).normal, typeof q.face(wall).surface], [null, 'string'], 'the record of the wall');
             const hit = q.pickFace([5, 0, 1], [-1, 0, 0]);
             equal(hit.faceId, wall, 'the face a level ray meets');
-            near([hit.point, q.tangentPlane(wall, hit.point).normal], [[1, 0, 1], [1, 0, 0]], 'where, and the normal there');
-            for (const id of q.faceIds()) equal(q.develop(id, { exactOnly: true }).ok, true, 'whether a face unrolls flat');
+            near(
+                [hit.point, q.tangentPlane(wall, hit.point).normal],
+                [
+                    [1, 0, 1],
+                    [1, 0, 0],
+                ],
+                'where, and the normal there',
+            );
+            for (const id of q.faceIds())
+                equal(q.develop(id, { exactOnly: true }).ok, true, 'whether a face unrolls flat');
         },
     },
     {
         name: 'a stretched cylinder has ellipses with a center for its edges',
         async run({ K }) {
-            const model = await cylinder(K), q = K.query(model);
-            accepted(await K.transformEntities(model, { entityIds: q.faceIds(), matrix: matrix([2, 1, 1]) }, { bend: 'fold', imprint: false }), 'a stretch');
-            const ellipses = q.edgeIds().map((id) => q.edgeCurve(id)).filter((c) => c.kind === 'ellipse');
-            near(ellipses.map((c) => c.center).sort((a, b) => a[2] - b[2]), [[0, 0, 0], [0, 0, 3]], 'the centers of the ellipses');
+            const model = await cylinder(K),
+                q = K.query(model);
+            accepted(
+                await K.transformEntities(
+                    model,
+                    { entityIds: q.faceIds(), matrix: matrix([2, 1, 1]) },
+                    { bend: 'fold', imprint: false },
+                ),
+                'a stretch',
+            );
+            const ellipses = q
+                .edgeIds()
+                .map((id) => q.edgeCurve(id))
+                .filter((c) => c.kind === 'ellipse');
+            near(
+                ellipses.map((c) => c.center).sort((a, b) => a[2] - b[2]),
+                [
+                    [0, 0, 0],
+                    [0, 0, 3],
+                ],
+                'the centers of the ellipses',
+            );
         },
     },
     {
         name: 'develop: a wall that curves two ways does not unroll exactly',
         async run({ K }) {
             // a round bar along an arc
-            const model = newModel(K), q = K.query(model);
-            const profile = accepted(await K.draw.circle(model, { center: [0, 0, 0], radius: 0.5, normal: [0, 1, 0] }), 'the profile');
-            accepted(await K.draw.arcTwoPoint(model, { start: [0, 0, 0], end: [4, 0, 0], bulge: [2, 2, 0] }), 'the path');
+            const model = newModel(K),
+                q = K.query(model);
+            const profile = accepted(
+                await K.draw.circle(model, { center: [0, 0, 0], radius: 0.5, normal: [0, 1, 0] }),
+                'the profile',
+            );
+            accepted(
+                await K.draw.arcTwoPoint(model, { start: [0, 0, 0], end: [4, 0, 0], bulge: [2, 2, 0] }),
+                'the path',
+            );
             accepted(await K.sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: wires(q) }), 'sweep');
             const walls = q.faceIds().filter((id) => !q.face(id).flat);
-            ok(walls.length && walls.every((id) => q.develop(id, { exactOnly: true }).ok === false), 'a wall of the bar unrolls');
+            ok(
+                walls.length && walls.every((id) => q.develop(id, { exactOnly: true }).ok === false),
+                'a wall of the bar unrolls',
+            );
         },
     },
     {
@@ -434,7 +857,11 @@ export const behavior = [
         async run({ K }) {
             // no call in this suite leaves a broken model, so a sound box is held to the rule for a void, which it breaks
             const model = await box432(K);
-            equal([K.validate(model).problems.length, K.validate(model, { sign: '-1' }).problems.length], [0, 1], 'problems of a box, as a solid and as a void');
+            equal(
+                [K.validate(model).problems.length, K.validate(model, { sign: '-1' }).problems.length],
+                [0, 1],
+                'problems of a box, as a solid and as a void',
+            );
         },
     },
 
@@ -442,22 +869,51 @@ export const behavior = [
     {
         name: 'tessellate: triangles by face id and polylines by edge id, also in a dry run',
         async run({ K }) {
-            const options = { curvature: false, faceDebug: false }, model = await cylinder(K), q = K.query(model);
-            const dry = accepted(await K.offset(model, { mode: 'push', faceIds: [top(K, model)], distance: 1 }, { dryRun: true }), 'a dry run');
-            for (const [frame, height] of [[K.tessellate(model).frame(options), 3], [dry.value.frame, 4]]) {
+            const options = { curvature: false, faceDebug: false },
+                model = await cylinder(K),
+                q = K.query(model);
+            const dry = accepted(
+                await K.offset(model, { mode: 'push', faceIds: [top(K, model)], distance: 1 }, { dryRun: true }),
+                'a dry run',
+            );
+            for (const [frame, height] of [
+                [K.tessellate(model).frame(options), 3],
+                [dry.value.frame, 4],
+            ]) {
                 equal(frame.faces.map((f) => f.face.id).sort(), q.faceIds().sort(), 'the faces drawn');
                 equal(frame.edges.map((e) => e.id).sort(), q.edgeIds().sort(), 'the edges drawn');
                 const up = frame.faces.find((f) => f.face.id === top(K, model));
-                near(Array.from(up.normals).slice(0, up.triangleVertexCount * 3), Array(up.triangleVertexCount).fill(UP).flat(), 'the normals of the top', 1e-6);
+                near(
+                    Array.from(up.normals).slice(0, up.triangleVertexCount * 3),
+                    Array(up.triangleVertexCount).fill(UP).flat(),
+                    'the normals of the top',
+                    1e-6,
+                );
                 let z = 0;
                 for (const f of frame.faces) {
-                    ok(f.triangleVertexCount > 0 && f.triangleVertexCount % 3 === 0, 'a face is drawn as whole triangles');
-                    ok(f.positions.length >= f.triangleVertexCount * 3 && f.normals.length >= f.triangleVertexCount * 3, 'three numbers for each position and normal');
+                    ok(
+                        f.triangleVertexCount > 0 && f.triangleVertexCount % 3 === 0,
+                        'a face is drawn as whole triangles',
+                    );
+                    ok(
+                        f.positions.length >= f.triangleVertexCount * 3
+                            && f.normals.length >= f.triangleVertexCount * 3,
+                        'three numbers for each position and normal',
+                    );
                     for (let i = 2; i < f.triangleVertexCount * 3; i += 3) z = Math.max(z, f.positions[i]);
                 }
                 near(z, height, 'the height drawn', 1e-6);
-                equal(frame.edges.map((e) => [e.curved, e.startId === e.endId, typeof e.soft, e.points.length % 3]).sort(),
-                    [[false, false, 'boolean', 0], [true, true, 'boolean', 0], [true, true, 'boolean', 0]], 'the edges: two circles and a line');
+                equal(
+                    frame.edges
+                        .map((e) => [e.curved, e.startId === e.endId, typeof e.soft, e.points.length % 3])
+                        .sort(),
+                    [
+                        [false, false, 'boolean', 0],
+                        [true, true, 'boolean', 0],
+                        [true, true, 'boolean', 0],
+                    ],
+                    'the edges: two circles and a line',
+                );
             }
         },
     },
@@ -465,8 +921,14 @@ export const behavior = [
         name: 'paperModel and paperPdf: faces laid flat on a sheet, as a PDF',
         async run({ K }) {
             const model = await box432(K);
-            const paper = K.paperModel(model, K.query(model).faceIds(), { paper: { size: 'A3', orientation: 'landscape' } });
-            equal(paper.pages.map((p) => [p.width, p.height]), [[420, 297]], 'the pages, in millimeters');
+            const paper = K.paperModel(model, K.query(model).faceIds(), {
+                paper: { size: 'A3', orientation: 'landscape' },
+            });
+            equal(
+                paper.pages.map((p) => [p.width, p.height]),
+                [[420, 297]],
+                'the pages, in millimeters',
+            );
             const pdf = K.paperPdf(paper, 'Flat pattern');
             ok(pdf.startsWith('%PDF-') && pdf.trimEnd().endsWith('%%EOF'), 'the text of a PDF file');
         },
@@ -474,11 +936,24 @@ export const behavior = [
     {
         name: 'writeStep: each model a solid with its faces, in meters',
         async run({ K, writeStep }) {
-            const { ok: written, text: step } = writeStep([{ model: await box432(K), name: 'Box' }, { model: await cylinder(K), name: 'Post' }], { name: 'plumbline-model' });
+            const { ok: written, text: step } = writeStep(
+                [
+                    { model: await box432(K), name: 'Box' },
+                    { model: await cylinder(K), name: 'Post' },
+                ],
+                { name: 'plumbline-model' },
+            );
             equal(written, true, 'writing');
-            ok(step.startsWith('ISO-10303-21;') && step.trimEnd().endsWith('END-ISO-10303-21;'), 'the text of a STEP file');
+            ok(
+                step.startsWith('ISO-10303-21;') && step.trimEnd().endsWith('END-ISO-10303-21;'),
+                'the text of a STEP file',
+            );
             const count = (word) => step.split(word).length - 1;
-            equal([count('MANIFOLD_SOLID_BREP('), count('ADVANCED_FACE('), count('SI_UNIT($,.METRE.)')], [2, 9, 1], 'solids, faces, and the unit');
+            equal(
+                [count('MANIFOLD_SOLID_BREP('), count('ADVANCED_FACE('), count('SI_UNIT($,.METRE.)')],
+                [2, 9, 1],
+                'solids, faces, and the unit',
+            );
         },
     },
 ];

@@ -13,9 +13,13 @@
 //   Reading the package's package.json while bundling. The package does not export that file, so it is read by its path.
 import * as kernel from '@commonplace-technologies/kernel';
 
-const versions = Object.entries(kernel).filter(([, value]) => typeof value === 'string' && /^\d+\.\d+\.\d+/.test(value));
+const versions = Object.entries(kernel).filter(
+    ([, value]) => typeof value === 'string' && /^\d+\.\d+\.\d+/.test(value),
+);
 
-console.log(`Now:    ${versions.length} exports hold a version such as 0.2.0; MESH_FORMAT_VERSION is ${kernel.MESH_FORMAT_VERSION}`);
+console.log(
+    `Now:    ${versions.length} exports hold a version such as 0.2.0; MESH_FORMAT_VERSION is ${kernel.MESH_FORMAT_VERSION}`,
+);
 console.log('Wanted: 1');
 const closed = versions.length > 0;
 console.log(closed ? 'The gap is closed.' : 'The gap is open.');

@@ -8,7 +8,10 @@ export const codes = Object.entries(refusalCodes).map(([verb, stored]) => ({
     name: `refusal codes of ${verb}`,
     run({ K }) {
         const current = K.refusalCodes(verb);
-        equal({ added: current.filter((c) => !stored.includes(c)), removed: stored.filter((c) => !current.includes(c)) },
-            { added: [], removed: [] }, `changes in the refusal codes of ${verb}, to look at and then store with \`${UPDATE}\``);
+        equal(
+            { added: current.filter((c) => !stored.includes(c)), removed: stored.filter((c) => !current.includes(c)) },
+            { added: [], removed: [] },
+            `changes in the refusal codes of ${verb}, to look at and then store with \`${UPDATE}\``,
+        );
     },
 }));

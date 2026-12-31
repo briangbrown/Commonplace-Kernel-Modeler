@@ -20,7 +20,7 @@ Report a security weakness in private, as the [security policy](SECURITY.md) say
 The [README](README.md#build-and-test) says how to install, build and test.
 
 - A change of behavior comes with a test that fails without it.
-- Run `npm test` before you open the pull request.
+- Run `npm run check:code` and `npm test` before you open the pull request. `npm run format` repairs the format.
 - `main` accepts only a pull request whose check `gate` passed on an up-to-date branch. Nobody bypasses it ([ADR-0021](docs/decisions/0021-nothing-reaches-main-without-the-gate.md)).
 
 ## Sign off your commits

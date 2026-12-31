@@ -15,10 +15,15 @@ export function versionProblems(places) {
     const first = all.find((v) => EXACT.test(v.version));
     const problems = [];
     for (const { where, packages, versions } of places)
-        for (const name of packages) if (!versions.some(([n]) => n === name)) problems.push(`${where} does not name ${name}.`);
+        for (const name of packages)
+            if (!versions.some(([n]) => n === name)) problems.push(`${where} does not name ${name}.`);
     for (const { where, name, version } of all) {
-        if (!EXACT.test(version)) problems.push(`${where} has ${name} at "${version}", which is not one exact version.`);
-        else if (version !== first.version) problems.push(`${where} has ${name} at ${version}, but ${first.where} has ${first.name} at ${first.version}.`);
+        if (!EXACT.test(version))
+            problems.push(`${where} has ${name} at "${version}", which is not one exact version.`);
+        else if (version !== first.version)
+            problems.push(
+                `${where} has ${name} at ${version}, but ${first.where} has ${first.name} at ${first.version}.`,
+            );
     }
     return [...new Set(problems)];
 }
@@ -28,12 +33,16 @@ export function versionProblems(places) {
  * `used` holds the names Plumbline uses, in the same form, and `failed` the reason for each entry that cannot be loaded.
  */
 export function nameChanges(stored, current, used, failed = {}) {
-    const broken = [], other = [];
+    const broken = [],
+        other = [];
     for (const entry of new Set([...Object.keys(stored), ...Object.keys(current)])) {
-        const had = stored[entry] ?? [], has = current[entry] ?? [];
-        if (current[entry] === null && stored[entry] !== null) broken.push(`${entry} cannot be loaded: ${failed[entry]}`);
+        const had = stored[entry] ?? [],
+            has = current[entry] ?? [];
+        if (current[entry] === null && stored[entry] !== null)
+            broken.push(`${entry} cannot be loaded: ${failed[entry]}`);
         for (const name of had.filter((n) => !has.includes(n))) {
-            if (used[entry]?.includes(name)) broken.push(`${entry} no longer has ${name}, and Plumbline uses it: change that code.`);
+            if (used[entry]?.includes(name))
+                broken.push(`${entry} no longer has ${name}, and Plumbline uses it: change that code.`);
             else other.push(`${entry} no longer has ${name}. Plumbline does not use it.`);
         }
         for (const name of has.filter((n) => !had.includes(n))) other.push(`${entry} now has ${name}.`);

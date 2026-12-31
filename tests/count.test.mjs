@@ -11,7 +11,13 @@ import { pathToFileURL } from 'node:url';
 const root = path.join(import.meta.dirname, '..');
 /** What count.mjs says of the tests that Playwright lists. */
 function count(...args) {
-    const all = ['node_modules/@playwright/test/cli.js', 'test', '--list', '--reporter=./tests/scenarios/count.mjs', ...args];
+    const all = [
+        'node_modules/@playwright/test/cli.js',
+        'test',
+        '--list',
+        '--reporter=./tests/scenarios/count.mjs',
+        ...args,
+    ];
     const { status, stdout, stderr } = spawnSync(process.execPath, all, { cwd: root, encoding: 'utf8' });
     return { status, says: stdout.trim(), all: stdout + stderr };
 }
@@ -27,11 +33,15 @@ test('one project alone is counted without the other', () => {
 });
 
 test('a project that is lost from the configuration fails the count', (t) => {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'count-')), file = path.join(folder, 'playwright.config.mjs');
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'count-')),
+        file = path.join(folder, 'playwright.config.mjs');
     t.after(() => fs.rmSync(folder, { recursive: true }));
     for (const lost of ['full', 'small']) {
-        fs.writeFileSync(file, `import config from ${JSON.stringify(pathToFileURL(path.join(root, 'playwright.config.mjs')))};
-            export default { ...config, reporter: 'list', testDir: ${JSON.stringify(path.join(root, 'tests/scenarios'))}, projects: config.projects.filter((p) => p.name !== '${lost}') };`);
+        fs.writeFileSync(
+            file,
+            `import config from ${JSON.stringify(pathToFileURL(path.join(root, 'playwright.config.mjs')))};
+            export default { ...config, reporter: 'list', testDir: ${JSON.stringify(path.join(root, 'tests/scenarios'))}, projects: config.projects.filter((p) => p.name !== '${lost}') };`,
+        );
         const { status, says, all } = count('--config', file);
         assert.equal(status, 1, all);
         assert.match(says, new RegExp(`The project ${lost} has no tests\\.`));

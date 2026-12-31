@@ -13,16 +13,32 @@ const { refusalCodes } = await import('./stored-codes.mjs');
 const { nameChanges, UPDATE } = await import('./upgrade.mjs');
 const { verbsAmong } = await import('./uses.mjs');
 
-const currentCodes = Object.fromEntries(verbsAmong(uses, kernel.K).map((verb) => [verb, [...kernel.K.refusalCodes(verb)].sort()]));
+const currentCodes = Object.fromEntries(
+    verbsAmong(uses, kernel.K).map((verb) => [verb, [...kernel.K.refusalCodes(verb)].sort()]),
+);
 const changes = nameChanges(names, currentNames, usedNames, failed);
 for (const verb of new Set([...Object.keys(refusalCodes), ...Object.keys(currentCodes)])) {
-    const had = refusalCodes[verb] ?? [], has = currentCodes[verb] ?? [];
+    const had = refusalCodes[verb] ?? [],
+        has = currentCodes[verb] ?? [];
     for (const code of had.filter((c) => !has.includes(c))) changes.push(`${verb} no longer refuses with ${code}.`);
     for (const code of has.filter((c) => !had.includes(c))) changes.push(`${verb} now refuses with ${code}.`);
 }
 
-const store = (file, what, name, value) => fs.writeFileSync(new URL(file, import.meta.url),
-    `// ${what}\n// \`${UPDATE}\` writes this file: do not edit it.\nexport const ${name} = ${JSON.stringify(value, null, 4)};\n`);
-store('./stored-names.mjs', 'Every name that the kernel packages of the vendor bundle have, by entry. An entry that cannot be loaded has null.', 'names', currentNames);
-store('./stored-codes.mjs', 'The codes that each verb the application commits with may refuse with.', 'refusalCodes', currentCodes);
+const store = (file, what, name, value) =>
+    fs.writeFileSync(
+        new URL(file, import.meta.url),
+        `// ${what}\n// \`${UPDATE}\` writes this file: do not edit it.\nexport const ${name} = ${JSON.stringify(value, null, 4)};\n`,
+    );
+store(
+    './stored-names.mjs',
+    'Every name that the kernel packages of the vendor bundle have, by entry. An entry that cannot be loaded has null.',
+    'names',
+    currentNames,
+);
+store(
+    './stored-codes.mjs',
+    'The codes that each verb the application commits with may refuse with.',
+    'refusalCodes',
+    currentCodes,
+);
 console.log(changes.length ? changes.join('\n') : 'Nothing changed.');
