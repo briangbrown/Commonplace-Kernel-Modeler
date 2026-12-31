@@ -10,6 +10,7 @@
     "build": "node build/vendor.mjs",
     "build:site": "npm run build && node build/site.mjs",
     "check:docs": "node build/check-docs.mjs",
+    "update:docs": "node build/doc-tables.mjs",
     "serve": "python3 -m http.server 8080",
     "test": "npm run test:node && npm run test:browser",
     "test:node": "node --test \"tests/**/*.test.mjs\"",

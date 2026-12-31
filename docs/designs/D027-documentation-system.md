@@ -65,8 +65,6 @@ The first document of a type adds its row to the standard and to the [map](../RE
 ### The documentation check
 
 **Decision: one script, `npm run check:docs`, using only Node's built-in modules, is a required check in CI.**
-It takes over the standard's hand checks of template, limits, links and indexes.
-The author still checks terms and repeated facts.
 
 | Check | Rule |
 | --- | --- |
@@ -77,7 +75,7 @@ The author still checks terms and repeated facts.
 | Language | No British spelling from a fixed list, except in published reviews. No temporary path in any file under `docs/`. |
 | Paths and commands | Every repository path and `npm run` script named in a living document, except the roadmap, exists. |
 | Registers | The rules for workarounds and limitations below, added by D027-4 and D027-5. |
-| Generated pages | Running the generator changes nothing. Added by D027-7. |
+| Generated pages | Running a generator changes nothing. Added by D027-7 and D027-13. |
 
 The check cannot judge truth or see who accepted a design.
 An edit to a frozen document gives a warning, not a failure, because typos may be corrected.
@@ -111,7 +109,6 @@ The check enforces three rules:
 - a Retired entry stays on the page, with no code mark left.
 
 Rows 9 and 10 have no code mark, so D027-4 adds two comments.
-They need probes from D003.
 
 ### Limitations register
 
@@ -248,6 +245,7 @@ The review text is frozen, so the [reviews index](../reviews/README.md) links to
 | D027-4 | Workaround register in its new format, with its check | 0 | S | D027-1, D003-1 | Removing an entry, a probe or a code mark each fails the check. |
 | D027-5 | Limitations register with today's entries, and the browsers and devices page | 0 | M | D027-1, D027-2, D005-1 | Each limit in `README.md`, pull request 1 and the acceptance log is a live entry whose test runs in CI, a line on the browsers and devices page, or, if a missing feature, on the roadmap. |
 | D027-6 | Runbooks for deploying and upgrading the kernel, and the first lesson | 0 | S | D027-1, D027-2, D003-1 | Someone other than the author completes a deployment on the real project and rehearses an upgrade on a branch, and the lesson on the failed deployments names a runbook step. |
+| D027-13 | Generated index tables, roadmap and coverage page | 0 | S | D027-1 | Changing a status or a work item without regenerating fails CI. |
 | D027-7 | Reference generator; command and message pages with JSON lists | 1 | M | D027-1, D004-2, D009-3 | Adding a command or a message without regenerating fails CI. |
 | D027-8 | Architecture description of the layered code | 1 | S | D027-7, D002-11 | The page has the seven headings, and moving a module between layers without regenerating fails CI. |
 | D027-9 | Truth pass: issue template and release runbook step | 1 | S | D006-5 | The release runbook holds the step, and one pass has run with its corrections merged. |
