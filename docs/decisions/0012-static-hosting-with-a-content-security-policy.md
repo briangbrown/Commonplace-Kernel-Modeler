@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0013](0013-each-version-has-its-own-address.md): what a push to `main` does, and the number of files |
 | Date | 2026-12-30 |
 | Source | Owner's instruction and pull request #2 |
 
@@ -39,6 +39,6 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `wrangler.toml`: project name and output folder. `package.json`: `build:site`. `build/site.mjs`: the five files.
+- `wrangler.toml`: project name and output folder. `package.json`: `build:site`. `build/site.mjs`: the list of files.
 - `_headers`: the policy and the other response headers.
 - `tests/acceptance.mjs`: its server sends the `_headers` values, so the suite runs under the policy. It serves the repository root, not `dist/` (OPS-6).

@@ -1,0 +1,3 @@
+# Earlier versions open at their own addresses, never in a folder of this site: ADR-0013.
+/v0 https://v0.cpk-model.pages.dev/ 302
+/v0/* https://v0.cpk-model.pages.dev/:splat 302

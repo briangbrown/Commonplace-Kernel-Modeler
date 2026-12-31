@@ -39,21 +39,35 @@ It is not a dependency of this package.
 ## Deployment
 
 Cloudflare Pages project `cpk-model`, built by Cloudflare's GitHub app: a push
-to `main` deploys to https://cpk-model.pages.dev/ and every other branch gets
+to `release` deploys to https://cpk-model.pages.dev/ and every other branch gets
 a preview.
 
 | Setting | Value |
 | --- | --- |
+| Production branch | `release` |
 | Framework preset | None |
 | Build command | `npm run build:site` |
 | Build output directory | `dist` |
 | Root directory | (repository root) |
 
-`npm run build:site` rebuilds `vendor.js` and copies the five files the app
+`npm run build:site` rebuilds `vendor.js` and copies the files the site
 needs into `dist/`. `wrangler.toml` names the project and the output folder;
 `_headers` sets the content security policy and the other response headers.
 The test server sends the same headers, so `npm test` also proves the app runs
 under them. No API token or GitHub secret is involved.
+
+## Versions
+
+| Address | Opens |
+| --- | --- |
+| https://cpk-model.pages.dev/ | The current release |
+| https://cpk-model.pages.dev/v0/ | The original modeler, as it was on 31 December 2026 |
+
+`/v0/` leads to https://v0.cpk-model.pages.dev/, which is built from the branch
+`v0` and never changes, so its [known defects](docs/reviews/2026-12/README.md) stay too.
+Models kept in the browser belong to one version: to carry one over, save it to
+a file and open that file in the other version.
+[ADR-0013](docs/decisions/0013-each-version-has-its-own-address.md) says why.
 
 ## Tools
 

@@ -17,9 +17,11 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `app.js` | The whole application: one module of 2,784 lines. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
-| `build/site.mjs` | Copies the five deployed files into `dist/`. |
+| `build/site.mjs` | Copies the deployed files into `dist/`. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
+| `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `tests/acceptance.mjs` | 99 checks, run in headless Chromium. |
+| `tests/site.test.mjs` | Checks of `dist/`, run in Node. |
 
 ## The fourteen sections of app.js
 
@@ -97,10 +99,11 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build` | Bundles `build/vendor-entry.js` into `vendor.js` with esbuild |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs the acceptance suite. Playwright must be present but is not a declared dependency. |
+| `npm test` | Runs the checks of `dist/`, then the acceptance suite. Playwright must be present but is not a declared dependency. |
 
 `app.js` is deployed as written.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
+The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 There is no CI, so no test runs before a deployment (OPS-1).
 
 ## Where this is going

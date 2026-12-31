@@ -150,7 +150,7 @@ Every finding of medium severity or above is addressed by a design or listed the
 ## Writing rules
 
 - **Lead with the decision.** Then give the reasons.
-- **Stay within the limit.** Code blocks, comments and link targets do not count. Cut first. Split the document if cutting is not enough.
+- **Stay within the limit.** Code blocks, comments, link targets and a "Changes after acceptance" section do not count. Cut first. Split the document if cutting is not enough.
 
   | Document | Target words | Limit |
   | --- | --- | --- |
