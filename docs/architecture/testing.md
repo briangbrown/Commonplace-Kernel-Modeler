@@ -25,6 +25,7 @@ These flags work with `npx playwright test`, and after `npm run test:browser --`
 | `--workers 1` | Runs one test at a time. The default is 4. |
 | `--headed` | Shows the browser. |
 | `--list` | Lists the tests and runs none. |
+| `--shard=1/3` | Runs the first of three equal parts, as each of the three `browser` jobs on GitHub does. |
 
 ## The Node tests
 
@@ -37,6 +38,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
 | `tests/site.test.mjs` | The files that are deployed, and the license rule |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
+| `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
 The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
@@ -103,7 +105,8 @@ test('a window cuts through a wall', async ({ app }) => {
 | A problem that the kernel's `validate` finds after any edit, undo or redo | `app.finish()` |
 | A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
 | A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |
-| A number of tests that differs from `count.json`, or a test that did not run | `count.mjs`, only in `npm run test:browser` |
+| A number of tests that differs from `count.json` | `tests/count.test.mjs`, and `count.mjs` in a whole `npm run test:browser` |
+| A test that did not run | `count.mjs`, only in `npm run test:browser` |
 | A forgotten `test.only` | The configuration |
 | A use of `window.plumbline` outside the test hook | `tests/hook.test.mjs` |
 
@@ -112,12 +115,12 @@ A failed test is never run again by itself: a retry would hide a race.
 ### When a test fails
 
 `test-results/` holds a folder for each failed test, with a screenshot of the end and a trace: every step with the page before and after it.
-On GitHub, the job `browser` of the failed run offers the same folder as the artifact `browser-test-results`.
+On GitHub, a failed run offers the same folder as an artifact, `browser-test-results-` and the number of the part that failed.
 
 ## The test hook
 
 `window.plumbline` has members for tests and older ones for the console.
-Tests use only these, and only through `app.mjs`.
+Tests use only these, nearly always through `app.mjs`.
 Points and lengths are in meters here, and every answer is a copy.
 
 | Member | Answers |
