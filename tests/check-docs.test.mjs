@@ -28,6 +28,7 @@ const git = (...args) => execFileSync('git', ['-C', copy, '-c', 'user.name=Test'
 const DESIGN = 'docs/designs/D999-sample.md', INDEX = 'docs/designs/README.md';
 const RECORD = 'docs/decisions/9999-sample.md', RECORDS = 'docs/decisions/README.md';
 const STANDARD = 'docs/standards/documentation.md';
+const RUNBOOK = 'docs/runbooks/deploying.md', LESSON = 'docs/lessons/0001-a-setting-named-a-missing-script.md';
 const ARCHITECTURE = 'docs/architecture/README.md';   // it describes the present, and has no limit that a sentence more could break
 const fromTemplate = (folder, number, status) => fs.readFileSync(file(`docs/${folder}/TEMPLATE.md`), 'utf8')
   .replace(/n{3,}/g, number).replace(/^\| Status \|.*$/m, `| Status | ${status} |`);
@@ -102,6 +103,9 @@ const FAULTS = [
   ['a direction design over its own, lower limit', DESIGN, (t) => t.replace('## Summary\n', `## Summary\n\nThis is a direction design.\n${over('Direction design')}\n`), DESIGN, `words, over the limit of ${limit('Direction design')}`],
   ['a record over its limit', RECORD, append(over('Decision record')), RECORD, `words, over the limit of ${limit('Decision record')}`],
   ['instructions for agents over their limit', 'AGENTS.md', append(over('`AGENTS.md`')), 'AGENTS.md', `words, over the limit of ${limit('`AGENTS.md`')}`],
+  ['a runbook over its limit', RUNBOOK, append(over('Runbook')), RUNBOOK, `words, over the limit of ${limit('Runbook')}`],
+  ['a lesson over its limit', LESSON, append(over('Lesson')), LESSON, `words, over the limit of ${limit('Lesson')}`],
+  ['the marks of a merge', ARCHITECTURE, append('<<<<<<< HEAD'), ARCHITECTURE, /a merge left its marks here/],
   ['a third diagram', 'docs/glossary.md', append('```mermaid\nflowchart LR\n```\n'.repeat(3)), 'docs/glossary.md', /3 diagrams, over the limit of 2/],
   ['a limit that the check does not know', STANDARD, (t) => t.replace(/^( *\| Design \|[^|]*\|[^|]*\|)$/m, '$1\n  | Poem | 10 | 20 |'), STANDARD, /cannot apply the limit of "Poem"/],
   ['a limit that is missing', STANDARD, (t) => t.replace(/^ *\| Direction design \|[^|]*\|[^|]*\|\n/m, ''), STANDARD, /the limit of "Direction design" is missing/],
