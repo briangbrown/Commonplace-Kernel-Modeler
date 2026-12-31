@@ -79,10 +79,10 @@ Only the application and its help are served from that origin: any other page th
 | `pixels`, all pictures of a document (new) | 100 million | 400 MB of graphics memory (D028). |
 
 - **A release may raise a limit, never lower one.** D011 promises that old files open.
-- **It binds commands and the writer too,** so what is made here can be reopened.
+- **It binds commands and the writer too,** so what is made here reopens: `magnitude` and `ranges` from D011-1, the rest from D008-7.
 - **An importer counts what it produces.** A very small file can expand without limit (KB-16), so none ships without that cap.
 
-Assumption: today's files are within `ranges`, as split and rotated arcs were (measured). D011-1's fixtures must show it.
+Earlier files keep `ranges` (measured), but typed lengths could pass `magnitude`.
 
 ### The runner
 

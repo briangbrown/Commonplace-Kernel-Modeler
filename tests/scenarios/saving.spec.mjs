@@ -23,9 +23,11 @@ async function storeBox(app) {
     return box;
 }
 const line = (app, y = 6) => app.lines([[[0, y, 0], [5, y, 0]]]);
+/** The text of a file with a model that `plain` gave, which left out the version. */
+const fileOf = (contents) => JSON.stringify({ ...contents, version: 1 });
 /** Opens a file that holds a model, and waits for the message that says so. */
 async function openFile(app, contents) {
-    await app.openFile({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(contents)) });
+    await app.openFile({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(fileOf(contents)) });
     await expect.poll(() => app.status()).toBe('Opened.');
 }
 /** Uses up the room that storage has left, except for `room` characters. */
@@ -144,7 +146,7 @@ test('New keeps the model it replaces as the previous copy, with the last change
 
 test('Open keeps the model it replaces as the previous copy, in the units it had', async ({ app }) => {
     const box = await storeBox(app);
-    await lineThenReplace(app, JSON.stringify({ ...box, units: 'm' }));
+    await lineThenReplace(app, fileOf({ ...box, units: 'm' }));
     await app.idle();
     const { stored, previous, meta } = await kept(app);
     expect([previous?.units, stored.units, meta?.previous.replacedBy]).toEqual(['ftin', 'm', 'open']);

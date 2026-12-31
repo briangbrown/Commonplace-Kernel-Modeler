@@ -3,14 +3,17 @@
 // and the tests stay, so everything it hands out is plain data: no model, no matrix object, no live document.
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { K, THREE } from '../../vendor.js';
+import { say } from '../../core/formats/messages.js';
+import { LIMITS, read } from '../../core/formats/read.js';
+import { recordProblem } from '../../core/formats/records.js';
+import { K, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
 
 const APP = new URL('../../app.js', import.meta.url);
 const WANTED = { 1: 'Small helpers', 2: 'Units', 3: 'Document', 4: 'One edit queue, transactions, undo', 5: 'Operations', 13: 'The sample building' };
-const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'ctx', 'serializeDoc', 'deserializeDoc', 'history',
+const NAMES = ['Refusal', 'state', 'parseLength', 'formatLength', 'doc', 'defOf', 'ctx', 'serializeDoc', 'readDoc', 'history',
     'transact', 'undoAction', 'redoAction', 'selection', 'clearSelection', 'ops', 'buildSample'];
 // What sections 1 to 5 and 13 take from the page and from the later sections.
-const PARAMETERS = ['K', 'THREE', 'BUILD', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
+const PARAMETERS = ['K', 'KERNEL_RELEASE', 'THREE', 'z', 'LIMITS', 'read', 'recordProblem', 'say', 'BUILD', 'console', 'setStatus', 'clearPreview', 'syncView', 'activeTool'];
 
 /** The wanted sections of app.js, with every other line left empty, so that a stack trace gives the real line. */
 export function wantedSections(source) {
@@ -50,7 +53,7 @@ export async function createCore() {
     let message = '';
     const errors = [];
     const app = load({
-        K, THREE, BUILD: null,
+        K, KERNEL_RELEASE, THREE, z, LIMITS, read, recordProblem, say, BUILD: null,
         console: { error: (e) => { errors.push(e); }, warn: (e) => { errors.push(e); } },
         setStatus: (text) => { message = text || ''; },
         clearPreview() {}, syncView() {}, activeTool: () => null,
@@ -151,9 +154,8 @@ export async function createCore() {
         save: () => JSON.stringify(app.serializeDoc()),
         /** Replace the document by a saved one, as one step. */
         async open(text) {
-            let next;
-            try { next = app.deserializeDoc(JSON.parse(text)); }
-            catch (e) { if (e instanceof app.Refusal) return { ok: false, message: e.message }; throw e; }
+            const { next, refused } = await app.readDoc(text);
+            if (refused) return { ok: false, message: refused };
             return result(() => ops.replaceDocument('Open', next));
         },
         openSample: () => result(async () => ops.replaceDocument('Sample', await app.buildSample())),

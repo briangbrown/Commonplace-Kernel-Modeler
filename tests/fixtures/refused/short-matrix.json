@@ -1,0 +1,40 @@
+{
+ "app": "plumbline",
+ "version": 1,
+ "units": "m",
+ "root": {
+  "mesh": {
+   "format": "commonplace-kernel-mesh",
+   "formatVersion": "2026-05-06",
+   "mesh": {
+    "vertices": [],
+    "halfEdges": [],
+    "faces": []
+   }
+  },
+  "colors": []
+ },
+ "defs": [
+  {
+   "id": "d-1",
+   "name": "Post",
+   "mesh": {
+    "format": "commonplace-kernel-mesh",
+    "formatVersion": "2026-05-06",
+    "mesh": {
+     "vertices": [],
+     "halfEdges": [],
+     "faces": []
+    }
+   },
+   "colors": []
+  }
+ ],
+ "insts": [
+  {
+   "id": "i-1",
+   "defId": "d-1",
+   "matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 0, 0]
+  }
+ ]
+}

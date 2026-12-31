@@ -5,8 +5,9 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
-const FILES = ['index.html', 'boot.js', 'app.js', 'vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt', '404.html', '404.css', 'LICENSE', 'NOTICE', '_headers', '_redirects'];
+const FILES = ['index.html', 'boot.js', 'app.js', 'core', 'vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt', '404.html', '404.css', 'LICENSE', 'NOTICE', '_headers', '_redirects'];
 const PLACE = '<p id="build">Development copy</p>';
 
 const versionOf = (folder) => JSON.parse(readFileSync(`${folder}/package.json`, 'utf8')).version;
@@ -25,7 +26,7 @@ const build = { release: versionOf('.'), commit: commitOf(), kernel: versionOf('
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
-for (const f of FILES) cpSync(f, `dist/${f}`);
+for (const f of FILES) cpSync(f, `dist/${f}`, { recursive: true });
 
 const page = readFileSync('index.html', 'utf8').split(PLACE);
 if (page.length !== 2) throw new Error(`index.html must hold ${PLACE} once: the build puts its stamp there`);
@@ -33,7 +34,8 @@ const line = `Version ${build.release} (${build.commit.replace(/^([0-9a-f]{7})[0
 writeFileSync('dist/index.html', page.join(`<p id="build" data-release="${build.release}" data-commit="${build.commit}" data-kernel="${build.kernel}">${line}</p>`));
 
 // The host reads `_headers` and `_redirects`, and serves neither.
-const files = readdirSync('dist').filter((name) => !name.startsWith('_')).sort().map((path) => {
+const files = readdirSync('dist', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.name.startsWith('_'))
+    .map((f) => relative('dist', join(f.parentPath, f.name))).sort().map((path) => {
     const content = readFileSync(`dist/${path}`);
     return { path, sha256: createHash('sha256').update(content).digest('hex'), bytes: content.length };
 });

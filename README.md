@@ -133,6 +133,8 @@ It is kept word for word as the [founding brief](docs/reviews/2026-12/founding-b
 group definitions and instances), one async edit queue with transactions and an
 undo list, the operations the tools call, display, camera, screen-space inference,
 the tools, input, the interface, files, and the sample building.
+`core/formats/` holds the reader that checks every file and stored model before the
+app takes it in.
 
 The kernel workarounds listed for 0.2.0 are each marked in the code with the word
 "Workaround" and their number.

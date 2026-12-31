@@ -1,7 +1,10 @@
 // Plumbline — a direct 3D modeler for the browser.
 // All geometry is made and edited by @commonplace-technologies/kernel; this file is
 // the host around it: document, undo, display, inference, tools and interface.
-import { K, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial } from './vendor.js';
+import { K, KERNEL_RELEASE, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial, z } from './vendor.js';
+import { LIMITS, read } from './core/formats/read.js';
+import { recordProblem } from './core/formats/records.js';
+import { say, sayStored } from './core/formats/messages.js';
 
 /** The build of this page, which the site build writes into it (D006), or null in a development copy. */
 const BUILD = (({ release, commit, kernel } = {}) => (commit ? { product: 'plumbline', release, commit, kernel } : null))(document.querySelector('#build')?.dataset);
@@ -124,21 +127,22 @@ function serializeDoc() {
     };
 }
 
-/** Read a saved document into fresh parts; throws a Refusal that names what is wrong. */
-function deserializeDoc(data) {
-    if (!data || data.app !== 'plumbline' || !data.root) throw new Refusal('This is not a Plumbline file.');
-    const part = (p) => {
-        const r = K.loadModel(p.mesh, { tolerances: 'keep' });
-        if (!r.ok) throw new Refusal(`The file could not be read: ${r.error?.message || 'unknown reason'}`);
-        return new Part(r.model, new Map(p.colors || []));
+const models = () => [doc.root, ...[...doc.defs.values()].map((d) => d.part)].map((p) => p.model);
+
+const READER = { limits: LIMITS, z, geometry: { kernel: KERNEL_RELEASE, loadModel: K.loadModel, validate: K.validate } };
+/** Read a saved document, a file or its text, into fresh parts: { next, units, notes }, or { refused } with the reason in `words`. */
+async function readDoc(source, words = say) {
+    const r = await read(source, READER);
+    if (!r.ok) return { refused: words(r.error) };
+    const { units, root, defs, insts } = r.value.document;
+    return {
+        units, notes: r.notices.filter((n) => n.level !== 'info').map(say),
+        next: {
+            root: new Part(root.model, root.colors),
+            defs: new Map(defs.map((d) => [d.id, { id: d.id, name: d.name, part: new Part(d.model, d.colors) }])),
+            insts: insts.map((i) => ({ id: i.id, defId: i.defId, matrix: new M4().fromArray(i.matrix) })),
+        },
     };
-    const out = { root: part(data.root), defs: new Map(), insts: [] };
-    for (const d of data.defs || []) out.defs.set(d.id, { id: d.id, name: d.name || 'Group', part: part(d) });
-    for (const i of data.insts || []) {
-        if (!out.defs.has(i.defId)) continue;
-        out.insts.push({ id: i.id || newId('i'), defId: i.defId, matrix: new M4().fromArray(i.matrix) });
-    }
-    return out;
 }
 
 /* ───────────────────────────── 4. One edit queue, transactions, undo ───────────────────────────── */
@@ -249,11 +253,25 @@ function forgetHistory() {
 }
 
 /**
+ * What is made here must open again, so an edit is refused when it leaves a number that the reader would refuse (D008).
+ * `had` holds the models from before the edit: those that it neither made nor changed need no look.
+ */
+function refuseUnreadable(tx, had) {
+    const changed = new Set(tx.steps.map((s) => s.model));
+    const defs = models().filter((m) => changed.has(m) || !had.has(m)).map((m) => ({ mesh: K.saveModel(m) }));
+    const found = recordProblem({ defs, insts: doc.insts.map((i) => ({ matrix: i.matrix.elements })) }, LIMITS);
+    if (found) throw new Refusal(found.limit === 'magnitude'
+        ? `That reaches more than ${(LIMITS.magnitude / 1000).toLocaleString('en-US')} km from the origin. A model that large could not be opened again.`
+        : 'The result could not be opened again after it was saved.');
+}
+
+/**
  * Run one user action as a transaction on the queue. Resolves to what `fn` returns,
  * or to null when a step was refused (the steps before it are undone and the message shown).
  * With `replaceLast` it takes the place of the newest transaction, which returns if this one is refused.
+ * `checked`: the document that the action puts in place came through the reader, or is empty.
  */
-function transact(label, fn, { replaceLast = false } = {}) {
+function transact(label, fn, { replaceLast = false, checked = false } = {}) {
     previewToken++;
     return enqueue(async () => {
         const held = history.undo.length, tx = new Tx(label, fn);
@@ -268,8 +286,9 @@ function transact(label, fn, { replaceLast = false } = {}) {
                 if (!history.undo.at(-1).undo()) throw new Refusal(forgetHistory());
                 replaced = history.undo.pop();
             }
-            const out = await fn(tx);
+            const had = new Set(models()), out = await fn(tx);
             if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
+            if (!checked) refuseUnreadable(tx, had);
             if (tx.steps.length) { history.undo.push(tx); history.redo.length = 0; trimHistory(); }
             say(tx.notes, false);
             return out === undefined ? true : out;
@@ -656,7 +675,7 @@ const ops = {
             tx.app(() => { onDocument.replacing(); Object.assign(doc, now); state.editInst = null; clearSelection(); },
                 () => { Object.assign(doc, old); state.editInst = edit; clearSelection(); });
             if (units) state.units = units; // only now: the model that goes was stored in its own
-        });
+        }, { checked: true });
     },
 };
 
@@ -2538,7 +2557,7 @@ function buildInterface() {
     for (const sel of document.querySelectorAll('select')) sel.addEventListener('change', () => canvas.focus({ preventScroll: true }));
     $('#file').addEventListener('change', async (e) => {
         const f = e.target.files[0]; e.target.value = '';
-        if (f) openText(await f.text());
+        if (f) openText(f);
     });
     $('#units').addEventListener('change', (e) => { state.units = e.target.value; savePrefs(); updatePanel(); setMeasure(measure.label, ''); scheduleAutosave(); });
     $('#theme').addEventListener('change', (e) => { setTheme(e.target.value); savePrefs(); });
@@ -2777,20 +2796,19 @@ window.addEventListener('storage', (e) => {
     if (attached() && (e.key === AUTOSAVE_KEY || e.key === null) && readStored().mark !== known.mark) setSaving('paused', 'otherTab');
 });
 
-/** Opens the stored model, if there is one. Returns what follows for saving, as `setSaving` takes it. */
-function restore() {
-    let stored;
-    try { stored = readStored(); } catch (e) { console.warn('Storage could not be read.', e); return ['failed', whyFailed(e)]; }
+/** Opens the stored model, if there is one. Returns what follows for saving, as `setSaving` takes it, and what to tell the user, as `setStatus` does. */
+async function restore() {
+    let stored, said = [''];
+    try { stored = readStored(); } catch (e) { console.warn('Storage could not be read.', e); return { outcome: ['failed', whyFailed(e)] }; }
     if (stored.text) {
-        try {
-            const data = JSON.parse(stored.text);
-            replaceNow(deserializeDoc(data));
-            if (['ftin', 'm', 'mm'].includes(data.units)) { state.units = data.units; $('#units').value = data.units; }
-        } catch (e) { console.warn('The stored model could not be opened.', e); return ['unreadable', 'unreadable']; }
+        const { next, units, notes, refused } = await readDoc(stored.text, sayStored);
+        if (refused) return { outcome: ['unreadable', 'unreadable'], said: [refused, true] };
+        replaceNow(next); showUnits(units);
+        said = [['Restored your last model.', ...notes].join(' ')];
     }
     Object.assign(known, { mark: stored.mark, id: doc.id, empty: isEmpty() });
     saving.savedAt = stored.savedAt;
-    return ['saved'];
+    return { outcome: ['saved'], said };
 }
 
 function download(name, data, type) {
@@ -2800,12 +2818,14 @@ function download(name, data, type) {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     setStatus(`Saved ${name}.`);
 }
-function openText(text) {
-    let next;
-    try { next = deserializeDoc(JSON.parse(text)); }
-    catch (e) { setStatus(e instanceof Refusal ? e.message : 'That file is not valid JSON.', true); return Promise.resolve(null); }
-    const { units } = JSON.parse(text);
-    return ops.replaceDocument('Open', next, ['ftin', 'm', 'mm'].includes(units) ? units : null).then((r) => { if (r) { $('#units').value = state.units; zoomFit(); setStatus('Opened.'); } return r; });
+function showUnits(units) { state.units = units; $('#units').value = units; }
+/** Open a document from a file or its text. A refused one changes nothing. */
+async function openText(source) {
+    const { next, units, notes, refused } = await enqueue(() => readDoc(source));
+    if (refused) { setStatus(refused, true); return null; }
+    const r = await ops.replaceDocument('Open', next, units);
+    if (r) { showUnits(units); zoomFit(); setStatus(['Opened.', ...notes].join(' ')); }
+    return r;
 }
 
 /** STEP, STL or flat-pattern PDF of the document, as text. Runs on the edit queue. */
@@ -2964,7 +2984,7 @@ async function start() {
     await K.loadKernel();
     const params = new URLSearchParams(location.search);
     // A link must never replace the stored model, so a tab opened by one does not touch it.
-    const outcome = params.has('sample') || params.has('empty') ? ['detached', 'link'] : restore();
+    const { outcome, said = [''] } = params.has('sample') || params.has('empty') ? { outcome: ['detached', 'link'] } : await restore();
     const loaded = doc.id > 0; // restore() opened the stored model
     if (!loaded && !params.has('empty') && outcome[0] !== 'unreadable') {
         try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
@@ -2975,7 +2995,7 @@ async function start() {
     changed = false;
     setSaving(...outcome);
     $('#loading').remove();
-    setStatus(loaded ? 'Restored your last model.' : '');
+    setStatus(...said);
 }
 
 /** Resolves when the queue is empty and the view shows its result. */

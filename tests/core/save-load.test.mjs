@@ -67,12 +67,14 @@ test('a file that is not a Plumbline document is refused and changes nothing', a
     await boxGroup(core, 0, 0, 4, 4, 4);
     const before = everything(core), history = core.history();
     const other = JSON.parse(core.save());
-    for (const data of [null, 7, {}, { app: 'plumbline' }, { ...other, app: 'other' }]) {
+    for (const data of [null, 7, {}, { ...other, app: 'other' }]) {
         assert.deepEqual(await core.open(JSON.stringify(data)), { ok: false, message: 'This is not a Plumbline file.' });
     }
-    const unreadable = await core.open(JSON.stringify({ ...other, root: {} }));
-    assert.equal(unreadable.ok, false);
-    assert.match(unreadable.message, /^The file could not be read: /);
+    for (const data of [{ app: 'plumbline' }, { ...other, root: {} }, { ...other, root: { ...other.root, mesh: {} } }]) {
+        const damaged = await core.open(JSON.stringify(data));
+        assert.equal(damaged.ok, false);
+        assert.match(damaged.message, /damaged.* Try another copy of it\./);
+    }
     assert.deepEqual(everything(core), before);
     assert.deepEqual(core.history(), history);
 });
