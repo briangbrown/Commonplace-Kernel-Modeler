@@ -36,7 +36,7 @@ These hold whatever a design says:
 | --- | --- |
 | `npm ci` | Installs the pinned dependencies. |
 | `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. It fails on a license that [D006](docs/designs/D006-release-delivery.md) does not allow. |
-| `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
+| `npm run serve` | Builds the site and serves it on port 8080; with `-- .`, the sources. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
 | `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change that the test names. |
@@ -48,7 +48,7 @@ These hold whatever a design says:
 | Path | Holds |
 | --- | --- |
 | `app.js` | The whole application, in 14 numbered sections. [Architecture as built](docs/architecture/README.md) describes them. |
-| `index.html` | The page and all styles. |
+| `index.html`, `boot.js` | The page, and the script that loads `app.js`. |
 | `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
@@ -57,9 +57,9 @@ These hold whatever a design says:
 | `build/` | The vendor bundle entry, the bundle and notices build, the site build and the documentation check. |
 | `.github/` | The workflow whose check `gate` every pull request must pass, the rules of `main` and `v0`, and the templates for issues and pull requests. |
 | `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, with their sign-off, and how to report a weakness in private. |
-| `LICENSE`, `NOTICE` | Apache-2.0, word for word, and the copyright line. |
+| `LICENSE`, `NOTICE` | The Apache-2.0 text, and the copyright line. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
-| `docs/` | All documentation. Start at [`docs/README.md`](docs/README.md). |
+| `docs/` | All documentation, from [`docs/README.md`](docs/README.md). |
 
 ## Documents
 

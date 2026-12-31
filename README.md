@@ -14,13 +14,16 @@ Coding agents start with [`AGENTS.md`](AGENTS.md).
 
 ## Run it
 
-The app is three static files: `index.html`, `app.js` and the bundled `vendor.js`.
-Serve the folder with any static file server (browsers do not load modules from
-`file://`), for example:
+The app is a few static files, without server code.
+Browsers do not load modules from `file://`, so serve them:
 
 ```sh
-python3 -m http.server 8080      # then open http://localhost:8080
+npm ci               # once: the pinned dependencies
+npm run serve        # builds the site, then open http://localhost:8080
 ```
+
+It is served as on the live site, with the same response headers, and only to your own computer.
+`npm run serve -- .` serves the source files instead, so that an edit shows after a reload.
 
 It opens on a small sample building, autosaves to `localStorage`, and restores
 your last model on reload. `?sample` forces the sample; `?empty` starts empty.
@@ -57,10 +60,11 @@ Cloudflare Pages builds the branch `release` to https://cpk-model.pages.dev/, an
 [Deploying](docs/runbooks/deploying.md) holds its settings, and what to do when a deployment fails.
 
 `npm run build:site` rebuilds `vendor.js` and the notices, and copies the files the site
-needs into `dist/`. `wrangler.toml` names the project and the output folder;
-`_headers` sets the content security policy and the other response headers.
-The browser tests send the same headers, so `npm test` also proves the app runs
-under them.
+needs into `dist/`. `dist/build.json` lists those files with their hashes.
+`wrangler.toml` names the project and the output folder; `_headers` sets the
+content security policy and the other response headers.
+The browser tests run on `dist/` with the same headers, so `npm test` also proves
+that the site is whole and runs under them.
 
 ## Versions
 

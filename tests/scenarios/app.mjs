@@ -3,28 +3,19 @@
 // Every point and length here is in feet, and every volume in cubic feet.
 import { test as base, expect } from '@playwright/test';
 import * as K from '@commonplace-technologies/kernel';
-import http from 'node:http';
 import fs from 'node:fs';
-import path from 'node:path';
+import { serve } from '../../build/serve.mjs';
 
 export { expect, K };
 export const FT = 0.3048;
 const meters = (p) => p.map((c) => c * FT);
 const feet = (p) => p.map((c) => c / FT);
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.txt': 'text/plain' };
-/** Serves the application with the response headers of `_headers`, so each scenario runs under them. */
-async function serve(root) {
-    const headers = Object.fromEntries(fs.readFileSync(path.join(root, '_headers'), 'utf8').split('\n')
-        .filter((l) => /^\s+\S+:/.test(l)).map((l) => { const i = l.indexOf(':'); return [l.slice(0, i).trim().toLowerCase(), l.slice(i + 1).trim()]; }));
-    const server = http.createServer((req, res) => {
-        const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/$/, '/index.html'));
-        if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
-        res.writeHead(200, { ...headers, 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
-        fs.createReadStream(file).pipe(res);
-    });
-    await new Promise((done) => server.listen(0, '127.0.0.1', done));
-    return server;
+/** Waits until the application has started. The page loads first: boot.js loads the application then, or says why it cannot. */
+export async function started(page) {
+    const failure = await page.waitForFunction(() => ('plumbline' in window ? 'none' : document.querySelector('#loading [role=alert]')?.innerText));
+    if (await failure.jsonValue() !== 'none') throw new Error(await failure.jsonValue());
+    await page.evaluate(() => plumbline.ready);
 }
 
 export class App {
@@ -41,7 +32,7 @@ export class App {
     async open(query = '?empty') {
         if (this.#opened) await this.#collect();
         await this.page.goto(this.#address + query);
-        await this.page.evaluate(() => plumbline.ready);
+        await started(this.page);
         this.#opened = true;
         await this.#collect();
     }
@@ -230,7 +221,7 @@ export const test = base.extend({
     root: [null, { option: true, scope: 'worker' }],
     address: [async ({ root }, use) => {
         const server = await serve(root);
-        await use(`http://127.0.0.1:${server.address().port}/index.html`);
+        await use(`http://127.0.0.1:${server.address().port}/`);
         server.close(); server.closeAllConnections();
     }, { scope: 'worker' }],
     app: async ({ page, address }, use, info) => {

@@ -5,6 +5,7 @@ import path from 'node:path';
 export default defineConfig({
     testDir: 'tests/scenarios',
     outputDir: 'test-results',
+    globalSetup: path.join(import.meta.dirname, 'tests/scenarios/setup.mjs'),
     fullyParallel: true,
     workers: 4,
     timeout: 60_000,
@@ -13,8 +14,8 @@ export default defineConfig({
     forbidOnly: true,
     reporter: [['list'], ['./tests/scenarios/selection.mjs']],
     use: {
-        // The folder that is served. The seeded defects are tested in a copy of it.
-        root: path.resolve(import.meta.dirname, process.env.PLUMBLINE_ROOT || '.'),
+        // The folder that is served: the site as it is deployed, or a copy of the sources with a seeded defect.
+        root: path.resolve(import.meta.dirname, process.env.PLUMBLINE_ROOT || 'dist'),
         launchOptions: { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
