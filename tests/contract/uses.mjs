@@ -1,0 +1,161 @@
+// Which kernel names Plumbline uses, read from its source, and which of them the cases really call.
+// A name is written as it is reached: 'offset', 'draw.line', 'query().face', 'Model.clone', 'writeStep'.
+//
+// It reads text, not the program. A use of `K` that it cannot read is refused. The functions of a query, a
+// tessellation and a model are found by their names wherever they are written, whatever holds the object.
+// Not seen are: such a function reached by a name computed at run time; one of SHARED taken without calling it; which
+// object a name belongs to, when two of them have it (it counts for one); and the fields that a result carries.
+
+const KERNEL = '@commonplace-technologies/';
+/** Results whose own functions the application calls. */
+const RESULTS = ['query', 'tessellate'];
+/** Functions named like fields that the application reads of its parts and of a verb's result. They count where they are called. */
+const SHARED = ['model', 'vertices'];
+/** The kernel's plain objects, whose members are used one by one, like `K.draw`. */
+const isGroup = (value) => !!value && [Object.prototype, null].includes(Object.getPrototypeOf(Object(value)));
+
+/** The kernel exports in the entry of the vendor bundle: [{ from, name, as }], where the name '*' is a whole package. */
+export function kernelImports(entry) {
+    const found = [];
+    for (const [statement, all, some, from] of entry.matchAll(/export\s*(?:\*\s*as\s+(\w+)|\{([^}]*)\})\s*from\s*'([^']+)'/g)) {
+        if (!from.startsWith(KERNEL)) continue;
+        if (all) { found.push({ from, name: '*', as: all }); continue; }
+        for (const part of some.split(',').filter((p) => p.trim())) {
+            const [, name, as = name] = part.match(/^\s*(\w+)(?:\s+as\s+(\w+))?\s*$/) ?? [];
+            if (!name) throw new Error(`cannot read this export of the vendor entry: ${statement}`);
+            found.push({ from, name, as });
+        }
+    }
+    if (new Set(found.map((f) => f.from)).size !== new Set(entry.match(new RegExp(`'${KERNEL}[^']*'`, 'g'))).size)
+        throw new Error('the vendor entry names a kernel package in a statement that this cannot read');
+    return found;
+}
+
+/** The names of all functions of a query, a tessellation and a model, as the kernel has them: [[prefix, name]]. */
+function resultFunctions(K) {
+    const model = new K.Model(), found = [];
+    for (const [prefix, object] of [...RESULTS.map((name) => [`${name}().`, K[name](model)]), ['Model.', model]])
+        for (let at = object; at && at !== Object.prototype; at = Object.getPrototypeOf(at))
+            for (const name of Object.getOwnPropertyNames(at))
+                if (name !== 'constructor' && typeof object[name] === 'function') found.push([prefix, name]);
+    return found;
+}
+
+/** The kernel names that the application's source uses. */
+export function kernelUses(source, imports, K) {
+    const uses = new Set();
+    const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*'\.\/vendor\.js'/);
+    if (!imported) throw new Error('cannot find what the application imports from vendor.js');
+    const names = imported[1].split(',').map((n) => n.trim());
+    const single = imports.filter((i) => i.name !== '*').map((i) => i.as);
+    for (const name of names) if (single.includes(name)) uses.add(name);
+    if (!names.includes('K') || names.some((n) => / as /.test(n))) throw new Error('the application imports the kernel under another name than K');
+
+    // Besides its import, the kernel is passed on whole only to the test hook.
+    const code = source.replace(imported[0], '').replace(/window\.plumbline = \{\s*K,/, '');
+    const refuse = (at) => { throw new Error(`cannot tell which kernel names this line uses: ${code.slice(code.lastIndexOf('\n', at) + 1, code.indexOf('\n', at)).trim()}`); };
+    for (const { index, 0: text, 1: first, 2: second, 3: variable } of code.matchAll(/(?<![\w$])K\b(?:\s*\??\.\s*(\w+)(?:\s*\??\.\s*(\w+))?|\[(\w+)\])?/g)) {
+        if (variable) {
+            for (const key of lookedUp(code.slice(0, index), variable) ?? refuse(index)) uses.add(key);
+            continue;
+        }
+        if (!first || (isGroup(K[first]) && !second)) refuse(index);
+        uses.add(isGroup(K[first]) ? `${first}.${second}` : first);
+        const end = index + text.length;
+        const member = !second && code[end] === '(' && code.slice(closing(code, end) + 1).match(/^\s*\??\.\s*(\w+)\s*\(/);
+        if (member) uses.add(`${first}().${member[1]}`);
+    }
+
+    // Queries: on anything called .q, and on the variables that hold one.
+    const holders = [...code.matchAll(/([\w$]+)\s*=\s*(?:K\.query\(|[\w$.()[\]]+\.q\b(?![\w$.?]))/g)].map((m) => m[1]);
+    for (const [, name] of code.matchAll(new RegExp(`(?:\\.q|(?<![\\w$.])(?:${[...new Set(['q', ...holders])].join('|')}))\\??\\.(\\w+)`, 'g')))
+        if (!/^[xyz]$/.test(name)) uses.add(`query().${name}`);          // a point is called q in one place
+    for (const [, name] of code.matchAll(/\bmodel\??\.(\w+)\(/g)) uses.add(`Model.${name}`);
+
+    // The same functions by name alone, for an object in a variable, a parameter or a pattern that the lines above miss.
+    const all = resultFunctions(K);
+    for (const [prefix, name] of all) {
+        if (all.some(([other]) => uses.has(other + name))) continue;
+        const spelled = SHARED.includes(name) ? `\\.\\s*${name}\\s*\\(` : `\\.\\s*${name}\\b|\\[\\s*(['"\`])${name}\\1\\s*\\]|[{,]\\s*${name}\\s*[,:=}]`;
+        if (new RegExp(spelled).test(code)) uses.add(prefix + name);
+    }
+    return [...uses].sort();
+}
+
+/**
+ * The names a variable can stand for: the keys of the last object that it was looked up in, as in `{ unite: 'Union' }[kind]`.
+ * Null unless that is in the same block or one around it, with no other mention of the variable since.
+ */
+function lookedUp(before, variable) {
+    const found = [...before.matchAll(/\{([^{}]*)\}\[(\w+)\]/g)].filter((m) => m[2] === variable).at(-1);
+    if (!found) return null;
+    const since = before.slice(found.index + found[0].length);
+    if (new RegExp(`\\b${variable}\\b`).test(since)) return null;
+    let depth = 0;
+    for (const c of since) {
+        if (c === '{') depth++;
+        else if (c === '}' && --depth < 0) return null;
+    }
+    return [...found[1].matchAll(/(\w+)\s*:/g)].map((m) => m[1]);
+}
+
+/** Where the bracket that opens at `open` closes. */
+function closing(code, open) {
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+        if (code[i] === '(') depth++;
+        else if (code[i] === ')' && --depth === 0) return i;
+    }
+    throw new Error('a bracket in the application is never closed');
+}
+
+/** The function behind a name, or undefined. */
+export function lookUp(kernel, name) {
+    const { K } = kernel;
+    const [, owner, member] = name.match(/^(\w+)\(\)\.(\w+)$/) ?? [];
+    if (owner) return K[owner]?.(new K.Model())[member];
+    if (name.startsWith('Model.')) return K.Model?.prototype[name.slice(6)];
+    return kernel[name] ?? name.split('.').reduce((at, key) => at?.[key], K);
+}
+
+/** The same kernel, which also notes the name of every function that is called through it, and of every other value that is read. */
+export function recorded(kernel) {
+    const called = new Set();
+    /** An object whose functions are noted under a prefix. They run on the object itself. */
+    const members = (object, prefix) => new Proxy(object, {
+        get(target, key) {
+            const value = Reflect.get(target, key);
+            return typeof value === 'function' ? (...args) => { called.add(prefix + String(key)); return value.apply(target, args); } : value;
+        },
+    });
+    const wrap = (value, name) => {
+        if (typeof value !== 'function') return value;
+        return new Proxy(value, {
+            apply(target, self, args) {
+                called.add(name);
+                const result = Reflect.apply(target, self, args);
+                return RESULTS.includes(name) ? members(result, `${name}().`) : result;
+            },
+            construct(target, args) {
+                called.add(name);
+                const made = Reflect.construct(target, args);
+                if (name === 'Model') {
+                    // the kernel needs the model itself, so its own function is noted in place
+                    const { clone } = made;
+                    Object.defineProperty(made, 'clone', { value: () => { called.add('Model.clone'); return clone.call(made); } });
+                }
+                return made;
+            },
+        });
+    };
+    const each = (object, prefix = '') => {
+        const copy = {};
+        for (const [key, value] of Object.entries(object)) {
+            const name = prefix + key, noted = isGroup(value) ? each(value, `${name}.`) : wrap(value, name);
+            Object.defineProperty(copy, key, { enumerable: true, get() { if (typeof value !== 'function') called.add(name); return noted; } });
+        }
+        return copy;
+    };
+    const { K, ...rest } = kernel;
+    return { kernel: Object.assign(each(rest), { K: each(K) }), called };
+}
