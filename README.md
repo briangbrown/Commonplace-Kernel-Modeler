@@ -123,6 +123,9 @@ It is kept word for word as the [founding brief](docs/reviews/2026-12/founding-b
 - Double-click a group to edit it (copies share one definition); Esc leaves.
 - Ctrl+Z / Ctrl+Y undo and redo, up to 48 steps, or 42 on a model that was opened or
   restored. Some edits, such as an offset, count as two. "New" and "Open" are undoable too.
+- The File buttons export the model as STEP or STL, a flat pattern as PDF, and a
+  picture of the view as PNG. The picture has the size and sharpness of the view, at most
+  two pixels to a CSS pixel, and leaves out the selection and the marks of the tools.
 
 ## How it is put together
 

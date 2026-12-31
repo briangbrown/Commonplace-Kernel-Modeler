@@ -80,7 +80,7 @@ type LineRole = "cut" | "outline" | "edge" | "hidden" | "annotation" | "referenc
 ```
 
 - **Kernel.** `LineDrawing` comes from `viewDrawing`, wrapped beside D003-9's code. Drawn at full size, a view held the same lines as at 1:100 (measured).
-- **Smoothness.** Curves other than arcs are drawn to 0.05 mm on paper, so a larger scale draws the view again.
+- **Smoothness.** Curves other than arcs are drawn to 0.05 mm on paper, so a larger scale redraws the view.
 - **Content** is what D016's `visible` allows, without guides (D014).
 - **Where.** The core adds the view to [D028](D028-interoperability.md)'s `ExportInput`, and the runner draws it, so scripts get the same file ([D029](D029-scripting-headless.md)).
 
@@ -100,7 +100,7 @@ Fine and Bold are one standard pen size down or up.
 The kernel does not say which lines are outlines.
 So the adapter draws a throwaway copy (as in D018-6) with every edge marked soft, which leaves only outlines, and matches the two (measured on boxes and a cylinder).
 The kernel also draws the seams inside a smooth surface, such as a ring (measured), so the first drawing uses a copy with those edges soft.
-This new workaround has a register row and a probe.
+This workaround has a register row and a probe.
 
 A drawing takes a [D024](D024-visual-design-rendering.md) `StyleChoice`, in the light set unless chosen otherwise:
 
@@ -127,7 +127,7 @@ Glass is drawn opaque, and the loss report says so.
 
 To export a scene, the user shows it first.
 The dialog previews the page and sets format, scale, paper, style and weight.
-Below the drawing stand its name, its scale, a scale bar and the document's name.
+Below the drawing stand its name, scale, a scale bar and the document's name.
 A perspective view has no scale and goes out as a picture.
 
 ### Files
@@ -181,7 +181,7 @@ interface TitleBlock { place: "right" | "bottom"; fields: { label: string; text:
 
 **Decision: drawings are never stored in the file, and an export always draws the present model.**
 
-- Results stay in memory, keyed by all they were drawn from, so an undo finds them again.
+- Results stay in memory, keyed by all they were drawn from, so undo finds them again.
 - On an open sheet, a commit marks the views it touches "Out of date". They are redrawn when editing pauses, or on Update if the last drawing took over 2 s.
 - **Issue** adds a revision to the chosen sheets, writes one PDF, and marks the document version so that [D012](D012-storage.md)'s history keeps it.
 
@@ -198,24 +198,24 @@ A placed face counts once for each copy.
 
 Measured in Node with plain boxes.
 Finding outlines takes two to three times as long, and cutting a House plan can add minutes (D017).
-At the limits a drawing needed up to 1.6 GB of memory (measured).
+At the limits a drawing needed up to 1.6 GB (measured).
 The kernel reports no progress, so the dialog shows elapsed time, and Cancel ends the worker.
 
 ### Pictures
 
-**Decision: a picture is the view drawn again, without selection or tool marks.**
+**Decision: a picture is the view drawn again, without selection, tool marks, previews or faded groups.**
 
-- **Phase 0:** a PNG at the size of the view on screen. It is read at once, so the renderer's `preserveDrawingBuffer` can go.
-- **Phase 4:** a PNG or JPEG of up to 100 million pixels, sized in pixels or on paper, in any style, with an optional transparent background. Large ones are drawn in tiles, and lines widen with them.
+- **Phase 0:** a PNG at the view's resolution, with axes and ground. It is read at once, so `preserveDrawingBuffer` is off. An empty model, a view under 50 pixels or a lost context gives a message.
+- **Phase 4:** a PNG or JPEG of up to 100 million pixels, sized in pixels or on paper, in any style, with optional transparency. Large ones are drawn in tiles, with wider lines.
 - Sheets use pictures for perspective scenes, marked "Not to scale", and models over the limit.
-- The page draws the pixels and the runner writes them into files. Node refuses them; D031's small renderer serves agents only.
+- The page draws the pixels and the runner writes the files. Node refuses them; D031's small renderer serves agents only.
 
 ### Flat patterns
 
 **Decision: the pattern stays, is named for what it is, and says when it is not exact.**
 
 - **Phase 3.** "Flat PDF" becomes "Export Flat Pattern", with the summary "Parts to cut, fold and glue". Each page prints its scale and the part's name. A piece that must stretch prints "Approximate, stretched 0.1%". The dialog counts these and can leave them out. Revolve (D015-7) makes them (measured), so this cannot wait for Phase 4.
-- **Phase 4.** All selected or visible objects share one scale, and equal copies one pattern marked "make 4". Paper, scale, flaps, seam numbers, colors, board thickness and registration marks become options. SVG and DXF serve cutting machines.
+- **Phase 4.** Selected or visible objects share one scale, and equal copies one pattern marked "make 4". Paper, scale, flaps, seam numbers, colors, board thickness and registration marks become options. SVG and DXF serve cutting machines.
 
 ## Decisions
 

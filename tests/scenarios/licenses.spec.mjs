@@ -41,9 +41,10 @@ test('licenses: Enter applies a typed value, even while the link has the focus',
     expect(await app.status()).toMatch(/5/);
 });
 
-test('the top bar shows all it holds at 1280 px, a common laptop width', async ({ app, page }) => {
+test('the top bar shows all it holds at 1280 px, a common laptop width, and has room for a wider font', async ({ app, page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await app.open();
-    const bar = await page.evaluate(() => { const e = document.querySelector('#top'); return { needs: e.scrollWidth, has: e.clientWidth }; });
+    const bar = await page.evaluate(() => { const e = document.querySelector('#top'); return { needs: e.scrollWidth, has: e.clientWidth, spare: e.querySelector('.grow').clientWidth }; });
     expect(bar.needs).toBeLessThanOrEqual(bar.has);
+    expect(bar.spare, 'the text is up to 4% wider on another computer').toBeGreaterThan(30);
 });

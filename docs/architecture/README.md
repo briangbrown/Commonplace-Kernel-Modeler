@@ -16,7 +16,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | --- | --- |
 | `index.html` | The page and all its styles. It loads `boot.js`. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. |
-| `app.js` | The whole application: one module of about 3,000 lines. |
+| `app.js` | The whole application: one module of about 3,100 lines. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer and three.js, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle. |
@@ -53,8 +53,8 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pointerEnd`, `applyTyped` |
-| 11 Interface | Toolbar, 24 commands, info panel, preferences | `commands`, `buildInterface`, `updatePanel` |
-| 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `restore`, `openText`, `exportText` |
+| 11 Interface | Toolbar, 25 commands, info panel, preferences | `commands`, `buildInterface`, `updatePanel` |
+| 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `start` |
 

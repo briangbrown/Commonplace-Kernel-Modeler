@@ -11,6 +11,7 @@ This will be release 0.1.0, the first with a number.
 
 ### Added
 
+- PNG, beside the other exports, saves a picture of the view as it looks when nothing is selected.
 - The page names its release, commit and kernel at the bottom of the panel on the right. Saved files name them too, so a problem can be traced to one build.
 - The original modeler stays at [/v0/](https://cpk-model.pages.dev/v0/). It never changes.
 - A link to the licenses of the software that Plumbline includes, below the tools.

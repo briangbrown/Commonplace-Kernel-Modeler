@@ -31,13 +31,14 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--bg); c
 button, select, input { font: inherit; color: inherit; }
 #app { display: grid; height: 100%; grid-template: "top top top" auto "tools view side" 1fr "bottom bottom bottom" auto / auto 1fr 236px; }
 
-#top { grid-area: top; display: flex; align-items: center; gap: 4px; padding: 5px 8px; background: var(--panel);
+#top { grid-area: top; display: flex; align-items: center; gap: 3px; padding: 5px 8px; background: var(--panel);
   border-bottom: 1px solid var(--line); overflow-x: auto; white-space: nowrap; }
 #brand { display: flex; align-items: center; gap: 7px; font-weight: 650; letter-spacing: .02em; margin-right: 8px; }
 #brand svg { width: 20px; height: 20px; color: var(--accent); }
 .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 5px; }
 .tb { border: 1px solid transparent; background: none; padding: 4px 8px; border-radius: 5px; cursor: pointer; }
 .tb:hover { background: var(--hover); }
+#top button.tb { padding-inline: 6px; }
 .tb:active { background: var(--active); }
 .tb:disabled { opacity: .4; cursor: default; background: none; }
 .lbl { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin: 0 2px 0 4px; }
@@ -134,6 +135,7 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
     <button class="tb" data-cmd="step" title="Export STEP (meters)">STEP</button>
     <button class="tb" data-cmd="stl" title="Export STL (millimeters)">STL</button>
     <button class="tb" data-cmd="pdf" title="Flat pattern of the selected faces, or of the whole model, as an A3 PDF">Flat PDF</button>
+    <button class="tb" data-cmd="png" title="Export a picture of the view (PNG)">PNG</button>
     <span class="sep"></span>
     <button class="tb" data-cmd="undo" id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
     <button class="tb" data-cmd="redo" id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
