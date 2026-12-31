@@ -169,7 +169,7 @@ interface Preview {                               // what the commit would draw,
 interface Became { id: Id; kind: "kept" | "split" | "merged" | "made" | "removed"; from: Id[]; fromOther?: Id[] }
 ```
 
-Measured for this design ([measurements](../reviews/2026-12/measurements.md)): the 13 verbs in use refuse with 107 different codes, in 284 pairs.
+Measured ([measurements](../reviews/2026-12/measurements.md)): the 13 verbs in use refuse with 107 different codes, in 284 pairs.
 
 - **Complete.** A test compares the table with the kernel's `refusalCodes(verb)`, so a new code fails the upgrade until it is mapped. At run time an unmapped code falls back by kind.
 - **Values** are in meters and radians, never formatted text (BUG-22).
@@ -286,7 +286,7 @@ All kernel packages share one exact version, because each add-on requires exactl
 
 **Decision: gaps are reported upstream from one list, each with a runnable case, and security gaps through the kernel's private channel.**
 The list becomes a living page, `docs/architecture/kernel-requests.md`, to which other designs add.
-It assumes owner decision 5, a channel to the maintainers.
+The owner has a channel to the maintainers.
 
 | Request | Evidence |
 | --- | --- |
@@ -358,7 +358,15 @@ These are guides ([D014](D014-inference-guides.md)), mirror, face reversal and s
 
 ## Open questions
 
+The owner accepted both recommendations on 31 December 2026.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | May a Boolean fall back to facets on a curved wall? | Silently. With a notice. Only on request. | Only on request, in D015's Boolean variants. With a notice until then. |
 | 2 | Is moving a push's neighboring faces into a group acceptable? | Group them. Refuse the push. Warn only. | Group them, with a notice. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2026-12-31 | Both open questions are marked as answered. "Upstream requests" says that a channel to the maintainers exists, where it was an assumption. One sentence lost three words, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendations, and said that the channel exists (owner decision 5). |

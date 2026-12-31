@@ -121,7 +121,7 @@ Not verified: that a repository rule can let only this workflow move `release`; 
 
 **Roll forward by default.**
 A rollback moves `release` to an earlier tag, never past a `barrier`.
-That is safe only once an older build refuses newer data without overwriting it (DATA-3, fixed by [D001-2](D001-stabilization.md) and D011-1).
+That is safe only once an older build refuses newer data without overwriting it (DATA-3: [D001-2](D001-stabilization.md), D011-1).
 
 ### File names, caching and updates
 
@@ -179,7 +179,7 @@ An address left behind still exports documents and points to the new one (D012).
 
 ### License and notices
 
-**Recommended: Apache-2.0, with contributions under the same license and a sign-off (owner decision 4).**
+**Apache-2.0, for contributions too, with a sign-off ([ADR-0015](../decisions/0015-apache-license-and-sign-off.md)).**
 The build reads the bundler's input list and writes `THIRD-PARTY-NOTICES.txt`, linked from the page: each bundled package's name, version, license text and own notices file, if any.
 The build fails on a missing license text or a license outside the allowlist below.
 
@@ -279,6 +279,8 @@ A flag at `on` is deleted in the next release.
 
 ## Open questions
 
+The owner accepted both recommendations on 31 December 2026.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | May `vendor.js` leave the repository, so that a clone needs a build to run? | Build only; keep committing | Build only, from Phase 1. |
@@ -290,3 +292,4 @@ A flag at `on` is deleted in the next release.
 | --- | --- | --- |
 | 2026-12-31 | Earlier versions keep addresses of their own: a sentence under "Channels", a step of the release procedure, and D006-11. | The owner asked for it, and answered "Create both" about the branches `v0` and `release`. |
 | 2026-12-31 | Two statements marked "Not verified" were checked: every branch gets a preview, and a missing file is answered with the start page unless the site has `404.html`. | Corrections of fact. |
+| 2026-12-31 | "License and notices" states the license as decided, no longer as recommended. Both open questions are marked as answered. One reference is shorter, to stay within the word limit. | The owner answered "Apache-2.0", and "Build all of it", which accepts the recommendations. |

@@ -257,8 +257,10 @@ The review text is frozen, so the [reviews index](../reviews/README.md) links to
 
 ## Open questions
 
+The owner answered question 1 on 31 December 2026: commit both.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| 1 | May the founding brief and the review's scripts be committed to the public repository? | Commit; keep private | Commit both, once the owner has read the brief for anything private. Decide early: the scripts are only in an archive. The register explains the workaround numbers either way. |
+| 1 | May the founding brief and the review's scripts be committed to the public repository? | Commit; keep private | Commit both, once the owner has read the brief for anything private. The register explains the workaround numbers either way. |
 | 2 | Is anything renamed to match the product name? | Rename the repository and hosting project; rename nothing | Rename nothing. A new web address leaves work stored in the browser behind. D006 covers a move to an owned domain. |
 | 3 | Is the guide also a public website? | Repository and in-app help; a separate site | Repository and in-app help only, in English (D025). |

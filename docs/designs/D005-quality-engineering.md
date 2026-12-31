@@ -282,6 +282,8 @@ D005-1 precedes every D001 fix.
 
 ## Open questions
 
+The owner accepted both recommendations on 31 December 2026.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | May the owner bypass the gate in an emergency? | No bypass. Owner bypass. | No bypass: the gate takes minutes. |

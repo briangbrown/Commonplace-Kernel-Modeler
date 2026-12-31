@@ -22,6 +22,15 @@ Several designs propose to replace or narrow one of them. The design's Decisions
 | [ADR-0011](0011-first-version-exclusions.md) | The first version leaves out guides, section planes, nested groups and curved Follow Me paths | Accepted | 2026-12-29 |
 | [ADR-0012](0012-static-hosting-with-a-content-security-policy.md) | Cloudflare Pages serves the site with a content security policy | Accepted, in part superseded by [ADR-0013](0013-each-version-has-its-own-address.md): what a push to `main` does, and the number of files | 2026-12-30 |
 | [ADR-0013](0013-each-version-has-its-own-address.md) | The front address opens the current release, and each earlier version has an address of its own | Accepted | 2026-12-31 |
+| [ADR-0014](0014-work-stays-on-the-device.md) | What a user makes stays on their device unless they choose to send it | Accepted | 2026-12-31 |
+| [ADR-0015](0015-apache-license-and-sign-off.md) | Plumbline is licensed under Apache-2.0, and contributions carry a sign-off | Accepted | 2026-12-31 |
+| [ADR-0016](0016-four-desktop-browsers.md) | Plumbline works in current desktop Chrome, Edge, Firefox and Safari | Accepted | 2026-12-31 |
+| [ADR-0017](0017-units-follow-the-region.md) | A new user starts in the units of their region | Accepted | 2026-12-31 |
+| [ADR-0018](0018-one-kernel-adapter-plain-data.md) | One adapter holds every kernel call and exchanges only plain data | Accepted | 2026-12-31 |
+| [ADR-0019](0019-take-every-kernel-release.md) | Plumbline takes every kernel release, and a failing contract test or probe blocks the upgrade | Accepted | 2026-12-31 |
+| [ADR-0020](0020-push-groups-faces-in-its-plane.md) | A push moves the other faces in its plane into a group of their own | Accepted | 2026-12-31 |
+| [ADR-0021](0021-nothing-reaches-main-without-the-gate.md) | Nothing reaches `main` without the gate, and nobody bypasses it | Accepted | 2026-12-31 |
+| [ADR-0022](0022-versions-and-one-build-for-every-channel.md) | Release versions stay at 0.x until the file format is stable, and one set of bytes serves every channel | Accepted | 2026-12-31 |
 
 ## Adding a record
 
