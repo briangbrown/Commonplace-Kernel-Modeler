@@ -7,7 +7,7 @@
 | Phase | 0 to 2 |
 | Depends on | D001, D002, D003, D005, D006, D009, D011, D012 |
 | Addresses | 2026-12 review: SEC-4, IO-12, SEC-7, SEC-8, SEC-10, SEC-16, ECO-7, SEC-13, SEC-14, SEC-15, SEC-1, KC-8 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#13](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/13) |
 
 ## Summary
 

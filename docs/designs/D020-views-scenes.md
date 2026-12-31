@@ -7,7 +7,7 @@
 | Phase | 3 to 4 |
 | Depends on | D002, D004, D007, D009, D010, D011, D012, D013, D014, D015, D016, D022, D024 |
 | Addresses | 2026-12 review: VIS-2, BUG-12, FEAT-15, FEAT-16, UX-18, VIS-10, FEAT-2, FEAT-14, KA-17, VIS-21 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#25](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/25) |
 
 ## Summary
 

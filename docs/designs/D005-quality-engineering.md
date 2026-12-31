@@ -7,7 +7,7 @@
 | Phase | 0 to 1 |
 | Depends on | D001, D002, D003, D006, D010, D027 |
 | Addresses | 2026-12 review: OPS-1, OPS-2, A11Y-27, DOCS-11, KC-9, OPS-3, OPS-8, OPS-9, OPS-10, OPS-11, OPS-17, SEC-6, ARCH-14, ARCH-18, IO-16 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#10](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/10) |
 
 ## Summary
 

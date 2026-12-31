@@ -7,7 +7,7 @@
 | Phase | 0 to 2 |
 | Depends on | D002, D003, D005, D006, D008, D010 |
 | Addresses | 2026-12 review: SEC-5, DATA-5, COLLAB-12, DATA-6, DATA-9, DATA-10, IO-4, IO-21, KC-3, PERF-10, DATA-14, DATA-18, DATA-19, KC-14, ARCH-3, BUG-14, DATA-4, IO-1, SEC-1, SEC-4, API-17, COLLAB-13, DATA-17, DOCS-10, DOCS-18, OPS-5 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#16](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/16) |
 
 ## Summary
 

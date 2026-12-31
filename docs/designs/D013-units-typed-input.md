@@ -7,7 +7,7 @@
 | Phase | 0 to 3 |
 | Depends on | D001, D002, D003, D004, D009, D010, D011 |
 | Addresses | 2026-12 review: A11Y-2, UX-5, A11Y-15, BUG-13, FEAT-13, UX-14, DATA-15, A11Y-3, A11Y-6, A11Y-8, API-16, BUG-18, UX-3, UX-12, UX-13 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#18](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/18) |
 
 ## Summary
 

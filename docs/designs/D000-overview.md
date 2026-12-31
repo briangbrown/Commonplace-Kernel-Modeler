@@ -6,7 +6,7 @@
 | Area | Overview |
 | Addresses | [2026-12 application review](../reviews/2026-12/README.md), all 18 reports |
 | Sub-designs | D001 to D033, listed in [The designs](#the-designs) |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#4](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), the design review |
 
 ## Summary
 

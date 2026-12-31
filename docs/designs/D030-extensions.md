@@ -7,7 +7,7 @@
 | Phase | 5 |
 | Depends on | D002, D004, D008, D009, D010, D011, D012, D014, D015, D022, D024, D028, D029 |
 | Addresses | 2026-12 review: API-11, API-14 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#35](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/35) |
 
 ## Summary
 

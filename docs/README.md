@@ -63,7 +63,7 @@ A suggested order, in three batches:
 3. **The rest, phase by phase**, as each phase comes near. Later designs will be sharper if they are re-read then.
 
 Thirty work items of later designs are scheduled in Phases 0 and 1, such as the strict reader (D011-1), picture export (D021-1) and the documentation check (D027-1).
-They can be approved in the design review issue, together or one by one, without accepting the whole design.
+They can be approved in the [design review issue](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), together or one by one, without accepting the whole design.
 
 Every design has the same sections.
 *Summary* says what is proposed.
@@ -72,5 +72,5 @@ Every design has the same sections.
 *Work items* lists the deliverables. Each is one issue.
 
 To accept a design, change its Status line to `Accepted`, and the matching cell of the [designs index](designs/README.md), in a pull request that changes nothing else.
-Or say which designs you accept in the design review issue, and an agent prepares that pull request.
+Or say which designs you accept in the [design review issue](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), and an agent prepares that pull request.
 To ask for changes, comment on the design's tracking issue.

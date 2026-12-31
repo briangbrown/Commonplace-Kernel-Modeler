@@ -7,7 +7,7 @@
 | Phase | 4 |
 | Depends on | D003, D004, D007, D008, D010, D011, D012, D014, D015, D016, D018, D020, D022, D024, D028 |
 | Addresses | 2026-12 review: FEAT-1 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#22](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/22) |
 
 ## Summary
 

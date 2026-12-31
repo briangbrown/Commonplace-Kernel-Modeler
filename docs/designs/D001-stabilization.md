@@ -7,7 +7,7 @@
 | Phase | 0 |
 | Depends on | D003, D005, D011 |
 | Addresses | 2026-12 review: API-1, ARCH-1, BUG-1, BUG-7, BUG-14, COLLAB-1, DATA-1, DATA-2, DATA-3, DATA-4, IO-1, PERF-1, PERF-2, SEC-1, SEC-2, SEC-3, UX-1, A11Y-1, API-7, ARCH-2, ARCH-3, BUG-2, BUG-4, BUG-8, DATA-20, FEAT-20, UX-4, UX-24, A11Y-16, API-19, API-20, ARCH-9, ARCH-23, BUG-5, BUG-11, BUG-18, BUG-24, COLLAB-18, UX-7, UX-9, UX-12, UX-13, VIS-8, VIS-24, BUG-22, BUG-3, BUG-6, BUG-9, BUG-16, DOCS-2, DOCS-5, KA-1, PERF-4, PERF-8, UX-6, VIS-7 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#6](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/6) |
 
 ## Summary
 

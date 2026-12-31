@@ -7,7 +7,7 @@
 | Phase | 0 to 3 |
 | Depends on | Phase 0: D003, D005. Phase 1: D002, D004, D006, D009. Phase 2: D011. Phase 3: D012, D013, D014, D015, D016, D021, D022, D028. |
 | Addresses | 2026-12 review: DOCS-1, DOCS-3, DOCS-6, DOCS-7, DOCS-14, DOCS-17, DOCS-10, DOCS-19 |
-| Tracking issue | Added when issues are created |
+| Tracking issue | [#32](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/32) |
 
 ## Summary
 
