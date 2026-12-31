@@ -28,7 +28,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | [`designs/`](designs/README.md) | The overview and one design per area: what will be built, and why | Amendable until built, then frozen |
 | [`decisions/`](decisions/README.md) | One rule per record, with what was rejected | Frozen when accepted |
 | [`reviews/`](reviews/README.md) | Dated reviews with their evidence | Frozen when published |
-| [`architecture/`](architecture/README.md) | How the code works today, how it is tested, and the kernel workaround register | Living |
+| [`architecture/`](architecture/README.md) | How the code works today, how it is tested, the kernel workaround register, and the [requests to the kernel's project](architecture/kernel-requests.md) | Living |
 | [`standards/`](standards/documentation.md) | How documents are written and kept | Living |
 | [`roadmap.md`](roadmap.md) | The order of work, by phase | Living |
 | [`glossary.md`](glossary.md) | One meaning per term | Living |

@@ -27,8 +27,20 @@ A lone flat face can show its back after a line is drawn from its edge, and no v
 
 ## Upstream changes to watch
 
-- **1:** the review's probe gave the same result on the upstream source (KC-6).
-- **5:** a later upstream commit adds a `point-touch` warning, which could replace the detection (KC-6). The probe asserts that no notice comes, so it fails when the warning arrives.
+[Kernel requests](kernel-requests.md) lists what Plumbline asks of the kernel's project, with a runnable case and the state of each request.
+On the kernel's `main` branch at `b2b1c86` of 31 December 2026, not yet released, these rows change:
+
+- **1:** a push still leaves the solid open, but the later window cut succeeds. The kernel's guide there says to call `offset` with the mode `wall` instead.
+- **2, 3:** `sweep` has an option that keeps the profile where it is drawn, and takes a closed path.
+- **4:** the inset has an option, `miters: false`, that leaves out the corner edges.
+- **5:** a `point-touch` warning could replace the detection (KC-6).
+- **6, 7:** new functions `extract` and `insert` copy between models, and `annotate` sets a color.
+- **8:** `clone` and `loadModel` take a history.
+- **9:** `unite` still refuses an empty model, and `insert` fills one.
+
+The probes run on that commit fail for rows 1, 3, 5 and 6, as they should.
+Those of rows 2, 4, 7, 8 and 9 still pass, because they do not use the new options and functions.
+The cases of the kernel requests notice rows 2, 7 and 8. Nothing notices row 4 or 9, so read this list at the next upgrade.
 
 ## How this register is kept
 

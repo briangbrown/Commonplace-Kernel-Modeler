@@ -1,0 +1,175 @@
+# Kernel requests
+
+What Plumbline asks of the geometry kernel's project, and what became of each request.
+Living document, true for kernel 0.2.0 and for the kernel's `main` branch at commit `b2b1c86` of 31 December 2026.
+
+Nothing here was sent by a coding agent: the text of each report is ready, and the owner files it.
+A security weakness is never listed here, because it goes to the kernel's project in private.
+
+## States
+
+| State | Meaning | The case, on the installed kernel |
+| --- | --- | --- |
+| Ready to file | No upstream issue is known. The report is written, at the top of the case. | Exits 1 |
+| Open upstream | An upstream issue holds the request, and `main` does not meet it. | Exits 1 |
+| Built upstream | `main` meets it, and no release does yet. | Exits 1 |
+| Released | The kernel version that Plumbline uses meets it, so the workaround can go. | Exits 0 |
+| Not asked for | The section says why. | Exits 1 |
+
+## Requests
+
+In the order of what Plumbline gains.
+The numbers under Register are rows of the [workaround register](kernel-workarounds.md).
+
+| Request | State | Upstream | Register | Case |
+| --- | --- | --- | --- | --- |
+| [A push beside flat faces closes the solid](#a-push-beside-flat-faces-closes-the-solid) | Open upstream | [1549](https://github.com/commonplace-technologies/kernel/issues/1549), part 2 | 1 | [`push-beside-flat-face`](../../tests/kernel-requests/push-beside-flat-face.mjs) |
+| [Sweep a profile where it is drawn](#sweep-a-profile-where-it-is-drawn) | Built upstream | [1550](https://github.com/commonplace-technologies/kernel/issues/1550) | 2 | [`sweep-keeps-position`](../../tests/kernel-requests/sweep-keeps-position.mjs) |
+| [Sweep along a closed path](#sweep-along-a-closed-path) | Built upstream | [1557](https://github.com/commonplace-technologies/kernel/issues/1557) | 3 | [`sweep-closed-path`](../../tests/kernel-requests/sweep-closed-path.mjs) |
+| [Sweep along an upright arc](#sweep-along-an-upright-arc) | Ready to file | None known | None | [`sweep-upright-arc`](../../tests/kernel-requests/sweep-upright-arc.mjs) |
+| [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Built upstream | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
+| [Set the color of a face](#set-the-color-of-a-face) | Built upstream | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
+| [Mirror geometry](#mirror-geometry) | Ready to file | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
+| [Release old display records](#release-old-display-records) | Ready to file | None known | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
+| [Never issue an id twice](#never-issue-an-id-twice) | Ready to file | None known | None | [`writer-named-again`](../../tests/kernel-requests/writer-named-again.mjs) |
+| [Give a clone or a loaded model a history](#give-a-clone-or-a-loaded-model-a-history) | Built upstream | [1556](https://github.com/commonplace-technologies/kernel/issues/1556) | 8 | [`shared-history`](../../tests/kernel-requests/shared-history.mjs) |
+| [Values of a refusal as numbers](#values-of-a-refusal-as-numbers) | Ready to file | None known | None | [`refusal-values`](../../tests/kernel-requests/refusal-values.mjs) |
+| [A refusal writes nothing to the console](#a-refusal-writes-nothing-to-the-console) | Built upstream | [1553](https://github.com/commonplace-technologies/kernel/issues/1553) | None | [`refusal-console`](../../tests/kernel-requests/refusal-console.mjs) |
+| [Lineage for corners and healed edges](#lineage-for-corners-and-healed-edges) | Ready to file | None known | None | [`lineage-gaps`](../../tests/kernel-requests/lineage-gaps.mjs) |
+| [Cut a model with a plane](#cut-a-model-with-a-plane) | Ready to file | None known | None | [`section`](../../tests/kernel-requests/section.mjs) |
+| [The kernel's version at run time](#the-kernels-version-at-run-time) | Ready to file | None known | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
+| [A dry run in every tool of the MCP server](#a-dry-run-in-every-tool-of-the-mcp-server) | Ready to file | None known | None | [`mcp-dry-run`](../../tests/kernel-requests/mcp-dry-run.mjs) |
+| [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Ready to file | None known | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
+
+All 17 cases were run on 0.2.0, on `dccf108` of 29 December and on `b2b1c86`.
+Every gap is open on the first two.
+On `b2b1c86` the six marked Built upstream are closed, and the other eleven are open.
+The kernel's own list of known limitations at `b2b1c86` comes near one of them, the upright arc.
+
+The issue numbers come from upstream commit messages.
+**Not verified:** the upstream issues themselves, which were not read. Search them before filing.
+
+## What each request is for
+
+### A push beside flat faces closes the solid
+
+Raising walls from a plan, or one half of a divided floor, must give a solid (BUG-9).
+Today the push succeeds without a notice and leaves an open body.
+Plumbline moves the inner face into a group first, and misses a divided floor.
+[ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md) extends that to every face in the plane.
+Upstream made a window cut through such walls succeed, and left closing them to a later decision.
+Its guide on `main` says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
+That works on 0.2.0 already: for register row 1's ring, with the floor in place or divided, it gave a closed solid of 216 cubic units, and 210 after a window cut.
+
+### Sweep a profile where it is drawn
+
+A molding must stay beside the edge it follows, and `sweep` centers it on the path and may turn or mirror it (KA-1).
+Plumbline shifts the path first, which corrects the position only.
+On `main`, the option `position: 'keep'` sweeps the profile where it is.
+An L-shaped profile stayed in place there in 72 of 72 runs: every start and winding of its outline, on three straight or bent paths, touching the path and beside it.
+
+### Sweep along a closed path
+
+A cornice runs around a whole roof.
+Plumbline sweeps two halves and unites them, which goes wrong near a corner (BUG-3).
+
+### Sweep along an upright arc
+
+An arch gives `ok` and almost no volume (KA-19).
+The application refuses curved paths, so nobody meets this yet.
+Curved paths for Follow Me need it, or a check of the volume.
+On `main` the option `position: 'keep'` gives the right volume, and the default does not.
+The kernel's list says that a sweep with this frame follows the arc in straight pieces. It does not say that the solid collapses.
+
+### Copy faces and edges between models
+
+Grouping, repeated openings and paste all need it (FEAT-6).
+Plumbline clones the model, erases the rest, and erases the selection from the original.
+On `main`, `extract` and `insert` do it.
+
+### Set the color of a face
+
+The kernel carries a color through every edit, and nothing public sets it (KA-5).
+Plumbline keeps its own map, and loses paint in some edits.
+On `main`, `annotate` sets a color and tags.
+
+### Mirror geometry
+
+Left- and right-hand doors are daily work (FEAT-10).
+Plumbline has no mirror, and [D015](../designs/D015-modeling-tools.md) waits for this verb before a solid can be mirrored in place.
+
+### Release old display records
+
+Each frame keeps all earlier ones, so a long session uses more and more memory (PERF-16).
+No public call releases them, so Plumbline does nothing.
+[D007](../designs/D007-performance.md) will suggest a reload.
+
+### Never issue an id twice
+
+Returning to an earlier writer replaces existing faces without a word (COLLAB-6).
+Plumbline never names a writer today, and [D003](../designs/D003-kernel-boundary.md)'s adapter will refuse a repeated one.
+
+### Give a clone or a loaded model a history
+
+After every reload the undo depth falls from 400 kernel steps to 50 (ARCH-10).
+Plumbline keeps an undo list of its own, of 48 steps at most.
+
+### Values of a refusal as numbers
+
+A message must show feet and inches, not raw meters (BUG-22).
+Plumbline shows the kernel's sentence as it is.
+
+### A refusal writes nothing to the console
+
+A preview runs at every pointer move, so one drag past a limit fills the console (KA-18).
+Plumbline does nothing about it.
+
+### Lineage for corners and healed edges
+
+Dimensions and notes will follow edges and corners.
+[D010](../designs/D010-document-model.md) resolves both by id alone, so a healed edge loses what was attached to it.
+
+### Cut a model with a plane
+
+Plans and sections need exact outlines (KA-10).
+[D017](../designs/D017-sections.md) computes them on screen and subtracts a large box for drawings.
+
+### The kernel's version at run time
+
+Saved files and problem reports should name it.
+D003's adapter will read it from the package while building.
+
+### A dry run in every tool of the MCP server
+
+Three tools ignore `dryRun` and make the edit (KB-7).
+Plumbline does not use the server, and [D031](../designs/D031-agents.md) makes a dry run work for every command of its own.
+
+### A canceled call that waits is not run
+
+The server reads a cancel only after the calls sent before it (KB-10).
+The kernel's documentation says that a running call is not stopped. It does not mention a waiting one.
+
+## Not on the list
+
+| Register row | Why there is no request |
+| --- | --- |
+| 4, corner edges of an inset | By design. Upstream has built an option for it, `miters: false` ([1558](https://github.com/commonplace-technologies/kernel/issues/1558)). |
+| 5, an outline touching a corner | By design, and on the kernel's list of limitations. `main` now gives a `point-touch` warning ([1551](https://github.com/commonplace-technologies/kernel/issues/1551)). |
+| 9, uniting into an empty model | One line avoids it, and `insert` on `main` fills an empty model. |
+
+[D007](../designs/D007-performance.md) and [D009](../designs/D009-errors-recovery.md) name further requests, which their work items D007-1 and D009-9 add with their evidence.
+
+## How to file a request
+
+1. Search the upstream issues for it.
+2. Open the form that the case's comment names, "Bug report" or "Feature request", and copy each part of the comment to the field with the same label.
+3. For a bug, copy the code below the comment to "Smallest input that shows it", and state the kernel version and `node --version`. For a feature, add the code to the first field.
+4. Change the row here to Open upstream, with the link.
+
+## How this page is kept
+
+- `node --test tests/kernel-requests.test.mjs` runs every case, and `node tests/kernel-requests/mirror.mjs` runs one.
+- The test fails when a kernel release closes a gap. The upgrade's pull request then changes the row to Released and retires the workaround.
+- It also fails when a row has no case, a case has no row, or a row lacks what its state needs.
+- The two MCP cases need `@commonplace-technologies/kernel-mcp`, which is not installed here, so the test skips them. They were run by hand, and will run by themselves once D031 adds the package.
+- A new request brings its case and its row in the same pull request. A case uses only the public entries of the kernel's packages, and starts from the smallest input that shows the gap.
