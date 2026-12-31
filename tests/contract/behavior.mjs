@@ -369,6 +369,9 @@ export const behavior = [
             equal([q.bodyOf(face).closed, lone.bodyOf(lone.faceIds()[0]).closed], [true, false], 'whether the body of a face is closed, for a box and a lone face');
             const all = q.massProperties(), one = q.massProperties({ faceIds: [face] });
             near([all.volume, all.area, one.area], [24, 52, 12], 'volume and areas');
+            const box = q.bounds();
+            near([...box.min, ...box.max], [0, 0, 0, 4, 3, 2], 'the lowest and the highest corner of the box');
+            equal(K.query(newModel(K)).bounds(), null, 'an empty model has none');
         },
     },
     {

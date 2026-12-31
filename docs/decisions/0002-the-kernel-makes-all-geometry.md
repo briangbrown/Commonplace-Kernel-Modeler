@@ -40,4 +40,4 @@ The rule excludes these, and the reasons are inferred.
 - `package.json`: both kernel packages pinned to exactly 0.2.0.
 - `build/vendor-entry.js`: the only kernel imports.
 - `app.js`: `Tx.k` and `must` run verbs and turn refusals into messages; `ops` and `buildSample` hold the editing calls; `buildGeo` draws kernel frames.
-- `tests/acceptance.mjs`: scenarios 1 to 5 compare volumes and run the kernel's `validate`.
+- `tests/scenarios/`: the scenarios compare volumes, and the kernel's `validate` runs after every edit of each.

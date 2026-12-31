@@ -40,4 +40,4 @@ The second is inferred.
 ## In the code
 
 - `app.js`: `history`, `UNDO_CAP`, `Tx.undo`, `Tx.redo`, `trimHistory`, `undoAction` and `redoAction`; `newModel` asks for a 400-step kernel history, which clones and loaded models do not get.
-- `tests/acceptance.mjs`: scenario 10 checks the cap and 48 undos.
+- `tests/scenarios/history.spec.mjs` checks the cap and 48 undos.

@@ -41,4 +41,4 @@ The rule excludes these, and the reasons are inferred.
 
 - `wrangler.toml`: project name and output folder. `package.json`: `build:site`. `build/site.mjs`: the list of files.
 - `_headers`: the policy and the other response headers.
-- `tests/acceptance.mjs`: its server sends the `_headers` values, so the suite runs under the policy. It serves the repository root, not `dist/` (OPS-6).
+- `tests/scenarios/app.mjs`: its server sends the `_headers` values, so the browser tests run under the policy. It serves the repository root, not `dist/` (OPS-6).

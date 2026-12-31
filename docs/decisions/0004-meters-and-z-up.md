@@ -38,4 +38,4 @@ The rule excludes these, and the reasons are inferred.
 
 - `app.js`: `FT` and `IN` are in meters; `parseLength` returns meters; `formatLength`, `formatArea` and `formatVolume` convert for display.
 - `app.js`: `AXES`, `VIEWS` and `camBasis` set the frame; `exportText` multiplies STL points by 1,000.
-- `tests/acceptance.mjs`: scenario 0 checks parsing and formatting, and scenarios 1 to 4 check volumes.
+- `tests/scenarios/`: `units.spec.mjs` checks typed and shown lengths, and `solids.spec.mjs` checks volumes.

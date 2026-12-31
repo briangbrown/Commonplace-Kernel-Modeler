@@ -12,7 +12,7 @@
     "serve": "python3 -m http.server 8080",
     "test": "npm run test:node && npm run test:browser",
     "test:node": "node --test \"tests/**/*.test.mjs\"",
-    "test:browser": "node tests/acceptance.mjs",
+    "test:browser": "playwright test --add-reporter=./tests/scenarios/count.mjs",
     "test:defects": "node tests/defects/run.mjs"
   },
   "dependencies": {

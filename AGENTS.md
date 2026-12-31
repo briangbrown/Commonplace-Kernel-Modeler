@@ -37,7 +37,7 @@ These hold whatever a design says:
 | `npm ci` | Installs the pinned dependencies. |
 | `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`, and `THIRD-PARTY-NOTICES.txt` from the licenses of what went into it. Both are committed: rebuild and commit them when a dependency changes, and never edit them by hand. It fails on a license that [D006](docs/designs/D006-release-delivery.md) does not allow. |
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
-| `npm test` | Runs the Node tests (`npm run test:node`), then the acceptance suite in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. |
+| `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
 | `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
 | `npm run build:site` | Builds `dist/`, the folder that is deployed. |
 
@@ -47,7 +47,7 @@ These hold whatever a design says:
 | --- | --- |
 | `app.js` | The whole application, in 14 numbered sections. [Architecture as built](docs/architecture/README.md) describes them. |
 | `index.html` | The page and all styles. |
-| `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
+| `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite, run by `tests/contract.test.mjs`. A new use of a kernel function needs a case here, and a new workaround needs a probe. |

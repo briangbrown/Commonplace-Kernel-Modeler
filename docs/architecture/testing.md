@@ -1,0 +1,159 @@
+# Testing
+
+How Plumbline is tested, and how to add a test.
+This is a living document: a change that makes a statement here untrue also changes the statement.
+[D005](../designs/D005-quality-engineering.md) holds the reasons and what is still to come.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs the Node tests, then the browser tests. |
+| `npm run test:node` | Runs every `*.test.mjs` file under `tests/` in Node, without a browser. For one file: `node --test tests/core/undo.test.mjs`. |
+| `npm run test:browser` | Runs every browser test, and checks that none was lost. |
+| `npm run test:defects` | Breaks a copy of the application in twelve ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
+| `npx playwright test groups` | Runs the browser tests of one file, `groups.spec.mjs`. |
+| `npx playwright test -g "wheel"` | Runs the browser tests whose title matches. |
+| `npx playwright show-trace <trace.zip>` | Opens the trace of a failed test. |
+
+These flags work with `npx playwright test`, and after `npm run test:browser --`.
+
+| Flag | What it does |
+| --- | --- |
+| `--project=full` or `--project=small` | Runs everything at 1360 by 860, or the core set at 1024 by 700. Without it, both run. |
+| `--trace off` | Records no trace, which is faster. |
+| `--workers 1` | Runs one test at a time. The default is 4. |
+| `--headed` | Shows the browser. |
+| `--list` | Lists the tests and runs none. |
+
+## The Node tests
+
+They need no browser, so they are quick and say exactly what went wrong.
+Test here everything that needs no page, no pointer and no browser storage.
+
+| Files | What they test |
+| --- | --- |
+| `tests/core/` | The document, the units, undo and the operations of `app.js` |
+| `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
+| `tests/site.test.mjs` | The files that are deployed, and the license rule |
+| `tests/hook.test.mjs` | That the browser tests use only the test hook |
+| `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
+
+The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
+It loads sections 1 to 5 and 13 of `app.js` without a page, and hands out plain data.
+D002-5 will make it return the real core, and these tests stay as they are.
+
+```js
+test('a box pushed up by a foot holds a foot more', async () => {
+    const core = await createCore();                         // a new, empty document
+    await box(core, 0, 0, 4, 4, 4);                          // from helpers.mjs, in feet
+    const top = faceToward(core, UP);
+    await ok(core.run('push', { face: top.id, distance: FT })); // fails the test when the edit is refused
+    assert.equal(ft3(core.read().definitions[0].volume).toFixed(2), '80.00');
+});
+```
+
+`core.run()` answers `{ ok: true, value }` or `{ ok: false, message }`, and `core.read()`, `core.faces()` and `core.edges()` describe the model.
+Lengths are in meters.
+
+## The browser tests
+
+They run on Playwright's test runner, in headless Chromium with software drawing.
+`playwright.config.mjs` holds the settings.
+`tests/scenarios/` holds one `*.spec.mjs` file per subject, and `app.mjs`, which they all use.
+Each test opens the application afresh with empty storage, so tests do not depend on each other and run side by side.
+A server inside the tests sends the response headers of `_headers`, so every test runs under the content security policy.
+
+The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, and the keyboard, the wheel, the focus, saving, opening and restoring.
+
+### Adding a scenario
+
+Add a test to the file of its subject, and raise that file's number in `tests/scenarios/count.json`.
+
+```js
+test('a window cuts through a wall', async ({ app }) => {
+    await app.open();                          // an empty model; '?sample' opens the sample building
+    await app.box(20, 1, 9);                   // set-up, without the pointer
+    await app.press('r');                      // from here on, as a user does it
+    await app.click([4, 0, 3]);                // points are in feet: x, y, z
+    await app.hover([6, 0, 5]);
+    await app.type(`4',4'`);
+    await app.press('p');
+    await app.click([6, 0, 5]);
+    await app.hover([6, 2, 5]);
+    await app.type(`1'`);
+    const m = await app.model();
+    expect(m.volume, 'the opening is 16 ft³').toBeCloseTo(180 - 16, 2);
+    expect(m, 'one closed solid').toMatchObject({ solids: 1, open: 0 });
+});
+```
+
+- The title and the text given to `expect` say in plain words what must be true. The report shows them.
+- For the core set, add `{ tag: '@core' }` after the title, and raise `core` in `count.json` too.
+- Never wait a fixed time. Every action of `app` ends when the edit is made and drawn. `app.idle()` also waits for the autosave and for a point about to be remembered.
+- Two clicks at one place within 0.38 s are a double-click. Use `{ count: 2 }` when you mean one, and two different points when you do not.
+- A typed size takes its direction from the pointer. Point where nothing else snaps, or lock an axis.
+- `app.parts()` reads the saved model with the kernel, in Node, for a question that `app.model()` does not answer.
+
+### What fails a run
+
+| Rule | Where |
+| --- | --- |
+| An error on the page, thrown or written to the console | `app.finish()`, after every test |
+| A problem that the kernel's `validate` finds after any edit, undo or redo | `app.finish()` |
+| A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
+| A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |
+| A number of tests that differs from `count.json`, or a test that did not run | `count.mjs`, only in `npm run test:browser` |
+| A forgotten `test.only` | The configuration |
+| A use of `window.plumbline` outside the test hook | `tests/hook.test.mjs` |
+
+A failed test is never run again by itself: a retry would hide a race.
+
+### When a test fails
+
+`test-results/` holds a folder for each failed test, with a screenshot of the end and a trace: every step with the page before and after it.
+On GitHub, the job `browser` of the failed run offers the same folder as the artifact `browser-test-results`.
+
+## The test hook
+
+`window.plumbline` has members for tests and older ones for the console.
+Tests use only these, and only through `app.mjs`.
+Points and lengths are in meters here, and every answer is a copy.
+
+| Member | Answers |
+| --- | --- |
+| `ready` | A promise, fulfilled when the start is done |
+| `drawn()`, `idle()` | A promise, fulfilled when the queue is empty and the view drawn; `idle()` also waits for the autosave and the snap timer |
+| `read()` | The model: `root`, `definitions` with counts, volume and bounds, `instances` with definition, name and matrix |
+| `session()` | Tool, edited group, units, selection, undo and redo depth, status line; `save` is `waiting`, `idle` or `off` |
+| `screenOf(point)` | Where a point is on the page, and in `onCanvas` whether the pointer reaches it there |
+| `run(name, args)` | The result of an operation: `line`, `arc`, `rectangle`, `push` or `paint` |
+| `open(file)`, `save()`, `export(format)` | What the Open, Save and export buttons do, without a file dialog |
+| `view(name)` | Nothing. Turns to a named view, or fits the model with `fit` |
+| `problems()` | What `validate` found. The first call starts the checking, so users pay nothing |
+| `errors()` | Uncaught errors since the page started |
+
+`run` and `open` answer `{ ok: true, value }` or `{ ok: false, error: { message } }`.
+To let a test set up something new, add a line to `RUNNABLE` in section 14 of `app.js` and a set-up function to `app.mjs`.
+
+## Direct scenarios
+
+A scenario acts by pointer and keyboard, because that is what breaks for users.
+One that acts through `run` has "direct" in its title, and `app.run()` refuses to work in any other.
+The set-up functions of `app.mjs`, such as `app.box()`, use `run` too: a scenario may begin with them, and checks something else.
+
+| Direct scenario | Why |
+| --- | --- |
+| A refused edit records nothing | No pointer names a face that does not exist |
+| The test hook answers with copies | It tests the hook itself |
+| Paint is written `#rrggbb` | The interface offers no other value |
+
+## Seeded defects
+
+`tests/defects/defects.mjs` lists ways to break the application that the tests once missed.
+For each one, `run.mjs` makes the change in a copy, runs the tests named for it, and demands that an expectation of each fails.
+A test that fails on the way to its expectation, for example because the page did not start, does not count.
+
+To add one, append an entry.
+`find` must occur exactly once in `file`, and `caughtBy` holds test titles.
+When a change moves that text, the job fails as stale: update `find` in the same pull request.

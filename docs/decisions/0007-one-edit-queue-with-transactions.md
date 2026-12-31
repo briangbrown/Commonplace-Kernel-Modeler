@@ -40,4 +40,4 @@ The rule excludes these, and the reasons are inferred.
 ## In the code
 
 - `app.js`: `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction` and `redoAction`. All 18 functions of `ops` commit through `transact`.
-- `tests/acceptance.mjs`: scenario 6 undoes and redoes every step; scenario 10 checks that a refused edit records nothing.
+- `tests/scenarios/history.spec.mjs` undoes and redoes every step, and checks that a refused edit records nothing.

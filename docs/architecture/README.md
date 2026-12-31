@@ -22,9 +22,9 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/site.mjs` | Copies the deployed files into `dist/`. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
-| `tests/acceptance.mjs` | 132 checks in 14 groups, run in headless Chromium. |
-| `tests/defects/` | Twelve ways to break the application that the suite must notice, and their runner. |
-| `tests/site.test.mjs` | Checks of `dist/` and of the license rule, run in Node. |
+| `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
+| `tests/defects/` | Twelve ways to break the application that the browser tests must notice, and their runner. |
+| `tests/site.test.mjs`, `tests/hook.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/` and of the license rule, of how the tests use the test hook, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each row of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 
@@ -91,12 +91,12 @@ Selection holds bare ids: they mean something only together with the edit contex
 
 ## The test hook window.plumbline
 
-Section 14 puts 30 members on `window.plumbline` for tests and the console.
-They include the live document, `state`, `history`, `ops`, `tools`, `commands` and the whole kernel as `K`.
-`ready` resolves when start-up is done, and `stats()` summarizes a part.
-`drawn()` resolves when the queue is empty and the view shows its result.
-`idle()` also waits for the autosave and for a point about to be remembered.
-It is not a public interface: it has no version, and writing through it can bypass undo (ARCH-17, API-4).
+Section 14 puts two sets of members on `window.plumbline`.
+The test hook has 13 members, which hand out copies only: [Testing](testing.md) lists them.
+Its `problems()` sets `afterEdit`, which section 4 then calls after every transaction, undo and redo.
+The older 26 are for the console, and no test uses them.
+They include the live document, `state`, `history`, `ops`, `tools`, `commands` and the whole kernel as `K`, so writing through them can bypass undo (ARCH-17).
+Neither set is a public interface, and neither has a version (API-4).
 
 `?empty` starts with a blank model and `?sample` with the sample.
 Otherwise `start` restores the autosave, or builds the sample when there is none or it cannot be read.
@@ -108,8 +108,8 @@ Otherwise `start` restores the autosave, or builds the sample when there is none
 | `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Serves the folder on port 8080, without the headers of `_headers` |
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the founding brief, the kernel contract, the document and the operations), then the acceptance suite in headless Chromium |
-| `npm run test:defects` | Runs the suite against each of the twelve broken copies |
+| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the use of the test hook, the files of the review, the kernel contract, the document and the operations), then the browser tests in headless Chromium |
+| `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 
 `app.js` is deployed as written.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).

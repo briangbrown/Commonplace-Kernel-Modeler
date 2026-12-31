@@ -130,6 +130,7 @@ function deserializeDoc(data) {
 
 let chain = Promise.resolve();
 let previewToken = 0;
+let afterEdit = null;   // called after every transaction, undo and redo once the test hook checks the document
 /** Everything that touches a model runs here, one at a time. */
 function enqueue(fn) {
     const p = chain.then(fn);
@@ -231,6 +232,7 @@ function transact(label, fn, { replaceLast = false } = {}) {
         } finally {
             clearPreview();
             syncView();
+            afterEdit?.(label);
         }
     });
 }
@@ -244,6 +246,7 @@ function undoAction() {
         setStatus(`Undo: ${tx.label}`);
         activeTool()?.reset?.();
         clearPreview(); syncView();
+        afterEdit?.(`Undo ${tx.label}`);
         return true;
     });
 }
@@ -256,6 +259,7 @@ function redoAction() {
         setStatus(`Redo: ${tx.label}`);
         activeTool()?.reset?.();
         clearPreview(); syncView();
+        afterEdit?.(`Redo ${tx.label}`);
         return true;
     });
 }
@@ -2782,14 +2786,81 @@ async function idle() {
     for (await drawn(); autosaveTimer || dwell.timer; await drawn()) await new Promise((done) => setTimeout(done, 10));
 }
 
-/** For tests and the console: the same operations the tools call. */
+/* ── The test hook (D005): all that a browser test may use. Every value is a copy. ── */
+
+const uncaught = [], problems = [];
+const noteError = (e) => { if (uncaught.length < 100) uncaught.push(String(e?.message ?? e)); };
+window.addEventListener('error', (e) => noteError(e.error ?? e.message));
+window.addEventListener('unhandledrejection', (e) => noteError(e.reason));
+
+const definitions = () => [{ id: 'root', name: 'Model', part: doc.root }, ...doc.defs.values()];
+/** Adds to `problems` what `validate` finds in the root and in every group definition. */
+function checkDocument(when) {
+    for (const { name, part } of definitions()) for (const p of K.validate(part.model).problems) problems.push(`${when}: ${name}: ${p.message}`);
+}
+function definitionSnapshot({ id, name, part }) {
+    const q = part.q, n = q.counts(), bodies = q.bodies(), box = q.bounds();
+    const solids = bodies.filter((b) => b.closed).length;
+    return {
+        id, name,
+        counts: { faces: n.faceCount, edges: n.edgeCount, vertices: n.vertexCount, solids, open: bodies.length - solids },
+        volume: q.massProperties()?.volume ?? null, bounds: box && { min: [...box.min], max: [...box.max] },
+    };
+}
+/** An operation's answer as D003's Result. The words of a refusal are on the status line. */
+async function resultOf(pending) {
+    const value = await pending;
+    return value ? { ok: true, value } : { ok: false, error: { message: $('#status').textContent } };
+}
+/** The operations `run` names: plain data in and out, points in meters. */
+const RUNNABLE = {
+    line: ({ points, closed }) => ops.line(points.map(vec), closed),
+    arc: ({ start, end, bulge }) => ops.arc(vec(start), vec(end), vec(bulge)),
+    rectangle: ({ corners }) => ops.rectangle(corners.map(vec)).then((r) => r && { faces: r.faces }),
+    push: ({ face, distance }) => ops.push(face, distance),
+    paint: ({ faces, color }) => ops.paint(faces, color),
+};
+const testHook = {
+    ready: null, drawn, idle,
+    read: () => ({
+        root: 'root', definitions: definitions().map(definitionSnapshot),
+        instances: doc.insts.map((i) => ({ id: i.id, definition: i.defId, name: defOf(i).name, matrix: [...i.matrix.elements] })),
+    }),
+    session: () => ({
+        tool: state.tool, editing: state.editInst?.id ?? null, units: state.units,
+        selection: { faces: [...selection.faces], edges: [...selection.edges], instances: [...selection.insts].map((i) => i.id) },
+        undo: history.undo.length, redo: history.redo.length,
+        save: !autosaveOn ? 'off' : autosaveTimer ? 'waiting' : 'idle',
+        status: { text: $('#status').textContent, error: $('#status').classList.contains('err') },
+    }),
+    /** Where a model point is on the page, and whether the pointer reaches the canvas there. */
+    screenOf(point) {
+        const s = project(vec(point)), b = viewEl.getBoundingClientRect(), x = b.left + s.x, y = b.top + s.y;
+        return { x, y, onCanvas: !s.behind && document.elementFromPoint(x, y) === canvas };
+    },
+    run: async (name, args) => Object.hasOwn(RUNNABLE, name) ? resultOf(RUNNABLE[name](args)) : { ok: false, error: { message: `No operation is called “${name}”.` } },
+    open: (file) => resultOf(openText(typeof file === 'string' ? file : new TextDecoder().decode(file))),
+    save: () => enqueue(() => JSON.stringify(serializeDoc())),
+    async export(format) {
+        const text = ['step', 'stl', 'pdf'].includes(format) ? await exportText(format) : null;
+        if (text === null) throw new Error(`Export to ${format} failed. ${$('#status').textContent}`);
+        return format === 'pdf' ? Uint8Array.from(text, (ch) => ch.charCodeAt(0) & 255) : text;
+    },
+    view: (name) => { if (name === 'fit') zoomFit(); else setView(name); },
+    /** Everything found so far. The first call starts the checking, so nobody else pays for it. */
+    problems() {
+        if (!afterEdit) { afterEdit = checkDocument; checkDocument('At the first check'); }
+        return [...problems];
+    },
+    errors: () => [...uncaught],
+};
+
+/** For the console: the operations the tools call. No test uses them, and they go with D002-10. */
 window.plumbline = {
     K, THREE, doc, state, ops, tools, selection, history, commands, ctx, defOf, infer,
     parseLength, formatLength, setTool, setView, zoomFit, undo: undoAction, redo: redoAction,
     serialize: serializeDoc, openText, exportText, autosaveNow, syncView,
-    drawn, idle,
     camera: () => ({ pos: arr(cam.pos).map((v) => +v.toFixed(4)), yaw: +cam.yaw.toFixed(4), pitch: +cam.pitch.toFixed(4) }),
-    screenOf: (p) => project(vec(p)),
     stats(part = ctx().part) {
         const q = part.q, mp = q.massProperties();
         return {
@@ -2798,6 +2869,6 @@ window.plumbline = {
             groups: doc.insts.length, undo: history.undo.length, redo: history.redo.length,
         };
     },
-    ready: null,
+    ...testHook,
 };
 window.plumbline.ready = start().catch((e) => { console.error(e); $('#loading').textContent = `Could not start: ${e.message}`; throw e; });
