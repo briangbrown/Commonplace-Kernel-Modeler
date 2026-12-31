@@ -35,7 +35,7 @@ These hold whatever a design says:
 | Command | What it does |
 | --- | --- |
 | `npm ci` | Installs the pinned dependencies. |
-| `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`. `vendor.js` is committed: rebuild and commit it when a dependency changes, and never edit it by hand. |
+| `npm run build` | Rebuilds `vendor.js` from `build/vendor-entry.js`, and `THIRD-PARTY-NOTICES.txt` from the licenses of what went into it. Both are committed: rebuild and commit them when a dependency changes, and never edit them by hand. It fails on a license that [D006](docs/designs/D006-release-delivery.md) does not allow. |
 | `npm run serve` | Serves the folder on port 8080. Open `index.html`. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the acceptance suite in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. |
 | `npm run test:defects` | Tests the tests: breaks a copy of the application in twelve ways, and demands that the suite notices each. |
@@ -50,7 +50,7 @@ These hold whatever a design says:
 | `tests/acceptance.mjs` | The acceptance suite: real mouse, keyboard and touch events. |
 | `tests/*.test.mjs` | Node tests. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |
-| `build/` | The vendor bundle entry and the site build. |
+| `build/` | The vendor bundle entry, the bundle and notices build, and the site build. |
 | `.github/` | The workflow whose check `gate` every pull request must pass, and the rules of `main` as an importable file. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
 | `docs/` | All documentation. Start at [`docs/README.md`](docs/README.md). |
