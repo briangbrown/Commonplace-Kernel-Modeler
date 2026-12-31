@@ -167,7 +167,7 @@ The kinds are `tutorials/`, `how-to/` (one task per page), `explanation/` and th
 
 - The "Help and documentation" row of each design names the pages it adds.
 - File names do not change after merge. They become help addresses (D026) and targets of "learn more" links.
-- Each tutorial has an acceptance scenario of the same name, which also takes the page's pictures, as `shot(name)` in `tests/acceptance.mjs` can today.
+- Each tutorial has an acceptance scenario of the same name, which also takes the page's pictures, with `page.screenshot()`.
 - A test parses each typed-input example with [D013](D013-units-typed-input.md)'s grammar.
 - Pictures are committed. The check fails for one that no scenario produces or that has no text alternative.
 

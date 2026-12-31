@@ -37,4 +37,4 @@ The rule excludes these, and the reasons are inferred.
 
 - `app.js`: `SHORTCUTS` and the key handler; `tools`, with each tool's name, key and hint; `infer` for snapping; `ICONS` for the drawn icons.
 - `index.html`: the name, the plumb-bob mark and the color tokens.
-- `tests/acceptance.mjs`: scenarios 1 to 6 and 8 to 10 drive the tools with keys, clicks and typed sizes. No test covers the identity.
+- `tests/scenarios/`: `tools.spec.mjs` drives each tool with keys, clicks and typed sizes. No test covers the identity.

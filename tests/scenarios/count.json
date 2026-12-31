@@ -1,0 +1,21 @@
+{
+    "core": 21,
+    "files": {
+        "files.spec.mjs": 6,
+        "follow-me.spec.mjs": 3,
+        "groups.spec.mjs": 4,
+        "history.spec.mjs": 4,
+        "hook.spec.mjs": 1,
+        "inference.spec.mjs": 2,
+        "interface.spec.mjs": 4,
+        "licenses.spec.mjs": 3,
+        "moving.spec.mjs": 2,
+        "paint.spec.mjs": 2,
+        "selecting.spec.mjs": 3,
+        "solids.spec.mjs": 3,
+        "start.spec.mjs": 1,
+        "tools.spec.mjs": 16,
+        "units.spec.mjs": 6,
+        "view.spec.mjs": 6
+    }
+}

@@ -228,6 +228,7 @@ The last column names the document that defines the term in full.
 | Core set | The browser scenarios that run in Chromium, Firefox and WebKit on every pull request. | [D005](designs/D005-quality-engineering.md) |
 | Seeded defect | A known breakage that the suite must catch on every pull request. | [D005](designs/D005-quality-engineering.md) |
 | Scenario | A browser test in which a task is done through the real interface, by pointer and keyboard. | [D005](designs/D005-quality-engineering.md) |
+| Direct scenario | A scenario that acts through the test hook instead of the pointer. Its title says so. | [D005](designs/D005-quality-engineering.md) |
 | Smoke test | A short check of the live site after each deployment: file hashes, response headers and a clean start. | [D006](designs/D006-release-delivery.md) |
 | Failure screen | What is shown when Plumbline cannot start: the state's text and code, the build stamp and "Copy details". | [D009](designs/D009-errors-recovery.md) |
 | Reference device | The machine on which frame rates are checked by hand before a release. | [D007](designs/D007-performance.md) |

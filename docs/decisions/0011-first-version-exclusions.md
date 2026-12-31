@@ -43,4 +43,4 @@ The rule excludes these, and the reasons are inferred.
 
 - `app.js`: `ops.makeGroup` refuses to group inside a group; `chainPath` refuses curved, branching and broken paths; `followMeSolid` refuses paths that are not flat. No tool or command exists for guides or sections.
 - `README.md`: "Known limits" lists the exclusions.
-- `tests/acceptance.mjs`: scenario 10 checks the message for a curved path.
+- `tests/scenarios/follow-me.spec.mjs` checks the message for a curved path.

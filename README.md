@@ -37,9 +37,11 @@ Firefox and Safari are planned and not yet tested ([ADR-0016](docs/decisions/001
 npm ci                                       # the pinned dependencies, with the Node version in .node-version
 npx playwright install chromium              # once: the browser the tests drive (add --with-deps on a bare Linux machine)
 npm run build                                # bundles the kernel, kernel-step and three into vendor.js with esbuild
-npm test                                     # the Node tests, then the acceptance checks in headless Chromium
-node tests/acceptance.mjs --only 1,4         # some groups of the acceptance checks
+npm test                                     # the Node tests, then the browser tests in headless Chromium
+npx playwright test groups                   # the browser tests of one file
 ```
+
+[Testing](docs/architecture/testing.md) lists every command and shows how to add a test.
 
 GitHub runs the same on every pull request, and `main` accepts only a pull request
 whose check `gate` passed.
@@ -65,7 +67,7 @@ a preview.
 `npm run build:site` rebuilds `vendor.js` and the notices, and copies the files the site
 needs into `dist/`. `wrangler.toml` names the project and the output folder;
 `_headers` sets the content security policy and the other response headers.
-The test server sends the same headers, so `npm test` also proves the app runs
+The browser tests send the same headers, so `npm test` also proves the app runs
 under them. No API token or GitHub secret is involved.
 
 ## Versions
