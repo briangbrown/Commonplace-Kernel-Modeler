@@ -82,9 +82,12 @@ interface Layer {
   packages: string[]  // third-party packages it may import
   runsIn: "anywhere" | "page" | "node"
   strict: boolean     // false only while the layer is being moved
+  starts?: string[]   // scripts that the browser starts itself: they act as they load, and nothing imports them
+  free?: string       // only for what is still in app.js: the work item that ends the exemption from all rules
 }
 // The baseline, in the same file: violations still tolerated.
-interface BaselineEntry { file: string; rule: string; removedBy: string }  // removedBy: a work item
+// One entry for a file and a rule. `count` keeps a second violation from hiding behind the first; removedBy: a work item.
+interface BaselineEntry { file: string; rule: string; count: number; removedBy: string }
 ```
 
 ### Rules and what holds each
@@ -306,4 +309,6 @@ The owner accepted the recommendation on 1 January 2027.
 | --- | --- | --- |
 | 2027-01-01 | The switch for code generation is in the library's own file. As a module of its own it ran too late: the kernel's file loads, and builds its schemas, before the first line of the application runs. | A correction found while building D002-1. |
 | 2027-01-01 | D002-1 comes in four pull requests, because merging makes one commit of each: what the work needs first, the format, the tree with the build, and TypeScript. The maps of the libraries stay in the folder of the first stage, as D006 says. | A correction found while building D002-1. |
+| 2027-01-01 | The entry of a layer may also have `starts` and `free`, and one of the baseline has a `count`. The page's first script and the runner's worker have to act as they load, so they are named and nothing may import them, and rule 3 holds for every module that is imported. | A correction found while building D002-2. |
+| 2027-01-01 | The structure check also refuses files that load themselves through others, a script whose name ends in anything but `.js` or `.ts`, and, as a module loads, a method of an imported schema: `z.optional(Id)` instead of `Id.optional()`. | A correction found while building D002-2. |
 | 2027-01-01 | The open question is marked as answered. "Language" says that the owner chose TypeScript, where it said what would follow from the other choice. | The owner answered "Yes, go straight on", which accepts the recommendation, and "Yes, TypeScript". |

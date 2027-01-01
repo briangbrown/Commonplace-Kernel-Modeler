@@ -2,7 +2,6 @@
 
 Plumbline is a direct 3D modeler for architects that runs in a browser, built on the Commonplace geometry kernel.
 Read this file before changing anything.
-Its links hold the detail.
 
 ## Before you change code
 
@@ -40,8 +39,8 @@ These hold whatever a design says:
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests (`npm run test:browser`; in Firefox and WebKit `npm run test:engines`). `npx playwright install` brings the browsers. [Testing](docs/architecture/testing.md) has the flags. |
 | `npm run test:defects` | Breaks copies of the application, and demands that the tests notice each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Only in a kernel upgrade, after looking at each change. |
-| `npm run check:code` | Checks format, lint, complexity, types and the quarantine. `npm run format` repairs the format. |
-| `npm run check:docs` | Checks the documents. `npm run update:docs` rewrites the tables that repeat other documents. |
+| `npm run check:code` | Checks format, lint, complexity, types, layers and the quarantine. `npm run format` repairs the format. |
+| `npm run check:docs` | Checks the documents. `npm run update:docs` rewrites their generated tables. |
 | `npm run build:site` | Builds `dist/`, which is deployed, from libraries that `npm run build` makes in `out/`. Commit neither. |
 
 ## Where things are
@@ -58,11 +57,12 @@ These hold whatever a design says:
 | `tests/models/` | Saved models, whose records may only improve: `npm run models:update`. |
 | `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
 | `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |
-| `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
+| `tests/defects/` | Seeded defects. Update them with the code they name. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate compares the kernel with what is stored. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
 | `build/` | Builds, local server, coverage report, checks of code, documents, releases and deployments. |
-| `biome.jsonc`, `tsconfig.json`, `src/tsconfig.json` | The rules of `npm run check:code`, strict for `.ts`. Never add to its exceptions, `build/complexity.json`. |
+| `src/layers.json` | What each [layer](docs/architecture/README.md#layers) may import. |
+| `biome.jsonc`, `tsconfig.json`, `src/tsconfig.json` | The rules of `npm run check:code`, strict for `.ts`. An exception in `build/complexity.json` moves with its function. Never add one. |
 | `.github/` | The workflows with the required check `gate`, rules of branches and tags, templates. |
 | `CONTRIBUTING.md`, `SECURITY.md` | Outside contributions, private reports of weaknesses. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting. |

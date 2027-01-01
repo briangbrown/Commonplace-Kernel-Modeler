@@ -30,6 +30,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/release.mjs` | The [release check](#releases), and the move of the branch `release`. |
 | `build/check-docs.mjs`, `build/doc-tables.mjs`, `build/docs-lib.mjs` | The documentation check, the generator of the tables that repeat other documents, and how both read Markdown. |
 | `build/check-code.mjs`, `biome.jsonc`, `tsconfig.json`, `src/tsconfig.json` | The check of the code and its rules: [Format, lint and types](#format-lint-and-types). |
+| `src/layers.json`, `build/check-structure.mjs` | The layers of `src/`, what each may import, and the violations still tolerated; and their check: [Layers](#layers). |
 | `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
 | `build/globals.d.ts` | Types for the check only: names that it cannot find by itself. |
 | `.git-blame-ignore-revs` | Commits that changed only the format of the code, which GitHub leaves out when it tells who wrote a line. |
@@ -43,7 +44,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | Tests of the smoke test, on a made-up site with one fault at a time, and of the release check and the move, on a made-up repository, and of what the release workflow and the rulesets must contain. Run in Node. |
 | `tests/workflows.test.mjs` | Tests of all workflows: which job may write, that an action has one version, pinned by its commit, and that no text from outside becomes a command. Also of what the workflow Pictures saves, on a made-up repository. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
-| `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
+| `tests/check-code.test.mjs`, `tests/structure.test.mjs` | Tests of the check of the code, with faults put into a copy of it, and of the check of the layers, with one violation at a time in a made-up tree. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node on the installed packages, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
@@ -535,7 +536,7 @@ The notice bar offers that model as a file, and a way to [store new work](#the-s
 | `npm run build` | Runs the first stage, `build/libraries.mjs`. The other commands run it where they need it |
 | `npm run build:site` | Runs both stages: `npm run build`, then `build/site.mjs` |
 | `npm run serve` | Runs `build/serve.mjs`: builds the site and serves `dist/` on port 8080. A reload after an edit builds it again, and shows why when that fails. With `-- <folder>` it serves a folder as it is, such as the site of another build |
-| `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity, types and the list of tests in quarantine |
+| `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity, types, the layers and the list of tests in quarantine |
 | `npm run format` | Formats the code |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
@@ -625,16 +626,33 @@ It has no Web Bluetooth there, so the warning is harmless.
 
 ## Format, lint and types
 
-`npm run check:code` runs two tools, and fails on any finding ([D005](../designs/D005-quality-engineering.md)).
+`npm run check:code` runs two tools and the check of the [layers](#layers), and fails on any finding ([D005](../designs/D005-quality-engineering.md)).
 
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
-- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
+- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit. An entry may move to another file with its function, and a test holds the number of entries, so the list only shrinks.
 - **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts` and `boot.ts`, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
+
+## Layers
+
+`src/layers.json` lists the layers of [D002](../designs/D002-architecture.md#layers), lowest first, with the earlier layers and the packages that each may import.
+Most are still empty: `src/app.js` and `src/packages.ts` are layers of their own, which are free of the rules until D002-10 removes them.
+`build/check-structure.mjs` reads every script under `src/` with the compiler, and fails on these:
+
+- **Imports.** An import that the list does not allow, for types too; one that does not go through the `index` of the other layer; one whose name is computed; a `/// <reference>` comment; and files that load themselves through others.
+- **Files.** A script in no layer, or with another ending than `.js` or `.ts`.
+- **Base and core.** A name that ECMAScript does not have, except for five that page and Node share, such as `Blob`. Also the clock, chance, and code made from text.
+- **Modules.** One that does something when it is imported, or that changes its own constants or a field of an import. The scripts that the browser starts are named in the list: they may act as they load, and nothing may import them.
+
+The *baseline* in the same file holds what is still tolerated: a file, a rule, how many violations of it, and the work item that removes them.
+The check fails on an entry that is no longer true, and on one violation more than it says.
+
+The check knows no types, so it misses, for example, a map that a function changes after it was handed over, and a live object that arrives as an argument.
+Its first lines list what it cannot see.
 
 ## Where this is going
 
 [D000 Overview](../designs/D000-overview.md) sets the target architecture and the order of work.
-[D002 Code architecture](../designs/D002-architecture.md) describes the modules that will replace `app.js`.
+[D002 Code architecture](../designs/D002-architecture.md) describes the modules that will replace `app.js`, in the [layers](#layers) above.
 Their rules are in the decision records: TypeScript and the build in [ADR-0024](../decisions/0024-typescript-sources-and-a-two-stage-build.md), the layers in [ADR-0025](../decisions/0025-layers-and-a-core-of-plain-data.md), and the document in [ADR-0031](../decisions/0031-definitions-and-instances-that-nest.md).
