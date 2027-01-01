@@ -64,3 +64,19 @@ export const free = (app) =>
     app.page.evaluate(() => {
         for (const k of Object.keys(localStorage)) if (k.startsWith('filler')) localStorage.removeItem(k);
     });
+/** Closes a tab as a user does, after a key press, without which a browser never asks. True when it asks whether to leave; the tab stays open then. */
+export async function asks({ page }) {
+    await page.keyboard.press('t');
+    const asked = new Promise((done) =>
+        page.once('dialog', async (d) => {
+            await d.dismiss();
+            done(d.type() === 'beforeunload');
+        }),
+    );
+    const closed = page.waitForEvent('close').then(
+        () => false,
+        () => false,
+    );
+    await page.close({ runBeforeUnload: true });
+    return Promise.race([asked, closed]);
+}

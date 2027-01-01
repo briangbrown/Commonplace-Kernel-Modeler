@@ -18,6 +18,8 @@ This will be release 0.1.0, the first with a number.
 - After a reload, "Restore the previous model" brings back the model that New or Open replaced. Undo changes the two back.
 - A stored model that cannot be opened can be downloaded as a file.
 - The browser asks before you leave a tab if something you drew in it is saved nowhere.
+- "Erase this browser's data", under the tools, removes the models and settings that Plumbline keeps in the browser. It first offers to save what exists only there, and asks again.
+- [Privacy](docs/guide/explanation/privacy.md) says where your work is kept and what you can send. The application links to it, under the tools.
 - PNG, beside the other exports, saves a picture of the view as it looks when nothing is selected.
 - The page names its release, commit and kernel at the bottom of the panel on the right. Saved files name them too, so a problem can be traced to one build.
 - The original modeler stays at [/v0/](https://cpk-model.pages.dev/v0/). It never changes.

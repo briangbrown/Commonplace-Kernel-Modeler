@@ -39,6 +39,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
+| `tests/privacy.test.mjs` | The words of the privacy page's promise, and the links to the page |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
 | `tests/workflows.test.mjs` | What every workflow on GitHub must keep to, and what the workflow Pictures saves |

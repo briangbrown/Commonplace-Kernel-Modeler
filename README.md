@@ -7,7 +7,7 @@ Draw on faces, push and pull them into solids, snap to what is there, and type e
 
 **Try it: <https://cpk-model.pages.dev/>.**
 There is nothing to install and no account.
-Your work stays on your device unless you choose to send it.
+Your work stays on your device unless you choose to send it: see [Privacy](docs/guide/explanation/privacy.md).
 
 Every solid is made by the [Commonplace geometry kernel](https://github.com/commonplace-technologies/kernel), and three.js only draws it.
 Models are saved to files of your own, and exported as STEP, STL, flat patterns in PDF and pictures in PNG.
@@ -38,6 +38,7 @@ Models are saved to files of your own, and exported as STEP, STL, flat patterns 
 Plumbline saves the model in this browser after each change, and the next visit brings it back.
 
 - The browser keeps one model, and the one it last replaced as a previous copy. After a reload, "Restore the previous model" changes the two over. **Save anything else you want to keep:** it downloads the model as a file.
+- "Erase this browser's data", under the tools, removes both.
 - A saved file holds the model and not the steps that led to it. The place of an erased face, or of an erased line that divided or closed a face, can still remain in it.
 - A tab opened by the link `?sample` or `?empty` is not saved in the browser, so a link never replaces your model. "Keep this model here" makes its model yours.
 - When two tabs hold the model and one of them saves a change, the other stops saving, and asks which copy you want.
@@ -78,8 +79,7 @@ npm test                          # the Node tests, then the browser tests
 npm run check:code                # format, lint and types; `npm run format` repairs the format
 ```
 
-The application is static files, so any web server can serve `dist/`, the folder that `npm run build:site` makes.
-It needs no server code.
+The application is static files without server code, so any web server can serve `dist/`, the folder that `npm run build:site` makes.
 
 ## Change it
 

@@ -3,6 +3,7 @@
   "files": {
     "build.spec.mjs": 7,
     "colors.spec.mjs": 3,
+    "erasing.spec.mjs": 20,
     "files.spec.mjs": 7,
     "follow-me.spec.mjs": 3,
     "groups.spec.mjs": 4,
