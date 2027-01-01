@@ -52,6 +52,7 @@ These hold whatever a design says:
 | `core/formats/` | The strict reader. |
 | `index.html`, `app.css`, `boot.js` | The page, its styles, and what loads `app.js`. |
 | `tests/scenarios/` | The browser tests: real or recorded (`tests/recordings/`) mouse, keyboard and touch. |
+| `tests/pictures/` | Reference pictures. Only the workflow Pictures draws them. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
 | `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |

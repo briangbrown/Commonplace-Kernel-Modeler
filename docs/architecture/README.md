@@ -36,6 +36,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `.npmrc` | Keeps `npm ci` from running the packages' own install scripts, here, on GitHub and on the host. The bundle comes out the same without them. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
+| `tests/pictures/` | The reference pictures of the browser tests. Only CI makes them: [Pictures](testing.md#pictures). |
 | `tests/defects/` | Ways to break the application that the browser tests must notice, and their runner. |
 | `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/privacy.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, of the promise on the privacy page, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | Tests of the smoke test, on a made-up site with one fault at a time, and of the release check and the move, on a made-up repository, and of what the release workflow and the rulesets must contain. Run in Node. |
