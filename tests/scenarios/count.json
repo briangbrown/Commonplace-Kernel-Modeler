@@ -3,7 +3,7 @@
   "files": {
     "build.spec.mjs": 8,
     "buttons.spec.mjs": 9,
-    "colors.spec.mjs": 5,
+    "colors.spec.mjs": 6,
     "contract.spec.mjs": 1,
     "double-click.spec.mjs": 15,
     "edited-group.spec.mjs": 16,
@@ -15,16 +15,17 @@
     "hook.spec.mjs": 2,
     "inference.spec.mjs": 2,
     "input-slips.spec.mjs": 57,
-    "interface.spec.mjs": 4,
+    "interface.spec.mjs": 5,
     "licenses.spec.mjs": 3,
     "moving.spec.mjs": 2,
     "not-shown.spec.mjs": 12,
-    "notices.spec.mjs": 45,
+    "notices.spec.mjs": 46,
     "paint.spec.mjs": 3,
     "picture.spec.mjs": 5,
     "reader.spec.mjs": 25,
     "reference.spec.mjs": 8,
     "saving.spec.mjs": 27,
+    "screens.spec.mjs": 1,
     "security.spec.mjs": 3,
     "selecting.spec.mjs": 7,
     "smoke.spec.mjs": 9,
@@ -35,6 +36,6 @@
     "typed-values.spec.mjs": 25,
     "undo-integrity.spec.mjs": 12,
     "units.spec.mjs": 12,
-    "view.spec.mjs": 7
+    "view.spec.mjs": 8
   }
 }

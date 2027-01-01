@@ -84,7 +84,7 @@ A model replaced while its last change could not be stored blocks later writes, 
 | Saved | After a restore, the age of the copy | Restore the previous model, if kept |
 | Detached | Opened from a link; not autosaved | Save a file. Keep this model here. |
 | Paused | Changed or removed elsewhere | Save a file. Keep this copy. Load the other. |
-| Unreadable | Could not be opened; left untouched | Download it. Start a new model. |
+| Unreadable | Could not be opened; left untouched | Download it. Restore the previous one. Start a new model. |
 | Failed | Storage is full or off (BUG-7) | Save a file. Remove the previous copy. Replace the stored model, keeping no copy. |
 
 "Keep" and "Start a new model" also copy the slot first.
@@ -156,9 +156,9 @@ Sections along every run confirm this (`tests/core/wrong-results.test.mjs`).
 | Double-clicking a listed group does not open it (BUG-22) | A click updates the rows instead of rebuilding them. |
 | An emptied group stays listed (BUG-22) | Leaving a group with no geometry removes it and its copies, as one undoable step. |
 | A marquee stays after lost pointer capture (BUG-22) | Lost capture cancels the press. |
-| The fill light points along green, not up (VIS-24) | It points up, with lower intensities. |
+| The fill light points along green, not up (VIS-24) | It points up, weaker. |
 | The canvas ignores a change of display density (VIS-8) | `resize()` re-reads the pixel ratio, on a resolution media query too. |
-| Volume is computed before each edit is shown (PERF-8) | The volume row is filled after the frame. |
+| Volume is computed before each edit is shown (PERF-8) | The volume is filled in after the frame. |
 | Every snap call re-reads the view size (PERF-4) | View size and camera basis are cached. |
 
 ## Decisions
@@ -233,3 +233,4 @@ The owner accepted the recommendation on 31 December 2026.
 | 2027-01-01 | "Restore the previous model" and "Load the other" refuse a model that cannot be shown too. The hint for a page without scripts comes after 10 seconds. Redo of New and Open brings the units back as well. | Details settled while building D001-4. |
 | 2027-01-01 | A Union, Intersect or Explode that changes nothing is refused like a Subtract. A drawn line that changes nothing clears the redo list, as a refused edit does. A chain of lines around a face that is there ends, and makes no second face in a group. The double-click that the message about a grouped face speaks of works in Push/Pull, Offset and Follow Me too. Faded corners and edges give snaps, and so does a faded face to end a push flush with or to draw on from its edge. A plain point on a face is taken from the edited group where a faded face covers it, because that is what the click works on. A circle drawn again over itself adds no step either. A menu that the keyboard changes keeps the focus. Only Tab, and no press of the pointer, leaves the focus on a button. | Details settled while building D001-9. |
 | 2027-01-01 | In the group list, the second click of a double-click counts for the row that got the first. The first click moves the list by about 50 px, so stable rows alone still opened another group, or painted the group. Undo of the removal of an empty group leads back into it. A group that an undo emptied goes too when it is left, and one in an opened file stays until then. Losing the pointer while the view turns ends only the turning. | Details settled while building D001-11. |
+| 2027-01-01 | Only the fill light is weaker: 2.4, not 2.9. No face clips then. The area of several faces waits too: one measurement gives both. Unreadable offers the previous copy, which "Start a new model" replaces. | Details settled while building D001-12. |

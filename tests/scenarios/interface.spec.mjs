@@ -107,3 +107,70 @@ test('focus: after a button or a list the keys go to the model again, and in a t
     await app.press('p');
     expect(await tool(), 'Enter gives the keys back').toBe('push');
 });
+
+/** Notes in the page, one after another, each frame that the page draws and each new text of the info panel. `openNoting` adds the measuring. */
+function noteFrames() {
+    const noted = [];
+    Object.assign(window, { noted });
+    const ask = window.requestAnimationFrame;
+    window.requestAnimationFrame = (draw) =>
+        ask.call(window, (time) => {
+            draw(time);
+            noted.push('a frame');
+        });
+    document.addEventListener('DOMContentLoaded', () =>
+        new MutationObserver(() => noted.push(document.querySelector('#info').textContent)).observe(
+            document.querySelector('#info'),
+            { subtree: true, childList: true, characterData: true },
+        ),
+    );
+}
+/** Opens Plumbline with `noteFrames`, and with a kernel that notes when it measures a volume or an area. */
+async function openNoting(app) {
+    await app.page.addInitScript(noteFrames);
+    await app.page.route('**/vendor.js', (route) =>
+        route.fulfill({
+            contentType: 'text/javascript',
+            body: `
+        export * from './vendor.js?whole';
+        import { K as kernel } from './vendor.js?whole';
+        const query = (model) => {
+            const q = kernel.query(model), { massProperties } = Object.getPrototypeOf(q);
+            q.massProperties = (...given) => { window.noted.push('measured'); return massProperties.apply(q, given); };
+            return q;
+        };
+        export const K = { ...kernel, query };`,
+        }),
+    );
+    await app.open();
+}
+test('info panel: an edit is shown first, and then its volume', async ({ app, page }) => {
+    await openNoting(app);
+    await app.box(6, 4, 3);
+    const during = async (act) => {
+        await page.evaluate('noted.length = 0');
+        await act();
+        return /** @type {string[]} */ (await page.evaluate('noted'))
+            .map((n) => n.match(/Volume(…|[\d.]+ ft³)/)?.[1] ?? n)
+            .join(', ');
+    };
+    await app.press('p');
+    await app.click([3, 2, 3]);
+    await app.nudge(0, -40);
+    await page.keyboard.type(`1'`);
+    const push = () => app.press('Enter'),
+        undo = () => app.press('Control+z'),
+        group = () => app.press('Space', 'Control+a', 'g');
+    for (const [act, volume] of /** @type {[() => Promise<void>, string][]} */ ([
+        [push, '96.00 ft³'],
+        [undo, '72.00 ft³'],
+        [group, '72.00 ft³'],
+    ])) {
+        const noted = await during(act);
+        expect(noted).toMatch(new RegExp(`…(, a frame)+, measured, ${volume}$`));
+        expect(noted.replace(/…(, a frame)+, measured/g, ''), 'nothing is measured earlier').not.toContain('measured');
+    }
+    await page.selectOption('#units', 'm');
+    await app.drawn();
+    expect(await app.info(), 'a change that draws nothing').toContain('Volume2.039 m³');
+});

@@ -1292,13 +1292,17 @@ function makeRenderer() {
     // three.js gives no reason when WebGL 2 is missing, so look first. It takes the same context, because these are its settings too.
     if (!canvas.getContext('webgl2')) throw startFailure('start.unsupported', 'The browser gave no WebGL 2 context.');
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // after the listeners of three.js, which ask the browser for the context back, and make everything on the graphics card anew
     canvas.addEventListener('webglcontextlost', () => showNotice('view', 'The browser has stopped drawing the model. Nothing is lost, and the view comes back by itself. If it does not, save a file and reload the page.', [['Save a file', commands.save]]));
     canvas.addEventListener('webglcontextrestored', () => { showNotice('view', ''); requestRender(); });
     new ResizeObserver(resize).observe(viewEl);
+    watchDensity();
+}
+/** A screen with another density changes no size on the page, so nothing else tells of it. */
+function watchDensity() {
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => { watchDensity(); resize(); }, { once: true });
 }
 
 const scene = new THREE.Scene();
@@ -1306,7 +1310,9 @@ scene.background = new THREE.Color(0xe8ecef);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 4000);
 camera.matrixAutoUpdate = false;
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xdcdcdc, 2.9));
+const sky = new THREE.HemisphereLight(0xffffff, 0xdcdcdc, 2.4);   // with the sun, a white face that looks up is just below full white
+sky.position.copy(AXES[2]);   // three.js takes Y for up
+scene.add(sky);
 const sun = new THREE.DirectionalLight(0xffffff, 0.7);
 const SUN_DIR = new V3(-0.42, -0.62, 1).normalize();
 sun.castShadow = true;
@@ -1662,11 +1668,15 @@ function requestRender() {
         renderQueued = false;
         renderer.render(scene, camera);
         activeTool()?.frame?.();
+        if (slowRows.length) setTimeout(fillSlowRows);   // the browser shows the frame first
     });
 }
+/** The size of the view in CSS pixels. Only `resize` reads it from the page: a read for each point that snapping looks at took most of its time. */
+const viewSize = { w: 1, h: 1 };
 function resize() {
     const w = viewEl.clientWidth || 1, h = viewEl.clientHeight || 1;
-    renderer.setSize(w, h, false);
+    Object.assign(viewSize, { w, h });
+    renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio || 1, 2));
     camera.aspect = w / h; camera.updateProjectionMatrix();
     cutAxes();
     for (const m of lineMats) m.resolution.set(w, h);
@@ -1676,11 +1686,18 @@ function resize() {
 /* ───────────────────────────── 7. Camera ───────────────────────────── */
 
 const cam = { pos: new V3(8, -10, 6), yaw: 2.2, pitch: 0.45 };
-function camBasis(yaw = cam.yaw, pitch = cam.pitch) {
+camBasis.last = null;   // its last answer
+/** Where the camera looks (d), its right (r) and its up (u). One answer serves until the camera turns, so its vectors are frozen: clone one to change it. */
+function camBasis() {
+    const { yaw, pitch } = cam;
+    if (camBasis.last?.yaw === yaw && camBasis.last.pitch === pitch) return camBasis.last;
     const cp = Math.cos(pitch);
     const d = new V3(cp * Math.cos(yaw), cp * Math.sin(yaw), -Math.sin(pitch));
     const r = new V3(Math.sin(yaw), -Math.cos(yaw), 0);
-    return { d, r, u: new V3().crossVectors(r, d) };
+    const u = new V3().crossVectors(r, d);
+    for (const v of [d, r, u]) Object.freeze(v);
+    camBasis.last = { yaw, pitch, d, r, u };
+    return camBasis.last;
 }
 function applyCamera() {
     const { d, r, u } = camBasis();
@@ -1694,14 +1711,13 @@ function applyCamera() {
 }
 camera.updateMatrixWorld = function () { this.matrixWorld.copy(this.matrix); this.matrixWorldInverse.copy(this.matrix).invert(); };
 
-const viewSize = () => ({ w: viewEl.clientWidth || 1, h: viewEl.clientHeight || 1 });
 function rayAt(x, y) {
-    const { w, h } = viewSize();
+    const { w, h } = viewSize;
     const p = new V3(x / w * 2 - 1, 1 - y / h * 2, 0.5).unproject(camera);
     return { o: cam.pos.clone(), d: p.sub(cam.pos).normalize() };
 }
 function project(p) {
-    const { w, h } = viewSize();
+    const { w, h } = viewSize;
     const behind = p.clone().sub(cam.pos).dot(camBasis().d) <= camera.near;
     const v = p.clone().project(camera);
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, behind };
@@ -1753,7 +1769,7 @@ function pointUnder(x, y) {
     if (g && g.distanceTo(cam.pos) < 2000) return g;
     const box = worldBox();
     const c = box.isEmpty() ? new V3() : box.getCenter(new V3());
-    return rayPlane(ray, c, camBasis().d.negate()) || cam.pos.clone().addScaledVector(ray.d, 10);
+    return rayPlane(ray, c, camBasis().d.clone().negate()) || cam.pos.clone().addScaledVector(ray.d, 10);
 }
 
 function orbitBy(dx, dy, pivot) {
@@ -1769,7 +1785,7 @@ function orbitBy(dx, dy, pivot) {
 function panBy(dx, dy, pivot) {
     const b = camBasis();
     const depth = Math.max(0.1, pivot.clone().sub(cam.pos).dot(b.d));
-    const s = 2 * depth * Math.tan(camera.fov * Math.PI / 360) / viewSize().h;
+    const s = 2 * depth * Math.tan(camera.fov * Math.PI / 360) / viewSize.h;
     cam.pos.addScaledVector(b.r, -dx * s).addScaledVector(b.u, dy * s);
     applyCamera();
 }
@@ -1785,7 +1801,7 @@ function zoomFit() {
     const box = worldBox();
     if (box.isEmpty()) box.set(new V3(-3, -3, 0), new V3(3, 3, 3));
     const s = box.getBoundingSphere(new THREE.Sphere());
-    const { w, h } = viewSize();
+    const { w, h } = viewSize;
     const half = camera.fov * Math.PI / 360;
     const fit = Math.min(half, Math.atan(Math.tan(half) * w / h));
     cam.pos.copy(s.center).addScaledVector(camBasis().d, -Math.max(s.radius, 0.5) / Math.sin(fit) * 1.04);
@@ -1907,7 +1923,7 @@ function infer(x, y, { from = null, noLock = false } = {}) {
         else {
             const g = rayPlane(ray, new V3(), AXES[2]);
             if (g && g.distanceTo(cam.pos) < 3000) res = { p: g, type: 'ground', label: '', color: null };
-            else res = { p: rayPlane(ray, from || new V3(), camBasis().d.negate()) || cam.pos.clone().addScaledVector(ray.d, 10), type: 'free', label: '', color: null };
+            else res = { p: rayPlane(ray, from || new V3(), camBasis().d.clone().negate()) || cam.pos.clone().addScaledVector(ray.d, 10), type: 'free', label: '', color: null };
         }
     }
     res.hit = hit; res.front = front;
@@ -2710,7 +2726,7 @@ tools.rotate = {
     },
     protractor() {
         const s = this.s, depth = Math.max(0.1, s.c0.clone().sub(cam.pos).dot(camBasis().d));
-        const r = 70 * 2 * depth * Math.tan(camera.fov * Math.PI / 360) / viewSize().h;
+        const r = 70 * 2 * depth * Math.tan(camera.fov * Math.PI / 360) / viewSize.h;
         const k = axisOf(s.axis);
         return polyLines(circlePoints(s.c0, s.axis, r, 48), k === null ? 0x555555 : AXIS_COLORS[k]);
     },
@@ -3464,9 +3480,22 @@ function keepDoubleClicks(/** @type {HTMLElement} */ side) {
 const volumeOf = (part) => { const q = part.q, b = q.bodies(); return b.length && b.every((x) => x.closed) ? q.massProperties()?.volume ?? null : null; };
 /** @param {Part['q']} q */
 function unrollsFlat(q, id) { try { const r = q.develop(id, { exactOnly: true }); return !!r?.ok; } catch { return false; } }
+/** The rows of the panel that take long, each as its cell and what works out its text. They are filled once the frame is drawn. */
+let slowRows = [];
+function fillSlowRows() {
+    // another frame comes first and calls again, or the edit that runs now ends with a new panel
+    if (renderQueued || running) return;
+    for (const [cell, textOf] of slowRows.splice(0)) cell.textContent = textOf();
+}
 function updatePanel() {
     const c = ctx(), q = c.part.q, rows = [];
-    const row = (k, v) => rows.push(textElement('dt', k), textElement('dd', v));
+    slowRows = [];
+    /** A value that takes long is given as the function that works it out. */
+    const row = (k, v) => {
+        const slow = typeof v === 'function', cell = textElement('dd', slow ? '…' : v);
+        if (slow) slowRows.push([cell, v]);
+        rows.push(textElement('dt', k), cell);
+    };
     const stretched = isStretched(c), sized = (k, v) => { if (!stretched) row(k, v); };
     const sizeOf = (box) => { const s = box.getSize(new V3()); return `${formatLength(s.x)} × ${formatLength(s.y)} × ${formatLength(s.z)}`; };
     const faces = [...selection.faces], edges = [...selection.edges], insts = [...selection.insts];
@@ -3477,16 +3506,16 @@ function updatePanel() {
             title = `Group “${d.name}”`;
             const b = d.part.geo?.box;
             if (b && !b.isEmpty()) row('Size', sizeOf(b.clone().applyMatrix4(inst.matrix)));
-            const v = volumeOf(d.part);
-            row('Volume', v === null ? 'not a closed solid' : formatVolume(v * Math.abs(inst.matrix.determinant())));
+            row('Volume', () => { const v = volumeOf(d.part); return v === null ? 'not a closed solid' : formatVolume(v * Math.abs(inst.matrix.determinant())); });
             row('Copies', copies > 1 ? `${copies} share this definition` : 'unique');
             row('Faces', d.part.q.counts().faceCount);
         } else {
             title = `${insts.length} groups`;
             row('Size', sizeOf(targetBox({ insts })));
-            let total = 0, ok = true;
-            for (const i of insts) { const v = volumeOf(defOf(i).part); if (v === null) ok = false; else total += v * Math.abs(i.matrix.determinant()); }
-            row('Volume', ok ? formatVolume(total) : 'not all closed solids');
+            row('Volume', () => {
+                const each = insts.map((i) => { const v = volumeOf(defOf(i).part); return v === null ? null : v * Math.abs(i.matrix.determinant()); });
+                return each.includes(null) ? 'not all closed solids' : formatVolume(each.reduce((a, b) => a + b, 0));
+            });
         }
     } else if (faces.length === 1 && !edges.length && !insts.length) {
         const f = q.face(faces[0]);
@@ -3510,10 +3539,11 @@ function updatePanel() {
         title = [faces.length && `${faces.length} face${faces.length > 1 ? 's' : ''}`, edges.length && `${edges.length} edge${edges.length > 1 ? 's' : ''}`, insts.length && `${insts.length} group${insts.length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
         const k = 1 / localLength(c, 1, null);
         if (faces.length) {
-            const mp = q.massProperties({ faceIds: faces });
-            if (mp) sized('Area', formatArea(mp.area * k * k));
+            let found = null;
+            const measured = () => found ??= q.massProperties({ faceIds: faces });
+            sized('Area', () => formatArea(measured().area * k * k));
             const fs = new Set(faces), whole = q.bodies().filter((b) => b.closed && b.faceIds.some((f) => fs.has(f)));
-            if (whole.length && whole.every((b) => b.faceIds.every((f) => fs.has(f))) && faces.length === whole.reduce((s, b) => s + b.faceIds.length, 0) && mp?.volume != null) sized('Volume', formatVolume(Math.abs(mp.volume) * k ** 3));
+            if (whole.length && whole.every((b) => b.faceIds.every((f) => fs.has(f))) && faces.length === whole.reduce((s, b) => s + b.faceIds.length, 0)) sized('Volume', () => formatVolume(Math.abs(measured().volume) * k ** 3));
             const flat = faces.filter((f) => q.face(f)?.flat || unrollsFlat(q, f)).length;
             row('Unroll flat', flat === faces.length ? 'all' : `${flat} of ${faces.length}`);
         }
@@ -3526,8 +3556,8 @@ function updatePanel() {
         row('Faces', n.faceCount); row('Edges', n.edgeCount);
         row('Solids', solids + (bodies.length > solids ? ` (+${bodies.length - solids} open)` : ''));
         if (n.faceCount) {
-            const mp = q.massProperties(), k = 1 / localLength(c, 1, null);
-            if (mp && solids && solids === bodies.length) sized('Volume', formatVolume(mp.volume * k ** 3));
+            const k = 1 / localLength(c, 1, null);
+            if (solids && solids === bodies.length) sized('Volume', () => formatVolume(q.massProperties().volume * k ** 3));
             const box = c.part.geo?.box; if (box && !box.isEmpty()) sized('Size', sizeOf(box.clone().applyMatrix4(c.matrix)));
         }
         if (!c.inst) row('Groups', doc.insts.length);
@@ -3535,6 +3565,7 @@ function updatePanel() {
     if (stretched) row('Sizes', 'not shown, because this group is stretched. Measure with Tape.');
     $('#info-title').textContent = title;
     $('#info').replaceChildren(...rows);
+    if (slowRows.length) requestRender();   // for a change that draws nothing else, such as the units
     const one = insts.length === 1 && !faces.length && !edges.length, two = insts.length === 2 && !faces.length && !edges.length;
     $('#group-h').hidden = !(one || two);
     $('#group-actions').style.display = one || two ? 'flex' : 'none';
@@ -3609,11 +3640,12 @@ function showSaving() {
     const save = ['Save a file', commands.save], get = act('Download it', downloadStored);
     const replace = act('Replace the stored model, keeping no copy', replaceStored);
     const keep = (label) => [act(label, keepHere), ...(reason === 'noCopy' ? [replace] : [])]; // there may be room by now
+    const previous = () => PREVIOUS_KEY in localStorage ? [['Restore the previous model', restorePrevious]] : [];
     const actions = {
-        saved: () => [...(PREVIOUS_KEY in localStorage ? [['Restore the previous model', restorePrevious]] : []), ['Close', closeNews]],
+        saved: () => [...previous(), ['Close', closeNews]],
         detached: () => [save, ...keep('Keep this model here')],
         paused: () => reason === 'cleared' ? [save, ...keep('Keep this model here')] : [save, ...keep('Keep this copy'), ['Load the other', loadOther]],
-        unreadable: () => isEmpty() ? [get, ...keep('Start a new model')] : [save, ...keep('Keep this model here'), get],
+        unreadable: () => isEmpty() ? [get, ...previous(), ...keep('Start a new model')] : [save, ...keep('Keep this model here'), get],
         // Where the stored model needs a copy first, it takes the place of the previous copy, so removing that one makes no room.
         failed: () => [save, ...(reason !== 'full' ? [] : doc.id > unstored || replacedBy() ? [replace]
             : PREVIOUS_KEY in localStorage ? [act('Remove the previous copy', removePrevious)] : [])],
@@ -4162,12 +4194,13 @@ async function openApplication() {
 /** Called by boot.js, which shows why when this fails. It does not run by itself: a module that failed at its end would leave half an application. */
 export const start = () => { window.plumbline.ready = openApplication(); return window.plumbline.ready; };
 
-/** Resolves when the queue is empty and the view shows its result. */
+/** Resolves when the queue is empty, and the view and the panel show its result. */
 async function drawn() {
-    for (let seen; seen !== chain || renderQueued;) {
+    for (let seen; seen !== chain || renderQueued || slowRows.length;) {
         seen = chain;
         await seen;
         if (renderQueued) await new Promise((done) => requestAnimationFrame(done));
+        else if (slowRows.length) await new Promise((done) => setTimeout(done));
     }
 }
 /** Resolves when nothing is pending: no edit, no frame, no autosave, no point about to be remembered. */

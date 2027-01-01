@@ -145,3 +145,68 @@ test('a view that the browser takes away says so, every edit counts, and it come
     await app.command('undo');
     expect((await app.session()).undo).toBe(0);
 });
+
+/** Counts in the page how often the size of the view is read, and how often a direction is worked out from an angle. */
+function countReads() {
+    const reads = { size: 0, angle: 0 };
+    Object.assign(window, { reads });
+    const { get } = Object.getOwnPropertyDescriptor(Element.prototype, 'clientWidth');
+    Object.defineProperty(Element.prototype, 'clientWidth', {
+        get() {
+            if (this.id === 'view') reads.size++;
+            return get.call(this);
+        },
+    });
+    const { cos } = Math;
+    Math.cos = (angle) => {
+        reads.angle++;
+        return cos(angle);
+    };
+}
+test('snapping reads the size of the view once for each change of it, and its direction once for each turn', async ({
+    app,
+    page,
+}) => {
+    await page.addInitScript(countReads);
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('l');
+    const reads = () => page.evaluate('({ ...reads })');
+    const since = async (before) => {
+        const now = await reads();
+        return { size: now.size - before.size, angle: now.angle - before.angle };
+    };
+    const snaps = async () => {
+        const labels = [];
+        for (const p of [
+            [6, 0, 3],
+            [3, 0, 3],
+            [1.3, 0, 3],
+            [2, 1.5, 3],
+        ]) {
+            await app.hover(p);
+            labels.push(await app.snap());
+        }
+        return labels;
+    };
+    const LABELS = ['Endpoint', 'Midpoint', 'On Edge', 'On Face'];
+    let before = await reads();
+    expect(await snaps()).toEqual(LABELS);
+    expect(await since(before), 'the pointer moves over a view that stands still').toEqual({ size: 0, angle: 0 });
+
+    before = await reads();
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect.poll(async () => (await since(before)).size, 'the window got smaller').toBe(1);
+    await app.drawn();
+    expect(await snaps(), 'and snapping follows').toEqual(LABELS);
+    expect((await since(before)).size).toBe(1);
+
+    await app.view('iso');
+    before = await reads();
+    await app.drag([2, 1.5, 3], { dx: 60, dy: -20 }, { button: 'middle' });
+    expect((await since(before)).angle, 'the view turned').toBeGreaterThan(0);
+    await app.view('front');
+    await app.nudge(0, -400); // over the horizon, where nothing is under the pointer
+    await app.view('iso');
+    expect(await snaps(), 'and snapping follows').toEqual(LABELS);
+});
