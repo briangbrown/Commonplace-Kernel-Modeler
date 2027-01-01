@@ -66,6 +66,9 @@ test('a curved path gets a clear message', async ({ app }) => {
     await app.click([2, 0, 1.5]);
     expect(await app.status()).toMatch(/straight edges only/);
     expect(await app.model()).toMatchObject({ solids: 1, groups: [] });
+    await app.press('Escape'); // nothing is selected
+    await app.click([2, 0, 1.5]);
+    expect(await app.status(), 'the path is still chosen').toMatch(/straight edges only/);
 });
 
 test('Follow Me without a path says what to do', async ({ app }) => {

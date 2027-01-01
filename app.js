@@ -165,8 +165,11 @@ async function readDoc(source, words = say) {
 let chain = Promise.resolve();
 let previewToken = 0;
 let afterEdit = null;   // called after every transaction, undo and redo once the test hook checks the document
-/** What section 12 does when the document changed, and when New or Open is about to put another model in its place. */
-const onDocument = { changed() {}, replacing() {} };
+/**
+ * What later sections do when the document changed, and when New or Open is about to put another model in its place.
+ * `left`: undo, redo, New, Open or the end of the edited group took away the state that the tools worked on.
+ */
+const onDocument = { changed() {}, replacing() {}, left() {} };
 /**
  * Everything that touches a model runs here, one at a time.
  * @template T
@@ -189,8 +192,13 @@ const history = { undo: [], redo: [] };
 
 /** One user action: kernel steps and app changes that undo and redo together. `fn` makes them. */
 class Tx {
-    constructor(label, fn) {
+    constructor(label, fn, id, at) {
         this.label = label; this.fn = fn; this.steps = []; this.notes = [];
+        this.id = id;         // names the edit for the typed values after it: a correction keeps it, and undo ends it
+        this.at = at;         // the edit context in which the edit was asked for
+        this.value = null;    // what `fn` returned
+        this.follows = null;  // the step that this one adds to, if a typed count made it
+        this.left = false;    // it replaced the document, or removed the group being edited
         this.ran = false;   // a kernel verb changed a model, which ends that model's redo even if the change is taken back
     }
     /** Run a kernel verb on a part. A refusal throws, and the transaction is taken back. */
@@ -249,7 +257,7 @@ class Tx {
     async restore(kernelRedo) {
         if (kernelRedo && this.redo()) return true;
         this.steps = []; history.redo.length = 0;
-        try { await this.fn(this); return true; }
+        try { this.value = await this.fn(this); return true; }
         catch (e) { console.error(e); if (!this.undo()) forgetHistory(); return false; }
     }
 }
@@ -271,6 +279,13 @@ function forgetHistory() {
     return 'The undo list no longer matched the model, so it was cleared. The model stays as you see it.';
 }
 
+/** The newest step, if it is one that a typed value is for (`ids`) and was made in the edit context `at`, where the value was typed. */
+function newestFor(ids, at) {
+    const newest = history.undo.at(-1);
+    if (ids.includes(newest?.id) && newest.at.part === at.part && newest.at.inst === at.inst) return newest;
+    throw new Refusal('That value changed nothing: the edit it was for was refused, undone or followed by another.');
+}
+
 /**
  * What is made here must open again, so an edit is refused when it leaves a number that the reader would refuse (D008).
  * `had` holds the models from before the edit: those that it neither made nor changed need no look.
@@ -287,13 +302,19 @@ function refuseUnreadable(tx, had) {
 /**
  * Run one user action as a transaction on the queue. Resolves to what `fn` returns,
  * or to null when a step was refused (the steps before it are undone and the message shown).
- * With `replaceLast` it takes the place of the newest transaction, which returns if this one is refused.
+ *
+ * A typed value names the edit it is for by its `id`. With `replaces`, this transaction takes the place of that edit
+ * and its id, and the edit returns if this one is refused. With `follows`, a list of ids, it adds a step to one of those
+ * edits, which `fn` finds in `tx.follows`. Both need that edit to be the newest step, made in the edit context this one
+ * is asked for in. Only the queue can tell: at the key press that edit may still wait there, and others behind it.
+ *
  * `checked`: the document that the action puts in place came through the reader, or is empty.
  */
-function transact(label, fn, { replaceLast = false, checked = false } = {}) {
+function transact(label, fn, { id = newId('t'), replaces = null, follows = null, checked = false } = {}) {
     previewToken++;
+    const at = ctx();
     return enqueue(async () => {
-        const held = history.undo.length, tx = new Tx(label, fn);
+        const held = history.undo.length, tx = new Tx(label, fn, replaces ?? id, at);
         const say = (words, err) => {
             const left = history.undo.length;
             if (left && left < held) words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
@@ -301,11 +322,13 @@ function transact(label, fn, { replaceLast = false, checked = false } = {}) {
         };
         let replaced = null;
         try {
-            if (replaceLast && history.undo.length) {
-                if (!history.undo.at(-1).undo()) throw new Refusal(forgetHistory());
+            if (follows) tx.follows = newestFor(follows, at);
+            if (replaces) {
+                if (!newestFor([replaces], at).undo()) throw new Refusal(forgetHistory());
                 replaced = history.undo.pop();
             }
             const had = new Set(models()), out = await fn(tx);
+            tx.value = out;
             if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
             if (!checked) refuseUnreadable(tx, had);
             if (tx.steps.length) { history.undo.push(tx); history.redo.length = 0; trimHistory(); }
@@ -327,6 +350,7 @@ function transact(label, fn, { replaceLast = false, checked = false } = {}) {
         } finally {
             clearPreview();
             syncView();
+            if (tx.left) onDocument.left();
             if (tx.steps.length || replaced) onDocument.changed(); // refused or not: what was taken back may differ from what was there
             afterEdit?.(label);
         }
@@ -338,10 +362,11 @@ function undoAction() {
     return enqueue(() => {
         const tx = history.undo.pop();
         if (!tx) { setStatus('Nothing to undo.'); return false; }
-        const done = tx.undo();
-        if (done) { history.redo.push(tx); setStatus(`Undo: ${tx.label}`); } else setStatus(forgetHistory(), true);
-        activeTool()?.reset?.();
-        clearPreview(); syncView(); onDocument.changed();
+        const done = tx.undo(), lost = done ? null : forgetHistory();
+        tx.id = newId('t');   // redo brings the step back, but not for the values typed after it
+        if (done) history.redo.push(tx);
+        clearPreview(); syncView(); onDocument.left(); onDocument.changed();
+        setStatus(lost ?? `Undo: ${tx.label}`, !done);
         afterEdit?.(`Undo ${tx.label}`);
         return done;
     });
@@ -351,10 +376,10 @@ function redoAction() {
     return enqueue(() => {
         const tx = history.redo.pop();
         if (!tx) { setStatus('Nothing to redo.'); return false; }
-        const done = tx.redo();
-        if (done) { history.undo.push(tx); setStatus(`Redo: ${tx.label}`); } else setStatus(forgetHistory(), true);
-        activeTool()?.reset?.();
-        clearPreview(); syncView(); onDocument.changed();
+        const done = tx.redo(), lost = done ? null : forgetHistory();
+        if (done) history.undo.push(tx);
+        clearPreview(); syncView(); onDocument.left(); onDocument.changed();
+        setStatus(lost ?? `Redo: ${tx.label}`, !done);
         afterEdit?.(`Redo ${tx.label}`);
         return done;
     });
@@ -375,6 +400,7 @@ function removeInstance(tx, inst) {
     const at = doc.insts.indexOf(inst);
     if (at < 0) return;
     const wasEdit = state.editInst === inst;
+    if (wasEdit) tx.left = true;
     tx.app(() => { doc.insts.splice(doc.insts.indexOf(inst), 1); if (wasEdit) state.editInst = null; },
         () => { doc.insts.splice(Math.min(at, doc.insts.length), 0, inst); });
 }
@@ -515,7 +541,10 @@ const ops = {
             return { faces: r.created?.faces || [] };
         });
     },
-    /** Push or pull a face by a distance in the context's frame. */
+    /**
+     * Push or pull a face by a distance in the context's frame. That can be a function, called when the push runs:
+     * a typed distance depends on the edits before it. It must answer the same when the push runs again.
+     */
     push(faceId, distance, opts = {}) {
         const c = ctx();
         return transact('Push/Pull', async (tx) => {
@@ -539,7 +568,8 @@ const ops = {
                     tx.note(`${inner.length > 1 ? `The ${inner.length} faces inside the ring were moved into one group` : 'The face inside the ring was moved into its own group'}, so the walls close into a solid.`);
                 }
             }
-            const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance }));
+            const by = typeof distance === 'function' ? distance() : distance;
+            const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance: by }));
             return { ids: r.value?.ids || [] };
         }, opts);
     },
@@ -560,12 +590,13 @@ const ops = {
         }, opts);
     },
     /**
-     * Move, rotate or scale by a world matrix. `target` is { ids } (faces, edges, vertices of the
-     * context) and/or { insts }. With `copy`, instances are copied and loose geometry becomes a group.
+     * Move, rotate or scale by a world matrix, or a function that gives it, as for `push`. `target` is { ids } (faces,
+     * edges, vertices of the context) and/or { insts }. With `copy`, instances are copied and loose geometry becomes a group.
      */
-    transform(label, target, world, { copy = false, replaceLast = false } = {}) {
+    transform(label, target, by, { copy = false, id = undefined, replaces = null } = {}) {
         const c = ctx();
         return transact(label, async (tx) => {
+            const world = typeof by === 'function' ? by() : by;
             const made = [], bases = [];
             for (const inst of target.insts || []) {
                 if (copy) { bases.push({ defId: inst.defId, matrix: inst.matrix.clone() }); made.push(addInstance(tx, inst.defId, world.clone().multiply(inst.matrix))); }
@@ -590,16 +621,17 @@ const ops = {
                 }
             }
             return { made, bases };
-        }, { replaceLast });
+        }, { id, replaces });
     },
-    /** Replace the copies of the last copy with `count` copies, each placed by `matrixAt(k)`, k from 1. */
-    arrayCopies(label, bases, previous, count, matrixAt) {
+    /** Replace the copies that the step in `opts.follows` made with `count` copies, each placed by `matrixAt(k)`, k from 1. */
+    arrayCopies(label, count, matrixAt, opts) {
         return transact(label, async (tx) => {
+            const { made: previous, bases } = tx.follows.value;
             for (const inst of previous) removeInstance(tx, inst);
             const made = [];
             for (let k = 1; k <= count; k++) for (const b of bases) made.push(addInstance(tx, b.defId, matrixAt(k).multiply(b.matrix)));
-            return { made };
-        });
+            return { made, bases };
+        }, opts);
     },
     erase(ids, insts = []) {
         const c = ctx();
@@ -697,6 +729,7 @@ const ops = {
     replaceDocument(label, next, units = null) {
         return transact(label, async (tx) => {
             const old = { ...doc }, edit = state.editInst, now = { ...next, id: ++modelCount, by: label.toLowerCase() };
+            tx.left = true;
             tx.app(() => { onDocument.replacing(); Object.assign(doc, now); state.editInst = null; clearSelection(); },
                 () => { Object.assign(doc, old); state.editInst = edit; clearSelection(); });
             if (units) state.units = units; // only now: the model that goes was stored in its own
@@ -1526,9 +1559,19 @@ function setTool(id) {
     requestRender();
 }
 
+/**
+ * The tools forget what they held: the edit that a typed value would change, a path, and the gesture in progress, which
+ * only the active tool has. Ids and points mean something only in the state and the group they were taken from.
+ */
+function resetTools() {
+    for (const t of Object.values(tools)) t.forget?.();
+    activeTool()?.reset?.();
+}
+onDocument.left = resetTools;
+
 function enterGroup(inst) {
     activeTool()?.cancel?.();
-    state.editInst = inst; clearSelection(); syncView();
+    state.editInst = inst; clearSelection(); syncView(); resetTools();
     setStatus(`Editing “${defOf(inst).name}”. Every copy changes with it. Press Esc when done.`);
 }
 function exitGroup() {
@@ -1537,7 +1580,7 @@ function exitGroup() {
     activeTool()?.cancel?.();
     state.editInst = null; clearSelection();
     if (doc.insts.includes(inst)) selection.insts.add(inst);
-    syncView(); setStatus('');
+    syncView(); resetTools(); setStatus('');
 }
 
 /** What is under the cursor: an edge or face of the context, or (outside a group) a group instance. */
@@ -1908,7 +1951,8 @@ tools.push = {
     name: 'Push/Pull', key: 'P', measure: 'Distance',
     hint: 'Click a face, move, click again (or drag). It snaps level with other points and flush with parallel faces. Type a distance; double-click a face to repeat the last one.',
     s: null,
-    last: null,   // the last distance tried, which gives a typed one its direction
+    done: null,   // the last push, which a typed distance corrects: its id, its face, and its `way`, 1 or -1
+    last: null,   // the last distance tried, which a double-click repeats
     made: null,   // the last distance that was not refused
     busy() { return !!this.s; },
     move(ev) {
@@ -1955,25 +1999,37 @@ tools.push = {
         if (ev.clicks === 1) this.move(ev);
         this.commit(this.s.d);
     },
-    commit(d, replaceLast = false) {
-        const s = this.s || this.done;
+    commit(d) {
+        const s = this.s;
         this.s = null; setOverlay(null); hideSnap();
         if (!s || Math.abs(d) < 1e-7) { clearPreview(); return; }
-        this.last = d; this.done = s;
-        ops.push(s.faceId, d / s.scale, { replaceLast }).then((r) => {
-            if (r) { this.made = d; return; }
-            if (this.last === d) this.last = this.made;   // unless another distance was typed meanwhile
-            if (!replaceLast) this.done = null;
+        this.done = { id: newId('t'), faceId: s.faceId, scale: s.scale, way: Math.sign(d) };
+        this.run(Math.abs(d), { id: this.done.id });
+    },
+    /**
+     * Push the face of `done` its way; a size below zero turns it. The way is read when the push runs, because a size
+     * typed before this one can have turned it, or been refused.
+     */
+    run(size, opts) {
+        const done = this.done, tried = done.way * size;
+        let d = null;
+        this.last = tried;
+        ops.push(done.faceId, () => { d ??= done.way * size; return d / done.scale; }, opts).then((r) => {
+            if (r) { this.made = d; done.way = Math.sign(d); }
+            else if (!opts.replaces && this.done === done) this.done = null;
+            if (this.last === tried) this.last = this.made;   // unless another distance was typed meanwhile
         });
     },
     value(text) {
         const len = parseLength(text);
-        if (len === null) return false;
+        if (len === null || Math.abs(len) < 1e-7) return false;
         if (this.s) { this.commit((this.s.d < 0 ? -1 : 1) * len); return true; }
-        if (this.done && history.undo.at(-1)?.label === 'Push/Pull') { this.commit((this.last < 0 ? -1 : 1) * len, true); return true; }
-        return false;
+        if (!this.done) return false;
+        this.run(len, { replaces: this.done.id });
+        return true;
     },
-    reset() { this.s = null; this.done = null; setOverlay(null); setHover(null); },
+    forget() { this.done = null; },
+    reset() { this.s = null; setOverlay(null); setHover(null); },
     cancel() { this.s = null; setOverlay(null); clearPreview(); setHover(null); },
 };
 
@@ -2042,14 +2098,28 @@ tools.offset = {
     cancel() { this.s = null; clearPreview(); setHover(null); },
 };
 
-/** What Move and Rotate share: the last operation, for typed values, `5x` and `/5`. */
+/**
+ * What Move and Rotate share: the last edit, for typed sizes, `5x` and `/5`. It holds the id of its transaction and of
+ * the `counts` after it, its `amount`, and its `way`: the amount of size 1, which a size typed after it is multiplied with.
+ */
 function repeatable(tool, label, copyLabel, matrixFor) {
-    tool.apply = function (target, amount, copy, replaceLast = false) {
-        const pending = ops.transform(copy ? copyLabel : label, target, matrixFor(this, amount), { copy, replaceLast });
-        const last = { target, amount, copy, pending, made: [], bases: [], arrayed: false, frame: this.frameOf?.() };
+    tool.apply = function (target, amount, copy) {
+        const last = { id: newId('t'), counts: [], target, copy, amount, way: this.wayOf(amount), frame: this.frameOf?.() };
         this.last = last;
-        pending.then((r) => { if (!r) { if (this.last === last) this.last = null; } else { last.made = r.made; last.bases = r.bases; } });
+        ops.transform(copy ? copyLabel : label, target, matrixFor(amount, last.frame), { copy, id: last.id })
+            .then((r) => { if (!r && this.last === last) this.last = null; });
         this.s = null; setOverlay(null); hideSnap();
+    };
+    /** Give the last edit another size; one below zero turns it. The way is read when this runs, as in Push/Pull. */
+    tool.correct = function (size) {
+        const last = this.last;
+        if (!last?.way) return false;
+        let amount = null;
+        const world = () => { amount ??= this.scaleAmount(last.way, size); return matrixFor(amount, last.frame); };
+        ops.transform(last.copy ? copyLabel : label, last.target, world, { copy: last.copy, replaces: last.id })
+            .then((r) => { if (r) { last.amount = amount; if (size < 0) last.way = this.scaleAmount(last.way, -1); } });
+        setOverlay(null); hideSnap();
+        return true;
     };
     tool.repeat = function (text) {
         const last = this.last;
@@ -2059,14 +2129,12 @@ function repeatable(tool, label, copyLabel, matrixFor) {
         if (!m && !dv) return false;
         if (!last.copy) { setStatus('Copy first (hold Ctrl or Option), then type a count.', true); return true; }
         if (!(n >= 1) || n > 500) return false;
-        const saved = this.frameOf ? last.frame : null;
-        last.pending = last.pending.then(() => {
-            if (!last.bases.length) return null;
-            return ops.arrayCopies(copyLabel + ' array', last.bases, last.made, n, (k) => matrixFor(this, this.scaleAmount(last.amount, dv ? k / n : k), saved))
-                .then((r) => { if (r) { last.made = r.made; last.arrayed = true; } return r; });
-        });
+        const id = newId('t'), follows = [last.id, ...last.counts];   // a count typed before this one can still be refused
+        last.counts.push(id);
+        ops.arrayCopies(copyLabel + ' array', n, (k) => matrixFor(this.scaleAmount(last.amount, dv ? k / n : k), last.frame), { id, follows });
         return true;
     };
+    tool.forget = function () { this.last = null; };
 }
 
 tools.move = {
@@ -2074,6 +2142,7 @@ tools.move = {
     hint: 'Click what to move (or select first), then where to. Ctrl or Option copies. Arrow keys lock an axis. Type a distance; after a copy, 5x repeats it and /5 divides it.',
     s: null, last: null,
     busy() { return !!this.s; },
+    wayOf: (delta) => (delta.length() > 0 ? delta.clone().normalize() : null),
     scaleAmount: (delta, k) => delta.clone().multiplyScalar(k),
     move(ev) {
         const s = this.s;
@@ -2110,15 +2179,12 @@ tools.move = {
             this.apply(this.s.target, dirOf(this.s.delta).multiplyScalar(len), this.s.copy);
             return true;
         }
-        const last = this.last;
-        if (!last || last.arrayed || !['Move', 'Copy'].includes(history.undo.at(-1)?.label)) return false;
-        this.apply(last.target, last.amount.clone().normalize().multiplyScalar(len), last.copy, true);
-        return true;
+        return this.correct(len);
     },
-    reset() { this.s = null; this.last = null; setOverlay(null); },
+    reset() { this.s = null; setOverlay(null); },
     cancel() { this.s = null; setOverlay(null); clearPreview(); },
 };
-repeatable(tools.move, 'Move', 'Copy', (_tool, d) => new M4().makeTranslation(d.x, d.y, d.z));
+repeatable(tools.move, 'Move', 'Copy', (d) => new M4().makeTranslation(d.x, d.y, d.z));
 
 const rotationAbout = (center, axis, angle) => new M4().makeTranslation(center.x, center.y, center.z)
     .multiply(new M4().makeRotationAxis(axis, angle)).multiply(new M4().makeTranslation(-center.x, -center.y, -center.z));
@@ -2127,8 +2193,9 @@ tools.rotate = {
     hint: 'Click the center (on a face to turn in its plane), click a start direction, then turn. Snaps every 15°. Ctrl or Option copies. Type degrees and press Enter.',
     s: null, last: null,
     busy() { return !!this.s; },
+    wayOf: (angle) => (angle < 0 ? -1 : 1),
     scaleAmount: (angle, k) => angle * k,
-    frameOf() { return this.s ? { c0: this.s.c0.clone(), axis: this.s.axis.clone() } : this.last?.frame; },
+    frameOf() { return { c0: this.s.c0.clone(), axis: this.s.axis.clone() }; },
     onPlane(ev) {
         const s = this.s, snap = infer(ev.x, ev.y, { noLock: true });
         const soft = ['face', 'ground', 'free'].includes(snap.type);
@@ -2187,15 +2254,12 @@ tools.rotate = {
         const deg = parseFloat(text);
         if (!Number.isFinite(deg) || !/^-?[\d.]+\s*°?$/.test(text.trim())) return false;
         if (this.s?.stage === 2) { this.apply(this.s.target, (this.s.angle < 0 ? -1 : 1) * deg * Math.PI / 180, this.s.copy); return true; }
-        const last = this.last;
-        if (this.s || !last || last.arrayed || !['Rotate', 'Rotate copy'].includes(history.undo.at(-1)?.label)) return false;
-        this.apply(last.target, (last.amount < 0 ? -1 : 1) * deg * Math.PI / 180, last.copy, true);
-        return true;
+        return !this.s && this.correct(deg * Math.PI / 180);
     },
-    reset() { this.s = null; this.last = null; setOverlay(null); },
+    reset() { this.s = null; setOverlay(null); },
     cancel() { this.s = null; setOverlay(null); clearPreview(); },
 };
-repeatable(tools.rotate, 'Rotate', 'Rotate copy', (tool, angle, frame) => { const f = frame || tool.frameOf(); return rotationAbout(f.c0, f.axis, angle); });
+repeatable(tools.rotate, 'Rotate', 'Rotate copy', (angle, { c0, axis }) => rotationAbout(c0, axis, angle));
 
 tools.scale = {
     name: 'Scale', key: 'S', measure: 'Scale',
@@ -2288,6 +2352,7 @@ tools.follow = {
     name: 'Follow Me', key: 'W',
     hint: 'First select the path with Select: its edges, or a face for its outline. Then choose Follow Me and click the profile face. Flat paths with straight edges, open or closed.',
     path: null,
+    waiting: null,   // the path of the last click, which comes back if that solid is refused
     activate() {
         const q = ctx().part.q;
         this.path = null;
@@ -2304,9 +2369,10 @@ tools.follow = {
         const e = pickEntity(ev.x, ev.y, { edges: false });
         if (e?.kind !== 'face') { setStatus('Click the profile face.', true); return; }
         const path = this.path;
-        this.path = null;
-        ops.followMe(path, e.id).then((r) => { if (r) setTool('select'); else this.path = path; });
+        this.path = null; this.waiting = path;
+        ops.followMe(path, e.id).then((r) => { if (r) setTool('select'); else if (this.waiting === path) this.path ??= path; });   // unless another was chosen meanwhile
     },
+    forget() { this.path = this.waiting = null; },
     cancel() { setHover(null); },
 };
 
@@ -2337,6 +2403,7 @@ tools.eraser = {
         if (e?.kind === 'inst') ops.erase([], [e.inst]);
         else if (e?.kind === 'face') ops.erase([e.id]);
     },
+    reset() { this.cancel(); },
     cancel() { this.drag = null; setOverlay(null); },
 };
 
@@ -2371,6 +2438,7 @@ tools.tape = {
         setStatus(`Distance ${formatLength(d.length())}  (red ${formatLength(Math.abs(d.x))}, green ${formatLength(Math.abs(d.y))}, blue ${formatLength(Math.abs(d.z))})`);
         this.from = null; setOverlay(null);
     },
+    reset() { this.cancel(); },
     cancel() { this.from = null; setOverlay(null); },
 };
 

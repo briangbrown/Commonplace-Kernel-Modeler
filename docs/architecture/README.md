@@ -46,7 +46,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 References mostly point to earlier sections; 35 of 969 point to later ones (ARCH, Appendix A).
 Importing the module builds the renderer and attaches listeners, so it cannot load without a page.
-Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the four functions they call in later sections (`setStatus`, `clearPreview`, `syncView`, `activeTool`).
+Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the three functions they call in later sections (`setStatus`, `clearPreview`, `syncView`).
 A section that is renamed, moved or given a new call to a later section needs a change in `tests/core/seam.mjs` too.
 
 | Section | What it holds | Main functions |
@@ -59,7 +59,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
-| 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `enterGroup`, `pickEntity` |
+| 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `resetTools`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pointerEnd`, `applyTyped` |
 | 11 Interface | Toolbar, 25 commands, info panel, preferences | `commands`, `buildInterface`, `updatePanel` |
 | 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `restore`, `openText`, `exportText`, `exportPicture` |
@@ -82,11 +82,20 @@ This is Push/Pull; the other modeling tools commit the same way.
 10. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
 11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `scheduleAutosave`, which starts an autosave 300 ms later.
 
-Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView` and `onDocument.changed`.
+Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView`, `onDocument.left` and `onDocument.changed`.
 If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
 
-A typed correction, `replaceLast`, takes the place of the newest transaction.
-That one is undone first, and `Tx.restore` brings it back if the correction is refused or changes nothing.
+Every transaction has an `id` and the edit context it was made in.
+A value typed after an edit names that edit by its id, and `transact` compares the two on the queue, just before the value runs.
+At the key press nobody can tell: the edit may still be waiting there, and other edits behind it.
+Unless the named edit is the newest step, made in the edit context in which the value was typed, the value is refused and nothing changes.
+
+- A correction, `replaces`, takes the place of the edit and keeps its id, so that the next value finds it, whether the correction was refused or not.
+- A count such as `5x`, `follows`, is a step of its own. It replaces the copies that the named edit made, which are in `Tx.value`.
+
+Undo ends the id: redo brings the step back with a new one.
+
+A correction first undoes the edit it replaces, and `Tx.restore` brings that back if the correction is refused or changes nothing.
 A kernel step ends a model's redo for good, even if it is taken back.
 So if the correction ran one before it was refused, the replaced operation runs again, and what it makes gets new ids.
 For the same reason, any edit refused after a kernel step empties the redo list, and the status line says so.
@@ -109,12 +118,15 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `placements` | What is drawn, by instance id | `syncView` |
 | `remembered`, `dwell` | Points kept for alignment | Section 8 |
 | `pointer` | The press, camera drag and touches in progress | Section 10 |
-| Fields on tools | The gesture in progress and the last operation | Each tool |
+| Fields on tools | The gesture in progress; in Push/Pull, Move and Rotate the last edit, for typed values; in Follow Me the path | Each tool; `resetTools` |
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
 | `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `autosaveNow`; `savePrefs` |
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
+So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
+Section 9 also sets it as `onDocument.left`, which section 4 calls after undo, redo, New, Open, and an edit that removes the group being edited.
+Push/Pull keeps its last distance, which is only a number, for a double-click to repeat.
 
 ## The saved document
 

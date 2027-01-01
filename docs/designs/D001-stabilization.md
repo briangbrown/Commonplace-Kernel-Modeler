@@ -109,7 +109,7 @@ Except in Saved, leaving with unsaved changes asks the browser to confirm.
 | A refused edit cannot outrun kernel history (ARCH-23) | Loaded and cloned models keep only 50 kernel steps (KA-15). For them the list is trimmed to 42 after each transaction. No operation needs more than 3. |
 | The kernel's answer is read (BUG-5) | A `false` from `undo` or `redo` clears both lists and tells the user. |
 | A refused correction restores the step it replaced (BUG-5) | If kernel redo is gone, the step's function runs again and the redo list is cleared. |
-| A typed value corrects only its own edit (ARCH-2, BUG-4) | A tool remembers its transaction id and definition, not a label. A replacement needs that id to be the newest step, in the same edit context. |
+| A typed value corrects only its own edit (ARCH-2, BUG-4) | A tool remembers its transaction's id, not a label. A replacement needs that id to be the newest step, in the same definition and context. |
 | Tool memory ends with its context (BUG-2, BUG-22) | Every tool forgets on undo, redo, New, Open, and entering or leaving a group. |
 | An operation checks its targets when it runs (API-19, COLLAB-18) | It checks its document, edit context, instances, definitions and placements (16 finite numbers, non-zero determinant). |
 | The display cannot change an outcome (API-20) | `syncView` skips and reports an instance it cannot draw. After an edit, a display error is a notice, not a failure. |
@@ -224,3 +224,4 @@ The owner accepted the recommendation on 31 December 2026.
 | 2026-12-31 | The open question is marked as answered. Two sentences lost four words between them, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendation. The shorter wording changes no meaning. |
 | 2026-12-31 | The list is trimmed after each transaction, not before: the next one starts from the same 42 steps, and a refused edit shortens nothing. An edit refused after a kernel step also clears the redo list, because the kernel would redo the refused step instead. Three rows are shorter, to stay within the word limit. | Corrections found while building D001-5. |
 | 2026-12-31 | The sketch of the storage keys gives the order of the writes, and says that Undo of New or Open copies nothing, and that a model whose last change was not stored blocks later writes. Either write would overwrite the earlier model before it is stored. | A correction found while building and reviewing D001-2. |
+| 2026-12-31 | The transaction, not the tool, keeps the definition and the edit context. A correction keeps the id of the edit it replaces, so the next value finds it after a refusal. A count such as `5x` needs its copy to be the newest step. | Details settled while building D001-6. |

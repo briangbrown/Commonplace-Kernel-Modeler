@@ -4,7 +4,7 @@
 // What section 14 of app.js puts on the page: the test hook, and the members for the console until D002-10.
 declare var plumbline;
 // What single scenarios put on the page.
-declare var moments, refused, forgets, broken;
+declare var moments, refused, forgets, broken, held, release;
 
 // Node's own declarations are a package of their own, which no design has admitted yet.
 declare module 'node:*';
