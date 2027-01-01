@@ -48,6 +48,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations, and of the [limits](../limitations/README.md) that users meet. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
+| `tests/models.test.mjs`, `tests/models/` | The [model library](testing.md#the-model-library): saved models, each with a record that may improve and never regress. Run in Node. |
+| `build/coverage.mjs`, `tests/coverage.test.mjs` | The [coverage report](testing.md#coverage), and its test. |
 | `tests/random.test.mjs`, `tests/random/`, `tests/sequences/` | [Random edits](testing.md#random-edits): sequences made from seeds and played in Node, and those that failed once. |
 | `tests/quarantine.json`, `tests/quarantine.mjs`, `tests/run-node.mjs`, `tests/quarantine.test.mjs` | The list of unreliable tests, its check and its run, the run of the Node tests without them, and their test: [Quarantine](testing.md#quarantine). |
 | `build/nightly-issue.mjs`, `tests/nightly-issue.test.mjs` | Tells of a failed [nightly run](testing.md#the-nightly-run) in one issue, and its test. |
@@ -537,17 +539,18 @@ The notice bar offers that model as a file, and a way to [store new work](#the-s
 | `npm run format` | Formats the code, except `app.js` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
-| `npm test` | Runs `tests/run-node.mjs`: every `*.test.mjs` file under `tests/` in Node, without the tests in quarantine (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the seeded defects and their runner, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document, the operations and the random edits). Then it runs the browser tests in headless Chromium, also without them |
+| `npm test` | Runs `tests/run-node.mjs`: every `*.test.mjs` file under `tests/` in Node, without the tests in quarantine (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the seeded defects and their runner, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document, the operations, the model library and the random edits). Then it runs the browser tests in headless Chromium, also without them |
 | `npm run test:engines` | Runs the browser tests in Firefox and WebKit, with `playwright.engines.mjs` |
 | `npm run test:defects` | Runs the browser tests named for each broken copy of the application |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
+| `npm run models:update` | Runs `tests/models/library.mjs`: draws the models of the library again, and stores those that got better |
 
 `app.js` is deployed as written.
 The bundle is committed, and `tests/site.test.mjs` fails when it differs from what the build makes.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 `.github/workflows/ci.yml` runs the build, the checks of code and documents and the tests on every pull request and on `main`.
-Its last job, `gate`, passes only if all the others did.
+Its last job, `gate`, passes only if all the others did, but for `coverage`, which only reports.
 `.github/workflows/nightly.yml` plays new random edits, the tests in quarantine, every browser test on each broken copy, and every browser test in Firefox and WebKit, every night on `main`. It blocks nothing, and [tells of a failure in one issue](testing.md#the-nightly-run).
 `.github/workflows/pictures.yml` is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
 Only three jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run.

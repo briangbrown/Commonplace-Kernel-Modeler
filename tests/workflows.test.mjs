@@ -103,6 +103,17 @@ test('every job of the nightly run is told of when it fails, with the report of 
     }
 });
 
+test('the gate needs every other job of its run but the coverage report, which blocks nothing', () => {
+    const { gate, ...others } = jobsOf('ci'),
+        needs = /^ {4}needs: \[(.*)\]$/m.exec(gate)[1].split(', ');
+    assert.deepEqual([...needs, 'coverage'].sort(), Object.keys(others).sort());
+    const handed = Object.values(others)
+        .flatMap((text) => text.split(/^ {6}- /m))
+        .filter((step) => /^ {10}name: coverage-/m.test(step));
+    assert.equal(handed.length, 2);
+    for (const step of handed) assert.match(step, /^ {8}continue-on-error: true$/m, step);
+});
+
 // ---- The workflow Pictures
 
 const folders = [];

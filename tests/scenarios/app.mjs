@@ -6,8 +6,10 @@ import * as K from '@commonplace-technologies/kernel';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { Coverage, noting } from '../../build/coverage.mjs';
 import { serve } from '../../build/serve.mjs';
 import { skippedBrowserTest } from '../quarantine.mjs';
+import { countPages } from './counted.mjs';
 import { limitOf } from './engines.mjs';
 
 export { expect, K };
@@ -471,9 +473,24 @@ function reportFromPage() {
 /** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions} PageArgs */
 /** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
 /** @typedef {{ contact: (target: string) => void, proxy: { server: string, bypass: string } }} Elsewhere */
-/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void, engines: void }, { root: string, address: string, elsewhere: Elsewhere }, PageArgs, WorkerArgs>} */
+/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void, engines: void }, { root: string, coverage: Coverage | null, address: string, elsewhere: Elsewhere }, PageArgs, WorkerArgs>} */
 const fixtures = {
     root: [null, { option: true, scope: 'worker' }],
+    // With PLUMBLINE_COVERAGE=<folder>, notes there what the pages ran of the application (build/coverage.mjs).
+    coverage: [
+        async ({ root: _ }, use) => {
+            const folder = process.env.PLUMBLINE_COVERAGE,
+                coverage = folder ? new Coverage('browser') : null;
+            await use(coverage);
+            await noting(() => coverage?.write(path.resolve(folder)));
+        },
+        { scope: 'worker' },
+    ],
+    context: async ({ context, coverage, root, browserName }, use) => {
+        const finish = coverage && browserName === 'chromium' ? countPages(context, coverage, root) : () => {};
+        await use(context);
+        await finish();
+    },
     address: [
         async ({ root, browserName }, use) => {
             // This header makes Firefox and WebKit start the page in another process, and then Playwright sometimes waits

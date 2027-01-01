@@ -11,7 +11,9 @@ This is a living document: a change that makes a statement here untrue also chan
 | `npm test` | Runs the Node tests, then the browser tests. |
 | `npm run test:node` | Runs every `*.test.mjs` file under `tests/` in Node, without a browser and without the tests in [quarantine](#quarantine). For one file: `node --test tests/core/undo.test.mjs`. |
 | `node tests/random/run.mjs 17` | Plays the [random edits](#random-edits) of seed 17, and shortens them when they fail. It takes a stored sequence too. |
+| `npm run models:update` | Draws the models of the [model library](#the-model-library) again, and stores those that are new or got better. |
 | `node tests/quarantine.mjs` | Runs the tests in quarantine, and no other. |
+| `node build/coverage.mjs coverage` | Reports which code the tests ran, from what they noted in the folder `coverage`: [Coverage](#coverage). |
 | `npm run test:browser` | Runs every browser test, and checks that none was lost. |
 | `npm run test:engines` | Runs the browser tests in [Firefox and WebKit](#firefox-and-webkit). |
 | `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. With `--whole` every browser test runs on each copy, which takes hours on one machine. |
@@ -40,6 +42,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `app.js` |
 | `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
+| `tests/models.test.mjs` | The [model library](#the-model-library): no saved model got worse |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
@@ -52,6 +55,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
 | `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
 | `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
+| `tests/coverage.test.mjs` | That the [coverage report](#coverage) finds what ran at its place in the sources, a built script included |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
 The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
@@ -77,6 +81,43 @@ A comment such as `// Limitation: explode-needs-closed-solids` above a test, her
 Such a test asserts what a user would rather have otherwise.
 When it fails, the limit moved: correct the entry, or retire it, in the same pull request.
 `npm run check:docs` compares the comments with the entries.
+
+## The model library
+
+`tests/models/` holds models that an architect would draw, or that once went wrong.
+Each is there three times:
+
+| Where | What |
+| --- | --- |
+| `models.mjs` | What it holds, and the edits that draw it, which go through the seam |
+| A file with its name, such as `studio.json` | The document that the application saved after these edits |
+| `records.json` | Its *record*: what the strict reader, the kernel and the drawing find in it |
+
+The test opens each document, saves it, reads that save, and compares it with the record.
+It does the same with the model drawn anew, so a change of an operation shows too.
+A record may improve, and never regress.
+`measure.mjs` holds the rule of each number:
+
+| Number | Rule |
+| --- | --- |
+| Problems that `validate` names, faces and edges that are not drawn | May only become fewer |
+| Solids and open shapes | An open shape may become a solid. Otherwise both stay. |
+| Groups and copies | Stay |
+| Places: the name of each placed group or copy, and the box around it | Stay, as the bounds do. So a copy inside the whole that moved is noticed. |
+| Paint: for each group and color the number of faces, their area and the middle of them | Stays. So a color that went to another face is noticed. |
+| Volume of all that is placed | Stays, up to a billionth: the last digits depend on the order of a sum, far from the origin by 3 in ten billion. It may grow where an open shape became a solid. |
+| Bounds | Stay, up to a ten-millionth of a meter, a tenth of the distance at which the kernel takes two points for one |
+| Faces, edges, corners | May change together with an improvement. Alone, no rule can tell whether the change is good, so the test fails and a person looks at it. |
+
+A failure names the model and each number, before and now.
+A model that got better passes, and the run says so.
+
+- `npm run models:update` stores what is new or better, and refuses the rest.
+- When you looked at a refused one and it is right, name it: `npm run models:update -- --accept studio`. Say why in the commit.
+- To add a model, add it to `models.mjs`, run the command, and check the numbers in `records.json` by hand: they become what every later version must reach.
+
+These documents may be replaced.
+The files in `tests/fixtures/v1/` may not, because they are what people have.
 
 ## Random edits
 
@@ -329,6 +370,32 @@ References are drawn only on GitHub, and only when the look changes on purpose.
 
 Never commit a picture from your own machine, because another processor may draw a little differently.
 To try the comparison there, set `CI=1` and put pictures of your own in the folder, and remove them afterward.
+
+## Coverage
+
+Each run on GitHub reports which code the tests ran: open the run, and see its summary.
+The report lists each file, and until D002 makes files of them, each numbered section of `app.js`.
+It gives the lines that ran in any test, in Node tests and in browser tests, and the functions that never ran.
+A line counts only when all of it ran.
+
+It is a report and no gate: the job `gate` does not need the job `coverage`, and there is no limit to reach.
+Code that ran can still be wrong, and the [seeded defects](#seeded-defects) measure what the tests notice.
+
+To make it on your machine, set a folder for the notes, and run what you want to know about:
+
+```sh
+export PLUMBLINE_COVERAGE=coverage
+npm run test:node
+npx playwright test groups
+node build/coverage.mjs coverage
+```
+
+- V8 counts, in Node and in Chromium. Nothing is installed and no code is changed for it.
+- Notes add up until you remove the folder, and they hold only for the code that ran: change a file, and the report refuses them.
+- What a page ran is taken at the end of a scenario, and before the test opens another address or reloads.
+- These stay uncounted, so a function that ran only there is listed as never run: a page that a test closes, a page in a context or browser of its own, a page that reloads itself, what a page does while it is left, such as the last autosave, and what a worker runs.
+- An error while the notes are written or handed on is told in the log, and fails no test. The report then lacks what that part ran.
+- A script with a source map beside it is reported as the sources that the map names. So the source files of D002-1 will appear by themselves, once the build bundles them.
 
 ## Seeded defects
 

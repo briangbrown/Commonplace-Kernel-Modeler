@@ -171,6 +171,7 @@ test('lengths format in each unit', async ({ app, page }) => {
 test('units switch to meters', async ({ app, page }) => {
     await app.open('?sample');
     await page.selectOption('#units', 'm');
+    await app.drawn();
     expect(await app.info()).toMatch(/Volume4\.938 m³/);
 });
 

@@ -55,12 +55,13 @@ These hold whatever a design says:
 | `tests/scenarios/` | The browser tests, with real or recorded (`tests/recordings/`) input. |
 | `tests/pictures/` | Reference pictures, drawn only by the workflow Pictures. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test document and operations, only through `createCore()` in `tests/core/seam.mjs`. |
+| `tests/models/` | Saved models, whose records may only improve: `npm run models:update`. |
 | `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
 | `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
-| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate compares the kernel's versions, names, refusal codes and files with the stored ones. Never edit its `stored-*.mjs` by hand. |
+| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate compares the kernel with what is stored. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
-| `build/` | Builds of the bundle, notices and site, the local server, and checks of code, documents, releases and deployments. |
+| `build/` | Builds, local server, coverage report, checks of code, documents, releases and deployments. |
 | `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |
 | `.github/` | The workflows with the required check `gate`, rules of branches and tags, and templates. |
 | `CONTRIBUTING.md`, `SECURITY.md` | Outside contributions, and private reports of weaknesses. |
