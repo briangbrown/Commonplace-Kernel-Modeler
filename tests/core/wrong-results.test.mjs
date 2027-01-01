@@ -391,11 +391,20 @@ async function dividedFloor() {
     return core;
 }
 
+/**
+ * An upright face of 5' high along the right side of what was drawn. With it the shape no longer lies in one plane, so
+ * a push does not move the faces beside it out of the way (ADR-0020).
+ */
+async function withWall(core, x, depth) {
+    await ok(core.run('rectangle', { corners: [ft(x, 0, 0), ft(x, depth, 0), ft(x, depth, 5), ft(x, 0, 5)] }));
+    return core;
+}
+
 // Limitation: push-beside-a-flat-face
-test('a push beside a flat face warns, and what the warning says gives the solid: BUG-9', async () => {
+test('a push beside a flat face of a shape with a wall warns, and what the warning says gives the solid: BUG-9', async () => {
     for (const [make, height, volume] of /** @type {[() => Promise<any>, number, number][]} */ ([
-        [dividedSquare, 3, 150],
-        [dividedFloor, 9, 297],
+        [async () => withWall(await dividedSquare(), 10, 10), 3, 150],
+        [async () => withWall(await dividedFloor(), 20, 14), 9, 297],
     ])) {
         const core = await make(),
             face = core.faces().sort((a, b) => b.holes.length - a.holes.length)[0].id;
@@ -418,14 +427,15 @@ test('a push beside a flat face warns, and what the warning says gives the solid
     }
 });
 
-test('each room of a divided floor warns, whatever was pushed before it', async () => {
+test('each room of a divided floor with a wall warns, whatever was pushed before it', async () => {
     for (const order of [
         [0, 10, 20],
         [0, 20, 10],
     ]) {
         const core = await createCore();
-        await ok(core.run('rectangle', { corners: level(0, 0, 30, 10) }));
-        for (const x of [10, 20]) await ok(core.run('line', { points: [ft(x, 0, 0), ft(x, 10, 0)] }));
+        await ok(core.run('rectangle', { corners: level(0, 0, 40, 10) }));
+        for (const x of [10, 20, 30]) await ok(core.run('line', { points: [ft(x, 0, 0), ft(x, 10, 0)] }));
+        await withWall(core, 40, 10);
         for (const x of order) {
             const within = ([at]) => at > (x - 0.1) * FT && at < (x + 10.1) * FT;
             const room = core.faces().find((f) => Math.abs(f.normal[2]) > 0.9 && f.outline.every(within));
@@ -437,15 +447,18 @@ test('each room of a divided floor warns, whatever was pushed before it', async 
 });
 
 test('inside a group, where no group can be made, the warning names another way out', async () => {
-    const core = await dividedSquare();
+    const core = await withWall(await dividedSquare(), 10, 10);
     const { instance } = await ok(core.run('makeGroup', { faces: core.faces().map((f) => f.id) })),
         { definition } = core.read().instances[0];
-    const [face, beside] = core.faces(definition);
+    const face = core.faces(definition).find((f) => f.outline.every(([x]) => x < 5.1 * FT)),
+        others = core.faces(definition).filter((f) => f.id !== face.id);
     const push = () => core.run('push', { face: face.id, distance: 3 * FT, inside: instance });
     assert.match((await push()).message, /Undo, erase the faces and lines beside it, then push it again\.$/);
     await ok(core.undo());
     const lines = core.edges(definition).filter((e) => !face.edges.includes(e.id));
-    await ok(core.run('erase', { entities: [beside.id, ...lines.map((e) => e.id)], inside: instance }));
+    await ok(
+        core.run('erase', { entities: [...others.map((f) => f.id), ...lines.map((e) => e.id)], inside: instance }),
+    );
     assert.equal((await push()).message, '');
     assert.deepEqual(shape(core, definition), { closed: [true], volume: 150 });
 });
@@ -489,11 +502,12 @@ test('a push gives no warning when it makes a solid, or when the shape was open 
 test('a floor moved out of an open shape is not said to close it', async () => {
     const core = await dividedFloor();
     await ok(core.run('rectangle', { corners: level(20, 0, 30, 14) }));
+    await withWall(core, 0, 14);
     const second = core.faces().find((f) => f.outline.every((p) => p[0] > 19.9 * FT));
     await ok(core.run('inset', { face: second.id, distance: FT }));
     const ring = core.faces().find((f) => f.holes.length && f.outline.every((p) => p[0] > 19.9 * FT));
     const { message } = await core.run('push', { face: ring.id, distance: 9 * FT });
-    assert.equal(message, `The face inside the ring was moved into its own group. ${JOINED}`);
+    assert.equal(message, `The face inside the ring was moved into its own group, “Floor”. ${JOINED}`);
 });
 
 // ── A stretched group ──

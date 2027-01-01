@@ -82,7 +82,7 @@ test('direct: on a model restored from storage, a push with 60 filled holes make
     expect(await app.session()).toMatchObject({
         undo: 1,
         status: {
-            text: 'The 60 faces inside the ring were moved into one group, so the walls close into a solid.',
+            text: 'The 60 faces inside the ring were moved into one group, “Floor”, so the walls close into a solid.',
             error: false,
         },
     });

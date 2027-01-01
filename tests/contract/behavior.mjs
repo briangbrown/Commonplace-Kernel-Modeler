@@ -434,6 +434,34 @@ export const behavior = [
         },
     },
     {
+        name: 'erase: faces and the line between them go in one call, and that line alone fills the hole again as it goes',
+        async run({ K }) {
+            /** A 10 by 10 face around a hole of 4 by 4 that two faces fill, and what makes up these two. */
+            const filledHole = async () => {
+                const model = await sheet(K, 0, 0, 10, 10),
+                    q = K.query(model);
+                accepted(await K.draw.rectangle(model, { corners: rect(3, 3, 7, 7) }), 'an inner rectangle');
+                const points = [
+                    [5, 3, 0],
+                    [5, 7, 0],
+                ];
+                const { halfEdgeIds } = accepted(await K.draw.line(model, { points }), 'a dividing line').value;
+                const halves = q.faceIds().filter((id) => !q.face(id).holes.length);
+                equal([q.counts().faceCount, halves.length], [3, 2], 'the faces, and those in the hole');
+                return { model, q, halves, line: q.edgeIdOf(halfEdgeIds[0]) };
+            };
+            const together = await filledHole();
+            accepted(await K.erase(together.model, { entityIds: [...together.halves, together.line] }), 'one call');
+            equal([together.q.counts().faceCount, wires(together.q).length], [1, 0], 'faces and loose edges left');
+
+            const apart = await filledHole();
+            accepted(await K.erase(apart.model, { entityIds: apart.halves }), 'erasing the faces');
+            equal(apart.q.counts().faceCount, 1, 'faces left without the two');
+            const filled = accepted(await K.erase(apart.model, { entityIds: [apart.line] }), 'erasing the line');
+            equal([filled.created.faces.length, apart.q.counts().faceCount], [1, 2], 'faces made, and faces then');
+        },
+    },
+    {
         name: "move: a rigid map of the whole model, also from the math entry's Matrix4",
         async run({ K, KMatrix4 }) {
             const model = await box432(K);

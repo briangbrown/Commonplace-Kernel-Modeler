@@ -17,6 +17,8 @@ Its last line says what happens to your work if the site has to go back to the r
 - Push/Pull, Offset and Follow Me name the group when you click a face inside one, and a double-click there opens the group. They used to say "Click a face".
 - Subtract no longer deletes the second group when the two do not overlap. It is refused, with the names of the groups, and so are a Union, an Intersect and an Explode that would change nothing.
 - Drawing a line, an arc, a rectangle or a circle again over itself adds no step to undo.
+- Pushing one part of a divided face, or walls around a divided floor, makes a solid. It used to leave an open shape that no window could be cut into. The other parts move into a group of their own, with the loose lines on them, and a message names it.
+- Grouping both halves of a divided floor leaves no extra face behind, and grouping or copying the ring around it takes none along.
 
 ## 0.1.0 (2027-01-01)
 

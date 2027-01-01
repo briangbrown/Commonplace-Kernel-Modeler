@@ -34,5 +34,6 @@ Closing the base afterwards does not help, because the other half stays attached
 
 ## In the code
 
-- `app.js`: `ops.push` moves the faces that fill a ring's holes into one group, and adds a note (workaround 1).
-- The whole rule: not yet built (D003-4). The warning: not yet built (D001-10).
+- `app.js`: `facesBeside` finds the faces, and `clearBeside` moves them into one group and words the note, which `ops.push` adds (workaround 1). The loose lines that hang on those faces go along. One that hangs on the pushed face alone stays, keeps the solid open, and brings the warning. Of a body with faces in several planes, those that fill a hole of the pushed face still move, as they did before this record.
+- `app.js`: `openAfterPush` words the warning.
+- `tests/core/push-beside.test.mjs`: the six cases and the window cut. `tests/core/wrong-results.test.mjs`: the warning.

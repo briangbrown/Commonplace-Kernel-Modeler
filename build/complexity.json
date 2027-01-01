@@ -4,7 +4,6 @@
     "Tx > followColors",
     "trimHistory > over",
     "transact > enqueue",
-    "ops > push > transact",
     "ops > transform > transact",
     "chainPath",
     "dropCollinear",

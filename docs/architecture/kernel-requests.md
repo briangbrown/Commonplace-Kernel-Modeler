@@ -57,8 +57,8 @@ The issue numbers come from upstream commit messages.
 
 Raising walls from a plan, or one half of a divided floor, must give a solid (BUG-9).
 Today the push succeeds without a notice and leaves an open body.
-Plumbline moves the inner face into a group first, and misses a divided floor.
-[ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md) extends that to every face in the plane.
+Plumbline moves the other faces of a flat shape into a group first ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)).
+A divided face that is connected to a wall or a solid is not in one plane with the rest of its shape, so its parts stay, the push leaves it open, and the user is warned.
 Upstream made a window cut through such walls succeed, and left closing them to a later decision.
 Its guide on `main` says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
 That works on 0.2.0 already: for register row 1's ring, with the floor in place or divided, it gave a closed solid of 216 cubic units, and 210 after a window cut.

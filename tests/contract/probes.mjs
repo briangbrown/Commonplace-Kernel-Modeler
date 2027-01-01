@@ -61,29 +61,54 @@ async function cutWindow(K, model) {
 const probe = (row, behavior, run) => ({ row, name: `register row ${row}: ${behavior}`, run });
 
 export const probes = [
-    probe(1, 'pushing a ring whose hole is filled leaves an open shell, and a later cut is refused', async ({ K }) => {
-        const filled = await ringAndFloor(K);
-        const push = accepted(
-            await K.offset(filled.model, { mode: 'push', faceIds: [filled.ring], distance: 8 }),
-            'the push',
-        );
-        equal(
-            [push.notices.length, summary(K, filled.model).closed],
-            [0, [false]],
-            'notices, and whether the walls are closed',
-        );
-        equal(volume(K, filled.model), null, 'the volume of the walls');
-        await quietly(async () => refused(await cutWindow(K, filled.model), 'cannot-build', 'a window cut'));
+    probe(
+        1,
+        'a push beside a flat face, in a hole or next to it, leaves an open shell, and a later cut is refused',
+        async ({ K }) => {
+            const filled = await ringAndFloor(K);
+            const push = accepted(
+                await K.offset(filled.model, { mode: 'push', faceIds: [filled.ring], distance: 8 }),
+                'the push',
+            );
+            equal(
+                [push.notices.length, summary(K, filled.model).closed],
+                [0, [false]],
+                'notices, and whether the walls are closed',
+            );
+            equal(volume(K, filled.model), null, 'the volume of the walls');
+            await quietly(async () => refused(await cutWindow(K, filled.model), 'cannot-build', 'a window cut'));
 
-        // what the workaround relies on: with the floor out of the model, the same push closes
-        const empty = await ringAndFloor(K);
-        accepted(await K.erase(empty.model, { entityIds: [empty.floor] }), 'erasing the floor');
-        accepted(await K.offset(empty.model, { mode: 'push', faceIds: [empty.ring], distance: 8 }), 'the push');
-        equal(summary(K, empty.model).closed, [true], 'whether the walls are closed without the floor');
-        near(volume(K, empty.model), 216, 'the volume without the floor');
-        accepted(await cutWindow(K, empty.model), 'a window cut');
-        near(volume(K, empty.model), 210, 'the volume after the cut');
-    }),
+            // what the workaround relies on: with the floor out of the model, the same push closes
+            const empty = await ringAndFloor(K);
+            accepted(await K.erase(empty.model, { entityIds: [empty.floor] }), 'erasing the floor');
+            accepted(await K.offset(empty.model, { mode: 'push', faceIds: [empty.ring], distance: 8 }), 'the push');
+            equal(summary(K, empty.model).closed, [true], 'whether the walls are closed without the floor');
+            near(volume(K, empty.model), 216, 'the volume without the floor');
+            accepted(await cutWindow(K, empty.model), 'a window cut');
+            near(volume(K, empty.model), 210, 'the volume after the cut');
+
+            // one half of a divided rectangle, and the same with the other half out of the model
+            for (const [alone, closed, size] of [
+                [false, false, null],
+                [true, true, 18],
+            ]) {
+                const model = await sheet(K, 0, 0, 4, 3),
+                    q = K.query(model);
+                const points = [
+                    [2, 0, 0],
+                    [2, 3, 0],
+                ];
+                accepted(await K.draw.line(model, { points }), 'the dividing line');
+                const [half, other] = q.faceIds();
+                const rest = q.edgeIds().filter((id) => q.edge(id).faceIds.every((f) => f === other));
+                if (alone) accepted(await K.erase(model, { entityIds: [other, ...rest] }), 'erasing the other half');
+                accepted(await K.offset(model, { mode: 'push', faceIds: [half], distance: 3 }), 'the push of a half');
+                equal(summary(K, model).closed, [closed], 'whether the half is closed');
+                if (closed) near(volume(K, model), size, 'the volume of the half');
+                else equal(volume(K, model), size, 'the volume of the half');
+            }
+        },
+    ),
 
     probe(2, 'sweep centers the profile on the path at the mean of its corners, and mirrors it', async ({ K }) => {
         // corners whose mean, (1.25, 1), is neither the middle of the profile's extent nor its center of area

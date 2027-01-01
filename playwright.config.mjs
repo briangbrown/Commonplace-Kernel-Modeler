@@ -11,7 +11,8 @@ export default defineConfig({
     globalSetup: path.join(import.meta.dirname, 'tests/scenarios/setup.mjs'),
     fullyParallel: true,
     workers: 4,
-    timeout: 60_000,
+    // GitHub's machines differ in speed by a factor of two, and the longest tests take 35 to 65 s there.
+    timeout: process.env.CI ? 120_000 : 60_000,
     // A retry hides a race, and a forgotten `.only` hides every other test (D005).
     retries: 0,
     forbidOnly: true,

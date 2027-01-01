@@ -15,7 +15,7 @@ const ROOT = path.join(import.meta.dirname, '..'),
     STORED = 'tests/sequences';
 // Twenty short ones that together make every kind of edit. Six of them meet one that is refused after its first step.
 // The last three were chosen for what the others miss: BROKEN holds it.
-const SEEDS = [24, 25, 27, 29, 30, 31, 32, 40, 42, 43, 45, 46, 47, 48, 50, 57, 58, 1008, 1042, 1044];
+const SEEDS = [24, 25, 27, 29, 30, 31, 32, 40, 43, 45, 47, 48, 50, 57, 58, 94, 98, 1042, 1044, 1082];
 
 const played = new Map();
 async function playSeed(seed) {

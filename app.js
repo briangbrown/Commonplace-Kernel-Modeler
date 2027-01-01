@@ -608,44 +608,58 @@ function refuseUnshown(next, name) {
 
 const must = (r, what) => { if (!r || !r.ok) throw new Refusal(r?.error?.message || `${what} was refused.`); return r; };
 
+/**
+ * Erase faces and edges with one call of `erase`, which throws a refusal. A line that outlives the faces beside it makes
+ * the kernel fill the hole again when it goes. Some drawings are refused that way: then the faces go first.
+ */
+async function eraseTogether(/** @type {Part['q']} */ q, faces, edges, erase) {
+    if (!faces.length && !edges.length) return;
+    try { await erase([...faces, ...edges]); }
+    catch (e) {
+        if (!(e instanceof Refusal) || !faces.length || !edges.length) throw e;
+        await erase(faces);
+        const wires = edges.filter((id) => q.kindOf(id) === 'edge' && q.edge(id)?.wire);
+        if (wires.length) await erase(wires);
+    }
+}
+
 /** Workaround 6: nothing copies geometry between models, so clone and erase everything else. */
 async function isolate(model, faceIds, edgeIds = []) {
     const q = K.query(model);
     const keepF = new Set(faceIds);
-    const others = q.faceIds().filter((f) => !keepF.has(f));
-    if (others.length) must(await K.erase(model, { entityIds: others }), 'Erase');
     const keepE = new Set(edgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean));
     for (const f of keepF) for (const e of q.face(f)?.edgeIds || []) keepE.add(q.edgeIdOf(e));
-    const loose = q.edgeIds().filter((e) => !keepE.has(e));
-    if (loose.length) must(await K.erase(model, { entityIds: loose }), 'Erase');
+    await eraseTogether(q, q.faceIds().filter((f) => !keepF.has(f)), q.edgeIds().filter((e) => !keepE.has(e)),
+        async (ids) => must(await K.erase(model, { entityIds: ids }), 'Erase'));
     return model;
 }
 
 /**
- * Make a group definition from faces and edges of the context; optionally take them out of it.
- * @param {{ part: Part, matrix: THREE.Matrix4 }} c
+ * Make a group definition from faces and edges of the context; optionally take them out of it. Taken out of a group,
+ * they leave each of its copies, so each gets the new group in its place.
+ * @param {{ part: Part, matrix: THREE.Matrix4, inst: any }} c
  */
 async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix = c.matrix } = {}) {
     const clone = await isolate(c.part.model.clone(), faceIds, edgeIds);
     const colors = new Map([...c.part.colors].filter(([f]) => faceIds.includes(f)));
     const def = addDef(tx, uniqueName(name), new Part(clone, colors));
     const inst = addInstance(tx, def.id, matrix);
-    if (remove) await eraseLoose(tx, c.part, faceIds, edgeIds);
+    if (remove) {
+        for (const copy of doc.insts.filter((i) => c.inst && i !== c.inst && i.defId === c.inst.defId)) addInstance(tx, def.id, copy.matrix);
+        await eraseLoose(tx, c.part, faceIds, edgeIds);
+    }
     return inst;
 }
 
 /**
- * Erase faces, then whichever of their edges (and the named edges) are left as bare wires.
+ * Erase faces, and with them whichever of their edges (and the named edges) no other face has.
  * @param {Part} part
  */
 async function eraseLoose(tx, part, faceIds, edgeIds) {
-    const q = part.q;
-    const edges = new Set(edgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean));
-    for (const f of faceIds) for (const e of q.face(f)?.edgeIds || []) edges.add(q.edgeIdOf(e));
-    const faces = faceIds.filter((f) => q.kindOf(f) === 'face');
-    if (faces.length) await tx.k(part, (m) => K.erase(m, { entityIds: faces }));
-    const wires = [...edges].filter((e) => q.kindOf(e) === 'edge' && q.edge(e)?.wire);
-    if (wires.length) await tx.k(part, (m) => K.erase(m, { entityIds: wires }));
+    const q = part.q, gone = new Set(faceIds.filter((f) => q.kindOf(f) === 'face'));
+    const edges = new Set([...edgeIds, ...[...gone].flatMap((f) => q.face(f).edgeIds)].map((e) => q.edgeIdOf(e)).filter(Boolean));
+    await eraseTogether(q, [...gone], [...edges].filter((e) => q.edge(e)?.faceIds.every((f) => gone.has(f))),
+        (ids) => tx.k(part, (m) => K.erase(m, { entityIds: ids })));
 }
 
 /**
@@ -684,6 +698,50 @@ async function drawShape(tx, c, name, draw) {
     const inst = addInstance(tx, def.id, c.matrix);
     tx.note('The shape only touched the model at a corner, so it was drawn in its own group.');
     return { faces: [], inst, result: g };
+}
+
+/**
+ * The faces that a push would leave joined to the solid that it makes, which then stays open (workaround 1): the other
+ * faces of an open body that lies in one plane (ADR-0020). Of any other open body, those that fill a hole of the face.
+ */
+function facesBeside(/** @type {Part['q']} */ q, faceId) {
+    const f = q.face(faceId), body = q.bodyOf(faceId);
+    if (!f?.flat || !body || body.closed) return [];
+    const normal = vec(f.normal), from = vec(q.position(f.outline[0])), others = body.faceIds.filter((g) => g !== faceId);
+    const inPlane = (g) => g.flat && Math.abs(vec(g.normal).dot(normal)) > 1 - 1e-9
+        && g.outline.every((v) => Math.abs(vec(q.position(v)).sub(from).dot(normal)) < 1e-6);
+    if (others.every((g) => inPlane(q.face(g)))) return others;
+    const holes = f.holes.map((hole) => new Set(hole));
+    const fills = (g) => g.flat && holes.some((hole) => hole.size === g.outline.length && g.outline.every((v) => hole.has(v)));
+    return others.filter((g) => fills(q.face(g)));
+}
+/** Those of some faces or edges that corners lead to, over the corners that they share. `cornersOf` names those of each. */
+function reachedFrom(corners, items, cornersOf) {
+    const met = new Set(corners), found = new Set();
+    for (let size = -1; size < found.size;) {
+        size = found.size;
+        for (const i of items) if (!found.has(i) && cornersOf(i).some((v) => met.has(v))) { found.add(i); for (const v of cornersOf(i)) met.add(v); }
+    }
+    return [...found];
+}
+/**
+ * Workaround 1: move the faces beside a face into one group before a push. When the whole body lies in one plane, the
+ * loose lines that hang on them go along, because one that stays keeps the solid open.
+ * Resolves to what to tell the user once it is known whether the push made a solid, or null when there are none.
+ */
+async function clearBeside(tx, c, faceId) {
+    const q = c.part.q, faces = facesBeside(q, faceId), n = faces.length;
+    if (!n) return null;
+    const { outline, holes } = q.face(faceId), { faceIds, edgeIds } = q.bodyOf(faceId);
+    const cornersOf = (g) => { const f = q.face(g); return [f.outline, ...f.holes].flat(); }, rim = new Set(outline);
+    const inside = reachedFrom(holes.flat(), faces, cornersOf).length === n && !faces.flatMap(cornersOf).some((v) => rim.has(v));
+    const loose = faceIds.length > n + 1 ? [] : edgeIds.filter((e) => q.edge(e)?.wire);
+    const lines = reachedFrom(faces.flatMap(cornersOf), loose, (e) => [q.edge(e).start, q.edge(e).end].filter(Boolean));
+    const { name } = defOf(await groupFrom(tx, c, faces, lines, inside ? 'Floor' : 'Faces'));
+    // a hole can fill again even so, and each time with fewer lines
+    for (let again = facesBeside(q, faceId); again.length; again = facesBeside(q, faceId)) await eraseLoose(tx, c.part, again, []);
+    const which = `${n > 1 ? `The ${n} faces` : 'The face'} ${inside ? 'inside the ring' : 'beside the one you pushed'}`;
+    return (solid) => `${which} ${n > 1 ? 'were moved into one group' : 'was moved into its own group'}, “${name}”${solid ? `, so the ${inside ? 'walls close into' : 'push made'} a solid` : ''}.`;
 }
 
 /** What to tell the user when the body of a pushed face did not become a solid, or null (BUG-9). */
@@ -788,29 +846,12 @@ const ops = {
         return transact('Push/Pull', async (tx, c) => {
             const q = c.part.q;
             const f = q.face(faceId), straight = !isStretched(c) || pushesStraight(c, f), wasSolid = q.bodyOf(faceId)?.closed;
-            let floors = 0;
-            // Workaround 1: walls beside a floor stay open. Move the floor into its own group first,
-            // and all floors into one group: that is one kernel step, however many there are.
-            if (f.flat && f.holes.length && !q.bodyOf(faceId)?.closed) {
-                const inner = [];
-                for (const hole of f.holes) {
-                    const set = new Set(hole);
-                    for (const e of f.edgeIds) for (const g of q.edge(e)?.faceIds || []) {
-                        if (g === faceId || inner.includes(g)) continue;
-                        const gf = q.face(g);
-                        if (gf?.flat && gf.outline.length === set.size && gf.outline.every((v) => set.has(v))) inner.push(g);
-                    }
-                }
-                if (inner.length) {
-                    await groupFrom(tx, c, inner, [], 'Floor');
-                    floors = inner.length;
-                }
-            }
+            const moved = await clearBeside(tx, c, faceId);
             const by = typeof distance === 'function' ? distance() : distance;
             const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance: by }));
             // A push that raises new walls is to make a solid. One that only stretches the walls of an open shape leaves it as the user made it.
             const open = wasSolid || r.created?.faces?.length ? openAfterPush(q, faceId, !!c.inst) : null;
-            if (floors) tx.note(`${floors > 1 ? `The ${floors} faces inside the ring were moved into one group` : 'The face inside the ring was moved into its own group'}${q.bodyOf(faceId)?.closed ? ', so the walls close into a solid' : ''}.`);
+            if (moved) tx.note(moved(q.bodyOf(faceId)?.closed));
             if (open) tx.warn(open);
             if (!straight) tx.warn(`${STRETCHED} the face moved at a slant, and not by the distance shown. Measure it with Tape.`);
             return { ids: r.value?.ids || [] };

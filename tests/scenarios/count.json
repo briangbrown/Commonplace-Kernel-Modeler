@@ -27,7 +27,7 @@
     "security.spec.mjs": 3,
     "selecting.spec.mjs": 3,
     "smoke.spec.mjs": 9,
-    "solids.spec.mjs": 4,
+    "solids.spec.mjs": 5,
     "start.spec.mjs": 7,
     "targets.spec.mjs": 9,
     "tools.spec.mjs": 16,

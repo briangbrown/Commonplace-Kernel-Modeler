@@ -17,7 +17,7 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [Paint is lost when solids are combined](live/paint-is-lost-when-solids-combine.md) | Combine the solids first, then paint. |
 | [Painting one copy of a group paints them all](live/paint-reaches-every-copy.md) | Select the copy and press Make unique before you paint it. |
 | [The title inside a PDF keeps only plain English letters](live/pdf-title-loses-letters.md) | Give the file a name that says what it holds. |
-| [Pushing a face beside another flat face leaves an open shape](live/push-beside-a-flat-face.md) | Undo, make the face a group with G, then double-click the group and push the face there. |
+| [Pushing one part of a divided face that is connected to a wall or a solid leaves an open shape](live/push-beside-a-flat-face.md) | Undo, make the face a group with G, then double-click the group and push the face there. |
 | [A shape that touches a solid only at a corner becomes a group](live/shape-at-a-corner-becomes-a-group.md) | Double-click the group to go on with the shape, for example to push it up. |
 | [A STEP file holds no names and no colors](live/step-holds-no-names-or-colors.md) | Send a picture of the painted model beside the file, and name the parts in the other program. |
 | [Inside a stretched group, sizes are not shown and some tools do not work](live/stretched-group-shows-no-sizes.md) | Measure with Tape Measure, which is right everywhere. Draw on sloped faces with Line. Draw circles and arcs outside the group. |

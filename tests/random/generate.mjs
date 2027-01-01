@@ -127,6 +127,34 @@ const PHRASES = {
             p.raise(t);
         },
     },
+    // the other parts move into a group of their own (workaround 1)
+    'a part of a divided outline': {
+        weight: 2,
+        make(p) {
+            const t = p.site(),
+                [x, y] = [t.x + t.w / 2, t.y + t.d / 2],
+                part = { ...t, w: t.w / 2 };
+            p.add({ do: 'rectangle', corners: outline(t) });
+            p.add({
+                do: 'line',
+                points: [
+                    [x, t.y, 0],
+                    [x, t.y + t.d, 0],
+                ],
+            });
+            if (p.chance(0.5)) {
+                p.add({
+                    do: 'line',
+                    points: [
+                        [t.x, y, 0],
+                        [t.x + t.w, y, 0],
+                    ],
+                });
+                part.d = t.d / 2;
+            }
+            p.raise(part);
+        },
+    },
     'an outline with a corner cut off': {
         weight: 2,
         make(p) {
