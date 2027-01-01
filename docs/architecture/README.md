@@ -561,9 +561,9 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 
 `.github/rulesets/` holds the rules of branches and tags.
 Two have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`.
-Three are for the owner to import before the first release: `release.json` lets a commit into `release` only when the check `release` passed on it, `tags.json` keeps every tag `v*` from being moved or deleted, and `versions.json` does the same for the branch of each earlier version, such as `v0.1`.
+Three more have been since 1 January 2027: `release.json` lets a commit into `release` only when the check `release` passed on it, `tags.json` keeps every tag `v*` from being moved or deleted, and `versions.json` does the same for the branch of each earlier version, such as `v0.1`.
 They guard against slips, not against somebody with write access: a pushed tag runs the workflow and the release check of its own commit, which that person could have changed.
-A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
+A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets, New ruleset, Import a ruleset.
 
 ### From the sources to the site
 
@@ -598,7 +598,7 @@ Two builds of one commit are the same, byte for byte.
 
 - **The release check** reads the tag's commit: it is on `main`, comes after what is live, and has the version in `package.json`, its section in `CHANGELOG.md` and the addresses of all earlier minor releases in `_redirects`. The version is one step after the newest release. An old tag counts as a release only if it passes the same rules, so one that was refused uses up its number and nothing else. A way back must not pass a release that `CHANGELOG.md` on `main` marks `barrier`.
 - **The move** first creates a branch such as `v0.1` for a minor release that is replaced, at the commit that was live. A branch that is already there must be at a release of that version. Each push names the commit that it expects to replace, so it fails when something else has moved the branch. It installs no package.
-- **The smoke test** waits up to ten minutes until the address serves the expected commit. Then it compares the list of files, each file's hash, the headers and the redirects with what was built, asks for an unknown address, and starts the page: no error, no failed request, nothing against the security policy, and the right build stamp. It names every difference.
+- **The smoke test** waits up to ten minutes until the address serves the expected commit. Then it compares the list of files, each file's hash, the headers and the redirects with what was built, asks for an unknown address, and starts the page: no error, no failed request, nothing against the security policy, and the right build stamp. The host does not switch over everywhere at once, so it compares again for up to three minutes. It names every difference that stays.
 
 ## Content security policy
 

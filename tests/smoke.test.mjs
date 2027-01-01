@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { rulesOf, serve } from '../build/serve.mjs';
-import { awaitCommit, servedFaults } from '../build/smoke.mjs';
+import { awaitCommit, lastingFaults, servedFaults } from '../build/smoke.mjs';
 
 const COMMIT = 'c0'.repeat(20);
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-')),
@@ -196,6 +196,40 @@ test('the smoke test waits for the commit, and says what it finds meanwhile', as
         `Waiting for commit ${COMMIT}: its /build.json is not JSON`,
         `Waiting for commit ${COMMIT}: it serves commit ${'b0'.repeat(20)}, release 0.0.9`,
     ]);
+});
+
+test('what differs only while the host switches over is no fault, and what stays is', async () => {
+    /** What is left in the end when the first `many` answers for a file are those of the version before. */
+    const leftAfter = async (many, settle) => {
+        const said = [],
+            base = await host((answer) =>
+                answer.address === '/app.js' && many-- > 0 ? { ...answer, body: 'The old file' } : answer,
+            );
+        const options = { wait: 0, settle, every: 1, say: (text) => said.push(text) };
+        return {
+            said,
+            faults: await lastingFaults(base, COMMIT, (text) => servedFaults(base, listFile, text), options),
+        };
+    };
+    const switched = await leftAfter(2, 30_000);
+    assert.deepEqual(switched.faults, []);
+    assert.equal(switched.said.length, 2);
+    assert.match(switched.said[0], /^1 differences, the first: \/app\.js: other content.*compared again\.$/);
+
+    const { faults } = await leftAfter(Infinity, 100);
+    assert.equal(faults.length, 1, faults.join('\n'));
+    assert.match(faults[0], /^\/app\.js: other content/);
+});
+
+test('a host that goes back to the version before is waited for again', async () => {
+    const answers = [{}, { body: JSON.stringify({ ...build, commit: 'b0'.repeat(20), release: '0.0.9' }) }];
+    const said = [];
+    const base = await host((answer) => ({ ...answer, ...(answer.address === '/build.json' && answers.shift()) }));
+    let rounds = 0;
+    const options = { wait: 0, settle: 30_000, every: 1, say: (text) => said.push(text) };
+    assert.deepEqual(await lastingFaults(base, COMMIT, async () => (rounds++ ? [] : ['an old file']), options), []);
+    assert.equal(rounds, 2);
+    assert.match(said[1], /^Waiting for commit c0.*it serves commit b0b0/);
 });
 
 test('the smoke test gives up with the reason when the commit does not come', async () => {
