@@ -169,6 +169,28 @@ test('Follow Me refuses a path with an arc, and a path that is not flat', async 
     }
 });
 
+// Limitation: follow-me-needs-a-fitting-profile
+test('Follow Me refuses a profile that is slanted, past the end of its path, too large for it, or has a hole', async () => {
+    /** A profile across the bottom run of a path, from one place to another, and how high. */
+    const across = (x0, y0, x1, y1, high = 1) => [ft(x0, y0, 0), ft(x0, y0, high), ft(x1, y1, high), ft(x1, y1, 0)];
+    const hole = [ft(6, -0.3, 0.3), ft(6, -0.3, 0.7), ft(6, -0.7, 0.7), ft(6, -0.7, 0.3)];
+    for (const [outlines, message] of /** @type {[number[][][], RegExp][]} */ ([
+        [[across(6, 0, 6.1, -1)], /^The profile is not square to the path/],
+        [[across(-3, 0, -3, -1)], /not past its end/],
+        [[across(6, 0, 6, 5)], /^The profile does not fit around this path/],
+        [[across(6, 0, 6, -1), hole], /^Follow Me takes no profile with a hole yet/],
+        [[across(6, 0, 6, -1)], /^$/],
+    ])) {
+        const core = await createCore();
+        await ok(core.run('line', { points: level(0, 0, 12, 8), closed: true }));
+        const path = core.faces()[0].edges;
+        for (const points of outlines) await ok(core.run('line', { points, closed: true }));
+        const upright = core.faces().filter((f) => Math.abs(f.normal[2]) < 0.5),
+            profile = upright.find((f) => f.holes.length === outlines.length - 1);
+        assert.match((await core.run('followMe', { path, profile: profile.id })).message, message);
+    }
+});
+
 // Limitation: paint-is-lost-when-solids-combine
 test('paint of the second group is lost in a union, a subtraction and an intersection', async () => {
     for (const [kind, left] of Object.entries({

@@ -1113,6 +1113,51 @@ function offsetPath(pts, closed, normal, side, height) {
 
 const SQUARE = Math.cos(Math.PI / 180);   // Follow Me takes a profile within one degree of square to its path (BUG-16)
 const NOT_SQUARE = 'The profile is not square to the path. Draw it square to the edge of the path that is nearest to it.';
+const TOO_TIGHT = 'The profile does not fit around this path, because the solid would run into itself. Draw the profile smaller, or nearer to the path.';
+
+/** The normal of the plane of a path, which must be flat. A straight path lies in many planes, and any will do. */
+function pathNormal(pts, closed, size) {
+    const normal = new V3(), from = pts.map((p) => p.clone().sub(pts[0]));
+    if (closed) from.forEach((p, i) => normal.add(from.at(i - 1).clone().cross(p)));
+    else if (pts.length > 2) normal.crossVectors(from[1], pts[2].clone().sub(pts[1]));
+    else { const d = from[1].clone().normalize(); normal.crossVectors(d, Math.abs(d.z) < 0.9 ? AXES[2] : AXES[0]); }
+    normal.normalize();
+    if (from.some((p) => Math.abs(p.dot(normal)) > 1e-6 * size)) throw new Refusal('Follow Me needs a flat path; these edges do not lie in one plane.');
+    return normal;
+}
+
+/**
+ * Where a profile stands on a path: the run `i` that is nearest to `mean`, then most square to `facing`, and the point `foot` of
+ * it that is nearest. The path in `pts` is turned round if it has to be, because `sweep` has the profile look along it.
+ */
+function standsOn(pts, closed, size, mean, facing) {
+    const n = pts.length, near = 1e-7 * size;
+    const runs = (closed ? pts : pts.slice(1)).map((_, i) => {
+        const a = pts[i], d = pts[(i + 1) % n].clone().sub(a);
+        const foot = a.clone().addScaledVector(d, clamp(mean.clone().sub(a).dot(d) / d.lengthSq(), 0, 1));
+        return { i, foot, dist: foot.distanceTo(mean), along: d.normalize().dot(facing) };
+    });
+    const dist = Math.min(...runs.map((r) => r.dist)) + near;
+    const { i, foot, along } = runs.filter((r) => r.dist <= dist).reduce((best, r) => (Math.abs(r.along) > Math.abs(best.along) ? r : best));
+    if (Math.abs(along) < SQUARE) throw new Refusal(NOT_SQUARE);
+    return along > 0 ? { pts, i, foot, along } : { pts: pts.slice().reverse(), i: (2 * n - 2 - i) % n, foot, along: -along };
+}
+
+/**
+ * Whether a profile runs into itself on its way, or touches itself: at a corner, where one of its sides would have to run back, or
+ * beside another run of the path that is no neighbor. In the plane of the path, it takes the strip of each run between `low` and
+ * `high`, the paths of its two sides. No final check sees the second: the kernel calls such a solid valid, and its volume counts
+ * the shared place twice.
+ */
+function meetsItself(low, high, dirs, closed, normal, least) {
+    if ([low, high].some((lane) => dirs.some((d, i) => lane[(i + 1) % lane.length].clone().sub(lane[i]).dot(d) <= least))) return true;
+    const n = low.length, strips = low.slice(0, closed ? n : -1).map((p, i) => [p, low[(i + 1) % n], high[(i + 1) % n], high[i]]);
+    const clear = (a, b) => [a, b].some((strip) => strip.some((p, k) => {
+        const across = normal.clone().cross(strip[(k + 1) % 4].clone().sub(p)).normalize(), [s, t] = [a, b].map((c) => c.map((at) => at.dot(across)));
+        return Math.max(...s) + least < Math.min(...t) || Math.max(...t) + least < Math.min(...s);
+    }));
+    return strips.some((a, i) => strips.some((b, j) => j > i + 1 && !(closed && i === 0 && j === n - 1) && !clear(a, b)));
+}
 
 /** The corners of a flat face, and points between them on every edge, which tell a curve or a groove from its mirror image. */
 function outlinePoints(/** @type {Part['q']} */ q, faceId) {
@@ -1124,14 +1169,17 @@ function outlinePoints(/** @type {Part['q']} */ q, faceId) {
 /**
  * Whether the solid of Follow Me holds the outline of the profile, where it was drawn and along its edge of the path. Each
  * lane is a point of the outline and the two ends of the line that it runs along that edge, from corner to corner. Near a
- * corner, the next edge can cover the drawn place, so only what lies outside is wrong there. The lane is tested on both
- * sides of `join`, where two halves can meet: the kernel can turn one half and not the other.
+ * corner, the next edge can cover the drawn place, so only what lies outside is wrong there. Where the corner cuts the lane
+ * off before that place, nothing is wrong either, if the profile is `abreast` of the edge and not past its end. The lane is
+ * tested in each part that the `joins` make of it, because the kernel can turn one of the pieces that meet there and not the other.
  */
-function holdsProfile(/** @type {K.Model} */ model, lanes, join) {
+function holdsProfile(/** @type {K.Model} */ model, lanes, joins, abreast) {
     const q = K.query(model), at = (p) => q.classifyPointInBody(arr(p));
     return lanes.every(([p, a, b]) => {
-        const d = b.clone().sub(a), t = clamp(join.clone().sub(a).dot(d) / d.lengthSq(), 0, 1);
-        return ['on', 'in'].includes(at(p)) && [t / 2, (1 + t) / 2].every((u) => at(a.clone().addScaledVector(d, u)) === 'on');
+        const d = b.clone().sub(a), share = (x) => x.clone().sub(a).dot(d) / d.lengthSq(), drawn = share(p);
+        const ends = [0, ...joins.map((j) => clamp(share(j), 0, 1)).sort((x, y) => x - y), 1];
+        return (abreast && (drawn < 0 || drawn > 1) || ['on', 'in'].includes(at(p)))
+            && ends.slice(1).every((u, i) => at(a.clone().addScaledVector(d, (ends[i] + u) / 2)) === 'on');
     });
 }
 
@@ -1143,139 +1191,124 @@ function hasSweptVolume(/** @type {K.Model} */ model, area, through, closed) {
 }
 
 /**
+ * How `sweep` holds a profile: the point that it puts on the path, and the axes that it turns along the path, level and up.
+ * It takes them from the corners, or from 16 points an edge if one is curved, and from the first edge.
+ * @returns {{ mean: THREE.Vector3, axes: THREE.Matrix4 }}
+ */
+function profileHold(/** @type {Part['q']} */ q, faceId) {
+    const f = q.face(faceId), ring = new Set(f.outline), edges = f.edgeIds.map((id) => q.edge(id)).filter((e) => ring.has(e.start));
+    let points = f.outline.map((v) => vec(q.position(v))), [from, to] = points;
+    if (edges.some((e) => e.curve !== 'line')) {
+        const [{ id, start }] = edges, last = f.outline.at(-1);
+        from = vec(q.position(last)); to = vec(q.edgePointAt(id, (start === last ? 1 : 15) / 16));
+        points = points.concat(edges.flatMap((e) => Array.from({ length: 15 }, (_, k) => vec(q.edgePointAt(e.id, (k + 1) / 16)))));
+    }
+    const mean = points.reduce((sum, p) => sum.add(p), new V3()).divideScalar(points.length);
+    const n = vec(f.normal), level = to.clone().sub(from).projectOnPlane(n).normalize();
+    return { mean, axes: new M4().makeBasis(n, level, n.clone().cross(level)) };
+}
+
+/**
+ * The solid of a profile, alone in its model, swept along the open path `run`. `turn` takes its edge of the path to the first of `run`.
+ * Workaround 2: `sweep` places a profile in a way of its own, as `profileHold` says. Along X, that puts the first edge along Y. So
+ * the profile is swept where this is the drawn way, and the solid is turned back. The profile waits `aside`, off the plane of the
+ * path, because a path that touches its outline adds a corner to it.
+ */
+async function sweptFrom(/** @type {K.Model} */ alone, profileFaceId, { mean, axes }, run, turn, aside) {
+    const model = alone.clone(), back = turn.clone().multiply(axes).setPosition(run[0]), there = back.clone().invert();
+    must(await K.move(model, { matrix: kmat(axes.clone().setPosition(mean.clone().sub(aside)).invert()) }), 'Move');
+    const line = must(await K.draw.line(model, { points: run.map((p) => arr(p.clone().applyMatrix4(there))) }), 'Path');
+    must(await K.sweep(model, { profileFaceId, pathEdgeIds: line.value.halfEdgeIds }), 'Follow Me');
+    must(await K.move(model, { matrix: kmat(back) }), 'Move');
+    if (run.length > 2) await squareEnd(model, run);
+    return model;
+}
+
+/**
+ * Workaround 2: after a bend of less than about 0.08 degrees, `sweep` still looks along the run before it, which leaves the last
+ * end as much off square. So the points of that end go along the last run until it is square.
+ */
+async function squareEnd(/** @type {K.Model} */ model, run) {
+    const [before, corner, end] = run.slice(-3);
+    const along = end.clone().sub(corner).normalize(), q = K.query(model);
+    if (along.dot(corner.clone().sub(before).normalize()) < SQUARE) return;
+    const isEnd = ({ flat, normal, outline }) => flat && along.dot(vec(normal)) > SQUARE && outline.every((v) => Math.abs(vec(q.position(v)).sub(end).dot(vec(normal))) < 1e-7);
+    const id = q.faceIds().find((f) => isEnd(q.face(f)));
+    const off = id ? along.clone().projectOnPlane(vec(q.face(id).normal)) : new V3();
+    if (off.length() < 1e-9) return;
+    const [x, y, z] = AXES.map((axis, i) => axis.clone().addScaledVector(along, -off.getComponent(i)));
+    const matrix = new M4().makeBasis(x, y, z).setPosition(along.clone().multiplyScalar(off.dot(end)));
+    must(await K.transformEntities(model, { entityIds: [id], matrix: kmat(matrix) }, { bend: 'fold', imprint: false }), 'Follow Me');
+}
+
+/**
+ * Two points on the run of a closed path, number `i`, that is clear of its corners for the longest stretch. All `lanes`, the
+ * lines on which the corners of the profile go, run straight past both, and as far again on either side. `least` is the shortest
+ * length that the kernel can tell from none.
+ */
+function clearStretch(path, lanes, dirs, least) {
+    const stretches = path.map((p, i) => {
+        const along = (corner) => corner.clone().sub(p).dot(dirs[i]), next = (i + 1) % path.length;
+        return { i, start: Math.max(...lanes.map((lane) => along(lane[i]))), end: Math.min(...lanes.map((lane) => along(lane[next]))) };
+    });
+    const { i, start, end } = stretches.reduce((best, s) => (s.end - s.start > best.end - best.start ? s : best));
+    if (end - start <= least) throw new Refusal(TOO_TIGHT);
+    const at = (share) => path[i].clone().addScaledVector(dirs[i], start + share * (end - start));
+    return { i, from: at(1 / 3), to: at(2 / 3) };
+}
+
+/**
  * The solid a profile makes along a path, as a new model in the part's frame, where the profile was drawn.
  * @param {Part} part
  */
 async function followMeSolid(part, pathEdgeIds, profileFaceId) {
-    const q = part.q;
-    const pf = q.face(profileFaceId);
+    const q = part.q, pf = q.face(profileFaceId);
     if (!pf) throw new Refusal('Click a face to use as the profile.');
     if (!pf.flat) throw new Refusal('The profile must be a flat face.');
-    const raw = chainPath(part, pathEdgeIds);
-    const pts = dropCollinear(raw.points, raw.closed);
-    const closed = raw.closed, n = pts.length;
+    if (pf.holes.length) throw new Refusal('Follow Me takes no profile with a hole yet. Follow a profile of its outline and one of its hole, then use Subtract.');
+    const { points, closed } = chainPath(part, pathEdgeIds), drawn = dropCollinear(points, closed), n = drawn.length;
     if (closed && n < 3) throw new Refusal('The path is too short to follow.');
 
-    // read where the profile is alone, as `sweep` will see it: in the part, the path can add a corner to its outline
-    const profileOnly = async () => isolate(part.model.clone(), [profileFaceId]);
-    const alone = K.query(await profileOnly()), corners = alone.face(profileFaceId).outline.map((v) => vec(alone.position(v)));
-    const mean = corners.reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / corners.length);
-    const pn = vec(pf.normal);
+    // read the profile alone, as `sweep` will see it: in the part, the path can add a corner to its outline
+    const alone = await isolate(part.model.clone(), [profileFaceId]), hold = profileHold(K.query(alone), profileFaceId);
+    const size = Math.max(...drawn.map((p) => p.distanceTo(drawn[0]))), least = 1e-6 * size;
+    const normal = pathNormal(drawn, closed, size), { pts, ...best } = standsOn(drawn, closed, size, hold.mean, vec(pf.normal));
 
-    // The path's plane. A single straight run takes a plane through the profile's center.
-    let normal = new V3();
-    for (let i = 0; i < n; i++) normal.add(pts[i].clone().cross(pts[(i + 1) % n]));
-    if (!closed || normal.length() < 1e-12) {
-        normal.set(0, 0, 0);
-        for (let i = 1; i + 1 < n && normal.length() < 1e-12; i++) normal = pts[i].clone().sub(pts[i - 1]).cross(pts[i + 1].clone().sub(pts[i]));
-    }
-    const dir0 = pts[1].clone().sub(pts[0]).normalize();
-    if (normal.length() < 1e-12) {
-        const off = mean.clone().sub(pts[0]); off.addScaledVector(dir0, -off.dot(dir0));
-        normal = off.length() > 1e-9 ? dir0.clone().cross(off) : dir0.clone().cross(Math.abs(dir0.z) < 0.9 ? AXES[2] : AXES[0]);
-    }
-    normal.normalize();
-    const size = pts.reduce((s, p) => Math.max(s, p.distanceTo(pts[0])), 0) || 1;
-    if (pts.some((p) => Math.abs(p.clone().sub(pts[0]).dot(normal)) > 1e-6 * size)) throw new Refusal('Follow Me needs a flat path; these edges do not lie in one plane.');
-
-    // Where the profile sits on the path: the nearest point, on the segment the profile faces.
-    const segCount = closed ? n : n - 1;
-    const seg = (i) => [pts[i], pts[(i + 1) % n]];
-    let best = null;
-    for (let i = 0; i < segCount; i++) {
-        const [a, b] = seg(i), d = b.clone().sub(a), len = d.length();
-        const t = clamp(mean.clone().sub(a).dot(d) / (len * len), 0, 1);
-        const p = a.clone().addScaledVector(d, t);
-        const dist = p.distanceTo(mean), facing = Math.abs(d.normalize().dot(pn));
-        if (!best || dist < best.dist - 1e-7 * size || (Math.abs(dist - best.dist) <= 1e-7 * size && facing > best.facing)) best = { i, t, p, dist, facing };
-    }
-    if (best.facing < SQUARE) throw new Refusal(NOT_SQUARE);
-
-    // Workaround 2: sweep centers the profile on the path, so run the path through the profile's center.
-    const [sa, sb] = seg(best.i);
-    const sdir = sb.clone().sub(sa).normalize();
-    const w = mean.clone().sub(best.p);
-    const sideways = normal.clone().cross(sdir);
-    const moved = offsetPath(pts, closed, normal, w.dot(sideways), w.dot(normal));
-    const mseg = (i) => [moved[i], moved[(i + 1) % n]];
-    for (let i = 0; i < segCount; i++) {
-        const [a, b] = mseg(i), [oa, ob] = seg(i);
-        if (b.clone().sub(a).dot(ob.clone().sub(oa)) <= 1e-12) throw new Refusal('The profile is too far from the path for its corners: the offset path collapses.');
-    }
-
-    const sweepRun = async (run, slide) => {
-        const model = await profileOnly();
-        if (slide.length() > 1e-12) must(await K.move(model, { matrix: kmat(new M4().makeTranslation(slide.x, slide.y, slide.z)) }), 'Move');
-        const line = must(await K.draw.line(model, { points: run.map(arr) }), 'Path');
-        must(await K.sweep(model, { profileFaceId, pathEdgeIds: line.value.halfEdgeIds }), 'Follow Me');
-        return model;
+    const dirs = pts.slice(0, closed ? n : -1).map((p, i) => pts[(i + 1) % n].clone().sub(p).normalize());
+    const frames = dirs.map((d) => new M4().makeBasis(d, normal.clone().cross(d), normal));
+    /** The path that a point of the profile follows. */
+    const pathOf = (p) => {
+        const away = p.clone().sub(best.foot);
+        return offsetPath(pts, closed, normal, away.dot(normal.clone().cross(dirs[best.i])), away.dot(normal));
     };
-    const [ma, mb] = mseg(best.i);
-    const along = (len) => { // the point `len` along the moved path from the start point, forward
-        let rest = len, at = start.clone(), i = best.i;
-        for (let guard = 0; guard < 4 * n + 4; guard++) {
-            const end = moved[(i + 1) % n], d = end.distanceTo(at);
-            if (rest <= d + 1e-9) return { point: rest >= d - 1e-7 * size ? end.clone() : at.addScaledVector(end.clone().sub(at).normalize(), rest), seg: i, atEnd: rest >= d - 1e-7 * size };
-            rest -= d; at = end.clone(); i = (i + 1) % n;
-        }
-        return null;
-    };
+    const outline = outlinePoints(q, profileFaceId), lanes = outline.map(pathOf), path = pathOf(hold.mean);
+    const flat = alone.clone();
+    must(await K.move(flat, { matrix: kmat(frames[best.i].clone().setPosition(best.foot).invert()) }), 'Move');
+    const { min, max } = K.query(flat).bounds(), sides = [min[1], max[1]].map((side) => offsetPath(pts, closed, normal, side, 0));
+    if (meetsItself(sides[0], sides[1], dirs, closed, normal, least)) throw new Refusal(TOO_TIGHT);
 
-    let start, result;
+    const aside = normal.clone().multiplyScalar(3 * Math.max(...outline.map((p) => p.distanceTo(hold.mean))));
+    const swept = (run, i) => sweptFrom(alone, profileFaceId, hold, run, frames[i].clone().multiply(frames[best.i].clone().transpose()), aside);
+    let result, joins = [];
     if (closed) {
-        // Workaround 3: sweep refuses closed paths. Slide the profile to the middle of its segment
-        // (the result is the same ring), split the loop there and on the far side, and unite the halves.
-        start = ma.clone().add(mb).multiplyScalar(0.5);
-        const slide = start.clone().sub(mean);
-        let perimeter = 0;
-        for (let i = 0; i < n; i++) perimeter += mseg(i)[0].distanceTo(mseg(i)[1]);
-        const far = along(perimeter / 2);
-        const fwd = [start.clone()], back = [start.clone()];
-        for (let i = best.i; ; i = (i + 1) % n) { if (i === far.seg) { fwd.push(far.point); break; } fwd.push(moved[(i + 1) % n].clone()); }
-        for (let i = best.i; ; i = (i - 1 + n) % n) {
-            back.push(moved[i].clone());
-            const prevSeg = (i - 1 + n) % n;
-            if (far.atEnd ? moved[i].distanceTo(far.point) < 1e-7 * size : prevSeg === far.seg) { if (!far.atEnd) back.push(far.point.clone()); break; }
-            if (back.length > n + 3) break;
-        }
-        const clean = (r) => dropCollinear(r.filter((p, i) => i === 0 || p.distanceTo(r[i - 1]) > 1e-9), false);
-        const a = await sweepRun(clean(fwd), slide);
-        const b = await sweepRun(clean(back), slide);
-        must(await K.unite(a, { other: b }), 'Follow Me');
-        result = a;
-    } else {
-        const atStart = best.i === 0 && best.t < 1e-6, atEnd = best.i === segCount - 1 && best.t > 1 - 1e-6;
-        const proj = ma.clone().addScaledVector(mb.clone().sub(ma).normalize(), mean.clone().sub(ma).dot(mb.clone().sub(ma).normalize()));
-        if (atStart || atEnd || n === 2 && (best.t < 1e-6 || best.t > 1 - 1e-6)) {
-            const run = atStart ? moved.slice() : moved.slice().reverse();
-            result = await sweepRun(run, run[0].clone().sub(mean));
-        } else {
-            start = proj;
-            const slide = start.clone().sub(mean);
-            const fwd = [start.clone(), ...moved.slice(best.i + 1)], back = [start.clone(), ...moved.slice(0, best.i + 1).reverse()];
-            const a = await sweepRun(dropCollinear(fwd, false), slide);
-            const b = await sweepRun(dropCollinear(back, false), slide);
-            must(await K.unite(a, { other: b }), 'Follow Me');
-            result = a;
-        }
-    }
-    const check = K.validate(result);
-    if (check.problems?.length) throw new Refusal('Follow Me could not make a clean solid along this path.');
+        // Workaround 3: sweep refuses closed paths. So one sweep goes all the way round, from the second of two points on a
+        // straight stretch to the first, and a straight piece between them closes the ring, clear of every corner.
+        const { i, from, to } = clearStretch(path, lanes, dirs, least);
+        joins = [from, to];
+        result = await swept([to, ...path.slice(i + 1), ...path.slice(0, i + 1), from], i);
+        must(await K.unite(result, { other: await swept([from, to], i) }), 'Follow Me');
+    } else result = await swept(path, 0);
+    if (K.validate(result).problems?.length) throw new Refusal('Follow Me could not make a clean solid along this path.');
 
-    // The kernel's `ok` is no proof: workaround 2 can turn, mirror or move the profile (KA-1), and workaround 3 can
-    // spoil a corner where the halves join (BUG-3). What cannot be tested is refused too.
-    const lanes = outlinePoints(q, profileFaceId).map((p) => {
-        const away = p.clone().sub(best.p), run = offsetPath(pts, closed, normal, away.dot(sideways), away.dot(normal));
-        return [p, run[best.i], run[(best.i + 1) % n]];
-    });
-    if (!holdsProfile(result, lanes, closed ? start : mean)) {
-        throw new Refusal(best.facing < 1 - 1e-12 ? NOT_SQUARE
-            : 'Follow Me would turn or move this profile, so it made nothing. Draw an upright square instead, or try another edge. On a straight path, use Push/Pull.');
+    // The kernel's `ok` is no proof (KA-1, BUG-3): look where the solid is, and how large. What cannot be tested is refused too.
+    const abreast = Math.abs(hold.mean.clone().sub(best.foot).dot(dirs[best.i])) <= least;
+    if (!holdsProfile(result, outline.map((p, k) => [p, lanes[k][best.i], lanes[k][(best.i + 1) % n]]), joins, abreast)) {
+        throw new Refusal(best.along < 1 - 1e-12 ? NOT_SQUARE
+            : 'Follow Me would turn or move this profile, so it made nothing. Draw the profile at the path or beside it, not past its end.');
     }
-    const whole = q.massProperties({ faceIds: [profileFaceId] }), centroid = vec(whole?.areaCentroid ?? [NaN, NaN, NaN]);
-    const through = offsetPath(pts, closed, normal, centroid.sub(best.p).dot(sideways), 0);
-    if (!hasSweptVolume(result, whole?.area, through, closed)) {
-        throw new Refusal('Follow Me would get a corner of this path wrong, so it made nothing. Draw the profile at another edge of the path, away from its corners.');
+    const whole = q.massProperties({ faceIds: [profileFaceId] });
+    if (!hasSweptVolume(result, whole?.area, pathOf(vec(whole?.areaCentroid ?? [NaN, NaN, NaN])), closed)) {
+        throw new Refusal('Follow Me would get a corner of this path wrong, so it made nothing. Draw the profile smaller, or nearer to the path.');
     }
     return result;
 }

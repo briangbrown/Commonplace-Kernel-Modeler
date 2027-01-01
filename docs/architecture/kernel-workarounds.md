@@ -25,17 +25,17 @@ One known behavior has no workaround.
 | Retire when | Such a push gives a closed solid by itself, or Plumbline pushes with a mode of `offset` that closes it. |
 | Status | Live |
 
-## Workaround 2: `sweep` centers the profile on the path, at the mean of its corners
+## Workaround 2: `sweep` centers the profile on the path and turns it
 
 | | |
 | --- | --- |
-| Plumbline | Shifts the path to that mean first, read where the profile is alone. This corrects the position and not the turning, so a solid that came out wrong [is refused](README.md#results-that-would-be-wrong). |
+| Plumbline | Runs the path through the same point of the profile, sweeps in a turned position, where the kernel's way gives the drawn one, and turns the solid back. It draws the path clear of the profile, because a path that touches the outline adds a corner to it. It moves the points of a skewed end until that is square. |
 | Kind | Missing option |
-| Observed at | Kernel 0.2.0. `sweep` also turns and mirrors the profile. |
+| Observed at | Kernel 0.2.0. `sweep` puts the mean of the corners on the path, and lays the first edge level. For a curved outline it takes the mean of 16 points an edge. After a bend of less than about 0.08° it leaves the last end as much off square. |
 | Upstream | [Sweep a profile where it is drawn](kernel-requests.md#sweep-a-profile-where-it-is-drawn) |
-| Code | `followMeSolid`, `holdsProfile` |
+| Code | `profileHold`, `sweptFrom`, `squareEnd`, `followMeSolid`, `holdsProfile` |
 | Probe | `register row 2` |
-| Findings | KA-1: a profile that is not square is refused when it comes out wrong. Fixed: BUG-16. |
+| Findings | Fixed: KA-1, BUG-16. |
 | Retire when | A released `sweep` can keep the profile where it is drawn. |
 | Status | Live |
 
@@ -43,13 +43,13 @@ One known behavior has no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Drops points on straight runs, splits the loop, sweeps two halves and unites them. A solid with a wrong volume [is refused](README.md#results-that-would-be-wrong). |
+| Plumbline | Drops points on straight runs. On the longest stretch that is clear of corners, one sweep starts and, all the way round, ends. A straight piece closes the ring there, and the two are united. |
 | Kind | Missing option |
 | Observed at | Kernel 0.2.0. The refusal is `path-not-open-chain`. |
 | Upstream | [Sweep along a closed path](kernel-requests.md#sweep-along-a-closed-path) |
-| Code | `followMeSolid`, `dropCollinear`, `hasSweptVolume` |
+| Code | `followMeSolid`, `clearStretch`, `dropCollinear`, `hasSweptVolume` |
 | Probe | `register row 3` |
-| Findings | BUG-3: refused when a split is near a corner. |
+| Findings | Fixed: BUG-3. |
 | Retire when | A released `sweep` takes a closed path. |
 | Status | Live |
 

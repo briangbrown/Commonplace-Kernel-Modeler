@@ -11,8 +11,8 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [An outline closed with an arc makes no face at the corner of a solid](live/curve-at-a-corner-makes-no-face.md) | Draw the outline away from the solid, make it a group with G, and move the group to the corner. |
 | [Explode works only with closed solids](live/explode-needs-closed-solids.md) | Make the loose faces and lines a group of their own, or erase them. To change an open group, double-click it and edit it from inside. |
 | [A face drawn alone can turn over](live/face-alone-turns-over.md) | Go on working: only the side that you see has changed, not the shape, and a solid shows only the fronts of its faces. Erase the line before you push the face into a solid, because a line that stays in the wall can keep the solid open. |
+| [Follow Me takes only a profile that is square to its path, fits around it and has no hole](live/follow-me-needs-a-fitting-profile.md) | Draw the profile square to an edge of the path and beside it, and small enough for the corners and gaps of the path. For a pipe, follow the outline and the hole as two solid profiles, then use Subtract. |
 | [Follow Me takes only flat paths of straight edges](live/follow-me-needs-a-flat-straight-path.md) | Draw a curve as a run of short straight lines. Follow each flat part of any other path on its own. |
-| [Follow Me refuses most profiles that are not square](live/follow-me-refuses-most-profiles.md) | On a straight path, push the profile with Push/Pull. Around corners, use an upright square, or draw the profile at another edge of the path. |
 | [Intersect is refused when two groups do not overlap](live/intersect-needs-an-overlap.md) | Move one group into the other first. |
 | [The browser keeps only one model](live/one-model-in-the-browser.md) | Save every model that you want to keep as a file, and work in one tab. |
 | [Paint is lost when solids are combined](live/paint-is-lost-when-solids-combine.md) | Combine the solids first, then paint. |
@@ -29,6 +29,12 @@ Three things are not in this list:
 - **Browsers and devices.** [Browsers and devices](browsers-and-devices.md) says where Plumbline was tested, and where it never was.
 - **Features that do not exist yet.** They are on the [roadmap](../roadmap.md), for example [guides](../designs/D014-inference-guides.md#work-items), [section planes](../designs/D017-sections.md#work-items) and [groups inside groups](../designs/D016-objects.md#work-items).
 - **Other faults.** The [review of December 2026](../reviews/2026-12/README.md) describes them. The [first phase of the roadmap](../roadmap.md#phase-0-safe-ground) repairs the most serious ones now. Others wait for a later phase, for example [a site of several kilometers that is blank after Zoom to fit](../designs/D020-views-scenes.md#work-items).
+
+## Retired
+
+Limits that are gone:
+
+- [Follow Me refused most profiles that are not square](retired/follow-me-refuses-most-profiles.md)
 
 ## For people who change Plumbline
 

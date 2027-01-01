@@ -181,7 +181,7 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 
 | Operation | What it tests | If not |
 | --- | --- | --- |
-| `followMe` | The profile is within a degree of square to the path. Its corners, and three points of each edge, lie on the solid along their edge of the path, on both sides of the place where two halves join, and none lies outside where it was drawn (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
+| `followMe` | The profile has no hole and is within a degree of square to the path. No two runs of it meet beside each other (`meetsItself`): the other tests cannot see that. Its corners, and three points of each edge, lie on the solid along their edge of the path, in each piece of it, and none lies outside where it was drawn, unless a corner cuts it off there (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
 | `push` | A push that started from a solid, or that raised walls, left a solid (`openAfterPush`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | Warned, with the way out: neighbors that stayed joined, or a loose line |
 
 `push` first makes an open result rare: when the whole body lies in one plane, `clearBeside` moves the other faces, and the loose lines on them, into a group, which the status line names ([workaround 1](kernel-workarounds.md#workaround-1-a-push-leaves-the-solid-open-beside-another-flat-face)).
