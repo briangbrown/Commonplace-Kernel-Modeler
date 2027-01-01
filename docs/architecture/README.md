@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 4,150 lines. |
+| `app.js` | The application: one module of about 4,200 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -66,13 +66,13 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
-| 5 Operations | The selection and the 18 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
+| 5 Operations | The selection and the 19 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `makeRenderer`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
-| 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `typeKey`, `applyTyped` |
-| 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel` |
+| 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `pressLost`, `typeKey`, `applyTyped` |
+| 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel`, `updateGroupList` |
 | 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `openApplication`, `start` |
@@ -140,6 +140,18 @@ It empties the redo list all the same, for the reason above.
 - A chain of lines that ends around a face that is there is left as it is (`boundsFace`). The kernel divides the outline of a circle that is drawn again, so that is taken back.
 - Union, Subtract, Intersect and Explode are refused, because a group would be gone without a trace.
 - No other verb is asked. A push in an open shape that only moves corners names nothing either, and is an edit.
+
+### An emptied group
+
+A group that holds nothing can be neither seen nor clicked.
+So each time the user leaves a group, `exitGroup` calls `ops.removeIfEmpty`.
+If no face and no edge is left in the group, one step removes it with its copies, and the status line says so.
+`when` asks for that on the queue, so an Erase that still waits counts, and after a no there is no step and no message.
+
+- **Undo** of that step leads back into the group, as undo of New does. The next undo then shows what was erased.
+- **A group that an undo emptied** goes too when it is left. If that ends the redo of another edit, the status line says so.
+- **A group that an undo or a redo empties while nobody edits it** stays in the list until somebody enters and leaves it. Removing it would be a step that the user did not ask for, and would end the redo.
+- **An empty group in a file**, or in the stored model, stays until somebody enters and leaves it.
 
 ### Targets
 
@@ -231,6 +243,10 @@ Section 10 turns events of the page into calls of the active tool.
 
 **Mouse and pen.** A press calls the tool at once.
 After a drag of more than 6 px, the release ends the step that the press began.
+When the system takes a press away, or the canvas loses it, no release follows (`pressLost`).
+That ends the tool's step and the selection window, and selects nothing. If the press turned the view, it ends only that.
+What the press itself already did stays and can be undone, for example a painted face or the next segment of a line.
+The press does not count as the first of a double-click.
 
 **Touch.** One finger works the tool, and two or more move the camera.
 
@@ -250,6 +266,9 @@ When the first click ended a step, the second begins no other.
 A click that found no face to begin on does not count, so a quick one after it is a first one (`beginsNothing`).
 A click that named a group does count: a second one on that group enters it, and one on a face beside it begins a step (`namedGroup`).
 A refused distance is not repeated: the one before it is.
+
+In the group list a double-click opens the group of the row that got the first click (`keepDoubleClicks`).
+That click selects the group, which changes the panel above the list, so the second one can fall on another row or on a color.
 
 **Typed values.** `state.typing` is the text in the measurements box, and null when nothing is being typed.
 Each tool says with `takes()` whether its step takes a value, and a digit at any other moment is refused.
@@ -291,7 +310,7 @@ Every other key does what it does elsewhere.
 
 - After a press of the pointer the model has the focus, also when the press slid off the button. So a button that has the focus was reached by the keyboard, and after the mouse Space still chooses Select and Enter still applies a value.
 - Tab ends a value that is being typed. A value typed while a button has the focus gets Enter and Space first.
-- When the press takes the button away or turns it off, the model gets the focus (`focusLeft`). A row of the group list is made anew at each change, and the new row gets the focus of the old one.
+- When the press takes the button away or turns it off, the model gets the focus (`focusLeft`). A row of the group list stays as long as its group does, so it keeps the focus (`updateGroupList`).
 
 **Menus.** A menu that is opened with the pointer gives the focus back to the model when it closes, also without a choice.
 A menu that was reached with Tab keeps the focus, also after a choice, because each press of an arrow key is one.

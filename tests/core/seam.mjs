@@ -199,6 +199,7 @@ export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'ut
         },
         makeUnique: (a) => ops.makeUnique(instance(a.instance)),
         rename: (a) => ops.rename(instance(a.instance), a.name),
+        removeIfEmpty: (a) => ops.removeIfEmpty(instance(a.instance)),
         explode: (a) => ops.explode(instance(a.instance)),
         boolean: (a) => ops.boolean(a.kind, instance(a.instance), instance(a.other)),
         followMe: (a) => ops.followMe(a.path, a.profile),
@@ -314,6 +315,8 @@ export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'ut
         shownWhole: () => whole,
         /** The names of the operations of the application, to ask for a test of each. */
         operations: () => Object.keys(ops),
+        /** The instance whose group is edited, or null. Undo and redo can change it. */
+        edited: () => state.editInst?.id ?? null,
         /** What is selected: faces and edges by their ids, and instances by theirs. */
         selected: () => ({
             faces: [...selection.faces],

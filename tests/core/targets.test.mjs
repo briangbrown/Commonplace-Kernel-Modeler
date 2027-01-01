@@ -34,7 +34,8 @@ async function furnished() {
 
 /**
  * Calls of every operation: its arguments, and the target that a test erases before it, with the refusal that follows.
- * @type {{ op: string, on?: string, call: (all: any) => object, gone?: string }[]}
+ * Nobody asked for one that is `silent`, so it says nothing either.
+ * @type {{ op: string, on?: string, call: (all: any) => object, gone?: string, silent?: boolean }[]}
  */
 const CALLS = [
     { op: 'line', call: () => ({ points: OPEN.map(([x, y]) => [x, y, 1]) }) },
@@ -67,6 +68,8 @@ const CALLS = [
     { op: 'makeGroup', on: 'edges', call: ({ loose, edges }) => ({ faces: [loose], edges }), gone: GONE.chosen },
     { op: 'makeUnique', on: 'a', call: ({ a }) => ({ instance: a }), gone: GONE.group },
     { op: 'rename', on: 'a', call: ({ a }) => ({ instance: a, name: 'Walls' }), gone: GONE.group },
+    // empty-group.test.mjs has its other cases
+    { op: 'removeIfEmpty', call: ({ a }) => ({ instance: a }), silent: true },
     { op: 'explode', on: 'a', call: ({ a }) => ({ instance: a }), gone: GONE.group },
     { op: 'boolean', on: 'a', call: ({ a, b }) => ({ kind: 'unite', instance: a, other: b }), gone: GONE.group },
     { op: 'boolean', on: 'b', call: ({ a, b }) => ({ kind: 'subtract', instance: a, other: b }), gone: GONE.group },
@@ -87,7 +90,7 @@ test('every operation of the application is in the tests below', async () => {
     );
 });
 
-for (const [n, { op, call, gone }] of CALLS.entries()) {
+for (const [n, { op, call, gone, silent }] of CALLS.entries()) {
     if (CALLS.findIndex((c) => c.op === op) < n) continue;
     test(`${op}, asked for just after New, does nothing to the new model and nothing to the last one`, async () => {
         const all = await furnished(),
@@ -96,7 +99,8 @@ for (const [n, { op, call, gone }] of CALLS.entries()) {
             { undo } = core.history();
         const [made, answer] = await Promise.all([core.run('new'), core.run(op, call(all))]);
         assert.equal(made.ok, true);
-        assert.deepEqual(answer, { ok: false, message: gone === GONE.edit ? GONE.edit : GONE.model });
+        const message = gone === GONE.edit ? GONE.edit : GONE.model;
+        assert.deepEqual(answer, { ok: false, message: silent ? '' : message });
         assert.deepEqual(core.history(), { undo: [...undo, 'New'], redo: [] });
         const { definitions, instances } = core.read();
         assert.deepEqual([definitions.length, definitions[0].counts.vertexCount, instances.length], [1, 0, 0]);

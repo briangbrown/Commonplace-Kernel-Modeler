@@ -19,6 +19,9 @@ Its last line says what happens to your work if the site has to go back to the r
 - Drawing a line, an arc, a rectangle or a circle again over itself adds no step to undo.
 - Pushing one part of a divided face, or walls around a divided floor, makes a solid. It used to leave an open shape that no window could be cut into. The other parts move into a group of their own, with the loose lines on them, and a message names it.
 - Grouping both halves of a divided floor leaves no extra face behind, and grouping or copying the ring around it takes none along.
+- A double-click in the list of groups opens that group. It used to open nothing, open another group or paint the group.
+- When you erase everything in a group and leave it, the group and its copies go from the list. Undo brings them back.
+- The selection window no longer stays on the screen when the browser takes the pointer away while you drag.
 
 ## 0.1.0 (2027-01-01)
 

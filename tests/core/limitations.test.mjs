@@ -114,7 +114,10 @@ test('Explode refuses an open group, and a closed one beside a loose face or lin
         () => core.run('line', { points: [ft(20, 0, 0), ft(24, 0, 0)] }),
     ]) {
         await ok(loose());
-        await refused(closed, /the model must be closed solids for that/);
+        await refused(
+            closed,
+            /the model must be closed solids for that\. Group or erase its loose faces and lines first\.$/,
+        );
         await ok(core.undo());
     }
     await ok(core.run('explode', { instance: closed }));
