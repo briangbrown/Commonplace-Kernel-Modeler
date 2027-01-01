@@ -17,8 +17,9 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. |
-| `app.js` | The application: one module of about 4,200 lines. |
+| `app.js` | The application: one module of about 4,300 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
+| `hosts/browser/` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
 | `build/vendor-entry.js` | What goes into the bundle, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
@@ -73,7 +74,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `pressLost`, `typeKey`, `applyTyped` |
 | 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel`, `fillSlowRows`, `updateGroupList` |
-| 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
+| 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `readOutside`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `openApplication`, `start` |
 
@@ -83,6 +84,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 The module does not start by itself, so one that fails at its end opens nothing, rather than half an application.
 `openApplication` then reads the preferences, builds the interface, makes the renderer, loads the kernel, and opens and shows a model.
 It takes away the loading text as its last step, so whatever fails before is told in the place of that text.
+While the stored model is [tried](#documents-from-outside), the bars and panels are `inert`, because there is no model for them yet. Only the notice bar answers.
 
 | State | When | How it is found |
 | --- | --- | --- |
@@ -155,7 +157,7 @@ If no face and no edge is left in the group, one step removes it with its copies
 
 ### Targets
 
-An action can wait on the queue behind others, for example while a large file is read or a picture is made.
+An action can wait on the queue behind others, for example while a large file is put in place or a picture is made.
 Meanwhile an undo, New, Open, a Delete or Make unique can change what it is for.
 So every operation hands its targets to `transact`: `faces`, other entities of the edit context as `ids`, and instances as `insts`.
 `targetsOf` checks them in one place, just before the operation's function runs.
@@ -239,6 +241,41 @@ It gives the size to the camera, to the canvas and to `viewSize`, which picking 
 A `ResizeObserver` calls it when the size changes.
 `watchDensity` calls it when the window goes to a screen of another density, because that changes no size.
 The canvas has as many pixels as the screen, and at most 2 for each CSS pixel along a side.
+
+### Documents from outside
+
+A document can hold geometry that keeps the kernel busy for very long, and a page that waits for the kernel answers nobody.
+So the page lets a worker try the geometry first ([D008](../designs/D008-security-privacy.md#the-runner)).
+This holds for Open, the stored model at the start, Restore the previous model and Load the other: all go through `readOutside`.
+
+1. `readOutside` stores the last change of the open model.
+2. The reader checks everything but the geometry, in the page.
+3. `tryOut` in `hosts/browser/runner.js` starts a worker and sends it the records of every definition.
+4. The worker loads one definition after another, validates it and makes its display, as `buildGeo` does. It answers for each.
+5. At each answer the page loads that definition too. It does not validate again.
+6. When all have passed, the document goes on the edit queue: it is [drawn in full](#an-error-of-the-display), and takes the place of the open one.
+
+Until step 6 nothing of the open model has changed.
+None of the steps before it is on the edit queue, so the user can go on drawing, undoing and saving.
+What opens then comes after those edits, as one step, and undo leads back to them.
+Several documents open one after another, in the order they were asked for, on a queue of their own, `documentQueue`.
+None waits behind a question about an earlier one: that is taken as answered with no.
+
+| What happens | What the user sees |
+| --- | --- |
+| The trial takes a second | The notice bar says how many parts are done, with the button Cancel |
+| Cancel | The worker ends. The status line says that the document was not opened. |
+| No part is done for 30 seconds | The worker ends, and the bar offers to try for 5 minutes |
+| The worker breaks down after it began | The status line says that checking the document failed. The page does not read it. |
+| No worker can begin | The bar asks whether the page may read the document all the same. The page never does so by itself. |
+
+The seconds are counted one by one, so the time in which a computer sleeps does not count.
+At the end of the start the tab looks whether another one stored a newer model meanwhile, and says so.
+A stored model that is not opened at the start leaves the tab in the state [`unreadable`](#the-state-of-saving-and-what-the-user-can-do), with an empty model.
+The next visit tries it again.
+Keep this model here and the question before erasing only look at the stored text (`holdsNothing`), and give the kernel nothing of it.
+
+What this does not prevent: the reader's own checks and step 6 still run in the page, and so does every later edit.
 
 ### A lost view
 
@@ -363,6 +400,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
 | `work`, `restored`, `news` | The models with work that is in no saved file, and the text each was stored as; the models that came from storage and were not saved as a file since; whether the notice bar still tells of the model restored at the start | Section 12; `commands.save`; `start` |
+| `documentQueue`, `noAnswer` | The end of the queue of documents that are being opened; what takes the question about one away | Section 12 |
 | `erased` | Whether this browser's data was erased since this tab last stored its model or loaded another tab's | `stopSaving`; `nowStored`; `loadOther` |
 | `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `writeStored`, `removePrevious`; `savePrefs`; `emptyStorage` |
 
@@ -555,6 +593,11 @@ It also fails when there is server code for the host to run, because the host se
 - **A browser test in which the page breaks the policy fails.** So does one in which it contacts another site, because the policy does not stop every way to do that: it lets a link open one.
 
 An exception goes to the one address that needs it, and gets a decision record.
+
+A worker obeys the policy that comes with its script, and not the page's.
+So `_headers` has a second rule, for `hosts/browser/runner-worker.js` alone: that worker may load scripts of the site, and fetch nothing.
+The host joins the values when two rules name one header, and a browser then keeps to both policies.
+The page needs no rule for workers, because `script-src 'self'` covers them.
 Chromium on Linux warns that it does not know `bluetooth` in `Permissions-Policy`.
 It has no Web Bluetooth there, so the warning is harmless.
 

@@ -84,7 +84,7 @@ From D002-5 it is `createCore(host)`, and the tests stay.
 interface TestHook {
   ready: Promise<void>
   idle(): Promise<void>            // queue empty, view drawn, no save or snap timer pending
-  drawn(): Promise<void>           // queue empty and view drawn; the two timers may still run
+  drawn(): Promise<void>           // no document being opened, queue empty and view drawn; the two timers may still run
   read(): DocumentSnapshot         // per definition: counts, volume, bounds; per instance: definition, matrix, name
   session(): SessionSnapshot       // tool, edit context, selection, units, undo depth, save state, status text;
                                    // from D020-1 the camera

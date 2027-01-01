@@ -12,3 +12,8 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cache-Control: no-cache
+
+# The worker of the runner (D008) may load its own scripts, and fetch nothing. The host gives this address both policies,
+# and a browser keeps to all that it is given.
+/hosts/browser/runner-worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self'

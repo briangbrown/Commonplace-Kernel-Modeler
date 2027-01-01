@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { rulesOf } from '../build/serve.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRODUCTION = 'https://cpk-model.pages.dev';
@@ -60,7 +61,9 @@ test('every file that the pages and scripts name is deployed', () => {
       if (!url.startsWith('data:')) named.push(url);
   const scripts = ['boot.js']; // and every module that one of them imports, but for the built one
   for (const script of scripts)
-    for (const [, url] of read(script).matchAll(/(?:^(?:import|export)\b[^;(]*from |\bimport\()'([^']+)'/gm)) {
+    for (const [, url] of read(script).matchAll(
+      /(?:^(?:import|export)\b[^;(]*from |\bimport\(|\bnew Worker\(new URL\()'([^']+)'/gm,
+    )) {
       const file = path.posix.join(path.posix.dirname(script), url);
       named.push(file);
       if (file !== 'vendor.js' && !scripts.includes(file)) {
@@ -76,6 +79,7 @@ test('every file that the pages and scripts name is deployed', () => {
     'vendor.js',
     'core/formats/read.js',
     'core/formats/version-1.js',
+    'hosts/browser/runner-worker.js',
   ])
     assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
@@ -95,10 +99,12 @@ const HEADERS = `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cache-Control: no-cache
+/hosts/browser/runner-worker.js
+  Content-Security-Policy: default-src 'none'; script-src 'self'
 `;
 
 test('the site sends these headers, and no others, with every response (D008)', () => {
-  assert.equal(read('_headers').replace(/^#.*\n/gm, ''), HEADERS);
+  assert.equal(read('_headers').replace(/^(#.*)?\n/gm, ''), HEADERS);
 });
 
 test('the page carries the policy of the headers, before it loads anything (D008)', () => {
@@ -112,6 +118,18 @@ test('the page carries the policy of the headers, before it loads anything (D008
   assert.ok(sent && copy, 'both are there, and the copy is the first thing after the encoding');
   // a <meta> element cannot hold this rule, and a browser would complain about it
   assert.equal(`${copy}; frame-ancestors 'none'`, sent);
+});
+
+test('the worker of the runner gets the policy of the page and its own, and no other address does (D008)', () => {
+  const { headersAt } = rulesOf(path.join(site, 'dist')),
+    policyOf = (address) => headersAt(address)['content-security-policy'];
+  assert.equal(
+    policyOf('/hosts/browser/runner-worker.js'),
+    `${policyOf('/')}, default-src 'none'; script-src 'self'`,
+    'as the host joins them, and a browser keeps to both',
+  );
+  for (const { path: file } of JSON.parse(read('build.json')).files)
+    if (file !== 'hosts/browser/runner-worker.js') assert.equal(policyOf(`/${file}`), policyOf('/'), file);
 });
 
 test('no server code answers in place of the files, because the host sends none of the headers with it (ADR-0003)', () => {
