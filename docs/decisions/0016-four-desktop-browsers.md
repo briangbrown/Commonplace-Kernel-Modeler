@@ -36,8 +36,9 @@ Editing by touch is not decided here. It stays open in D000, owner decision 6.
 
 ## In the code
 
-- `playwright.config.mjs` starts Chromium only.
-- `README.md` states the supported browsers. It names Chromium, the one the browser tests run in.
-- Firefox and WebKit in the required check: not yet built (D005-8).
+- `playwright.config.mjs` starts Chromium, and `playwright.engines.mjs` Firefox and WebKit.
+- The job `engines` of `.github/workflows/ci.yml` runs the core set in Firefox and WebKit, as a part of the required check. Every night, `nightly.yml` runs all tests there.
+- `tests/scenarios/engines.mjs` lists the tests that an engine leaves out.
+- `README.md` states the supported browsers, and names the three engines.
 - `docs/limitations/` holds the listed limitations, and what was tested where. The check in Safari is a step of `docs/runbooks/releasing.md`.
 - Better trackpad gestures: not yet built (D023-2, Phase 3). Viewing on tablets and phones: not yet built (D023-5).

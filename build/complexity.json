@@ -25,6 +25,5 @@
   ],
   "build/check-docs.mjs": ["checkDocs", "checkDocs > checkShape", "checkChanges"],
   "build/doc-tables.mjs": ["updateTables"],
-  "tests/contract/uses.mjs": ["kernelUses"],
-  "tests/scenarios/count.mjs": ["Count > onEnd"]
+  "tests/contract/uses.mjs": ["kernelUses"]
 }

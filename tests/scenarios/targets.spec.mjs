@@ -185,8 +185,9 @@ test('a name that is too long is cut to what opens again, and the user is told',
 test('a part that cannot be drawn is left out and reported, the rest is drawn, and every edit still counts', async ({
     page,
     address,
+    violations,
 }) => {
-    const app = new App(page, address); // not the fixture, because this page must report errors
+    const app = new App(page, address, violations); // not the fixture, because this page must report errors
     await app.open();
     await boxGroup(app, 4, 4, 5);
     await app.press('m');

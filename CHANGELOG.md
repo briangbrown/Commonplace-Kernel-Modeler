@@ -10,6 +10,10 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Added
+
+- Firefox and Safari are supported, beside Chrome and Edge. Each change is now tested in Firefox and in WebKit, the engine of Safari.
+
 ### Fixed
 
 - Every button works from the keyboard: Enter and Space press the one that has the focus, and it keeps the focus. The arrow keys step through Units and Theme. After a click with the mouse, the keys go to the model as before.
@@ -17,6 +21,10 @@ Its last line says what happens to your work if the site has to go back to the r
 - Push/Pull, Offset and Follow Me name the group when you click a face inside one, and a double-click there opens the group. They used to say "Click a face".
 - Subtract no longer deletes the second group when the two do not overlap. It is refused, with the names of the groups, and so are a Union, an Intersect and an Explode that would change nothing.
 - Drawing a line, an arc, a rectangle or a circle again over itself adds no step to undo.
+- In Safari, a start could end in "Plumbline could not start" although nothing was missing. Plumbline now waits for its styles.
+- In Safari, a reload after an update could start old parts of Plumbline beside new ones, and the button Reload after a failed start did not help. Each reload now asks for the newest parts.
+- A double-click counts by when you clicked. On a slow computer, the work on the first click could hold up the second, and then both counted as single clicks.
+- The red, green and blue axes are drawn in full. Some or all of an axis could be missing, depending on the browser and the view.
 
 ## 0.1.0 (2027-01-01)
 

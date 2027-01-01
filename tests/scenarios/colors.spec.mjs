@@ -22,10 +22,9 @@ const darkest = (pixels) => pixels.reduce((a, b) => (range(b).high < range(a).hi
 const HUE = 8,
     FLAT = 6;
 
-test('an unpainted face is white in front and blue-gray behind, and a painted one has the hue of its paint', async ({
-    app,
-    page,
-}) => {
+test('an unpainted face is white in front and blue-gray behind, and a painted one has the hue of its paint', {
+    tag: '@core',
+}, async ({ app, page }) => {
     await app.open();
     await app.box(8, 6, 4);
     const whites = await app.colors([
@@ -57,7 +56,9 @@ test('an unpainted face is white in front and blue-gray behind, and a painted on
     expect(range(side).low - range(back).high, `and darker than a front, ${side}`).toBeGreaterThan(30);
 });
 
-test('a solid casts its shadow on the ground, and one part of a building on another', async ({ app }) => {
+test('a solid casts its shadow on the ground, and one part of a building on another', { tag: '@core' }, async ({
+    app,
+}) => {
     await app.open('?sample');
     const [ground, shade, wall, under] = await app.colors([
         [18, -4, 0],
@@ -79,7 +80,9 @@ test('a solid casts its shadow on the ground, and one part of a building on anot
     ).toBeLessThan(0.85);
 });
 
-test('edges are dark lines, the axes are red, green and blue, and ground and background differ', async ({ app }) => {
+test('edges are dark lines, the axes are red, green and blue, and ground and background differ', {
+    tag: '@core',
+}, async ({ app }) => {
     await app.open();
     await app.box(8, 6, 4);
     for (const edge of await app.colors(

@@ -60,7 +60,7 @@ test('a Shift and right-drag slides it without turning', async ({ app }) => {
     ]);
 });
 
-test('two fingers orbit and zoom the camera', async ({ app, page }) => {
+test('two fingers orbit and zoom the camera', { tag: '@touch' }, async ({ app, page }) => {
     await app.open('?sample');
     const touch = await touching(page),
         b = await page.locator('#view').boundingBox(),
@@ -85,7 +85,7 @@ test('two fingers orbit and zoom the camera', async ({ app, page }) => {
     expect(await size(), 'zoom').toBeGreaterThan(1.2 * height);
 });
 
-test('one finger uses the tool (tap selects the roof)', async ({ app, page }) => {
+test('one finger uses the tool (tap selects the roof)', { tag: '@touch' }, async ({ app, page }) => {
     await app.open('?sample');
     const touch = await touching(page),
         roof = await app.at(ROOF);

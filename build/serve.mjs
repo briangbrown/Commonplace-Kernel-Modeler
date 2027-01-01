@@ -76,10 +76,12 @@ export function rulesOf(folder) {
     };
 }
 
-/** Serves `folder`, on a free port unless `port` names one. Answers with the server once it listens. */
-export async function serve(folder, port = 0) {
+/** Serves `folder`, on a free port unless `port` names one, and leaves out the headers `without`. Answers with the server once it listens. */
+export async function serve(folder, port = 0, without = []) {
     const root = path.resolve(folder),
         { headersAt, redirectAt } = rulesOf(root);
+    const headersFor = (address) =>
+        Object.fromEntries(Object.entries(headersAt(address)).filter(([name]) => !without.includes(name)));
     const fileAt = (address) => {
         const file = path.join(root, address.endsWith('/') ? `${address}index.html` : address);
         return file.startsWith(root + path.sep)
@@ -105,7 +107,7 @@ export async function serve(folder, port = 0) {
             return;
         }
         const { url, address, file } = found,
-            headers = headersAt(address);
+            headers = headersFor(address);
         const redirect = redirectAt(address);
         if (redirect) {
             response.writeHead(redirect.status, { ...headers, location: redirect.to + url.search }).end();

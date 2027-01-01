@@ -46,9 +46,8 @@ Plumbline saves the model in this browser after each change, and the next visit 
 
 ## Supported browsers
 
-Plumbline supports Chromium on a desktop computer, the one browser its tests run in.
-Chrome and Edge are built on Chromium, but the tests do not run in them.
-Firefox and Safari are planned and not yet tested ([ADR-0016](docs/decisions/0016-four-desktop-browsers.md)).
+Plumbline supports the current Chrome, Edge, Firefox and Safari on a desktop computer.
+Its tests run in Chromium, which Chrome and Edge are built on, in Firefox, and in WebKit, which Safari is built on.
 [Browsers and devices](docs/limitations/browsers-and-devices.md) says exactly what was tested, and what never was.
 
 ## Versions

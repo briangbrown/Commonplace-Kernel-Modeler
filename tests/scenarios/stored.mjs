@@ -64,8 +64,13 @@ export const free = (app) =>
     app.page.evaluate(() => {
         for (const k of Object.keys(localStorage)) if (k.startsWith('filler')) localStorage.removeItem(k);
     });
-/** Closes a tab as a user does, after a key press, without which a browser never asks. True when it asks whether to leave; the tab stays open then. */
+/**
+ * Leaves a page as a user does, after a key press, without which a browser never asks. True when it asks whether to
+ * leave; the tab stays open then. WebKit closes a tab without asking when the page does not answer within 50 ms, which
+ * a slow machine does not always do, so there this reloads the page: for that, WebKit waits.
+ */
 export async function asks({ page }) {
+    const reloads = page.context().browser().browserType().name() === 'webkit';
     await page.keyboard.press('t');
     const asked = new Promise((done) =>
         page.once('dialog', async (d) => {
@@ -73,10 +78,14 @@ export async function asks({ page }) {
             done(d.type() === 'beforeunload');
         }),
     );
-    const closed = page.waitForEvent('close').then(
+    const gone = page.waitForEvent(reloads ? 'framenavigated' : 'close').then(
         () => false,
         () => false,
     );
-    await page.close({ runBeforeUnload: true });
-    return Promise.race([asked, closed]);
+    if (reloads)
+        page.reload().catch(() => {}); // it never ends when the user stays
+    else await page.close({ runBeforeUnload: true });
+    const answer = await Promise.race([asked, gone]);
+    if (reloads && !answer) await page.close();
+    return answer;
 }

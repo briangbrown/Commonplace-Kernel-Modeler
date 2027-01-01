@@ -1,9 +1,10 @@
 {
-  "core": 22,
+  "core": 26,
   "files": {
-    "build.spec.mjs": 7,
+    "build.spec.mjs": 8,
     "buttons.spec.mjs": 9,
     "colors.spec.mjs": 3,
+    "contract.spec.mjs": 1,
     "double-click.spec.mjs": 15,
     "edited-group.spec.mjs": 16,
     "erasing.spec.mjs": 20,
@@ -25,7 +26,7 @@
     "reference.spec.mjs": 8,
     "saving.spec.mjs": 27,
     "security.spec.mjs": 3,
-    "selecting.spec.mjs": 3,
+    "selecting.spec.mjs": 4,
     "smoke.spec.mjs": 9,
     "solids.spec.mjs": 4,
     "start.spec.mjs": 7,

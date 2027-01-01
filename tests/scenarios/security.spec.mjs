@@ -55,6 +55,9 @@ test('a scenario fails when a page contacts another site in any way, even where 
                 ['RTCPeerConnection', 'webkitRTCPeerConnection'].map((name) => [name, () => new window[name]()]),
             ),
         };
+        // not every engine has all of these
+        for (const name of ['WebTransport', 'RTCPeerConnection', 'webkitRTCPeerConnection'])
+            if (!(name in window)) delete ways[name];
         for (const [name, go] of Object.entries(ways)) go(`https://${name}.invalid/`);
         new Worker('./worker.js');
         new SharedWorker('./shared-worker.js');

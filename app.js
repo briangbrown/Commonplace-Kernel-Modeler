@@ -1266,11 +1266,12 @@ groundShadow.receiveShadow = true; groundShadow.renderOrder = -2; groundShadow.f
 scene.add(ground, groundShadow);
 
 {   // the axes: red X, green Y, blue Z; the negative halves paler
-    const pos = [], col = [], L = 2000;
+    const pos = [], col = [], ENDS = [0, 1, 10, 100, 2000];   // in pieces, because WebKit may not draw a line with an end far outside the view
     AXES.forEach((a, i) => {
         const c1 = new THREE.Color(AXIS_COLORS[i]), c2 = c1.clone().lerp(new THREE.Color(0xe8ecef), 0.6);
-        pos.push(0, 0, 0, a.x * L, a.y * L, a.z * L, 0, 0, 0, -a.x * L, -a.y * L, -a.z * L);
-        col.push(c1.r, c1.g, c1.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b, c2.r, c2.g, c2.b);
+        for (const [way, c] of /** @type {[number, any][]} */ ([[1, c1], [-1, c2]]))
+            for (let k = 1; k < ENDS.length; k++)
+                for (const end of [ENDS[k - 1], ENDS[k]]) { pos.push(...a.clone().multiplyScalar(way * end)); col.push(c.r, c.g, c.b); }
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -2887,9 +2888,9 @@ function evOf(e, clicks = 1) {
     const r = viewEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, clicks, button: e.button };
 }
-/** The plain event of a press, with the number of presses that this tool got here in a row. */
+/** The plain event of a press, with the number of presses that this tool got here in a row: by when they were made, because the work on the first can hold up the next. */
 function pressOf(e) {
-    const now = performance.now(), L = pointer.last, ev = evOf(e);
+    const now = e.timeStamp, L = pointer.last, ev = evOf(e);
     const n = now - L.t < 380 && Math.hypot(ev.x - L.x, ev.y - L.y) < 6 && L.tool === state.tool ? L.n + 1 : 1;
     pointer.last = { t: now, x: ev.x, y: ev.y, n, tool: state.tool };
     return { ...ev, clicks: n };

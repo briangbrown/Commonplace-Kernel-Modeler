@@ -49,6 +49,24 @@ const SECOND = {
     'that is saved': (tab) => tab.open(''),
     'with a change about to be written': async (tab) => {
         await tab.open('');
+        // the timer that writes the change waits for the erasing, however long that takes on this machine
+        await tab.page.evaluate(() => {
+            const { setTimeout: start, clearTimeout: stop } = window,
+                waiting = new Map();
+            Object.assign(window, {
+                setTimeout: (act, ms) => {
+                    if (ms !== 300) return start(act, ms);
+                    const id = -1 - waiting.size;
+                    waiting.set(id, act);
+                    return id;
+                },
+                clearTimeout: (id) => waiting.delete(id) || stop(id),
+            });
+            window.held = () => {
+                Object.assign(window, { setTimeout: start, clearTimeout: stop });
+                for (const act of waiting.values()) act();
+            };
+        });
         await line(tab, 8);
     },
     'opened by a link': (tab) => tab.open('?sample'),
@@ -62,6 +80,7 @@ for (const [what, open] of Object.entries(SECOND))
     test(`after erasing, nothing is stored, a second tab ${what} writes nothing back, and the next start is a first visit`, async ({
         app,
         page,
+        browserName,
     }) => {
         await app.open('');
         const first = await start(app);
@@ -70,19 +89,22 @@ for (const [what, open] of Object.entries(SECOND))
         await page.selectOption('#theme', 'dark');
         const tab = await app.another();
         await open(tab, app);
+        // over http, as here, WebKit lets no script remove a cookie with `cookieStore`
+        const cookies = browserName === 'webkit' ? [] : [{ name: 'later', value: '1', url: page.url() }];
+        await page.context().addCookies(cookies);
         for (const { page } of [app, tab])
             await page.evaluate(async () => {
                 sessionStorage.setItem('of a later build', '1');
-                await cookieStore.set('later', '1');
                 await caches.open('later');
                 await new Promise((done) => {
                     const request = indexedDB.open('later');
                     request.onsuccess = () => done(request.result.close());
                 });
             });
-        expect((await stored(tab)).length, 'there is something of each kind').toBeGreaterThan(7);
+        expect((await stored(tab)).length, 'there is something of each kind').toBeGreaterThan(6 + cookies.length);
 
         await erase(app);
+        await tab.page.evaluate(() => window.held?.());
         await expect.poll(() => stored(tab)).toEqual([]);
         for (const each of [tab, app]) {
             await useAll(each);
@@ -351,7 +373,10 @@ test('erasing says so when storage is off, and when the browser does not erase e
         () =>
             new Promise((done) => {
                 const request = indexedDB.open('held open');
-                request.onsuccess = () => done(null);
+                request.onsuccess = () => {
+                    window.held = request.result; // an engine may close a database that nothing refers to
+                    done(null);
+                };
             }),
     );
     await app.command('erase-data');

@@ -66,10 +66,61 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  # The only job that may write, and it runs no test and installs nothing.
+  # Every browser test in the two other engines. The gate runs the core set there.
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      report: ${{ steps.play.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox
+      - id: play
+        run: xvfb-run --auto-servernum npx playwright test --config playwright.engines.mjs --project=firefox --add-reporter=./tests/scenarios/count.mjs,./tests/scenarios/nightly.mjs
+      - name: Keep the traces and screenshots of the tests that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firefox-test-results
+          path: test-results/
+          if-no-files-found: ignore
+
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      report: ${{ steps.play.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - id: play
+        run: xvfb-run --auto-servernum npx playwright test --config playwright.engines.mjs --project=webkit --add-reporter=./tests/scenarios/count.mjs,./tests/scenarios/nightly.mjs
+      - name: Keep the traces and screenshots of the tests that failed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webkit-test-results
+          path: test-results/
+          if-no-files-found: ignore
+
+  # The only job that may write, and it runs no test and installs nothing. A run on another branch has its page on GitHub, and tells no one else.
   tell:
-    if: always()
-    needs: [random-edits, quarantine]
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [random-edits, quarantine, firefox, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

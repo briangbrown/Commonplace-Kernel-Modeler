@@ -108,7 +108,9 @@ test('two quick drags from one place are two pushes', async ({ app }) => {
     expect(await undos(app), 'the box and two pushes').toBe(4);
 });
 
-test('a tap and a quick drag from the same place are a push, and two taps repeat it', async ({ app }) => {
+test('a tap and a quick drag from the same place are a push, and two taps repeat it', { tag: '@touch' }, async ({
+    app,
+}) => {
     await openForReplay(app);
     await app.box(4, 4, 4);
     await app.press('p');

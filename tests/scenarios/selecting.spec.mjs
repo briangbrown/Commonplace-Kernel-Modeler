@@ -52,3 +52,24 @@ test('Delete erases the selected face', async ({ app }) => {
     await app.press('Delete');
     expect(await app.model()).toMatchObject({ faces: 5, edges: 12, solids: 0, open: 1 });
 });
+
+test('two quick clicks are a double-click, however long the work on the first one takes', async ({ app, page }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('Control+a', 'g', 'Escape');
+    await page.evaluate(
+        ({ x, y }) => {
+            const clicks = ['pointerdown', 'pointerup', 'pointerdown', 'pointerup'].map(
+                (type) => new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse' }),
+            );
+            for (const [i, event] of clicks.entries()) {
+                // the work, as a slow computer has it: the browser holds back the second click meanwhile
+                for (const end = performance.now() + 400; i === 2 && performance.now() < end; );
+                document.querySelector('#view canvas').dispatchEvent(event);
+            }
+        },
+        await app.at([3, 2, 3]),
+    );
+    await app.drawn();
+    expect((await app.session()).editing, 'inside the group').not.toBeNull();
+});
