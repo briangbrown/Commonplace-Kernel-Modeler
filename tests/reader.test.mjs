@@ -130,6 +130,58 @@ test('the kernel gets the records alone, without its stamp and its list of edits
     for (const one of got) assert.deepEqual(one, [['format', 'formatVersion', 'mesh'], { tolerances: 'keep' }]);
 });
 
+test('with a runner, the kernel loads here only what passed there, and looks for problems only there', async () => {
+    const order = [],
+        { geometry } = options;
+    const watched = {
+        kernel,
+        loadModel: (saved, how) => {
+            order.push('load');
+            return geometry.loadModel(saved, how);
+        },
+        validate: () => assert.fail('the runner has done that'),
+    };
+    const text = documentOf(2, 2),
+        open = (runner) => read(text, { ...options, geometry: watched, runner });
+    const opened = await open(async (definitions, take) => {
+        for (const [i, d] of definitions.entries()) {
+            assert.deepEqual(Object.keys(d), ['format', 'formatVersion', 'mesh']);
+            order.push(`try ${i}`);
+            await null;
+            take({ problems: i });
+        }
+        return { ok: true };
+    });
+    assert.deepEqual(order, ['try 0', 'load', 'try 1', 'load', 'try 2', 'load']);
+    assert.equal(opened.value.document.defs.length, 2);
+    assert.deepEqual(
+        opened.notices.map((n) => [n.code, n.data.problems]),
+        [
+            ['file.geometry-problems', 1],
+            ['file.geometry-problems', 2],
+        ],
+    );
+
+    order.length = 0;
+    const failed = await open(async (_, take) => {
+        take({ error: { code: 'newer-format', message: 'Newer.' } });
+        return { ok: true };
+    });
+    assert.deepEqual([failed.error.code, order], ['file.newer', []]);
+    for (const code of ['runner.canceled', 'runner.silent', 'runner.failed', 'runner.unavailable']) {
+        const { error } = await open(async () => ({
+            ok: false,
+            error: { code, kind: 'unavailable', data: {} },
+            notices: [],
+        }));
+        assert.equal(error.code, code);
+        assert.match(say(error), /^This file was not opened.*\.$/);
+        assert.match(sayStored(error), /^Your last model was not opened: .*Reload the page to try again\.$/);
+        assert.match(sayStored(error, 'The other model', ''), /^The other model was not opened: [^.]*\.$/, 'no advice');
+    }
+    assert.deepEqual(order, [], 'a document that did not pass is never loaded here');
+});
+
 test('a file that the browser cannot read to its end is refused as damaged', async () => {
     const start = new Blob(['{"app":"plumbline"']),
         broken = {

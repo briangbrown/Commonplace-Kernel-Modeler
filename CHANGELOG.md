@@ -14,6 +14,7 @@ Its last line says what happens to your work if the site has to go back to the r
 
 - Firefox and Safari are supported, beside Chrome and Edge. Each change is now tested in Firefox and in WebKit, the engine of Safari.
 - Beside a stored model that cannot be opened, the bar over the view offers the previous model, if the browser still keeps it.
+- A file is checked beside the page before it opens, and you can go on drawing meanwhile. If that takes longer than a second, a message shows how far it is, with a Cancel button.
 
 ### Fixed
 
@@ -36,6 +37,7 @@ Its last line says what happens to your work if the site has to go back to the r
 - The view stays sharp when you move the window to another screen or zoom the browser. It used to stay blurred until a reload.
 - In a large model, an edit shows before its volume is worked out, and the drawing tools follow the pointer faster.
 - Follow Me keeps a profile as you drew it, such as a molding, a gutter or a round rail, along open and closed paths with straight edges. It used to refuse most profiles that are not square, and some closed paths. It still refuses, with a message, a profile that has a hole, is not square to its path, stands past its end, or is too large for its corners and gaps.
+- A file or a stored model whose check never comes to an end can be canceled, and is given up by itself after 30 seconds without progress. It used to freeze the tab. Your model and the one in the browser stay as they are.
 
 ## 0.1.0 (2027-01-01)
 

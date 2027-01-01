@@ -94,7 +94,7 @@ export class App {
 
     // ── Waiting ──
 
-    /** The queue is empty and the view shows its result. Every action below ends with this. */
+    /** No document is being opened, the queue is empty and the view shows its result. Every action below ends with this. */
     async drawn() {
         await this.page.evaluate(() => plumbline.drawn());
     }

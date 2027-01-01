@@ -67,7 +67,8 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
   box-shadow: 0 0 0 1px rgba(0,0,0,.5); pointer-events: none; }
 .grip.hot { background: #d92d20; }
 /* what lies over the model takes the pointer only where it is */
-#bars { position: absolute; inset: 10px 10px auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; pointer-events: none; }
+#bars { position: absolute; inset: 10px 10px auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; pointer-events: none;
+  z-index: 1; /* above the loading text: a model that is checked at the start can be canceled */ }
 #ctxbar, .notice { pointer-events: auto; }
 #ctxbar { display: none; align-items: center; gap: 8px; padding: 4px 6px 4px 10px;
   border-radius: 6px; background: rgba(28, 25, 20, .85); color: #fff; font-size: 12px; }

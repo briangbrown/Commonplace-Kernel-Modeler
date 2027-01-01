@@ -2,10 +2,11 @@
 // All geometry is made and edited by @commonplace-technologies/kernel; this file is
 // the host around it: document, undo, display, inference, tools and interface.
 import { K, KERNEL_FLOOR, KERNEL_RELEASE, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial, z } from './vendor.js';
-import { LIMITS, read, shortened } from './core/formats/read.js';
+import { LIMITS, read, records, shortened } from './core/formats/read.js';
 import { recordProblem } from './core/formats/records.js';
 import { ruleProblem } from './core/formats/version-1.js';
 import { say, sayStored } from './core/formats/messages.js';
+import { PATIENCE, tryOut } from './hosts/browser/runner.js';
 
 /** The build of this page, which the site build writes into it (D006), or null in a development copy. */
 const BUILD = (({ release, commit, kernel } = {}) => (commit ? { product: 'plumbline', release, commit, kernel } : null))(/** @type {HTMLElement} */ (document.querySelector('#build'))?.dataset);
@@ -246,10 +247,13 @@ function serializeDoc() {
 const models = () => [doc.root, ...[...doc.defs.values()].map((d) => d.part)].map((p) => p.model);
 
 const READER = { limits: LIMITS, z, geometry: { kernel: KERNEL_RELEASE, loadModel: K.loadModel, validate: K.validate } };
-/** Read a saved document, a file or its text, into fresh parts: { next, units, notes }, or { refused } with the reason in `words`. */
-async function readDoc(source, words = say) {
-    const r = await read(source, READER);
-    if (!r.ok) return { refused: words(r.error) };
+/**
+ * Read a saved document, a file or its text, into fresh parts: { next, units, notes }, or { refused, code } with the
+ * reason in `words`. `runner` tries its geometry first: section 12 reads everything from outside with one (D008).
+ */
+async function readDoc(source, words = say, runner = null) {
+    const r = await read(source, { ...READER, runner });
+    if (!r.ok) return { refused: words(r.error), code: r.error.code };
     const { units, root, defs, insts } = r.value.document;
     return {
         units, notes: r.notices.filter((n) => n.level !== 'info').map(say),
@@ -3425,15 +3429,17 @@ function buildInterface() {
 /**
  * Shows a notice in the bar over the viewport, or takes it away when `text` is empty. It stays until the code that
  * shows it takes it away, because it tells of a state and not of an action. `key` names the notice: another text with
- * the same key takes its place. `actions` are the buttons, each a label and what it does.
+ * the same key takes its place. `actions` are the buttons, each a label and what it does. `news` is no warning, and
+ * the changes of a `live` one are read out.
  */
-function showNotice(key, text, actions = [], { news = false } = {}) {
+function showNotice(key, text, actions = [], { news = false, live = false } = {}) {
     let el = document.getElementById(`notice-${key}`);
     if (!text) { el?.remove(); return; }
     if (!el) {
         el = document.createElement('div');
         el.id = `notice-${key}`;
         el.append(document.createElement('p'), document.createElement('div'));
+        if (live) el.firstElementChild.setAttribute('role', 'status');
         $('#notices').append(el);
     }
     const [words, buttons] = el.children;
@@ -3822,16 +3828,68 @@ function noticeOthers() {
 }
 window.addEventListener('storage', (e) => { if (e.key === AUTOSAVE_KEY || e.key === null) noticeOthers(); });
 
+/* Documents from outside (D008). The runner tries each in a worker, which can be stopped, before the page loads it. Until
+   then the page is as it was, and the user goes on with the open model: what opens comes after those edits, as one step. */
+
+const PATIENT = 300;  // seconds without progress that the user can choose to wait, for a large model on a slow computer
+let documentQueue = Promise.resolve(); // the end of the queue of documents that are being opened. It runs beside the edit queue.
+let noAnswer = null;  // takes away the question about a document, as if the user said no
+let waiting = 0;      // the documents in the queue whose turn has not come
+/**
+ * Opens documents one after another, in the order they were asked for. None waits behind a question: the answer is no then.
+ * @template T
+ * @param {() => Promise<T>} fn
+ */
+function inTurn(fn) {
+    noAnswer?.();
+    waiting++;
+    const p = documentQueue.then(() => { waiting--; return fn(); });
+    documentQueue = p.then(() => {}, (e) => { console.error(e); });
+    return p;
+}
+/** Asks about a document in the notice bar, and resolves to whether the user chose `yes`. */
+const ask = (text, yes) => waiting ? Promise.resolve(false) : new Promise((done) => {
+    const answer = (agreed) => () => { noAnswer = null; showNotice('opening', ''); done(agreed); };
+    noAnswer = answer(false);
+    showNotice('opening', text, [[yes, answer(true)], ['Do not open it', noAnswer]], { live: true });
+});
+/** The `runner` of the reader for a document that is called `name`. After a second the notice bar tells of it, with a button that ends it. */
+const trial = (name, patience = PATIENCE) => async (definitions, onDefinition) => {
+    const stop = new AbortController(), all = definitions.length;
+    const onSecond = (done) => showNotice('opening', `${name} is being checked before it opens${all > 1 ? `: ${done} of ${all} parts are done` : ''}.`,
+        [['Cancel', () => stop.abort()]], { news: true, live: true });
+    const tried = await tryOut(definitions, { signal: stop.signal, patience, onDefinition, onSecond });
+    showNotice('opening', '');
+    return tried;
+};
+/** Reads a document from outside, as `readDoc` does, once the runner has tried it. Only the user can say to read it without that. */
+async function readOutside(source, name, words = say) {
+    autosaveNow(); // should this tab end with it, the last change is kept
+    let got = await readDoc(source, words, trial(name));
+    if (got.code === 'runner.silent' && await ask(`${name} was not opened: checking it made no progress for ${PATIENCE} seconds. A very large model can need longer.`, 'Try for 5 minutes')) {
+        got = await readDoc(source, words, trial(name, PATIENT));
+    }
+    if (got.code === 'runner.unavailable' && await ask(`${name} could not be checked first. If it is damaged, this page can freeze, and work that is not saved is lost then.`, 'Open it all the same')) {
+        got = await readDoc(source, words);
+    }
+    return got;
+}
+/** Whether a stored text surely holds no geometry. It is not loaded for that: it can be the one that never came to an end. */
+async function holdsNothing(text) {
+    const { data } = await records(text, READER);
+    return !!data && !data.insts.length && data.root.mesh.mesh?.vertices?.length === 0;
+}
+
 /* What the user can choose in the notice bar. */
 
 const saySaved = () => { if (saving.state === 'saved') setStatus('This tab is saved automatically now.'); };
 /** This tab's model takes the place of the stored one, which becomes the previous copy. Without room for that, nothing changes. */
 async function keepHere() {
     try {
-        const { text } = readStored(), { next } = text ? await readDoc(text) : {};
+        const { text } = readStored(), nothing = !!text && await holdsNothing(text);
         const stored = readStored(), mine = savedText();
         // One that cannot be read may hold anything. Only an empty model, or this very one, needs no copy.
-        if (!stored.text || stored.text === mine || (next && isEmpty(next) && stored.text === text)) { replaceStored(); return; }
+        if (!stored.text || stored.text === mine || (nothing && stored.text === text)) { replaceStored(); return; }
         writeStored(mine, stored, 'keep');
         saySaved();
     } catch (e) { console.warn('The model could not be kept.', e); setSaving(saving.state, whyFailed(e) === 'full' ? 'noCopy' : whyFailed(e)); }
@@ -3878,23 +3936,30 @@ async function restorePrevious() {
     const text = localStorage.getItem(PREVIOUS_KEY);
     closeNews();
     if (!text) { setStatus('The previous model was removed from this browser.', true); return; }
-    const name = 'The previous model', got = await enqueue(() => readDoc(text, (e) => sayStored(e, name)));
-    if (!got.refused && await openModel('Restore the previous model', got, 'Restored the previous model. Undo brings the last one back.', { by: 'restore', name })) return;
-    refusedCopy = { text, why: got.refused ?? notShown(name) };
-    showRefusedCopy();
+    const name = 'The previous model';
+    await inTurn(async () => {
+        // to reload only where that loses nothing: in any other state this tab's model may be stored nowhere
+        const got = await readOutside(text, name, (e) => sayStored(e, name, saving.state === 'saved' ? undefined : ''));
+        if (!got.refused && await openModel('Restore the previous model', got, 'Restored the previous model. Undo brings the last one back.', { by: 'restore', name })) return;
+        refusedCopy = { text, why: got.refused ?? notShown(name) };
+        showRefusedCopy();
+    });
 }
 /**
  * Opens the model that another tab stored, as one step, and attaches this tab to it. Nothing is written: that would
  * pause the other tab. Undo brings this tab's model back and pauses the tab again, so its older model is not written
  * over the newer one.
  */
-async function loadOther() {
+const loadOther = () => inTurn(async () => {
+    if (saving.state !== 'paused') return; // the user chose something else meanwhile
     const stored = readStored();
     if (!stored.text) { setSaving('paused', 'cleared'); return; }
-    const name = 'The other model', got = await enqueue(() => readDoc(stored.text, (e) => sayStored(e, name)));
-    if (saving.state !== 'paused') return; // the user chose something else meanwhile
+    const name = 'The other model', got = await readOutside(stored.text, name,
+        // never to reload: this tab's model is stored nowhere
+        (e) => sayStored(e, name, e.code === 'runner.canceled' ? ' Choose Load the other to try again.' : ''));
+    if (saving.state !== 'paused') return; // or while it was read
     const unopened = () => { known.mark = stored.mark; setSaving('unreadable', 'unreadable'); };
-    if (got.refused) { setStatus(got.refused, true); unopened(); return; }
+    if (got.refused) { setStatus(got.refused, true); if (got.code !== 'runner.canceled') unopened(); return; }
     const opened = await openModel('Load the other model', got, 'Loaded the model of the other tab. Undo brings yours back.', { by: 'restore', name, also(tx) {
         let there = { state: 'saved', reason: null, savedAt: stored.savedAt, changed: false, unstored: Infinity,
             known: { mark: stored.mark, id: doc.id, by: doc.by, empty: isEmpty() } };
@@ -3912,7 +3977,7 @@ async function loadOther() {
         tx.loadsStored = true;
     } });
     if (!opened && saving.state === 'paused') unopened();
-}
+});
 
 /* Erasing (D008). No open tab writes anything back, until its user chooses there to keep a model. */
 
@@ -3939,10 +4004,7 @@ async function onlyHere() {
     const { text, previous, mark } = readStored(), found = [];
     const isOpen = attached() && mark === known.mark && (!changed || doc.id === known.id); // the stored model is the open one
     if (!isEmpty() && (work.has(doc.id) || restored.has(doc.id) || (text && isOpen))) found.push(['the open model', commands.save]);
-    if (text && !isOpen) {
-        const { next } = await readDoc(text); // one that cannot be read may hold anything
-        if (!next || !isEmpty(next)) found.push(['the stored model', downloadStored]);
-    }
+    if (text && !isOpen && !await holdsNothing(text)) found.push(['the stored model', downloadStored]); // one that cannot be read may hold anything
     if (previous) found.push(['the previous copy', downloadPrevious]);
     return { found, seen: [mark, ...found.map(([name]) => name)].join() };
 }
@@ -4004,8 +4066,9 @@ async function restore() {
     let stored, said = [''];
     try { stored = readStored(); } catch (e) { console.warn('Storage could not be read.', e); return { outcome: ['failed', whyFailed(e)] }; }
     if (stored.text) {
+        $('#loading').textContent = 'Opening your last model…';
         try {
-            const { next, units, notes, refused } = await readDoc(stored.text, sayStored);
+            const { next, units, notes, refused } = await readOutside(stored.text, 'Your last model', sayStored);
             if (refused) throw new Refusal(refused);
             refuseUnshown(next, 'Your last model');
             replaceNow(next); state.units = units;
@@ -4030,11 +4093,11 @@ function download(name, data, type) {
     setStatus(`Saved ${name}.`);
 }
 /** Open a document from a file or its text. One that cannot be read or shown changes nothing. */
-async function openText(source) {
-    const got = await enqueue(() => readDoc(source));
+const openText = (source) => inTurn(async () => {
+    const got = await readOutside(source, 'This file');
     if (got.refused) { setStatus(got.refused, true); return null; }
     return openModel('Open', got, 'Opened.', { name: 'This file' });
-}
+});
 /**
  * Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of
  * `replaceDocument`. Resolves to null when it cannot be shown: then the status line says so, and nothing has changed.
@@ -4202,6 +4265,13 @@ function replaceNow(next) {
 /** What ended the start: `code` is the state of D009 that boot.js has the words for, and `message` is for a problem report. */
 const startFailure = (code, message, cause = null) => Object.assign(new Error(message, { cause }), { code });
 
+/** Runs a part of the start that waits. The bars and panels have no model to work on yet. Only the notice bar answers, above the loading text. */
+async function withoutCommands(fn) {
+    const all = $$('#top, #tools, #side');
+    for (const e of all) e.inert = true;
+    try { return await fn(); } finally { for (const e of all) e.inert = false; }
+}
+
 async function openApplication() {
     loadPrefs();
     buildInterface();
@@ -4209,7 +4279,7 @@ async function openApplication() {
     resize();
     try { await K.loadKernel(); } catch (e) { throw startFailure('start.kernel-failed', e?.message ?? String(e), e); }
     // A link must never replace the stored model, so a tab opened by one does not touch it.
-    const { outcome, said = [''] } = openedByLink() ? { outcome: ['detached', 'link'] } : await restore();
+    const { outcome, said = [''] } = openedByLink() ? { outcome: ['detached', 'link'] } : await withoutCommands(restore);
     const loaded = doc.id > 0; // restore() opened the stored model
     if (!loaded && !new URLSearchParams(location.search).has('empty') && outcome[0] !== 'unreadable') {
         try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
@@ -4220,6 +4290,7 @@ async function openApplication() {
     changed = false;
     news = loaded;
     setSaving(...outcome);
+    noticeOthers(); // who may have written while the stored model was tried
     setInterval(() => { if (news) showSaving(); }, 60_000); // the age it gives grows
     setStatus(...said);
     $('#loading').remove();   // last: whatever fails before it is told in its place
@@ -4227,11 +4298,11 @@ async function openApplication() {
 /** Called by boot.js, which shows why when this fails. It does not run by itself: a module that failed at its end would leave half an application. */
 export const start = () => { window.plumbline.ready = openApplication(); return window.plumbline.ready; };
 
-/** Resolves when the queue is empty, and the view and the panel show its result. */
+/** Resolves when no document is being opened, the queue is empty, and the view and the panel show its result. */
 async function drawn() {
-    for (let seen; seen !== chain || renderQueued || slowRows.length;) {
-        seen = chain;
-        await seen;
+    for (let seen = []; seen[0] !== documentQueue || seen[1] !== chain || renderQueued || slowRows.length;) {
+        seen = [documentQueue, chain];
+        await Promise.all(seen);
         if (renderQueued) await new Promise((done) => requestAnimationFrame(done));
         else if (slowRows.length) await new Promise((done) => setTimeout(done));
     }

@@ -82,7 +82,7 @@ Only the application and its help are served from that origin: any other page th
 - **It binds commands and the writer too,** so what is made here reopens: `magnitude` and `ranges` from D011-1, the rest from D008-7.
 - **An importer counts what it produces.** A very small file can expand without limit (KB-16), so none ships without that cap.
 
-Earlier files keep `ranges` (measured), but typed lengths could pass `magnitude`.
+Earlier files keep `ranges` (measured).
 
 ### The runner
 
@@ -118,17 +118,18 @@ interface Runner {
 type RunnerJob = { kind: "document"; source: Blob | string; limits: ReadLimits; salvage?: boolean }
 // D028 adds jobs that look, import, convert and export, and D032 one that merges. Each names its own result,
 // and its own size limit, which is measured in a browser before the job ships.
-// Refusals, kind "unavailable" (D003), worded by D009: runner.canceled, runner.silent, runner.unavailable.
+// Refusals, kind "unavailable" (D003), worded by D009: runner.canceled, runner.silent, runner.failed, runner.unavailable.
 ```
 
-- **What runs there.** All six stages of D011's reader, then building the display, the step SEC-4 hung in. The page repeats only the kernel's load and the display. In Phase 0 only stage 6 and the display run there, because `app.js` cannot load in a worker.
+- **What runs there.** All six stages of D011's reader, then building the display, the step SEC-4 hung in. The page repeats only the kernel's load and the display. In Phase 0, only stage 6 and the display.
+- **Meanwhile** the open model can be edited. The document opens as one undoable step.
 - **Time.** Cancel shows after 1 s, and 30 s without progress ends a job; one definition of 9,600 faces took 1.7 s. A job that never ended stalled the page for 21 ms at most (measured).
 - **Cost.** Reading and drawing the House model's faces took 1.9 s, against 1.2 s without (measured, no archive).
 - **Memory.** A worker that filled its memory took the whole tab down (measured), and no browser cap was found. So the limits must bound it, pending changes are stored first, and D009's safe start and D012's `opening` mark stop a repeat. In Node a cap ends only the worker (measured).
 - **Its own policy.** A worker obeys the policy sent with its script, not the page's (measured). The runner's, `default-src 'none'; script-src 'self'`, lets a job fetch nothing.
-- **No worker.** If none can start, the user is asked before the page reads the document.
+- **No worker.** If none can start, the page asks before it reads the document. One that fails later refuses it.
 
-A later edit can still hang; only a core in a worker would survive that ([D007-5](D007-performance.md)).
+Later edits can still hang, unless the core runs in a worker ([D007-5](D007-performance.md)).
 
 ### Code that Plumbline did not ship
 

@@ -9,7 +9,8 @@ const json = (file) => JSON.parse(read(file));
 const packageOf = (entry) => entry.split('/').slice(0, 2).join('/');
 const unique = (list) => [...new Set(list)];
 
-export const app = read('app.js');
+/** What uses the kernel: the application and its worker, which imports the same K. */
+export const app = read('app.js') + read('hosts/browser/runner-worker.js').replace(/^import \{ K \}.*$/m, '');
 /** What build/vendor-entry.js takes from the kernel's packages. */
 export const imports = kernelImports(read('build/vendor-entry.js'));
 const bundled = unique(imports.map((i) => packageOf(i.from)));

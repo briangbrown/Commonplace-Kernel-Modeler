@@ -13,6 +13,7 @@ const FILES = [
     'boot.js',
     'app.js',
     'core',
+    'hosts',
     'vendor.js',
     'vendor.js.LEGAL.txt',
     'THIRD-PARTY-NOTICES.txt',

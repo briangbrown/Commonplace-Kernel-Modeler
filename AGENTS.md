@@ -50,11 +50,11 @@ These hold whatever a design says:
 | Path | Holds |
 | --- | --- |
 | `app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
-| `core/formats/` | The strict reader. |
-| `index.html`, `app.css`, `boot.js` | The page, its styles, and what loads `app.js`. |
-| `tests/scenarios/` | The browser tests: real or recorded (`tests/recordings/`) mouse, keyboard and touch. |
-| `tests/pictures/` | Reference pictures. Only the workflow Pictures draws them. |
-| `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, only through `createCore()` in `tests/core/seam.mjs`. |
+| `core/formats/`, `hosts/browser/` | The strict reader, and the worker that tries files. |
+| `index.html`, `app.css`, `boot.js` | The page, its styles, its loader. |
+| `tests/scenarios/` | The browser tests, with real or recorded (`tests/recordings/`) input. |
+| `tests/pictures/` | Reference pictures, drawn only by the workflow Pictures. |
+| `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test document and operations, only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
 | `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |

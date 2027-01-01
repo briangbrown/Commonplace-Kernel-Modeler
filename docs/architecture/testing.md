@@ -277,7 +277,7 @@ Points and lengths are in meters here, and every answer is a copy.
 | Member | Answers |
 | --- | --- |
 | `ready` | A promise, fulfilled when the start is done |
-| `drawn()`, `idle()` | A promise, fulfilled when the queue is empty, the view drawn and the panel complete; `idle()` also waits for the autosave and the snap timer |
+| `drawn()`, `idle()` | A promise, fulfilled when no document is being opened, the queue is empty, the view drawn and the panel complete; `idle()` also waits for the autosave and the snap timer |
 | `read()` | The model: `root`, `definitions` with counts, volume and bounds, `instances` with definition, name and matrix |
 | `session()` | Tool, edited group, units, selection, undo and redo depth, status line; `save` is the state of saving, one of the five under [Autosave](README.md#autosave) |
 | `screenOf(point)` | Where a point is on the page, and in `onCanvas` whether the pointer reaches it there |

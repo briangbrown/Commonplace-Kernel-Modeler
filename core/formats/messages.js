@@ -20,6 +20,10 @@ const WORDS = {
     'file.invalid': ({ path }) => `This file is damaged${path && `, at ${path.slice(0, 80)}`}. Try another copy of it.`,
     'file.geometry': (_data, kernel) =>
         `The geometry in this file is damaged. Try another copy of it. ${kernel.message.slice(0, 200)}`,
+    'runner.canceled': () => 'This file was not opened, because you canceled it.',
+    'runner.silent': () => 'This file was not opened: checking it made no progress for too long.',
+    'runner.failed': () => 'This file was not opened, because checking it failed. Try another copy of it.',
+    'runner.unavailable': () => 'This file was not opened, because it could not be checked first.',
     // Notices.
     'file.geometry-problems': ({ problems }) =>
         `The kernel finds ${count(problems, 'problem', 'problems')} in the geometry of this model.`,
@@ -32,10 +36,17 @@ const WORDS = {
 const STORED = {
     'file.too-large': ({ limit, most }) => `it is too large for Plumbline: ${MOST[limit](most)}`,
     'file.newer': () => 'a newer Plumbline saved it. Reload the page to get the newest one',
+    'runner.canceled': () => 'you canceled it',
+    'runner.silent': () => 'checking it made no progress for too long',
+    'runner.failed': () => 'checking it failed',
+    'runner.unavailable': () => 'it could not be checked first',
 };
 
 /** The sentence for a refusal or a notice of the reader. */
 export const say = ({ code, data, kernel }) => WORDS[code](data, kernel);
-/** The sentence for a refusal of a model that the browser keeps, which `name` says. */
-export const sayStored = ({ code, data }, name = 'Your last model') =>
-    `${name} was not opened: ${STORED[code]?.(data) ?? 'it is damaged'}.`;
+/**
+ * The sentence for a refusal of a model that the browser keeps, which `name` says. `again` tells how to try it once more,
+ * when the model was given up before it was known to be damaged.
+ */
+export const sayStored = ({ code, data }, name = 'Your last model', again = ' Reload the page to try again.') =>
+    `${name} was not opened: ${STORED[code]?.(data) ?? 'it is damaged'}.${code.startsWith('runner.') ? again : ''}`;

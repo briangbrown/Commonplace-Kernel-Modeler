@@ -202,4 +202,13 @@ export const DEFECTS = [
             'after erasing, nothing is stored, a second tab opened by a link writes nothing back, and the next start is a first visit',
         ],
     },
+    {
+        id: 'untried-document',
+        title: 'The page reads a document that no worker has tried',
+        finding: 'SEC-4',
+        file: 'app.js',
+        find: 'let got = await readDoc(source, words, trial(name));',
+        replace: 'let got = await readDoc(source, words);',
+        caughtBy: ['where no worker can begin, the user is asked before the page reads a file or the stored model'],
+    },
 ];
