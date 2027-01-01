@@ -28,7 +28,7 @@ Name a file or a title only with `npx playwright test`: `npm run test:browser` c
 | `--workers 1` | Runs one test at a time. The default is 4. |
 | `--headed` | Shows the browser. |
 | `--list` | Lists the tests and runs none. |
-| `--shard=1/3` | Runs the first of three equal parts, as each of the three `browser` jobs on GitHub does. |
+| `--shard=1/6` | Runs the first of six equal parts, as each of the six `browser` jobs on GitHub does. |
 
 ## The Node tests
 
@@ -265,11 +265,33 @@ The set-up functions of `app.mjs`, such as `app.box()`, use `run` too: a scenari
 | The test hook answers with copies | It tests the hook itself |
 | Paint is written `#rrggbb` | The interface offers no other value |
 
-## Colors of the view
+## Pictures
 
-`colors.spec.mjs` compares the colors that a user sees at named points of a model: faces from the front and behind, edges, shadows, ground, background and axes.
-`app.colors()` reads them from a screenshot.
-They must hold in every browser engine, so a test compares hue, strength and lightness with a tolerance, and gives its reason.
+| Kind | File | What it compares | Runs in |
+| --- | --- | --- | --- |
+| Colors at named points | `colors.spec.mjs` | Hue, strength and lightness at model points: faces, edges, shadows, ground, background and axes | Every run |
+| Reference pictures | `reference.spec.mjs` | Eight whole pictures with those in `tests/pictures/` | CI only |
+
+`app.colors()` reads what the user sees at model points.
+The colors must hold in every browser engine, so a test compares them with a tolerance and gives its reason.
+
+`reference.spec.mjs` gives the drawing area a fixed size, so a change of a bar's height fails no picture.
+A reference picture fails when more than 0.1% of its pixels differ, each by more than about five of 256 steps of gray.
+**Your machine does not compare them**, because another processor may draw a little differently.
+It draws all eight, so a broken scenario still fails, prints `NOT COMPARED` for each, and keeps them in `test-results/`.
+
+### Renewing a reference picture
+
+References are drawn only on GitHub, and only when the look changes on purpose.
+
+1. Push the change. A picture that is missing or differs fails one of the `browser` jobs. The artifact of that job, `browser-test-results-` and its number, holds a folder per failed picture: a name that ends in `-actual` is the new picture, `-expected` the old one, and `-diff` shows the difference in red.
+2. Look at each. If the change was not meant, correct the code.
+3. If it was meant, start the workflow Pictures on your branch, from the page Actions. It draws every picture again, and commits those that changed to the branch.
+4. Fetch that commit, and look at each picture in it.
+5. Give the reason for the new look in the commit's message (`git commit --amend`), and push. GitHub starts no checks for a commit of a workflow, so this push starts them. The pull request shows old and new.
+
+Never commit a picture from your own machine, because another processor may draw a little differently.
+To try the comparison there, set `CI=1` and put pictures of your own in the folder, and remove them afterward.
 
 ## Seeded defects
 

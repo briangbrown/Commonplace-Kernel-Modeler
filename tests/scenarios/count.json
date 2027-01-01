@@ -17,6 +17,7 @@
     "notices.spec.mjs": 44,
     "paint.spec.mjs": 3,
     "reader.spec.mjs": 24,
+    "reference.spec.mjs": 8,
     "saving.spec.mjs": 27,
     "security.spec.mjs": 3,
     "selecting.spec.mjs": 3,
