@@ -249,7 +249,7 @@ A test that fails with no cause in the change is listed in `tests/quarantine.jso
 | --- | --- |
 | File format | None. The `node` job runs D011's fixtures. |
 | Performance | None. |
-| Security and privacy | The gate has a read-only token and no secret. Only scheduled runs may write, and only issues. Actions are pinned by commit. |
+| Security and privacy | The gate has a read-only token and no secret. Jobs that may write run no package. Actions are pinned by commit. |
 | Accessibility | Keyboard and focus are tested in three engines. |
 | Help and documentation | A testing page, `docs/architecture/testing.md`: commands, flags, the hook, direct scenarios, adding a check (DOCS-11). |
 | Tests | This design. |
@@ -303,3 +303,5 @@ The owner accepted both recommendations on 31 December 2026.
 | 2026-12-31 | Four recommended lint rules are off, for the reasons given in `biome.jsonc`. They account for 7 of the 16 warnings. The list of functions over the complexity limit has 24 in `app.js` and 6 in `build/` and `tests/`. A comment that hides a finding fails the check. | A correction found while building D005-3. |
 | 2027-01-01 | D002-1 formats `app.css` too. D008-1 made that file from the styles of `index.html` and left every line as it was. | A detail settled while building D008-1. |
 | 2027-01-01 | Two seeded defects join the first twelve: white back faces and lost shadows. | A correction found while building D005-7. |
+| 2027-01-01 | The workflow Pictures draws the references. Somebody starts it on the branch that changes the look, and it commits the pictures that changed. GitHub starts no checks for that commit, so the author has to look at the pictures and push before the change can be merged. | The owner, 1 January 2027: "A GitHub workflow". |
+| 2027-01-01 | Not only scheduled runs may write: `move` of the release (D006-5) and `save` of the workflow Pictures may too. Each such job runs no package and no test, and `tests/workflows.test.mjs` names them. | The owner's answers of 31 December 2026 and 1 January 2027. |
