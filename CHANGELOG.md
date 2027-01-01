@@ -10,41 +10,12 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
-### Added
-
-- Firefox and Safari are supported, beside Chrome and Edge. Each change is now tested in Firefox and in WebKit, the engine of Safari.
-- Beside a stored model that cannot be opened, the bar over the view offers the previous model, if the browser still keeps it.
-- A file is checked beside the page before it opens, and you can go on drawing meanwhile. If that takes longer than a second, a message shows how far it is, with a Cancel button.
-
-### Fixed
-
-- Every button works from the keyboard: Enter and Space press the one that has the focus, and it keeps the focus. The arrow keys step through Units and Theme. After a click with the mouse, the keys go to the model as before.
-- While you edit a group, clicks reach it through the faded parts in front of it. The corners and edges of faded parts still give points to snap to, and Push/Pull still ends flush with their faces. Where a faded face covers the group, "On Face" now means the face of the group.
-- Push/Pull, Offset and Follow Me name the group when you click a face inside one, and a double-click there opens the group. They used to say "Click a face".
-- Subtract no longer deletes the second group when the two do not overlap. It is refused, with the names of the groups, and so are a Union, an Intersect and an Explode that would change nothing.
-- Drawing a line, an arc, a rectangle or a circle again over itself adds no step to undo.
-- Pushing one part of a divided face, or walls around a divided floor, makes a solid. It used to leave an open shape that no window could be cut into. The other parts move into a group of their own, with the loose lines on them, and a message names it.
-- Grouping both halves of a divided floor leaves no extra face behind, and grouping or copying the ring around it takes none along.
-- A double-click in the list of groups opens that group. It used to open nothing, open another group or paint the group.
-- When you erase everything in a group and leave it, the group and its copies go from the list. Undo brings them back.
-- The selection window no longer stays on the screen when the browser takes the pointer away while you drag.
-- A start could end in "Plumbline could not start" although nothing was missing. Plumbline now waits for its styles. This was seen in WebKit, the engine of Safari, and so could happen in Safari.
-- A reload after an update could start old parts of Plumbline beside new ones, and the button Reload after a failed start did not help. Each reload now asks for the newest parts. This too was seen in WebKit.
-- A double-click counts by when you clicked. On a slow computer, the work on the first click could hold up the second, and then both counted as single clicks.
-- The red, green and blue axes are drawn in full. Parts of an axis, or all of it, were missing in many views, for example after zooming.
-- In Firefox, an export as a picture after the 3D view has stopped says so, in place of "Export failed" without a reason.
-- Walls in the sun are lighter than walls in the shade. It was the other way round, because part of the light came from the side and not from above.
-- The view stays sharp when you move the window to another screen or zoom the browser. It used to stay blurred until a reload.
-- In a large model, an edit shows before its volume is worked out, and the drawing tools follow the pointer faster.
-- Follow Me keeps a profile as you drew it, such as a molding, a gutter or a round rail, along open and closed paths with straight edges. It used to refuse most profiles that are not square, and some closed paths. It still refuses, with a message, a profile that has a hole, is not square to its path, stands past its end, or is too large for its corners and gaps.
-- A file or a stored model whose check never comes to an end can be canceled, and is given up by itself after 30 seconds without progress. It used to freeze the tab. Your model and the one in the browser stay as they are.
-
 ## 0.1.0 (2027-01-01)
 
 The first release with a number.
 It makes Plumbline safer to work with: New, Open, a second tab or full storage no longer cost you work without a word, a damaged file leaves your model alone, and undo always leads back to where you were.
 Lengths can be typed the way people write them.
-A tool that would make a wrong shape now makes the right one, refuses, or says so.
+A tool that would make a wrong shape now makes the right one, refuses, or says so: Follow Me keeps a profile as you drew it, and the parts of a divided floor push up to solids.
 [What does not work today](docs/limitations/README.md) lists the known limits, and [Browsers and devices](docs/limitations/browsers-and-devices.md) says where it was tested.
 
 ### Added
@@ -61,6 +32,9 @@ A tool that would make a wrong shape now makes the right one, refuses, or says s
 - A link to the licenses of the software that Plumbline includes, below the tools.
 - An unknown address says so. It used to open a copy of the application that did not work.
 - Lengths can be typed as people write them: `12'-6"`, `12 ft 6 in`, `3m 20cm`, `2,4m`, `6½"`, with curly quotes too. Two sizes can be separated by `x` or `;`, as in `8'x10'` and `2,4;3,5`.
+- Firefox and Safari are supported, beside Chrome and Edge. Each change is tested in Firefox and in WebKit, the engine of Safari. Nobody has tried it in Safari itself yet.
+- Beside a stored model that cannot be opened, the bar over the view offers the previous model, if the browser still keeps it.
+- A file is checked beside the page before it opens, and you can go on drawing meanwhile. If that takes longer than a second, a message shows how far it is, with a Cancel button.
 
 ### Fixed
 
@@ -90,10 +64,25 @@ A tool that would make a wrong shape now makes the right one, refuses, or says s
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
 - A typed text with two possible meanings no longer draws a wrong size. In Rectangle, `2,4;3,5` drew 2 by 4, `1,5m` drew 1 by 5 and `3,5,2` ignored the last number. Text that cannot be read, or has two meanings, now stays in the box, marked, and the message says why, with an example.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
-- Follow Me no longer makes a wrong solid without a word. It used to turn, mirror or move most profiles that are not square, to spoil a corner of some closed paths, and to change the size of a slanted profile. Now it refuses these, and says what to do instead.
-- A square profile centered on its path stays where it was drawn. Follow Me used to put it a little too low.
-- When a push leaves an open shape, because the face is joined to another flat face or a loose line is in the way, a message says so, and how to get a solid.
+- Follow Me keeps a profile as you drew it, such as a molding, a gutter or a round rail, along open and closed paths with straight edges. It used to turn, mirror or move most profiles that are not square, and to spoil a corner of some closed paths, without a word. What it cannot do right it now refuses, and says why: a profile that has a hole, is not square to its path, stands past its end, or is too large for its corners and gaps.
 - Inside a group that was stretched along one axis, the panel showed wrong sizes, and circles came out as ellipses. Now the panel shows none and says why, Circle and Arc are refused, and a message says when another tool gives a different size than you asked for.
+- Every button works from the keyboard: Enter and Space press the one that has the focus, and it keeps the focus. The arrow keys step through Units and Theme. After a click with the mouse, the keys go to the model as before.
+- While you edit a group, clicks reach it through the faded parts in front of it. The corners and edges of faded parts still give points to snap to, and Push/Pull still ends flush with their faces. Where a faded face covers the group, "On Face" now means the face of the group.
+- Push/Pull, Offset and Follow Me name the group when you click a face inside one, and a double-click there opens the group. They used to say "Click a face".
+- Subtract no longer deletes the second group when the two do not overlap. It is refused, with the names of the groups, and so are a Union, an Intersect and an Explode that would change nothing.
+- Drawing a line, an arc, a rectangle or a circle again over itself adds no step to undo.
+- Pushing one part of a divided face, or walls around a divided floor, makes a solid. It used to leave an open shape that no window could be cut into. The other parts move into a group of their own, with the loose lines on them, and a message names it.
+- When a push still leaves an open shape, for example because the face is joined to a wall or to a solid, a message says so, and how to get a solid.
+- Grouping both halves of a divided floor leaves no extra face behind, and grouping or copying the ring around it takes none along.
+- A double-click in the list of groups opens that group. It used to open nothing, open another group or paint the group.
+- When you erase everything in a group and leave it, the group and its copies go from the list. Undo brings them back.
+- The selection window no longer stays on the screen when the browser takes the pointer away while you drag.
+- A double-click counts by when you clicked. On a slow computer, the work on the first click could hold up the second, and then both counted as single clicks.
+- The red, green and blue axes are drawn in full. Parts of an axis, or all of it, were missing in many views, for example after zooming.
+- Walls in the sun are lighter than walls in the shade. It was the other way round, because part of the light came from the side and not from above.
+- The view stays sharp when you move the window to another screen or zoom the browser. It used to stay blurred until a reload.
+- In a large model, an edit shows before its volume is worked out, and the drawing tools follow the pointer faster.
+- A file or a stored model whose check never comes to an end can be canceled, and is given up by itself after 30 seconds without progress. It used to freeze the tab. Your model and the one in the browser stay as they are.
 
 ### Changed
 
