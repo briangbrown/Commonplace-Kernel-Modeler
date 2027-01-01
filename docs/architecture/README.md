@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. |
-| `app.js` | The application: one module of about 4,300 lines. |
+| `app.js` | The application: one module of about 7,000 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `hosts/browser/` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
@@ -608,9 +608,9 @@ It has no Web Bluetooth there, so the warning is harmless.
 
 `npm run check:code` runs two tools, and fails on any finding ([D005](../designs/D005-quality-engineering.md)).
 
-- **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted. `app.js` and `app.css` are not formatted before D002-1.
+- **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
-- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 23 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
+- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
 - **Types.** The TypeScript compiler checks `app.js`, `core/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 

@@ -21,10 +21,9 @@
   },
   "formatter": {
     // The indentation comes from .editorconfig, so that editors and this tool agree. The width it cannot take from there.
+    // HTML is only linted: the tool still calls its format experimental.
     "useEditorconfig": true,
-    "lineWidth": 120,
-    // D002-1 formats app.js, just before it is split, and app.css with it. HTML is only linted: the tool still calls its format experimental.
-    "includes": ["**", "!app.js", "!app.css"]
+    "lineWidth": 120
   },
   "javascript": {
     "formatter": { "quoteStyle": "single", "operatorLinebreak": "before" }

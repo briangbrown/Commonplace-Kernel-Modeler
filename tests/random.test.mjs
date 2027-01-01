@@ -111,7 +111,7 @@ test('the stored seeds make every kind of edit, and most of their edits are poss
 const BROKEN = {
     'the undo list keeps only five steps': ['UNDO_CAP = 48', 'UNDO_CAP = 5', 'history'],
     'a refused correction loses the push it was for': [
-        'if (replaced && await replaced.restore(!tx.ran)) history.undo.push(replaced);',
+        'if (replaced && (await replaced.restore(!tx.ran))) history.undo.push(replaced);',
         'if (replaced) await replaced.restore(!tx.ran);',
         'refusal',
     ],
@@ -121,8 +121,8 @@ const BROKEN = {
         'undo',
     ],
     'undo keeps the colors that an edit carried to new faces': [
-        '=== v)) return;\n        this.app(() => { part.colors = after; }, () => { part.colors = before; });',
-        '=== v)) return;\n        this.app(() => { part.colors = after; }, () => {});',
+        '                part.colors = before;\n            },\n        );\n    }\n    setColors(',
+        '            },\n        );\n    }\n    setColors(',
         'undo',
     ],
 };
