@@ -34,6 +34,7 @@ Each row is an entry of `tests/scenarios/engines.mjs`, which leaves its tests ou
 | Touch | Firefox, WebKit | Playwright can send drags and several fingers only to Chromium. Tablets and phones are [planned for Phase 4](../decisions/0016-four-desktop-browsers.md). |
 | Reference pictures | Firefox, WebKit | Each engine draws lines and text a little differently. The eight pictures are compared in Chromium, and the colors of the view are tested in all three. |
 | A window that changes screens | Firefox, WebKit | Only Chromium can start with several made-up screens. There, a test moves the window to screens of another density and checks that the view stays sharp. |
+| The coverage report | Firefox, WebKit | Only Chromium tells which code ran. The report says what the tests cover, and nothing about Plumbline itself. |
 
 Three things are tested in another way:
 

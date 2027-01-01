@@ -6,10 +6,12 @@
       "**",
       "!dist",
       "!test-results",
+      "!coverage",
       // Written by a program.
       "!vendor.js",
       "!package-lock.json",
       "!tests/contract/stored-*.mjs",
+      "!tests/models/*.json",
       // Evidence, kept as it was measured, and files that earlier releases wrote or that are wrong on purpose.
       "!docs/reviews",
       "!tests/fixtures/**/*.json",

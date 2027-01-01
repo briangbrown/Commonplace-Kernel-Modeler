@@ -8,6 +8,7 @@ export const LIMITS = [
     { limit: 'Touch', engines: ['firefox', 'webkit'], tag: '@touch' },
     { limit: 'Reference pictures', engines: ['firefox', 'webkit'], file: 'reference.spec.mjs' },
     { limit: 'A window that changes screens', engines: ['firefox', 'webkit'], file: 'screens.spec.mjs' },
+    { limit: 'The coverage report', engines: ['firefox', 'webkit'], file: 'coverage.spec.mjs' },
 ];
 
 /** The entry for a test in an engine, if it has one. `file` is a whole path. */

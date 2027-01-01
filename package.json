@@ -21,7 +21,8 @@
     "test:browser": "playwright test --add-reporter=./tests/scenarios/count.mjs",
     "test:engines": "playwright test --config playwright.engines.mjs --add-reporter=./tests/scenarios/count.mjs",
     "test:defects": "node tests/defects/run.mjs",
-    "contract:update": "node tests/contract/update.mjs"
+    "contract:update": "node tests/contract/update.mjs",
+    "models:update": "node tests/models/library.mjs"
   },
   "dependencies": {
     "@commonplace-technologies/kernel": "0.2.0",

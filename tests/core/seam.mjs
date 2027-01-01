@@ -9,7 +9,8 @@ import { recordProblem } from '../../core/formats/records.js';
 import { ruleProblem } from '../../core/formats/version-1.js';
 import { K, KERNEL_FLOOR, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
 
-const APP = new URL('../../app.js', import.meta.url);
+const APP = new URL('../../app.js', import.meta.url),
+    OWN = fs.readFileSync(APP, 'utf8');
 const WANTED = {
     1: 'Small helpers',
     2: 'Units',
@@ -92,11 +93,28 @@ export function wantedSections(source) {
     return kept;
 }
 
+/** The file that the seam cuts its sections out of, as the address of the script that runs. */
+export const CUT = APP.href;
+/** Which places of it the seam holds, as ones, for the coverage report: the rest is empty there, and did not run. */
+export function placesHeld(source) {
+    const held = new Uint8Array(source.length),
+        whole = source.split('\n');
+    let at = 0;
+    wantedSections(source).forEach((line, i) => {
+        if (line) held.fill(1, at, at + line.length);
+        at += whole[i].length + 1;
+    });
+    return held;
+}
+
 function load(source, page) {
-    const lines = wantedSections(source);
+    const lines = wantedSections(source),
+        whole = source.split('\n');
     lines[0] = "'use strict';"; // as in a module; line 1 is a comment
-    const body = `${lines.join('\n')}\nreturn { ${NAMES.join(', ')} };`;
-    return vm.compileFunction(body, PARAMETERS, { filename: APP.href })(...PARAMETERS.map((name) => page[name]));
+    // every place stays where it is in app.js, because the coverage report counts by places
+    const body = `${lines.map((line, i) => line.padEnd(whole[i].length)).join('\n')}\nreturn { ${NAMES.join(', ')} };`;
+    const filename = source === OWN ? APP.href : `${APP.href}?changed`; // the report leaves out what is not the application
+    return vm.compileFunction(body, PARAMETERS, { filename })(...PARAMETERS.map((name) => page[name]));
 }
 
 /**
@@ -106,7 +124,7 @@ function load(source, page) {
  * `source` is the text of another app.js, such as a copy with a seeded defect.
  * @param {{ kernel?: any, source?: string }} [options]
  */
-export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'utf8') } = {}) {
+export async function createCore({ kernel = K, source = OWN } = {}) {
     await K.loadKernel();
     let message = '',
         broken = null,
