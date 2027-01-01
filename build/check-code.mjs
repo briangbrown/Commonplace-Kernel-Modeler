@@ -1,9 +1,11 @@
-// Checks the code (D005): format, lint, complexity and types.
+// Checks the code (D005): format, lint, complexity, types and layers.
 //   npm run check:code
 // Biome formats and lints by biome.jsonc, and the TypeScript compiler checks types by tsconfig.json, and
 // the TypeScript files in src/ strictly, by src/tsconfig.json (D002).
+// build/check-structure.mjs checks the layers of src/ by src/layers.json.
 // build/complexity.json lists the functions that are more complex than biome.jsonc allows. The list may
 // only shrink: a function over the limit that is not in it fails the check, and so does one in it that is not over.
+// An entry moves with its function to another file (D002).
 // A comment that would hide a finding fails it too: an editor offers one as the quick repair of every rule.
 // So does a wrong entry, or one too many, in the list of tests in quarantine, tests/quarantine.json.
 import { spawnSync } from 'node:child_process';
@@ -11,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkQuarantine } from '../tests/quarantine.mjs';
+import { checkStructure } from './check-structure.mjs';
 
 const EXCEPTIONS = 'build/complexity.json';
 const COMPLEXITY = 'lint/complexity/noExcessiveCognitiveComplexity';
@@ -70,7 +73,7 @@ function checkComplexity(root, diagnostics) {
             found.push({
                 file,
                 line,
-                message: `${COMPLEXITY}: ${name}: ${message} Split it: ${EXCEPTIONS} takes no new entry`,
+                message: `${COMPLEXITY}: ${name}: ${message} Split it: ${EXCEPTIONS} takes no new entry, unless one moves with its function`,
             });
     }
     for (const [file, names] of Object.entries(listed)) {
@@ -159,7 +162,9 @@ export function checkTypes(root) {
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
     const root = path.join(import.meta.dirname, '..');
-    const found = [...checkComments(root), ...checkStyle(root), ...checkTypes(root), ...checkQuarantine(root)];
+    const found = [checkComments, checkStyle, checkTypes, checkStructure, checkQuarantine].flatMap((check) =>
+        check(root),
+    );
     found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
     for (const { file, line, message } of found) {
         console.log(`error: ${file}:${line}: ${message}`);
@@ -169,6 +174,8 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import
     }
     if (found.length)
         console.log('`npm run format` repairs the format. `npx biome explain <rule>` says what a lint rule wants.');
-    console.log(`Format, lint, types and quarantine: ${found.length || 'no'} error${found.length === 1 ? '' : 's'}`);
+    console.log(
+        `Format, lint, types, layers and quarantine: ${found.length || 'no'} error${found.length === 1 ? '' : 's'}`,
+    );
     process.exitCode = found.length ? 1 : 0;
 }

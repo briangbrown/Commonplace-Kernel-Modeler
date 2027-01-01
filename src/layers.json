@@ -1,0 +1,181 @@
+{
+  "layers": [
+    {
+      "id": "base",
+      "title": "Base",
+      "summary": "Results, ids, math, units, tolerances, the store, schemas and the interface of a host.",
+      "design": "D002",
+      "path": "src/base",
+      "imports": [],
+      "packages": ["zod"],
+      "runsIn": "anywhere",
+      "strict": true
+    },
+    {
+      "id": "core.kernel",
+      "title": "Kernel adapter",
+      "summary": "Everything that Plumbline asks of the geometry kernel.",
+      "design": "D003",
+      "path": "src/core/kernel",
+      "imports": ["base"],
+      "packages": ["@commonplace-technologies/kernel", "@commonplace-technologies/kernel-step"],
+      "runsIn": "anywhere",
+      "strict": true
+    },
+    {
+      "id": "core.document",
+      "title": "Document model",
+      "summary": "The definitions, the instances and the settings of a document.",
+      "design": "D010",
+      "path": "src/core/document",
+      "imports": ["base", "core.kernel"],
+      "packages": [],
+      "runsIn": "anywhere",
+      "strict": true
+    },
+    {
+      "id": "core.formats",
+      "title": "Formats",
+      "summary": "Reading and writing files.",
+      "design": "D011",
+      "path": "src/core/formats",
+      "imports": ["base", "core.kernel", "core.document"],
+      "packages": [],
+      "runsIn": "anywhere",
+      "strict": false
+    },
+    {
+      "id": "core.commands",
+      "title": "Commands",
+      "summary": "Every edit, its transaction, the queue and undo.",
+      "design": "D004",
+      "path": "src/core/commands",
+      "imports": ["base", "core.kernel", "core.document", "core.formats"],
+      "packages": [],
+      "runsIn": "anywhere",
+      "strict": true
+    },
+    {
+      "id": "core.api",
+      "title": "Public API",
+      "summary": "The one entry to the core, which takes and gives plain data.",
+      "design": "D004",
+      "path": "src/core/api",
+      "imports": ["base", "core.kernel", "core.document", "core.formats", "core.commands"],
+      "packages": [],
+      "runsIn": "anywhere",
+      "strict": true
+    },
+    {
+      "id": "client.session",
+      "title": "Session",
+      "summary": "The stores of the client.",
+      "design": "D002",
+      "path": "src/client/session",
+      "imports": ["base", "core.api"],
+      "packages": [],
+      "runsIn": "page",
+      "strict": true
+    },
+    {
+      "id": "client.view",
+      "title": "View",
+      "summary": "The drawing of the model.",
+      "design": "D024",
+      "path": "src/client/view",
+      "imports": ["base", "core.api", "client.session"],
+      "packages": ["three"],
+      "runsIn": "page",
+      "strict": true
+    },
+    {
+      "id": "client.tools",
+      "title": "Tools and inference",
+      "summary": "What pointer and keyboard do on the canvas, and how points snap.",
+      "design": "D015",
+      "path": "src/client/tools",
+      "imports": ["base", "core.api", "client.session", "client.view"],
+      "packages": ["three"],
+      "runsIn": "page",
+      "strict": true
+    },
+    {
+      "id": "client.shell",
+      "title": "Shell",
+      "summary": "The interface around the canvas, and its actions.",
+      "design": "D022",
+      "path": "src/client/shell",
+      "imports": ["base", "core.api", "client.session", "client.view", "client.tools"],
+      "packages": [],
+      "runsIn": "page",
+      "strict": true
+    },
+    {
+      "id": "hosts.browser",
+      "title": "Browser host",
+      "summary": "Starts and stops Plumbline in a page, and keeps its storage, its runner and the test hook.",
+      "design": "D002",
+      "path": "src/hosts/browser",
+      "imports": ["base", "core.api", "client.session", "client.view", "client.tools", "client.shell"],
+      "packages": [],
+      "runsIn": "page",
+      "strict": false,
+      "starts": ["src/hosts/browser/boot", "src/hosts/browser/runner-worker"]
+    },
+    {
+      "id": "hosts.node",
+      "title": "Node host",
+      "summary": "Starts the core in Node, for tests and later the command line.",
+      "design": "D029",
+      "path": "src/hosts/node",
+      "imports": ["base", "core.api"],
+      "packages": ["node:*"],
+      "runsIn": "node",
+      "strict": true
+    },
+    {
+      "id": "app",
+      "title": "Not moved yet",
+      "summary": "The application as one module, until its last section has moved.",
+      "design": "D002",
+      "path": "src/app",
+      "imports": [],
+      "packages": [],
+      "runsIn": "page",
+      "strict": false,
+      "free": "D002-10"
+    },
+    {
+      "id": "packages",
+      "title": "Packages",
+      "summary": "What app.js takes from npm, until each layer takes its own.",
+      "design": "D002",
+      "path": "src/packages",
+      "imports": [],
+      "packages": [],
+      "runsIn": "page",
+      "strict": false,
+      "free": "D002-10"
+    }
+  ],
+  "baseline": [
+    {
+      "file": "src/hosts/browser/boot",
+      "rule": "imports app",
+      "count": 1,
+      "removedBy": "D002-10"
+    },
+    {
+      "file": "src/hosts/browser/runner-worker",
+      "rule": "imports core.formats",
+      "count": 1,
+      "removedBy": "D029-1"
+    },
+    {
+      "file": "src/hosts/browser/runner-worker",
+      "rule": "package @commonplace-technologies/kernel",
+      "count": 1,
+      "removedBy": "D003-9"
+    }
+  ]
+}

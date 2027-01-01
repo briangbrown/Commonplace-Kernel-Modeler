@@ -52,7 +52,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/workflows.test.mjs` | What every workflow on GitHub must keep to, and what the workflow Pictures saves |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json`. And that the limits of the engines are those that the documents name. |
-| `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
+| `tests/check-code.test.mjs`, `tests/structure.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code, layers and documents find each fault put into a copy |
 | `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) is still there, fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
 | `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
 | `tests/coverage.test.mjs` | That the [coverage report](#coverage) finds what ran at its place in the sources, a built script included |

@@ -27,6 +27,7 @@ function put(name, edit) {
         before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
     const now = typeof edit === 'string' ? edit : edit(before);
     assert.notEqual(now, before, `the fault changes nothing in ${name}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, now);
     undo.push(() => (before === null ? fs.rmSync(file) : fs.writeFileSync(file, before)));
 }
@@ -56,7 +57,7 @@ test('the code passes', () => {
 });
 
 // The three of D005-3, and those of TypeScript (D002). The kernel call is written as if an upgrade had renamed the function.
-/** @type {[string, string, string | ((code: string) => string), RegExp][]} */
+/** @type {[string, string, string | ((code: string) => string), ...RegExp[]][]} */
 const FAULTS = [
     ['a lint error', 'tests/fault.mjs', 'const unused = 1;\n', /:1: lint\/correctness\/noUnusedVariables: /],
     [
@@ -79,45 +80,60 @@ const FAULTS = [
     ],
     [
         'an enum, which is no type but code',
-        'src/core/fault.ts',
+        'src/base/fault.ts',
         "export enum Axis {\n    X = 'x',\n}\n",
         /:1: TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled/,
+        /:1: layers: only declares: this runs when the module is imported: export enum Axis {$/,
     ],
     [
         'a namespace with code in it',
-        'src/core/fault.ts',
+        'src/base/fault.ts',
         'namespace Axis {\n    export const X = 1;\n}\nexport const axis = Axis.X;\n',
         /:1: TS1294: /,
+        /:1: layers: only declares: /,
     ],
     [
         'a parameter that makes a property',
-        'src/core/fault.ts',
+        'src/base/fault.ts',
         'export class Axis {\n    constructor(readonly name: string) {}\n}\n',
         /:2: TS1294: /,
     ],
     [
         'a type that is exported like a value, which Node would look for',
-        'src/core/fault.ts',
+        'src/client/view/fault.ts',
         "export { Object3DEventMap } from 'three';\n",
         /:1: TS1205: Re-exporting a type/,
     ],
+    // tests/structure.test.mjs has every rule of the layers
+    [
+        'an import that the layer may not make',
+        'src/core/formats/fault.js',
+        "export * from 'three';\n",
+        /:1: layers: package three: core\.formats may not import the package three$/,
+    ],
+    [
+        'an entry of the baseline that is no longer true',
+        'src/layers.json',
+        (list) => list.replace('"rule": "imports app"', '"rule": "imports client.view"'),
+        /:1: layers: the baseline entry "src\/hosts\/browser\/boot: imports client\.view" is stale/,
+    ],
 ];
-for (const [fault, name, edit, error] of FAULTS) {
+for (const [fault, name, edit, ...expected] of FAULTS) {
     test(`the command fails on ${fault}`, () => {
         put(name, edit);
         const { status, errors } = command();
         assert.equal(status, 1);
         // an error that the code has today fails 'the code passes', and no other test
         const here = errors.filter((e) => e.startsWith(`${name}:`));
-        assert.equal(here.length, 1, errors.join('\n'));
-        assert.match(here[0], error);
+        assert.equal(here.length, expected.length, errors.join('\n'));
+        for (const [i, error] of expected.entries()) assert.match(here[i], error);
     });
 }
 
 // The results of D003 and D004 have this shape. Without `strict` the compiler does not see that `!r.ok` leaves the error.
 test('a file of TypeScript in src/ is judged by the strict check alone', () => {
     put(
-        'src/core/result.ts',
+        'src/base/result.ts',
         `type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string } };
 
 export function unwrap<T>(r: Result<T>): T {
@@ -128,7 +144,7 @@ export const codeOf = (r: Result<number>) => (r.ok ? '' : r.error.code);
 `,
     );
     // app.js is judged by the loose check, which reads what it imports
-    put('src/app.js', (code) => `import './core/result.ts';\n${code}`);
+    put('src/app.js', (code) => `import './base/result.ts';\n${code}`);
     assert.deepEqual(command(), { status: 0, errors: [] });
 });
 
@@ -159,12 +175,18 @@ const unused = 1;
     const kinds = (name) =>
         errors
             .filter((e) => e.startsWith(`${name}:`))
-            .map((e) => e.match(/not formatted|lint\/\w+\/\w+|TS\d+/)?.[0])
+            .map((e) => e.match(/not formatted|lint\/\w+\/\w+|TS\d+|layers: \w+/)?.[0])
             .sort();
     for (const name of inFolders)
         assert.deepEqual(kinds(name), ['TS2322', 'lint/correctness/noUnusedVariables', 'not formatted'], name);
-    for (const name of strictly)
-        assert.deepEqual(kinds(name), ['TS18048', 'lint/correctness/noUnusedVariables', 'not formatted'], name);
+    for (const name of strictly) {
+        const layerless = path.dirname(name) === 'src' ? ['layers: layer'] : [];
+        assert.deepEqual(
+            kinds(name),
+            ['TS18048', ...layerless, 'lint/correctness/noUnusedVariables', 'not formatted'],
+            name,
+        );
+    }
     assert.deepEqual(kinds('index.html'), ['lint/a11y/useHtmlLang']);
     assert.deepEqual(kinds('404.css'), ['lint/suspicious/noDuplicateProperties', 'not formatted']);
 });
@@ -335,6 +357,13 @@ test('the list of functions over the limit has to be exact', () => {
     assert.equal(unlisted.length, 1);
     const stale = found.filter((e) => e.file === 'build/complexity.json').map((e) => e.message);
     assert.deepEqual(stale, ['src/app.js: vec is not over the limit, or is gone: take it off the list']);
+});
+
+// An entry moves with its function (D002, "Conventions"), so its file can be new. The number can only go down: lower it
+// with every function that is split.
+test('the list of functions over the limit does not grow', () => {
+    const list = JSON.parse(fs.readFileSync(path.join(root, 'build/complexity.json'), 'utf8'));
+    assert.equal(Object.values(list).flat().length, 25);
 });
 
 test('a function in that list is named by the code around it', () => {
