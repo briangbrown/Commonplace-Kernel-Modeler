@@ -9,8 +9,7 @@ This is a living document.
 - A setting of the hosting project has to change.
 - The hosting project has to be made again.
 
-Releasing a version is a procedure of its own, not yet written (D006-5).
-Until then the branch `release` moves only when the owner approves ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
+To release a version, or to go back to one, follow [Releasing](releasing.md).
 
 ## What builds what
 
@@ -69,12 +68,12 @@ Open the check "Cloudflare Pages" on the commit, and from there the build log.
 
 ## Check
 
-1. The check "Cloudflare Pages" on the commit is green.
+1. The check "Cloudflare Pages" on the commit is green. On `main` the workflow Preview is green too: it compares the preview with its own build.
 2. The address in it opens the sample building, and the line at the bottom right names the commit.
 3. On the live site, https://cpk-model.pages.dev/ and `/v0/` both open.
 
 ## Undo
 
 - **A setting:** put the old value back, then push a commit.
-- **A bad version of the live site:** in the dashboard, under Deployments, open the menu of the last good production deployment and choose to roll back to it. The change is immediate. A preview cannot be chosen. Then have the owner approve moving `release` back, or the next push brings the bad version again.
-- An older version can overwrite work that a newer one saved in a form the older one does not know ([DATA-3](../reviews/2026-12/reports/DATA.md)). When the form of saved files has changed, correct the fault and release again instead.
+- **A bad version of the live site:** go back as [Releasing](releasing.md#undo) says. It refuses a way back that could lose work ([DATA-3](../reviews/2026-12/reports/DATA.md)).
+- **When GitHub does not work, or the first release is bad:** in the dashboard, under Deployments, choose the rollback in the menu of the last good production deployment. Never pass a release that `CHANGELOG.md` marks `barrier`. This moves no branch, and `release` takes only released commits. So go back with the workflow too, or release the repair as the next number. Not verified.

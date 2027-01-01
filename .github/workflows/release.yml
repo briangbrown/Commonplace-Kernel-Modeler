@@ -1,0 +1,98 @@
+# Moves the live site (D006, ADR-0013). docs/runbooks/releasing.md is the procedure.
+# A pushed tag such as v0.1.0 releases its commit. Started by hand, on `main` and with the tag of an earlier release, it goes back to that one.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release to go back to, such as v0.1.0. After that, the newest one leads forward again.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  ADDRESS: https://cpk-model.pages.dev/
+  MODE: ${{ github.event_name == 'push' && 'release' || 'rollback' }}
+  # Text from outside. The first job looks at its form, and every script reads it from here, never as a part of a command.
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  # The ruleset on the branch `release` lets only a commit in on which a check of the name `release` passed.
+  # A rollback runs on the newest commit of `main`, which is no release, so there the job has another name.
+  release:
+    name: ${{ github.event_name == 'push' && 'release' || 'rollback' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: A start by hand uses the workflow of main
+        if: github.event_name != 'push' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Start it again, and choose the branch main."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: node build/release.mjs "$MODE" "$TAG"
+
+  # The one job that may write. It installs no package, and checks again what the first one did, right before the move.
+  # The environment has no rules until the owner makes one. With a required reviewer, every move waits for an approval.
+  move:
+    needs: release
+    environment: live
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: node build/release.mjs "$MODE" "$TAG" --move --notes "$RUNNER_TEMP/notes.md"
+      # The site has moved by now, so this must not fail: the smoke test would be skipped.
+      - name: Publish the notes
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 ||
+            gh release create "$TAG" --verify-tag --title "Plumbline ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" ||
+            echo "::warning::The notes of $TAG are not published. Run all jobs again."
+
+  smoke:
+    needs: move
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build:site
+      - run: npx playwright install --with-deps chromium
+      - run: node build/smoke.mjs "$ADDRESS"
+      - name: Say what to do
+        if: failure()
+        run: echo "::error::The live site is not proven to be $TAG. Follow 'When something fails' in docs/runbooks/releasing.md."

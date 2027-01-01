@@ -40,6 +40,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
+| `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
 | `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |

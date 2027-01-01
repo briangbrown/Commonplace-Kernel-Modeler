@@ -21,7 +21,7 @@ These come from accepted [decision records](docs/decisions/README.md).
 - Every edit runs through the one edit queue, inside a transaction (ADR-0007).
 - A user's work stays on their device. No analytics, no automatic error reports, and nothing is sent until the user chooses to send it (ADR-0014).
 - All kernel packages have one exact version and are upgraded together, in a pull request that changes nothing else (ADR-0019).
-- Never push to the branch `v0`. The branch `release` is the live site: it moves only when the owner approves a release (ADR-0013).
+- Never push to the branch `v0` or `release`. A tag `v*` moves `release`, the live site: push one only after the owner approved that release (ADR-0013).
 - Odd-looking code around a kernel call may be a workaround. Check the [workaround register](docs/architecture/kernel-workarounds.md) before changing it.
 
 These hold whatever a design says:
@@ -56,9 +56,9 @@ These hold whatever a design says:
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when kernel packages differ in version, a name or refusal code changes, or an older kernel loses part of a file. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
-| `build/` | The builds of the bundle, notices and site, the local server, and the checks of code and documents. |
+| `build/` | The builds of the bundle, notices and site, the local server, and the checks of code, documents, releases and deployments. |
 | `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |
-| `.github/` | The workflow with the required check `gate`, the rules of `main` and `v0`, and the templates. |
+| `.github/` | The workflows, among them the required check `gate`, the rules of branches and tags, and the templates. |
 | `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, and how to report a weakness in private. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
 | `docs/` | All documentation, from [`docs/README.md`](docs/README.md). |
