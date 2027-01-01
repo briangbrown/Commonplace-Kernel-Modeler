@@ -207,7 +207,7 @@ Not verified: what these rows say about SketchUp.
 | 1 | Component copies change together. A group separates at its first edit. | Users of SketchUp expect it. | A clone at every copy: 42 ms at 2,400 faces. |
 | 2 | Version 1 groups open, and are listed, as components. | Their copies edit together today. | As groups: copies would silently stop changing together. |
 | 3 | The core refuses edits in a shared group. | One rule for all. | Separation in the tools only. |
-| 4 | Objects nest and are entered level by level. Narrows [ADR-0011](../decisions/0011-first-version-exclusions.md), which excluded nested groups. | Buildings are nested (owner decision 8, FEAT-3). | One level, as today. |
+| 4 | Objects nest and are entered level by level. Follows [ADR-0031](../decisions/0031-definitions-and-instances-that-nest.md) and [ADR-0036](../decisions/0036-beyond-the-founding-brief.md). | Buildings are nested (owner decision 8, FEAT-3). | One level, as today. |
 | 5 | Hidden, locked and tag visibility are document state. | They travel with the file. | Session state, lost at a reload. |
 | 6 | Several tags for each object, none on faces. Departs from SketchUp's single tag (D000 rule 3). | A window belongs to "Level 2" and to "Windows". | One tag. |
 | 7 | Fragments and component files are documents. | One format to keep safe. | A second format. |

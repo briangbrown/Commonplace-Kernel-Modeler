@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Superseded by [ADR-0031](0031-definitions-and-instances-that-nest.md) |
 | Date | 2026-12-29 |
 | Source | Founding brief, 29 December 2026 (held by the owner) |
 

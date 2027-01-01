@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Superseded by [ADR-0027](0027-undo-by-kernel-history-then-stored-versions.md) |
 | Date | 2026-12-31 |
 | Source | [D001](../designs/D001-stabilization.md) decision 5, accepted by the owner's answer "Build all of it" of 31 December 2026 |
 

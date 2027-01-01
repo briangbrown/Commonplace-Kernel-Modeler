@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0028](0028-messages-travel-as-codes.md): the text that the user sees when an edit is refused |
 | Date | 2026-12-29 |
 | Source | Founding brief, 29 December 2026 (held by the owner) |
 

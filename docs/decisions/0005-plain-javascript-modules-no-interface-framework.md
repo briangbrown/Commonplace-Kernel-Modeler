@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0024](0024-typescript-sources-and-a-two-stage-build.md): the language and the single bundle |
 | Date | 2026-12-29 |
 | Source | Founding brief, 29 December 2026 (held by the owner) |
 
@@ -38,6 +38,7 @@ The rule excludes these, and the reasons are inferred.
 ## In the code
 
 - `index.html`: the page, and one script tag for `boot.js`, which loads `app.js`. `app.css`: its styles.
-- `app.js`: one import, from `vendor.js`; `buildInterface` and `updatePanel` build the controls.
+- The language and the bundle change with D002-1 ([ADR-0024](0024-typescript-sources-and-a-two-stage-build.md)). Until then D1 and D3 describe the code.
+- `app.js`: one import from `vendor.js`, and four from `core/formats/`; `buildInterface` and `updatePanel` build the controls.
 - `package.json`: the `build` script; `build/vendor-entry.js` lists what is bundled.
 - No test holds this rule.

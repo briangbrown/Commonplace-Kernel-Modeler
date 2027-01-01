@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted, in part superseded by [ADR-0023](0023-undo-list-shorter-on-loaded-and-cloned-models.md): the limit on a loaded or cloned model |
+| Status | Superseded by [ADR-0027](0027-undo-by-kernel-history-then-stored-versions.md) |
 | Date | 2026-12-29 |
 | Source | Founding brief, 29 December 2026 (held by the owner) |
 

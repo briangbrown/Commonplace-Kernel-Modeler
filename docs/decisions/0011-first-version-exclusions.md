@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0036](0036-beyond-the-founding-brief.md): guides, section planes and groups inside groups |
 | Date | 2026-12-29 |
 | Source | Founding brief, 29 December 2026 (held by the owner) |
 

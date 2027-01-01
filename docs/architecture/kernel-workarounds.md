@@ -106,14 +106,14 @@ One known behavior has no workaround.
 | Code | `Part`, `Tx.followColors`, `Tx.setColors`, `groupFrom`, `ops.makeUnique`, `ops.explode`, `ops.boolean` |
 | Probe | `register row 7` |
 | Findings | ARCH-8, BUG-19, KA-4: paint is lost in Booleans, Explode and Follow Me. |
-| Retire when | A released verb sets a color. |
+| Retire when | [D018-1](../designs/D018-materials.md#work-items) moves paint onto the general rule of [ADR-0033](../decisions/0033-attribute-tables-and-one-object-envelope.md). A released verb that sets a color does not end it, because ADR-0033 keeps attributes in tables of our own. If the probe or the request's case reports such a verb, keep the code, and correct the probe and this entry. |
 | Status | Live |
 
 ## Workaround 8: A clone and a loaded model have histories of their own, of 50 steps
 
 | | |
 | --- | --- |
-| Plumbline | Keeps its own undo list: at most 48 transactions, and 48 kernel steps per model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
+| Plumbline | Keeps its own undo list: at most 48 transactions, and 48 kernel steps per model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)), until D004-5 brings the limits of [ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
 | Kind | Missing option |
 | Observed at | Kernel 0.2.0 |
 | Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history) |

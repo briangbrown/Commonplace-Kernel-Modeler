@@ -135,7 +135,7 @@ Imports point downward only, and CI checks it ([D002](D002-architecture.md)).
 
 ### Core terms
 
-These terms mean the same in every design; the [glossary](../glossary.md) lists all.
+The [glossary](../glossary.md) lists every term.
 
 | Term | Meaning |
 | --- | --- |
@@ -171,7 +171,6 @@ Three consequences:
 
 ## The designs
 
-Numbers are names, not an order.
 [The roadmap](../roadmap.md) gives the order, the [documentation map](../README.md#designs-by-concern) the designs by concern.
 D030 and D033 are *direction designs*, detailed only when their trigger is met.
 
@@ -252,18 +251,18 @@ Each sub-design lists its own narrower questions.
 | --- | --- | --- | --- | --- |
 | 1 | Should Plumbline stop at a model and pictures, or also print the scaled drawings a planning or permit application needs? | Print them, generated from the model. Not drafting, not BIM authoring. | Open | D019, D021, D028 |
 | 2 | Is "your work stays on your device unless you choose to send it" a written promise? | Yes. Optional services, such as share links, are then opt-in, deployed separately and never needed for single-user work. | Yes, 2026-12-31. [ADR-0014](../decisions/0014-work-stays-on-the-device.md) | D008 to D010, D020, D031 to D033 |
-| 3 | TypeScript, or plain JavaScript with checked type comments? | TypeScript limited to syntax that can be erased, shipped as static files. The founding brief said plain JavaScript. | Open | D002, D005 |
+| 3 | TypeScript, or plain JavaScript with checked type comments? | TypeScript limited to syntax that can be erased, shipped as static files. The founding brief said plain JavaScript. | Yes, TypeScript, 2027-01-01. [ADR-0024](../decisions/0024-typescript-sources-and-a-two-stage-build.md) | D002, D005 |
 | 4 | Which license, and are outside contributions wanted? | Apache-2.0, like the kernel, and contributions with a sign-off. | As recommended, 2026-12-31. [ADR-0015](../decisions/0015-apache-license-and-sign-off.md) | D006 |
 | 5 | Is there a channel to the kernel's maintainers? | The designs assume gaps are reported upstream with runnable cases, and security gaps privately, SEC-4 and KB-16 first. | Yes, 2026-12-31 | D003 |
 | 6 | Which browsers and devices are supported? | Current desktop Chrome, Edge, Firefox and Safari, with trackpads. Tablet and phone for review in Phase 4. Full touch editing is decided after that. | As recommended, 2026-12-31. [ADR-0016](../decisions/0016-four-desktop-browsers.md). Touch editing stays open. | D005, D006, D023, D025 |
-| 7 | What model size must stay smooth? | Smooth at 20,000 faces (House), workable at 100,000 (Building). | Open | D007, D011, D012 |
-| 8 | May the founding brief be reopened: nested groups, guides, section planes, copies of loose geometry that become a group, and New as an undo step? | Yes, all five. Real projects need them. | Open | D010, D012, D014, D016, D017 |
+| 7 | What model size must stay smooth? | Smooth at 20,000 faces (House), workable at 100,000 (Building). | As recommended, 2027-01-01. [ADR-0035](../decisions/0035-smooth-at-20000-faces.md) | D007, D011, D012 |
+| 8 | May the founding brief be reopened: nested groups, guides, section planes, copies of loose geometry that become a group, and New as an undo step? | Yes, all five. Real projects need them. | As recommended, 2027-01-01. [ADR-0036](../decisions/0036-beyond-the-founding-brief.md) | D010, D012, D014, D016, D017 |
 | 9 | Feet and inches first, or defaults by locale? | Defaults by locale, with both systems first-class. | By region, 2026-12-31. [ADR-0017](../decisions/0017-units-follow-the-region.md) | D013, D025 |
 | 10 | How do SketchUp and DWG files get in, and must IFC go out? | By conversion outside Plumbline, to Collada or glTF and to DXF. IFC is read as context; no kernel package writes it. | Open | D021, D028 |
 | 11 | Keep the tool names Push/Pull, Follow Me and Tape Measure, which another product also uses? | Keep them: users look for these words. The owner may want a legal view. | Open | D015, D026 |
 | 12 | Is sharing without simultaneous editing enough for the first years? | Yes. Build links, comments and version history first. Design live editing in full only when they are in use. | Open | D032, D033 |
 | 13 | How far are programs let in at first? | User scripts, and a local agent server driven by the user's own agent. An in-app assistant and third-party extensions wait for their own decisions. | Open | D026, D029 to D031 |
-| 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address and do not follow a move. | Open | D006, D012, D032 |
+| 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address and do not follow a move. | As recommended, 2027-01-01. The address is still open. | D006, D012, D032 |
 
 ## Not planned
 
@@ -290,3 +289,9 @@ Each sub-design lists its own narrower questions.
 | Restructuring breaks working behavior. | The suite is hardened before the first fix (D005). Each step ships on its own. |
 | The read model or a worker proves too costly. | A Phase 1 spike ([D003](D003-kernel-boundary.md)) decides before tools depend on it. The asynchronous interface holds either way. |
 | The review ran only in headless Chromium. | Browser and device coverage in D005. Affected findings say "Not verified". |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2027-01-01 | The owner's answers to questions 3, 7, 8 and 14 are filled in. Questions 1, 10, 11, 12 and 13 stay open: they shape only designs that are still proposed. This is a cautious reading and not the owner's words, which can also be read as accepting those recommendations. The owner is asked to confirm. Two sentences that the glossary and the designs index repeat are gone or shorter, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts this overview with its recommendations, and "Yes, TypeScript". |

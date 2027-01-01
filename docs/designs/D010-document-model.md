@@ -180,7 +180,7 @@ interface LineageStep {                  // one per definition version; a change
 type Source = string | { definition: Id; id: string }   // an id in the parent definition version, or in one of `from`
 ```
 
-- **Lineage.** Lineage is the kernel's report of what each face and edge became. At each commit the core folds it into one step per changed definition. A step names what came from another definition, so a reference follows a face into a new group. Steps are walked both ways, so a reference still resolves after an undo.
+- **Lineage** is the kernel's report of what each face and edge became. At each commit the core folds it into one step per changed definition. A step names what came from another definition, so a reference follows a face into a new group. Steps are walked both ways, so a reference survives an undo.
 - **Vertices.** The kernel reports no lineage for a vertex (`VerbBecame`) or a healed edge (D003): both resolve by id alone. On flat shapes a vertex kept its id unless the edit removed it (measured).
 - **Omitted definition version.** It means "the entity with this id now". A stored reference, or one from an agent or another session, is refused without one.
 - **Retention.** Memory keeps each definition's last 256 steps, and every step undo can reach. Storage keeps, per kept definition version, the steps since the one before (D012).
@@ -236,7 +236,7 @@ Unknown types, keys, members of `data` and `ext` entries are kept and written ba
 
 After each commit the resolver updates every anchor.
 Of several successors it takes the one at the anchor's `point`, unless the object's type sets another rule (D019).
-With none, it takes one created there, or detaches the anchor.
+With none, it takes one created there, or detaches.
 A detached anchor keeps its point, loses its `ref` and is named in the change record.
 
 ### Placements
@@ -320,7 +320,15 @@ Assumption: 32 levels and 256 steps are ample.
 
 ## Open questions
 
+The owner accepted both recommendations on 1 January 2027.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | What happens when a stretched copy of a component is entered? | It becomes independent and takes the stretch. Its definition opens unstretched, apart from the model. It stays editable, with some untrue sizes. | Independent, with a notice (D016). |
 | 2 | Should a file record who made each document version? | Never. When a display name is set. Always. | When a name is set (owner decision 2). |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2027-01-01 | Both open questions are marked as answered. Three sentences lost five words between them, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter wording changes no meaning. |

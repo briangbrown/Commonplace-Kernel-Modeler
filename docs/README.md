@@ -71,13 +71,13 @@ The [index](designs/README.md) shows which are accepted.
 
 A suggested order, in three batches:
 
-1. **The direction and the foundations**: [D000 Overview](designs/D000-overview.md), then D001 to D006, D009 and D010. D000 holds the direction, the rules and the 14 decisions only the owner can make, with the answers given so far. The owner accepted D001, D003, D005 and D006 on 31 December 2026.
+1. **The direction and the foundations**: [D000 Overview](designs/D000-overview.md), then D001 to D006, D009 and D010. D000 holds the direction, the rules and the 14 decisions only the owner can make, with the answers given so far. The owner accepted D001, D003, D005 and D006 on 31 December 2026, and D000, D002, D004, D009 and D010 on 1 January 2027.
 2. **Durable documents**: D008, D011 and D012. They build on D010 and depend on each other.
 3. **The rest, phase by phase**, as each phase comes near. Later designs will be sharper if they are re-read then.
 
-Thirty work items of later designs are scheduled in Phases 0 and 1, such as the strict reader (D011-1), picture export (D021-1) and the documentation check (D027-1).
-The owner approved the 17 in Phase 0 on 31 December 2026.
-The others can be approved in the [design review issue](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), together or one by one, without accepting the whole design.
+Thirty-one work items of later designs are scheduled in Phases 0 and 1, such as the strict reader (D011-1), picture export (D021-1) and the documentation check (D027-1).
+The owner approved those in Phase 0 on 31 December 2026, and those in Phase 1 on 1 January 2027.
+Items of later phases can be approved in the [design review issue](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), together or one by one, without accepting the whole design.
 
 Every design has the same sections.
 *Summary* says what is proposed.

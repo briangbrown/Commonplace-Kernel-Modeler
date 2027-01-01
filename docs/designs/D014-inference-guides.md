@@ -228,7 +228,7 @@ Not verified: what these rows say about SketchUp.
 | 4 | No pointer distance within 15° of the line of sight. | There one pixel already counts four times what it does on a line seen square. | A cap on length per pixel (BUG-23): still a guess. |
 | 5 | Drawing axes are session state. | Turning them is no edit, so it needs no undo step and two people cannot clash. | A document object or setting. |
 | 6 | Rectangle and Circle follow the edge they start on. Departs from SketchUp (D000 rule 3). | No new gesture. A square building draws as before. | Turning the axes first, every time. |
-| 7 | Guides are saved objects, and do not follow the edge they were measured from. Narrows [ADR-0011](../decisions/0011-first-version-exclusions.md), which excluded guides (owner decision 8). | Setting out needs them (FEAT-4). One that moves by itself would surprise. | Guides that follow. Temporary guides. |
+| 7 | Guides are saved objects, and do not follow the edge they were measured from. Follows [ADR-0036](../decisions/0036-beyond-the-founding-brief.md), which added guides (owner decision 8). | Setting out needs them (FEAT-4). One that moves by itself would surprise. | Guides that follow. Temporary guides. |
 
 ## Cross-cutting effects
 
