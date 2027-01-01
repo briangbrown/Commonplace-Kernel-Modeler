@@ -138,6 +138,10 @@ const VERBS = {
     },
 };
 
+/** How many entities a result names: what the verb made, took away and changed. None: it did nothing. */
+const named = ({ created, removed, became }) =>
+    [created, removed, became].flatMap((lists) => Object.values(lists)).reduce((n, ids) => n + ids.length, 0);
+
 const steps = Object.entries(VERBS).map(([verb, { start = box432, prepare = () => null, run, refuse, code }]) => ({
     name: `${verb}: one history step; a dry run or a refusal changes nothing`,
     async run({ K }) {
@@ -152,9 +156,10 @@ const steps = Object.entries(VERBS).map(([verb, { start = box432, prepare = () =
         equal(text(K, model), before, 'the model after a dry run and a refusal');
         equal(K.undo(model), false, 'undo after a dry run and a refusal');
 
-        accepted(await run(K, model, operands), verb);
+        const result = accepted(await run(K, model, operands), verb);
         const after = text(K, model);
         ok(after !== before, `${verb} changed nothing`);
+        ok(named(result) > 0, 'the result names what the verb changed');
         equal(K.undo(model), true, 'undo of the verb');
         equal(text(K, model), before, 'the model after one undo');
         equal(K.undo(model), false, 'a second undo');
@@ -175,6 +180,57 @@ export const behavior = [
         },
     },
     ...steps,
+
+    {
+        name: 'a verb that changes nothing is accepted, names nothing, and is a history step that undo takes back exactly',
+        async run({ K }) {
+            const apart = await box432(K),
+                points = [
+                    [0, 0, 0],
+                    [4, 0, 0],
+                ],
+                arc = { start: [0, 9, 0], end: [2, 9, 0], bulge: [1, 9.5, 0] };
+            accepted(await K.move(apart, { matrix: matrix([1, 1, 1], [20, 0, 0]) }), 'a shift');
+            for (const [what, run] of Object.entries({
+                'a line over an edge': (m) => K.draw.line(m, { points }),
+                'a rectangle over a face': (m) => K.draw.rectangle(m, { corners: rect(0, 0, 4, 3) }),
+                'an arc over an arc': (m) => K.draw.arcTwoPoint(m, arc),
+                'a subtraction of a solid that is apart': (m) => K.subtract(m, { other: apart }),
+                'a union with the same solid': async (m) => K.unite(m, { other: await box432(K) }),
+                'an intersection with the same solid': async (m) => K.intersect(m, { other: await box432(K) }),
+            })) {
+                const source = await box432(K);
+                if (what.startsWith('an arc')) accepted(await K.draw.arcTwoPoint(source, arc), 'the first arc');
+                const model = reloaded(K, source),
+                    before = text(K, model);
+                equal(named(accepted(await run(model), what)), 0, `what the result of ${what} names`);
+                equal([K.undo(model), text(K, model) === before], [true, true], `undo of ${what}`);
+                equal(K.undo(model), false, `a second undo of ${what}`);
+            }
+        },
+    },
+
+    {
+        name: 'offset: a push that only moves the corners of an open shape names nothing, though it changes the model',
+        async run({ K }) {
+            const model = newModel(K);
+            accepted(await K.draw.rectangle(model, { corners: rect(0, 0, 4, 3) }), 'a rectangle');
+            accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [2, 0, 0],
+                        [2, 3, 0],
+                    ],
+                }),
+                'a line across it',
+            );
+            const push = { mode: 'push', faceIds: [K.query(model).faceIds()[0]], distance: 1 };
+            ok(named(accepted(await K.offset(model, push), 'the first push')) > 0, 'the first push raises walls');
+            const before = text(K, model);
+            equal(named(accepted(await K.offset(model, push), 'the second push')), 0, 'what the second push names');
+            ok(text(K, model) !== before, 'the second push changed nothing');
+        },
+    },
 
     /* ── What the drawing verbs make ── */
     {
@@ -236,6 +292,19 @@ export const behavior = [
                 'center, radius and sweep in degrees',
             );
             near(q.edgeLength(edge.id), Math.PI, 'its length');
+        },
+    },
+    {
+        name: 'draw.circle over itself: makes no face, and names all edges around the one that is there',
+        async run({ K }) {
+            const model = newModel(K),
+                circle = { center: [1, 2, 3], radius: 0.5, normal: UP };
+            const { created } = accepted(await K.draw.circle(model, circle), 'a circle');
+            const again = accepted(await K.draw.circle(model, circle), 'the same circle'),
+                q = K.query(model),
+                edges = (ids) => [...new Set(ids.map((id) => q.edgeIdOf(id)))].sort();
+            equal([again.created.faces, q.faceIds()], [[], created.faces], 'faces');
+            equal(edges(again.value.edgeIds), edges(q.face(created.faces[0]).edgeIds), 'the edges around the face');
         },
     },
     {

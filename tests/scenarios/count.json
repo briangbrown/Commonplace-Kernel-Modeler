@@ -1,9 +1,11 @@
 {
-  "core": 21,
+  "core": 22,
   "files": {
     "build.spec.mjs": 7,
+    "buttons.spec.mjs": 9,
     "colors.spec.mjs": 3,
-    "double-click.spec.mjs": 13,
+    "double-click.spec.mjs": 15,
+    "edited-group.spec.mjs": 16,
     "erasing.spec.mjs": 20,
     "files.spec.mjs": 7,
     "follow-me.spec.mjs": 4,

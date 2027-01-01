@@ -298,6 +298,13 @@ let running = null;   // the transaction that runs now
 /** The document as the text of a save, or null in the middle of an edit: only what an edit, undo or redo ended with is saved. */
 const savedText = () => running?.begun ? null : JSON.stringify(serializeDoc());
 
+/**
+ * Whether a verb that draws or combines was accepted and did nothing: its result names nothing that it made, took away or
+ * changed. No other verb may be asked: a push that only moves corners names nothing either.
+ */
+const changedNothing = (r) => [r.created, r.removed, r.became].every((named) => Object.values(named).every((ids) => !ids.length));
+const REDO_LOST = 'What you had undone can no longer be redone.';
+
 /** One user action: kernel steps and app changes that undo and redo together. `fn` makes them. */
 class Tx {
     constructor(label, fn, id, at) {
@@ -326,6 +333,13 @@ class Tx {
         this.followColors(part, r);
         return r;
     }
+    /** The same for a verb that draws `name`. When all of it was there already, it leaves no step, in the kernel either, and says so. */
+    async draw(part, name, run) {
+        const r = await this.k(part, run);
+        if (changedNothing(r)) { this.rewind(this.steps.length - 1); this.thereAlready(name); }
+        return r;
+    }
+    thereAlready(name) { this.note(`That ${name.toLowerCase()} is there already, so nothing changed.`); }
     /** An app change with its inverse. */
     app(redo, undo) { redo(); this.begun = true; this.steps.push({ redo, undo }); }
     note(text) { if (!this.notes.includes(text)) this.notes.push(text); }
@@ -485,6 +499,7 @@ function transact(label, fn, { id = newId('t'), replaces = null, follows = null,
             if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
             if (!whole) refuseUnreadable(tx, had);
             if (tx.steps.length) { history.undo.push(tx); history.redo.length = 0; trimHistory(); }
+            else if (tx.ran && history.redo.length) { history.redo.length = 0; tx.note(REDO_LOST); }   // as after a refusal, below
             if (tx.selects && ctx().inst === tx.at.inst) select(tx.selects);
             return out === undefined ? true : out;
         } catch (e) {
@@ -496,7 +511,7 @@ function transact(label, fn, { id = newId('t'), replaces = null, follows = null,
                 if (tx.ran) history.redo.length = 0;   // the kernel would redo a step of this one
                 if (replaced && await replaced.restore(!tx.ran)) history.undo.push(replaced);
                 else if (replaced) refusal.push('The step it was to replace could not be made again.');
-                if (history.redo.length < redoable) refusal.push('What you had undone can no longer be redone.');
+                if (history.redo.length < redoable) refusal.push(REDO_LOST);
             }
             return null;
         } finally {
@@ -653,13 +668,15 @@ async function bake(model, matrix) {
 /**
  * Workaround 5: a closed outline that touches a solid at one corner returns ok with no face.
  * Detect it, take the outline back, and draw the shape in its own group.
+ * A circle that is there already comes back without a face too, its outline divided at new corners. That is taken back.
  */
 async function drawShape(tx, c, name, draw) {
     const mark = tx.steps.length;
-    const r = await tx.k(c.part, draw);
-    const made = r.created?.faces?.length || 0;
-    if (made || !(r.created?.halfEdges?.length)) return { faces: r.created?.faces || [], result: r };
+    const r = await tx.draw(c.part, name, draw), made = r.created?.faces?.length || 0, drawn = r.created?.halfEdges?.length || 0;
+    const again = !made && drawn && r.value?.edgeIds && boundsFace(c.part.q, r.value.edgeIds.map((e) => c.part.q.edgeIdOf(e)));
+    if (made || !drawn) return { faces: r.created?.faces || [], result: r };
     tx.rewind(mark);
+    if (again) { tx.thereAlready(name); return { faces: [], result: r }; }
     const model = newModel();
     const g = must(await draw(model), 'Draw');
     if (!g.created?.faces?.length) throw new Refusal('That outline did not make a face.');
@@ -694,19 +711,39 @@ function liesOn(/** @type {Part['q']} */ q, faceId, points) {
     return !f?.flat || points.every((p) => Math.abs(vec(p).sub(vec(q.position(f.outline[0]))).dot(vec(f.normal))) < 1e-6);
 }
 
+/**
+ * Whether edges are the whole outer outline of one face.
+ * @param {Part['q']} q
+ */
+function boundsFace(q, edgeIds) {
+    const ends = edgeIds.flatMap((id) => { const e = q.edge(id); return e ? [e.start, e.end] : []; });
+    return (q.edge(edgeIds[0])?.faceIds || []).some((f) => {
+        const { outline, edgeIds: around } = q.face(f), ring = new Set(outline), own = new Set(around.map((e) => q.edgeIdOf(e)));
+        return ring.size === edgeIds.length && ends.every((v) => ring.has(v)) && edgeIds.every((id) => own.has(id));
+    });
+}
+
+/** Why a Boolean that changed nothing is refused: `a` and `b` are the names of the groups. The second would be gone without a trace. */
+const NOTHING_COMBINED = {
+    unite: (a, b) => `“${b}” adds nothing to “${a}”, because it lies inside it.`,
+    subtract: (a, b) => `“${b}” cuts nothing out of “${a}”, because they do not overlap.`,
+    intersect: (a, b) => `“${a}” lies inside “${b}”, so they share all of it.`,
+};
+
 const ops = {
     /** A line through world points. Resolves to { faces, halfEdgeIds }. */
     line(points, closed = false) {
         return transact('Line', async (tx, c) => {
-            const r = await tx.k(c.part, (m) => K.draw.line(m, { points: points.map((p) => toLocal(c, p)), closed }));
+            const r = await tx.draw(c.part, 'Line', (m) => K.draw.line(m, { points: points.map((p) => toLocal(c, p)), closed }));
             return { faces: r.created?.faces || [], halfEdgeIds: r.value?.halfEdgeIds || [] };
         });
     },
-    /** A closed chain that made no face (corner contact): take its edges back and draw it as a group. */
+    /** A closed chain that made no face (corner contact): take its edges back and draw it as a group. One drawn around a face that was there is left. */
     closeChainAsGroup(points, halfEdgeIds) {
         return transact('Line', async (tx, c) => {
-            const q = c.part.q;
-            const ids = [...new Set(halfEdgeIds.map((e) => q.edgeIdOf(e)).filter((e) => e && q.edge(e)?.wire))];
+            const q = c.part.q, edges = [...new Set(halfEdgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean))];
+            if (boundsFace(q, edges)) { tx.note('That face is there already.'); return; }
+            const ids = edges.filter((e) => q.edge(e)?.wire);
             if (ids.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: ids }));
             const model = newModel();
             const g = must(await K.draw.line(model, { points: points.map((p) => toLocal(c, p)), closed: true }), 'Draw');
@@ -739,7 +776,7 @@ const ops = {
     arc(start, end, bulge) {
         return transact('Arc', async (tx, c) => {
             if (isStretched(c)) throw new Refusal(`${STRETCHED} an arc in it would not be round. Leave the group and draw it there.`);
-            const r = await tx.k(c.part, (m) => K.draw.arcTwoPoint(m, { start: toLocal(c, start), end: toLocal(c, end), bulge: toLocal(c, bulge) }));
+            const r = await tx.draw(c.part, 'Arc', (m) => K.draw.arcTwoPoint(m, { start: toLocal(c, start), end: toLocal(c, end), bulge: toLocal(c, bulge) }));
             return { faces: r.created?.faces || [] };
         });
     },
@@ -895,7 +932,8 @@ const ops = {
                 tx.app(() => { root.model = other; root.colors = colors; }, () => { root.model = oldM; root.colors = oldC; });
             } else {
                 if (!root.q.bodies().every((b) => b.closed)) throw new Refusal('Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces first.');
-                await tx.k(root, (m) => K.unite(m, { other }));
+                const r = await tx.k(root, (m) => K.unite(m, { other }));
+                if (changedNothing(r)) throw new Refusal(`Nothing changed: “${d.name}” lies inside the model, so it adds nothing to it.`);
             }
             removeInstance(tx, inst);
             tx.selects = {};
@@ -905,6 +943,7 @@ const ops = {
     boolean(kind, a, b) {
         const label = { unite: 'Union', subtract: 'Subtract', intersect: 'Intersect' }[kind];
         return transact(label, async (tx) => {
+            const names = [a, b].map((i) => defOf(i).name);
             if (a.defId === b.defId || doc.insts.some((i) => i !== a && i.defId === a.defId)) {
                 const d = defOf(a);
                 const nd = addDef(tx, uniqueName(d.name), new Part(d.part.model.clone(), new Map(d.part.colors)));
@@ -912,7 +951,8 @@ const ops = {
                 tx.app(() => { a.defId = nd.id; }, () => { a.defId = old; });
             }
             const other = await bake(defOf(b).part.model.clone(), new M4().copy(a.matrix).invert().multiply(b.matrix));
-            await tx.k(defOf(a).part, (m) => K[kind](m, { other }));
+            const r = await tx.k(defOf(a).part, (m) => K[kind](m, { other }));
+            if (changedNothing(r)) throw new Refusal(`Nothing changed: ${NOTHING_COMBINED[kind](...names)}`);
             removeInstance(tx, b);
             tx.selects = { insts: [a] };
         }, { insts: [a, b] });
@@ -1682,12 +1722,15 @@ const COLORS = { endpoint: '#22a046', midpoint: '#12b5cb', center: '#b832d6', ed
 const remembered = [];
 const dwell = { key: '', timer: 0 };
 const snapDot = $('#snapdot'), snapLabel = $('#snaplabel');
+/** What picking is limited to: the group being edited, or null for everything. The parts outside it are faded, and only give snaps. */
+const editedPl = () => ctx().inst ? ctxPlacement() : null;
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 
+/** Whether no face hides a point. While a group is edited only its own faces do, as the others are drawn faded. */
 function isVisible(p) {
     const d = p.clone().sub(cam.pos), dist = d.length();
     if (dist < 1e-9) return true;
-    const h = pickWorld({ o: cam.pos.clone(), d: d.multiplyScalar(1 / dist) });
+    const h = pickWorld({ o: cam.pos.clone(), d: d.multiplyScalar(1 / dist) }, editedPl());
     return !h || h.dist > dist - Math.max(2e-3, dist * 2e-3);
 }
 
@@ -1721,11 +1764,12 @@ function edgesNear(x, y, ray, px = SNAP.edge, onlyPl = null) {
 infer.last = undefined;   // its last answer
 /**
  * Where the cursor points, by screen-space inference. `from` is the point a rubber line
- * starts at, when there is one. Returns { p, type, label, color, hit, axis?, ref?, pl?, vid?, edgeId? }.
+ * starts at, when there is one. Returns { p, type, label, color, hit, front, axis?, ref?, pl?, vid?, edgeId? }.
+ * `front` is the first face under the cursor. `hit` is the same, but while a group is edited, its own faces come before the faded ones.
  */
 function infer(x, y, { from = null, noLock = false } = {}) {
     const ray = rayAt(x, y);
-    const hit = pickWorld(ray);
+    const front = pickWorld(ray), own = editedPl(), hit = (own && pickWorld(ray, own)) || front;
     const lock = noLock || !from ? null : (state.shiftAxis ?? state.lockAxis);
     const cands = [];
     const add = (p, pri, type, label, color, px, extra) => {
@@ -1787,7 +1831,7 @@ function infer(x, y, { from = null, noLock = false } = {}) {
             else res = { p: rayPlane(ray, from || new V3(), camBasis().d.negate()) || cam.pos.clone().addScaledVector(ray.d, 10), type: 'free', label: '', color: null };
         }
     }
-    res.hit = hit;
+    res.hit = hit; res.front = front;
     if (lock !== null) {
         // A locked point is projected onto the axis.
         const hard = res.type !== 'face' && res.type !== 'ground' && res.type !== 'free' && res.type !== 'from';
@@ -1911,10 +1955,25 @@ function pickEntity(x, y, { edges = true } = {}) {
         const e = edgesNear(x, y, ray, SNAP.edge, cpl).find((n) => isVisible(n.p));
         if (e) return { kind: 'edge', id: e.id, point: e.p };
     }
-    const hit = pickWorld(ray);
+    const hit = pickWorld(ray, editedPl());
     if (!hit) return null;
     if (hit.pl === cpl) return { kind: 'face', id: hit.faceId, hit, point: hit.point };
     if (!c.inst && hit.pl.inst) return { kind: 'inst', inst: hit.pl.inst, hit, point: hit.point };
+    return null;
+}
+let namedGroup = null;   // the group that the last click of `faceForClick` named, which a second click enters
+/**
+ * The face of the context that a click is on, for a tool that works on one face. Without one, it says why: `ask`, or that
+ * the face is in a group, or outside the one being edited. A double-click enters the group, as in Select.
+ */
+function faceForClick(ev, ask, err = false) {
+    const e = pickEntity(ev.x, ev.y, { edges: false }), named = namedGroup;
+    namedGroup = null;
+    if (e?.kind === 'face') return e;
+    if (e && ev.clicks > 1 && e.inst === named) { enterGroup(e.inst); return null; }
+    if (e) { namedGroup = e.inst; setStatus(`This face is in the group “${defOf(e.inst).name}”. Double-click it to edit the group.`); }
+    else if (state.editInst && pickWorld(rayAt(ev.x, ev.y))) beginsNothing(`This face is not in “${defOf(state.editInst).name}”, the group you are editing. Leave that group to work on it.`);
+    else beginsNothing(ask, err);
     return null;
 }
 const currentTarget = () => selectionEmpty() ? null : { ids: [...selection.faces, ...selection.edges], insts: [...selection.insts] };
@@ -1952,11 +2011,12 @@ function targetBox(target) {
     return box;
 }
 
-/** The drawing plane through p0: the face under the cursor when p0 lies in it, else the ground's direction. */
-function planeAt(p0, hit) {
-    if (hit) {
-        const n = hitNormal(hit);
-        if (Math.abs(hit.point.clone().sub(p0).dot(n)) < 1e-6) return { n, host: hit.pl === ctxPlacement() ? hit.faceId : null };
+/** The drawing plane through p0: the face under the cursor when p0 lies in it, or null. In an edited group, its own face comes first, then a faded one. */
+function planeAt(p0, { hit, front }) {
+    for (const face of [hit, front]) {
+        if (!face) continue;
+        const n = hitNormal(face);
+        if (Math.abs(face.point.clone().sub(p0).dot(n)) < 1e-6) return { n, host: face.pl === ctxPlacement() ? face.faceId : null };
     }
     return null;
 }
@@ -1971,7 +2031,7 @@ function planeAxes(n) {
 function loosePoint(tool, ev) {
     const snap = infer(ev.x, ev.y, { from: tool.p0, noLock: true });
     const ray = rayAt(ev.x, ev.y);
-    const under = planeAt(tool.p0, snap.hit);
+    const under = planeAt(tool.p0, snap);
     const soft = ['face', 'ground', 'free'].includes(snap.type);
     if (under) { tool.n = under.n; tool.host = under.host; }
     else if (!soft) {
@@ -2142,7 +2202,7 @@ tools.rect = {
     click(ev) {
         if (!this.p0) {
             const s = infer(ev.x, ev.y);
-            const pl = planeAt(s.p, s.hit);
+            const pl = planeAt(s.p, s);
             this.p0 = s.p.clone(); this.n = pl ? pl.n : AXES[2].clone(); this.host = pl ? pl.host : null; this.a = this.b = 0;
             return;
         }
@@ -2188,7 +2248,7 @@ tools.circle = {
     },
     click(ev) {
         if (!this.p0) {
-            const s = infer(ev.x, ev.y), pl = planeAt(s.p, s.hit);
+            const s = infer(ev.x, ev.y), pl = planeAt(s.p, s);
             this.p0 = s.p.clone(); this.n = pl ? pl.n : AXES[2].clone(); this.host = pl ? pl.host : null; this.r = 0;
             return;
         }
@@ -2302,10 +2362,10 @@ tools.push = {
         if (['endpoint', 'midpoint', 'center', 'edge', 'origin'].includes(snap.type)) {
             const t = snap.p.clone().sub(s.p0).dot(s.n);
             if (Math.abs(t) > 1e-7) { d = t; shown = { ...snap, label: 'Level with ' + snap.label.replace('On ', '') }; }
-        } else if (snap.type === 'face' && snap.hit && !(snap.pl === s.pl && snap.faceId === s.faceId)) {
-            const n2 = hitNormal(snap.hit, true);
-            const t = snap.p.clone().sub(s.p0).dot(s.n);
-            if (Math.abs(Math.abs(n2.dot(s.n)) - 1) < 1e-6 && Math.abs(t) > 1e-7) { d = t; shown = { ...snap, label: 'Flush with Face' }; }
+        }
+        if (!shown && (snap.type === 'face' || snap.front?.pl !== snap.hit?.pl)) {   // through a faded face, the edges of the pushed face show too
+            const face = this.flush(snap);
+            if (face) { d = face.point.clone().sub(s.p0).dot(s.n); shown = { ...snap, p: face.point, label: 'Flush with Face', color: COLORS.face }; }
         }
         if (d === null) d = lineNearRay(s.p0, s.n, rayAt(ev.x, ev.y)).sub(s.p0).dot(s.n);
         showSnap(shown, ev.x, ev.y);
@@ -2313,6 +2373,12 @@ tools.push = {
         setOverlay([{ a: s.p0, b: s.p0.clone().addScaledVector(s.n, d), color: 0xe8813a }]);
         setMeasure('Distance', formatLength(Math.abs(d)));
         this.preview();
+    },
+    /** The face under the cursor that the push can end flush with. In an edited group a faded face counts too, and first, as it is the one in sight. */
+    flush({ front, hit }) {
+        const s = this.s;
+        return [front, hit].find((f) => f && !(f.pl === s.pl && f.faceId === s.faceId)
+            && Math.abs(Math.abs(hitNormal(f, true).dot(s.n)) - 1) < 1e-6 && Math.abs(f.point.clone().sub(s.p0).dot(s.n)) > 1e-7);
     },
     preview() {
         const s = this.s, c = ctx();
@@ -2325,10 +2391,10 @@ tools.push = {
         });
     },
     click(ev) {
-        if (ev.clicks > 1) { repeatDistance(this); return; }
+        if (ev.clicks > 1 && !namedGroup) { repeatDistance(this); return; }
         if (!this.s) {
-            const e = pickEntity(ev.x, ev.y, { edges: false });
-            if (e?.kind !== 'face') { beginsNothing('Click a face to push or pull.'); return; }
+            const e = faceForClick(ev, 'Click a face to push or pull.');
+            if (!e) return;
             const c = ctx(), n = hitNormal(e.hit, true);
             const f = c.part.q.face(e.id);
             const scale = f?.normal ? vec(f.normal).applyMatrix4(new M4().copy(c.matrix).setPosition(0, 0, 0)).length() : 1;
@@ -2412,10 +2478,10 @@ tools.offset = {
         });
     },
     click(ev) {
-        if (ev.clicks > 1) { repeatDistance(this); return; }
+        if (ev.clicks > 1 && !namedGroup) { repeatDistance(this); return; }
         if (!this.s) {
-            const e = pickEntity(ev.x, ev.y, { edges: false });
-            if (e?.kind !== 'face') { beginsNothing('Click a face to offset.'); return; }
+            const e = faceForClick(ev, 'Click a face to offset.');
+            if (!e) return;
             const c = ctx(), q = c.part.q, f = q.face(e.id);
             if (!f?.flat) { beginsNothing('Offset works on flat faces.', true); return; }
             this.s = { faceId: e.id, p0: e.hit.point.clone(), n: hitNormal(e.hit, true), d: 0, edgeIds: f.edgeIds.map((id) => q.edgeIdOf(id)), scale: 1 / localLength(c, 1, arr(across(vec(f.normal))[0])) };
@@ -2591,7 +2657,7 @@ tools.rotate = {
             const snap = infer(ev.x, ev.y);
             const target = currentTarget() || targetFromSnap(snap, ev.x, ev.y);
             if (!target) { setStatus('Click something to rotate, or select it first.'); return; }
-            const pl = planeAt(snap.p, snap.hit);
+            const pl = planeAt(snap.p, snap);
             const axis = state.lockAxis !== null ? AXES[state.lockAxis].clone() : pl ? pl.n : AXES[2].clone();
             const held = ev.ctrl || ev.alt;
             this.s = { c0: snap.p.clone(), axis, target, stage: 1, angle: 0, copy: held, held, tap: held };
@@ -2724,14 +2790,16 @@ tools.follow = {
             const f = q.face([...selection.faces][0]), ring = new Set(f?.outline || []);
             this.path = (f?.edgeIds || []).map((id) => q.edgeIdOf(id)).filter((id) => { const e = q.edge(id); return e && ring.has(e.start) && ring.has(e.end); });
         } else if (selection.edges.size) this.path = [...selection.edges];
+        const [group] = selection.insts;
+        if (!this.path && group) { setStatus(`“${defOf(group).name}” is a group. Double-click it with Select to edit it, then select the path inside it.`, true); return; }
         setStatus(this.path?.length ? `Path: ${this.path.length} edge${this.path.length > 1 ? 's' : ''}. Now click the profile face.` : 'Select the path first (edges, or one face for its outline), then choose Follow Me.', !this.path?.length);
     },
     move(ev) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); },
     click(ev) {
         const q = ctx().part.q;
         if (!this.path?.length || !this.path.every((id) => q.kindOf(id))) { this.activate(); return; }   // none was chosen, or it was erased
-        const e = pickEntity(ev.x, ev.y, { edges: false });
-        if (e?.kind !== 'face') { setStatus('Click the profile face.', true); return; }
+        const e = faceForClick(ev, 'Click the profile face.', true);
+        if (!e) return;
         const path = this.path;
         this.path = null; this.waiting = path;
         ops.followMe(path, e.id).then((r) => {
@@ -3049,6 +3117,13 @@ function applyTyped() {
 }
 /** Whether the message of the start is there: that it goes on, or why it failed. The keys belong to that page then, and there is no tool. */
 const starting = () => !!$('#loading');
+/** What each of the two keys presses when it has the focus. */
+const PRESSED_BY = { Enter: 'button, a', ' ': 'button' };
+/** Enter and Space press the button that has the focus, and Enter opens the link. The browser does it, and a held Enter does it once. */
+function pressByKey(e) {
+    endValue();
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
+}
 window.addEventListener('keydown', (e) => {
     if (starting()) return;
     const t = /** @type {HTMLElement} */ (e.target);
@@ -3065,8 +3140,8 @@ window.addEventListener('keydown', (e) => {
         return;
     }
     if (k === 'Alt') { e.preventDefault(); activeTool().modifier?.(true); return; }
-    if (k === 'Enter' && t?.tagName === 'A' && state.typing === null) return; // opens the link that has the focus
-    if ((k === 'Enter' || k === ' ') && t?.closest?.('.notice') && state.typing === null) return; // presses the button of a notice; D001-9 does it for every button
+    if (k === 'Tab') { endValue(); return; }   // the focus goes elsewhere, as with a press of the pointer outside the drawing area
+    if (PRESSED_BY[k] && !state.typing && t?.closest?.(PRESSED_BY[k])) { pressByKey(e); return; }
     if (k === 'Enter') { e.preventDefault(); applyTyped(); return; }
     if (typeKey(e)) { e.preventDefault(); return; }
     if (k === 'Escape') {
@@ -3103,6 +3178,11 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => { state.shiftAxis = null; activeTool()?.noTap?.(); activeTool()?.modifier?.(false); });   // the page does not see the key go up
 // On the canvas only a press that works the tool ends a value, not one that moves the camera.
 window.addEventListener('pointerdown', (e) => { if (e.target !== canvas) endValue(); }, true);
+/*
+ * A button keeps the focus only when it was reached by the keyboard. So a button with the focus gets Enter and Space,
+ * and after the mouse they go to the model, also when the press slid off the button or was one of the right button.
+ */
+window.addEventListener('pointerup', () => { if (document.activeElement?.closest('button, a')) canvas.focus({ preventScroll: true }); }, true);
 
 /* ───────────────────────────── 11. Interface ───────────────────────────── */
 
@@ -3147,6 +3227,12 @@ function focusAfter(menu) {
     if (menu.matches(':open')) requestAnimationFrame(() => focusAfter(menu)); else canvas.focus({ preventScroll: true });
 }
 
+/** A button pressed by the keyboard keeps the focus. When the press took it away, or turned it off, the model gets the focus. */
+function focusLeft(button) {
+    const at = document.activeElement;
+    if (at === document.body || (at === button && (button.disabled || !button.checkVisibility()))) canvas.focus({ preventScroll: true });
+}
+
 function buildInterface() {
     const bar = $('#tools'), icons = $('#icons').content;
     const order = ['select', 'eraser', 'line', 'arc', 'rect', 'circle', '-', 'push', 'offset', 'move', 'rotate', 'scale', 'follow', '-', 'paint', 'tape', '-', 'orbit', 'pan'];
@@ -3168,12 +3254,17 @@ function buildInterface() {
     document.addEventListener('click', (e) => {
         const t = /** @type {Element} */ (e.target), c = /** @type {HTMLElement} */ (t.closest?.('[data-cmd]'));
         if (c && commands[c.dataset.cmd]) commands[c.dataset.cmd]();
-        // keep the keyboard with the model: a focused button or link would take Space and Enter
-        if (t.closest?.('button, a')) canvas.focus({ preventScroll: true });
+        // keep the keyboard with the model: a focused button or link would take Space and Enter. A click of the keyboard has no count.
+        const button = t.closest?.('button, a');
+        if (button && e.detail) canvas.focus({ preventScroll: true }); else if (button) drawn().then(() => focusLeft(button));
     });
     for (const menu of document.querySelectorAll('select')) {
-        menu.addEventListener('change', () => canvas.focus({ preventScroll: true }));
-        // a click of the keyboard has no count, and a menu reached with Tab keeps the focus, so that Tab goes on from there
+        // a menu whose choice was made by the keyboard keeps the focus: an arrow key chooses at once, and the next one goes on
+        let byKey = false;
+        menu.addEventListener('keydown', () => { byKey = true; });
+        for (const type of ['pointerdown', 'blur']) menu.addEventListener(type, () => { byKey = false; });
+        menu.addEventListener('change', () => { if (!byKey) canvas.focus({ preventScroll: true }); });
+        // a menu reached with Tab keeps the focus, so that Tab goes on from there
         if (CSS.supports('selector(:open)')) menu.addEventListener('click', (e) => { if (e.detail) focusAfter(menu); });
     }
     $('#file').addEventListener('change', async (e) => {
@@ -3321,11 +3412,12 @@ function updatePanel() {
         const pair = ['g-union', 'g-subtract', 'g-intersect'].includes(b.dataset.cmd);
         b.style.display = (pair ? two : one) ? '' : 'none';
     }
-    const out = $('#outline');
+    const out = $('#outline'), focused = out.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.inst : null;
     out.replaceChildren();
     if (!doc.insts.length) out.append(textElement('span', 'No groups yet. Select geometry and press G.', 'muted'));
     for (const inst of doc.insts) {
         const b = document.createElement('button');
+        b.dataset.inst = inst.id;
         b.className = 'orow' + (selection.insts.has(inst) || state.editInst === inst ? ' on' : '');
         b.textContent = defOf(inst).name + (state.editInst === inst ? ' (editing)' : '');
         b.addEventListener('click', (e) => {
@@ -3337,6 +3429,7 @@ function updatePanel() {
         });
         b.addEventListener('dblclick', () => enterGroup(inst));
         out.appendChild(b);
+        if (inst.id === focused) b.focus({ preventScroll: true });   // the row that had the focus is gone with the old list
     }
     $('#ctxbar').style.display = c.inst ? 'flex' : 'none';
     if (c.inst) $('#ctxname').textContent = `Editing “${defOf(c.inst).name}”`;

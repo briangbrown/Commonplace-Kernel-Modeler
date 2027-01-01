@@ -65,6 +65,8 @@ function hangingLines({ faces }) {
 }
 /** How much of a volume may come and go with a hanging line: its last digits, because it is summed along the outlines. */
 const ROUNDING = 1e-12;
+/** The steps that can find everything as they would make it. Any other that is accepted changes the model. */
+const MAY_DO_NOTHING = new Set(['line', 'rectangle', 'circle', 'arc', 'closeChainAsGroup', 'makeUnique', 'paint']);
 
 /** Two states of a part, without the hanging lines that only one of them has. */
 function withoutLostLines(a, b) {
@@ -147,16 +149,21 @@ class Watch {
             throw this.failure('validate', `The kernel finds ${bad[0].problems} problems in ${bad[0].name}`);
     }
     refused(before, message) {
-        const { undo, redo } = this.core.history();
+        const { undo } = this.core.history();
         this.same(this.now, 'refusal', 'A refused step should change nothing');
         if (undo.join() !== before.undo.join())
             throw this.failure(
                 'refusal',
                 `A refused step changed the undo list: ${undo.length} steps, not ${before.undo.length}`,
             );
+        this.keepsRedo(before, message);
+    }
+    /** A step that changed nothing leaves the redo list, or empties it and says so: the kernel would redo what it did and took back. */
+    keepsRedo(before, message) {
+        const { redo } = this.core.history();
         if (redo.join() === before.redo.join()) return;
         if (redo.length || !message.includes('can no longer be redone'))
-            throw this.failure('refusal', 'A refused step changed the redo list without a word');
+            throw this.failure('refusal', 'A step that changed nothing changed the redo list without a word');
         this.forgetRedo();
     }
     forgetRedo() {
@@ -164,10 +171,15 @@ class Watch {
         this.kinds.length = this.at;
     }
     /** After an edit that was made. `replaced`: it stands in the place of the newest one. */
-    made(before, replaced) {
+    made(before, replaced, message) {
         const { undo } = this.core.history(),
             state = model(this.core);
-        if (undo.join() === before.undo.join() && !replaced && !difference(this.now, state)) return false; // it had nothing to do
+        if (undo.join() === before.undo.join() && !replaced && !difference(this.now, state)) {
+            this.keepsRedo(before, message); // it had nothing to do
+            if (!MAY_DO_NOTHING.has(this.kind))
+                throw this.failure('silence', 'The step was accepted, and changed nothing');
+            return false;
+        }
         if (replaced) this.at--;
         this.forgetRedo();
         this.states.push(state);
@@ -207,7 +219,7 @@ async function advance(table, watch, step) {
     const before = watch.core.history(),
         r = await make(table, step);
     let changed = false;
-    if (r.ok) changed = watch.made(before, step.do === 'correct');
+    if (r.ok) changed = watch.made(before, step.do === 'correct', r.message);
     else watch.refused(before, r.message);
     if (r.ok && step.do === 'reopen')
         watch.same(watch.states[watch.at - 1], 'reopen', 'A model that is opened again should be the same');
