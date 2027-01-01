@@ -1,0 +1,23 @@
+// A container that holds what building and testing Plumbline needs. docs/runbooks/working-in-a-container.md says how to use it.
+{
+  "name": "Plumbline",
+  // The system that GitHub runs the tests on.
+  "image": "mcr.microsoft.com/devcontainers/base:3.0.14-noble",
+  // devcontainer-lock.json holds the exact version of each.
+  "features": {
+    // As in .node-version.
+    "ghcr.io/devcontainers/features/node:2": {
+      "version": "22.24.0",
+      "nodeGypDependencies": false,
+      "pnpmVersion": "none"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {},
+    // Installs the newest Claude Code when the container is made.
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1": {}
+  },
+  // Some packages are programs for one system. In a volume, those of the container stay apart from those of the computer.
+  "mounts": ["source=plumbline-packages-${devcontainerId},target=${containerWorkspaceFolder}/node_modules,type=volume"],
+  // Clears away what a stopped browser leaves running.
+  "init": true,
+  "postCreateCommand": "sudo chown vscode: node_modules && npm ci && npx playwright install --with-deps chromium firefox webkit"
+}

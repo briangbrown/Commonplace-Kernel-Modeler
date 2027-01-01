@@ -34,6 +34,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
 | `build/globals.d.ts` | Types for the check only: names that it cannot find by itself. |
 | `.git-blame-ignore-revs` | Commits that changed only the format of the code, which GitHub leaves out when it tells who wrote a line. |
+| `.devcontainer/` | The container for development, and the exact versions of its building blocks: [Working in a container](../runbooks/working-in-a-container.md). Nothing that is deployed comes from it. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
 | `.npmrc` | Keeps `npm ci` from running the packages' own install scripts, here, on GitHub and on the host. The build comes out the same without them. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
@@ -553,6 +554,7 @@ The branch `release` is the live site, `v0` is the original version, and every o
 Its last job, `gate`, passes only if all the others did, but for `coverage`, which only reports.
 `.github/workflows/nightly.yml` plays new random edits, the tests in quarantine, every browser test on each broken copy, and every browser test in Firefox and WebKit, every night on `main`. It blocks nothing, and [tells of a failure in one issue](testing.md#the-nightly-run).
 `.github/workflows/pictures.yml` is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
+`.github/workflows/container.yml` makes the container for development on Intel and ARM processors, and plays the core tests in it, when a pull request changes what is in it. It blocks nothing.
 Only three jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares four things:
 

@@ -17,7 +17,7 @@ Report a security weakness in private, as the [security policy](SECURITY.md) say
 
 ## Check your change
 
-The [README](README.md#run-and-test-it-on-your-computer) says how to install, build and test.
+The [README](README.md#run-and-test-it-on-your-computer) says how to install, build and test, on your computer or [in a container](docs/runbooks/working-in-a-container.md).
 
 - A change of behavior comes with a test that fails without it.
 - A new or updated package follows [Adding and updating dependencies](docs/runbooks/updating-dependencies.md).

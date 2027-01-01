@@ -49,7 +49,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/privacy.test.mjs` | The words of the privacy page's promise, and the links to the page |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
-| `tests/workflows.test.mjs` | What every workflow on GitHub must keep to, and what the workflow Pictures saves |
+| `tests/workflows.test.mjs` | What every workflow on GitHub must keep to, that the container for development has the same version of Node, and what the workflow Pictures saves |
 | `tests/dependencies.test.mjs` | That every package, action and container image has one exact version, that the lockfile takes each package from npm's registry, and that the update bot groups its pull requests and stays within what the kernel accepts |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json`. And that the limits of the engines are those that the documents name. |
