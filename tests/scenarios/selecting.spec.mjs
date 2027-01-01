@@ -124,3 +124,24 @@ test('when the canvas loses the pointer while it turns the view, the view stops,
     await app.click([6, 4, 3]);
     expect(await app.model(), 'the top is cut in two').toMatchObject({ faces: 7, edges: 13 });
 });
+
+test('two quick clicks are a double-click, however long the work on the first one takes', async ({ app, page }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('Control+a', 'g', 'Escape');
+    await page.evaluate(
+        ({ x, y }) => {
+            const clicks = ['pointerdown', 'pointerup', 'pointerdown', 'pointerup'].map(
+                (type) => new PointerEvent(type, { clientX: x, clientY: y, pointerType: 'mouse' }),
+            );
+            for (const [i, event] of clicks.entries()) {
+                // the work, as a slow computer has it: the browser holds back the second click meanwhile
+                for (const end = performance.now() + 400; i === 2 && performance.now() < end; );
+                document.querySelector('#view canvas').dispatchEvent(event);
+            }
+        },
+        await app.at([3, 2, 3]),
+    );
+    await app.drawn();
+    expect((await app.session()).editing, 'inside the group').not.toBeNull();
+});

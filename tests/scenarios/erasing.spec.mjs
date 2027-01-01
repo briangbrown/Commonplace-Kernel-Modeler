@@ -78,6 +78,7 @@ for (const [what, open] of Object.entries(SECOND))
     test(`after erasing, nothing is stored, a second tab ${what} writes nothing back, and the next start is a first visit`, async ({
         app,
         page,
+        browserName,
     }) => {
         await app.open('');
         const first = await start(app);
@@ -86,17 +87,19 @@ for (const [what, open] of Object.entries(SECOND))
         await page.selectOption('#theme', 'dark');
         const tab = await app.another();
         await open(tab, app);
+        // over http, as here, WebKit lets no script remove a cookie with `cookieStore`
+        const cookies = browserName === 'webkit' ? [] : [{ name: 'later', value: '1', url: page.url() }];
+        await page.context().addCookies(cookies);
         for (const { page } of [app, tab])
             await page.evaluate(async () => {
                 sessionStorage.setItem('of a later build', '1');
-                await cookieStore.set('later', '1');
                 await caches.open('later');
                 await new Promise((done) => {
                     const request = indexedDB.open('later');
                     request.onsuccess = () => done(request.result.close());
                 });
             });
-        expect((await stored(tab)).length, 'there is something of each kind').toBeGreaterThan(7);
+        expect((await stored(tab)).length, 'there is something of each kind').toBeGreaterThan(6 + cookies.length);
 
         await erase(app);
         await expect.poll(() => stored(tab)).toEqual([]);
@@ -147,7 +150,8 @@ for (const [what, write] of /** @type {[string, (tab: any) => Promise<any>][]} *
         await tab.page.waitForFunction(() => 'held' in window);
         await write(tab);
         await tab.idle();
-        expect((await stored(app)).length, 'the late write').toBeGreaterThan(0);
+        // in WebKit one tab sees what another wrote a little later
+        await expect.poll(async () => (await stored(app)).length, 'the late write').toBeGreaterThan(0);
         await tab.page.evaluate(() => window.held());
         await expect.poll(() => stored(app)).toEqual([]);
         await useAll(tab);

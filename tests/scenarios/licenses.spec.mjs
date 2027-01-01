@@ -62,10 +62,16 @@ test('licenses: the keyboard reaches the link in a narrow window, and the notice
 
 test('licenses: Enter applies a typed value, even while the link has the focus', async ({ app, page }) => {
     await app.open();
-    await page.focus('#licenses');
-    await app.type('5');
-    expect(page.context().pages(), 'no tab opened').toHaveLength(1);
-    expect(await app.status()).toMatch(/5/);
+    await app.press('r');
+    await app.click([0, 0, 0]);
+    await app.hover([6, 4, 0]);
+    const link = page.locator('#licenses');
+    await link.evaluate((e) => e.addEventListener('click', () => e.setAttribute('data-clicked', '')));
+    await link.focus();
+    await app.type(`8',10'`);
+    // not by counting the tabs, because a new one is there a little later
+    await expect(link, 'no tab opens').not.toHaveAttribute('data-clicked');
+    expect((await app.model()).box).toEqual([0, 0, 0, 8, 10, 0].map((v) => expect.closeTo(v, 6)));
 });
 
 test('the top bar shows all it holds at 1280 px, a common laptop width, and has room for a wider font', async ({

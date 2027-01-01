@@ -257,8 +257,10 @@ test('direct: the faces inside a pushed ring share one group, which keeps their 
     expect((await app.model()).groups.map((g) => [g.name, g.faces])).toEqual([['Floor', 3]]);
     expect([...(await app.parts())[1].colors.values()], 'the paint went with its face').toEqual(['#7a8f5a']);
     await app.press('Space');
+    await app.view('top'); // where the small face is large enough to click beside its edges
     await app.click([5.9, 2, 0], { count: 2 });
     expect(await app.status()).toContain('Editing “Floor”');
+    await app.view('iso');
     await app.press('p');
     await app.click([5.9, 2, 0]);
     await app.nudge(0, -40);

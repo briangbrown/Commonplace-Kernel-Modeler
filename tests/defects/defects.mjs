@@ -119,8 +119,8 @@ export const DEFECTS = [
         title: 'The view is never drawn',
         finding: 'OPS-17',
         file: 'app.js',
-        find: '        renderer.render(scene, camera);\n',
-        replace: '',
+        find: 'renderQueued = false;\n        renderer.render(scene, camera);\n',
+        replace: 'renderQueued = false;\n',
         caughtBy: ['the view shows the model: roof, wall and ground in their own colors'],
     },
     {

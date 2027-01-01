@@ -185,8 +185,9 @@ test('a name that is too long is cut to what opens again, and the user is told',
 test('a part that cannot be drawn is left out and reported, the rest is drawn, and every edit still counts', async ({
     page,
     address,
+    violations,
 }) => {
-    const app = new App(page, address); // not the fixture, because this page must report errors
+    const app = new App(page, address, violations); // not the fixture, because this page must report errors
     await app.open();
     await boxGroup(app, 4, 4, 5);
     await app.press('m');
@@ -256,7 +257,6 @@ test('a preview that cannot be drawn does not keep the edit from being made', as
     await app.box(4, 4, 4);
     await app.press('p');
     await app.click([2, 2, 4]);
-    const broken = page.waitForEvent('console', (m) => /no preview/.test(m.text()));
     await page.evaluate(() => {
         const { set } = Float32Array.prototype;
         Float32Array.prototype.set = () => {
@@ -265,7 +265,7 @@ test('a preview that cannot be drawn does not keep the edit from being made', as
         document.addEventListener('repaired', () => (Float32Array.prototype.set = set));
     });
     await app.nudge(0, -40);
-    await broken;
+    await expect.poll(() => page.evaluate(() => plumbline.errors())).toContain('no preview');
     await page.evaluate(() => document.dispatchEvent(new Event('repaired')));
     await app.type(`2'`);
     expect((await app.model()).volume).toBeCloseTo(96, 6);

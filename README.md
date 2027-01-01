@@ -42,13 +42,12 @@ Plumbline saves the model in this browser after each change, and the next visit 
 - A saved file holds the model and not the steps that led to it. The place of an erased face, or of an erased line that divided or closed a face, can still remain in it.
 - A tab opened by the link `?sample` or `?empty` is not saved in the browser, so a link never replaces your model. "Keep this model here" makes its model yours.
 - When two tabs hold the model and one of them saves a change, the other stops saving, and asks which copy you want.
-- A tab that is not saved says so at the top of the view, with the reason and what you can do. If you drew something in it that is saved nowhere, the browser asks before you leave it.
+- A tab that is not saved says so at the top of the view, with the reason and what you can do. If its work is saved nowhere, the browser asks before you leave it, though [not always in Safari and Firefox](docs/limitations/live/busy-tab-closes-without-asking.md).
 
 ## Supported browsers
 
-Plumbline supports Chromium on a desktop computer, the one browser its tests run in.
-Chrome and Edge are built on Chromium, but the tests do not run in them.
-Firefox and Safari are planned and not yet tested ([ADR-0016](docs/decisions/0016-four-desktop-browsers.md)).
+Plumbline supports the current Chrome, Edge, Firefox and Safari on a desktop computer.
+Its tests run in Chromium, which Chrome and Edge are built on, in Firefox, and in WebKit, which Safari is built on.
 [Browsers and devices](docs/limitations/browsers-and-devices.md) says exactly what was tested, and what never was.
 
 ## Versions

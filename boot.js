@@ -6,18 +6,21 @@ document.querySelector('#no-script')?.remove(); // a script runs
 const REASONS = {
     'start.load-failed': 'A part of it did not load, or its parts do not fit together.',
     'start.unsupported':
-        'It draws with WebGL 2, which this browser does not offer now. Turn on graphics or hardware acceleration in the settings of the browser and restart it, or open this page in a current Chrome or Edge on a desktop computer.',
+        'It draws with WebGL 2, which this browser does not offer now. Turn on graphics or hardware acceleration in the settings of the browser and restart it, or open this page in a current Chrome, Edge, Firefox or Safari on a desktop computer.',
     'start.kernel-failed': 'The geometry kernel, which makes every shape, did not load.',
     'start.failed': 'Something went wrong while it started.',
 };
-// The styles are loaded before any script runs. Without them the page is useless, so it shows the message alone.
-const styled = getComputedStyle(document.documentElement).getPropertyValue('--bg') !== '';
+// Without the styles the page is useless, so it shows the message alone. WebKit, which Safari is built on, can run this
+// before the styles are there. Once the page is loaded, they are there or have failed.
+const styled = () => getComputedStyle(document.documentElement).getPropertyValue('--bg') !== '';
 boot();
 
 async function boot() {
     let failed = 'start.load-failed';
     try {
-        if (!styled) throw new Error('app.css did not load');
+        if (!styled() && document.readyState !== 'complete')
+            await new Promise((done) => addEventListener('load', done, { once: true }));
+        if (!styled()) throw new Error('app.css did not load');
         const { start } = await import('./app.js');
         const ready = start(); // one that is not there does not fit this page
         failed = 'start.failed';
@@ -49,6 +52,6 @@ function explain(error, code) {
     );
     // the other buttons have nothing to work on
     for (const e of document.querySelectorAll('button, select, input')) e.toggleAttribute('disabled', true);
-    document.querySelector(styled ? '#loading' : 'body').replaceChildren(screen);
+    document.querySelector(styled() ? '#loading' : 'body').replaceChildren(screen);
     reload.focus();
 }

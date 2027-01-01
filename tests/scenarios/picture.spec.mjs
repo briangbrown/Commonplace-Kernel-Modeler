@@ -45,7 +45,7 @@ for (const density of [1, 2])
             const view = await page.locator('#view').boundingBox(),
                 at = await app.at([4, 0, 2]);
             const places = [[(at.x - view.x) * density, (at.y - view.y) * density]];
-            const shown = async () => read(page, await page.screenshot({ clip: view }), places);
+            const shown = async () => read(page, await app.screen(view), places);
             const plain = await shown();
             await app.click([4, 0, 2]);
             const selected = await shown(),
@@ -72,14 +72,14 @@ for (const density of [1, 2])
 test('a picture leaves out every mark of a tool in use, and the screen keeps them', async ({ app, page }) => {
     await app.open('?sample');
     const plain = await picture(page),
-        bare = await page.screenshot();
+        bare = await app.screen();
     const same = async (when) => {
         await app.idle();
-        const screen = await page.screenshot();
+        const screen = await app.screen();
         expect(screen.equals(bare), `${when}: the screen shows the marks`).toBe(false);
         expect((await picture(page)).equals(plain), `${when}: the picture does not`).toBe(true);
         await app.drawn();
-        expect((await page.screenshot()).equals(screen), `${when}: the screen is as before`).toBe(true);
+        expect((await app.screen()).equals(screen), `${when}: the screen is as before`).toBe(true);
     };
     await app.press('Control+a');
     await same('everything selected');
@@ -149,10 +149,10 @@ test('the view keeps no copy of itself for reading later, and stays on the scree
         document.querySelector('canvas').getContext('webgl2').getContextAttributes(),
     );
     expect(settings.preserveDrawingBuffer).toBe(false);
-    const first = await page.screenshot();
+    const first = await app.screen();
     // several frames of the browser in which the application draws nothing
     await page.evaluate(async () => {
         for (let i = 0; i < 5; i++) await new Promise((done) => requestAnimationFrame(done));
     });
-    expect((await page.screenshot()).equals(first)).toBe(true);
+    expect((await app.screen()).equals(first)).toBe(true);
 });

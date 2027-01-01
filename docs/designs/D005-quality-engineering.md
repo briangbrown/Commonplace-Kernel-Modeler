@@ -161,8 +161,8 @@ The *core set* is one scenario per tool, plus keyboard, wheel, focus, save, open
 A failure is fixed, or becomes a limitation (D027-5) whose test is marked as expected to fail.
 D003-5's worker test runs in all three.
 
-Assumption: D003-1 writes contract cases that a page can also run.
-Not verified: any engine but Chromium.
+`tests/scenarios/contract.spec.mjs` runs the contract cases of D003-1 in a page.
+The suite has run in all three engines.
 Playwright's WebKit is not Safari, so the release runbook (D006-5) needs a hand check in Safari.
 D006-2 states which browsers are supported.
 
@@ -308,6 +308,10 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | Two seeded defects join the first twelve: white back faces and lost shadows. | A correction found while building D005-7. |
 | 2027-01-01 | The workflow Pictures draws the references. Somebody starts it on the branch that changes the look, and it commits the pictures that changed. GitHub starts no checks for that commit, so the author has to look at the pictures and push before the change can be merged. | The owner, 1 January 2027: "A GitHub workflow". |
 | 2027-01-01 | Not only scheduled runs may write: `move` of the release (D006-5) and `save` of the workflow Pictures may too. Each such job runs no package and no test, and `tests/workflows.test.mjs` names them. | The owner's answers of 31 December 2026 and 1 January 2027. |
+| 2027-01-01 | The core set also holds the colors at named points and a start whose styles arrive late. So one tag names all that Firefox and WebKit run on every pull request, and Chromium runs these at 1024 by 700 too. | A correction found while building D005-8. |
+| 2027-01-01 | Firefox runs with a window on a virtual screen: without a graphics card its headless mode has no WebGL 2 (measured). | A correction found while building D005-8. |
+| 2027-01-01 | A test is left out in an engine, not marked as expected to fail, in two cases: the test tool cannot send its input, which are drags and several fingers outside Chromium, or its picture belongs to one engine. `tests/scenarios/engines.mjs` lists them. Where an engine behaves differently, a test expects that, as for [a busy tab that closes](../limitations/live/busy-tab-closes-without-asking.md). This departs from the answer to open question 2, "Block, with expected-failure marks", and from D2 of [ADR-0016](../decisions/0016-four-desktop-browsers.md), which asks for a test that expects each limitation. | Found while building D005-8. The owner has not confirmed it yet. |
+| 2027-01-01 | Two open points under "Browsers" are settled: the contract cases run in a page, and the whole suite has run in Firefox and WebKit. | A correction found while building D005-8. |
 | 2027-01-01 | Reference pictures are compared with a color threshold of 0.02. The runner's own, 0.2, let both a missing shadow and cream instead of white faces pass (measured). The job `browser` fails when a picture is missing or differs, and its artifact shows the difference. | A correction found while building D005-7. |
 | 2027-01-01 | Five seeded defects join the fifteen, for what the review could not know: an edit that is never stored, New and Open without the previous copy, a tab that writes over what something else stored, a tab that does not say that it is not saved, and an erasing that leaves the model. Each loses a user's work or breaks a promise without a word. Undo and the strict reader get none: random edits and the Node tests cover them. | A correction found while building D005-6. |
 | 2027-01-01 | The scratch copy holds the built site, because eleven tests read what the build writes. The nightly run also plays the suite on a copy without a defect, as a test that fails there proves nothing elsewhere. It fails when a test hangs until its own time is over. | A correction found while building D005-6. |

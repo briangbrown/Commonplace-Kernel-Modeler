@@ -87,15 +87,16 @@ async function held(app) {
 async function picture(app, view = null) {
     if (view) await app.view(view);
     await app.page.mouse.move(0, 0);
-    return app.page.locator('#view').screenshot();
+    return app.screen(await app.page.locator('#view').boundingBox());
 }
 
 for (const stage of ['geometry', 'panel', 'shadow', 'picture'])
     test(`a file whose model cannot be shown (${stage}) leaves the model, undo, redo, units, selection, view and storage as they were`, async ({
         page,
         address,
+        violations,
     }) => {
-        const app = new App(page, address); // not the fixture, because this page must report errors
+        const app = new App(page, address, violations); // not the fixture, because this page must report errors
         await app.open('');
         await app.command('new');
         const file = await makeModel(app);
@@ -139,8 +140,9 @@ for (const stage of ['geometry', 'panel', 'shadow', 'picture'])
 test('a file that is refused while nothing more can be drawn leaves the open model in the view', async ({
     page,
     address,
+    violations,
 }) => {
-    const app = new App(page, address);
+    const app = new App(page, address, violations);
     await app.open('');
     await app.command('new');
     const file = await makeModel(app);
@@ -161,8 +163,9 @@ for (const stage of ['geometry', 'panel', 'shadow', 'picture'])
     test(`a stored model that cannot be shown (${stage}) stays stored at every visit, and can be downloaded`, async ({
         page,
         address,
+        violations,
     }) => {
-        const app = new App(page, address);
+        const app = new App(page, address, violations);
         await app.open('');
         await app.command('new');
         const file = await makeModel(app);
@@ -197,8 +200,9 @@ for (const stage of ['geometry', 'panel', 'shadow', 'picture'])
 test('a stored model that cannot be shown can be erased, and a tab that shows none stays as it is when another tab erases', async ({
     page,
     address,
+    violations,
 }) => {
-    const app = new App(page, address);
+    const app = new App(page, address, violations);
     await app.open('');
     await app.command('new');
     await openFile(app, await makeModel(app));
@@ -226,8 +230,12 @@ test('a stored model that cannot be shown can be erased, and a tab that shows no
     expect((await kept(app)).stored).toEqual(mine);
 });
 
-test('a previous model that cannot be shown stays in storage, and is offered as a file', async ({ page, address }) => {
-    const app = new App(page, address);
+test('a previous model that cannot be shown stays in storage, and is offered as a file', async ({
+    page,
+    address,
+    violations,
+}) => {
+    const app = new App(page, address, violations);
     await app.open('');
     await app.command('new');
     await openFile(app, await makeModel(app));
@@ -250,8 +258,9 @@ test('a previous model that cannot be shown stays in storage, and is offered as 
 test('a model of another tab that cannot be shown here changes nothing, and is offered as a file', async ({
     page,
     address,
+    violations,
 }) => {
-    const app = new App(page, address),
+    const app = new App(page, address, violations),
         box = await storeBox(app),
         other = await app.another();
     await other.open('');

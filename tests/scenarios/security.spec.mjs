@@ -16,13 +16,6 @@ test('a scenario fails when a page contacts another site in any way, even where 
         expect(sent && body !== whole, 'both copies of the policy are taken away').toBeTruthy();
         await route.fulfill({ response, headers, body });
     });
-    for (const name of ['worker', 'shared-worker'])
-        await page.context().route(`**/${name}.js`, (route) =>
-            route.fulfill({
-                contentType: 'text/javascript',
-                body: `fetch('https://${name}.invalid/').catch(() => {}); new WebSocket('wss://${name}-socket.invalid/');`,
-            }),
-        );
     await page.goto(address);
     await started(page);
     expect(violations, 'the application itself contacts nobody').toEqual([]);
@@ -55,9 +48,19 @@ test('a scenario fails when a page contacts another site in any way, even where 
                 ['RTCPeerConnection', 'webkitRTCPeerConnection'].map((name) => [name, () => new window[name]()]),
             ),
         };
+        // not every engine has all of these
+        for (const name of ['WebTransport', 'RTCPeerConnection', 'webkitRTCPeerConnection'])
+            if (!(name in window)) delete ways[name];
         for (const [name, go] of Object.entries(ways)) go(`https://${name}.invalid/`);
-        new Worker('./worker.js');
-        new SharedWorker('./shared-worker.js');
+        // no file: the script of a shared worker cannot be replaced in Firefox
+        const script = (name) =>
+            URL.createObjectURL(
+                new Blob([
+                    `fetch('https://${name}.invalid/').catch(() => {}); new WebSocket('wss://${name}-socket.invalid/');`,
+                ]),
+            );
+        new Worker(script('worker'));
+        new SharedWorker(script('shared-worker'));
         // and what a page may do: read what it made itself
         fetch(URL.createObjectURL(new Blob(['x'])));
         fetch('data:,x');

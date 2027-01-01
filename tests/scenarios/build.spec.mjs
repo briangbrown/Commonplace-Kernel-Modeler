@@ -77,6 +77,20 @@ for (const missing of ['app.css', 'app.js', 'vendor.js'])
         await expect(failure(page)).toBeVisible();
     });
 
+// WebKit runs the first script of the page without waiting for the styles.
+test('a site whose styles arrive after the first script starts all the same', { tag: '@core' }, async ({
+    app,
+    page,
+}) => {
+    const first = page.waitForResponse('**/boot.js');
+    await page.route('**/app.css', async (route) => {
+        await (await first).finished();
+        await route.continue();
+    });
+    await app.open('?sample');
+    expect((await app.model()).groups).not.toHaveLength(0);
+});
+
 for (const carrier of ['headers', 'page'])
     test(`the security policy in the ${carrier} alone keeps markup from styling, loading and running anything`, async ({
         page,

@@ -8,16 +8,19 @@ import http from 'node:http';
 import path from 'node:path';
 import { serve } from '../../build/serve.mjs';
 import { skippedBrowserTest } from '../quarantine.mjs';
+import { limitOf } from './engines.mjs';
 
 export { expect, K };
 export const FT = 0.3048;
 const meters = (p) => p.map((c) => c * FT);
 const feet = (p) => p.map((c) => c / FT);
+/** What the fixtures note when the policy refuses a style sheet in the page itself. */
+const EMPTY_STYLE = /^style-src-elem: inline$|^Refused to apply a stylesheet because its hash/;
 
 /** Waits until the application has started. The page loads first: boot.js loads the application then, or says why it cannot. */
 export async function started(page) {
     const failure = await page.waitForFunction(() =>
-        'plumbline' in window ? 'none' : document.querySelector('#loading [role=alert]')?.textContent,
+        'plumbline' in window ? 'none' : document.querySelector('[role=alert]:has(#start-details)')?.textContent,
     );
     if ((await failure.jsonValue()) !== 'none') throw new Error(await failure.jsonValue());
     await page.evaluate(() => plumbline.ready);
@@ -25,6 +28,7 @@ export async function started(page) {
 
 export class App {
     #address;
+    #violations;
     #direct;
     #opened = false;
     #errors = [];
@@ -32,9 +36,10 @@ export class App {
     #pointer = { x: 0, y: 0 };
     #clicked = { at: 0, x: 0, y: 0 };
     #tabs = [];
-    constructor(page, address, direct) {
+    constructor(page, address, violations = [], direct = false) {
         this.page = page;
         this.#address = address;
+        this.#violations = violations;
         this.#direct = direct;
         page.on('pageerror', (e) => this.#errors.push(e.message));
         page.on('console', (m) => {
@@ -64,7 +69,7 @@ export class App {
     }
     /** A second tab, not yet opened. It shares the storage of the first. */
     async another() {
-        const tab = new App(await this.page.context().newPage(), this.#address, this.#direct);
+        const tab = new App(await this.page.context().newPage(), this.#address, this.#violations, this.#direct);
         this.#tabs.push(tab);
         return tab;
     }
@@ -104,6 +109,10 @@ export class App {
     screenOf(p) {
         return this.page.evaluate((q) => plumbline.screenOf(q), meters(p));
     }
+    /** The same for many points at once. */
+    screens(points) {
+        return this.page.evaluate((list) => list.map((q) => plumbline.screenOf(q)), points.map(meters));
+    }
     /** Where the pointer reaches a model point. A point it cannot reach fails the scenario by name. */
     async at(p) {
         const s = await this.screenOf(p);
@@ -137,6 +146,9 @@ export class App {
         const last = this.#clicked;
         if (Math.hypot(s.x - last.x, s.y - last.y) < 7)
             await this.page.waitForFunction((end) => Date.now() > end, last.at + 380);
+        // One call, so that Playwright sends all presses at once. With a call for each, a trace takes a snapshot between
+        // them, and on a slow machine the next press comes too late for a double-click. In Firefox each press still waits
+        // until the page has handled the one before, so there more than 380 ms of work on the first has the same effect.
         await this.page.mouse.click(s.x, s.y, { clickCount: count });
         this.#clicked = { at: Date.now(), x: s.x, y: s.y };
         if (hold) await this.page.keyboard.up(hold);
@@ -260,13 +272,30 @@ export class App {
             ['#info-title', '#info'].map((s) => document.querySelector(s).textContent).join('|'),
         );
     }
+    /** A picture of the page as the user sees it, or of the part `clip` names. Use it in place of `page.screenshot()`. */
+    async screen(clip) {
+        const frames = () =>
+            this.page.evaluate(async () => {
+                for (let i = 0; i < 2; i++) await new Promise((done) => requestAnimationFrame(done));
+            });
+        await frames(); // the browser shows what was drawn with its next frame
+        const lists = [this.#errors, this.#violations],
+            known = lists.map((list) => list.length),
+            picture = await this.page.screenshot({ clip });
+        await frames(); // what the page reports of this has arrived
+        // In WebKit, Playwright adds an empty style sheet for each picture, which the policy refuses. Nothing else is forgiven.
+        if (this.page.context().browser().browserType().name() === 'webkit')
+            for (const [i, list] of lists.entries())
+                list.push(...list.splice(known[i]).filter((text) => !EMPTY_STYLE.test(text)));
+        return picture;
+    }
     /**
      * The color the user sees at each model point, as [red, green, blue] from 0 to 255, from a picture of the page.
      * For a thin line, `reach` takes all pixels within so many of the point, and `pick` chooses the line's among them.
      */
     async colors(points, { reach = 0, pick = ([only]) => only } = {}) {
         const at = await Promise.all(points.map((p) => this.at(p))),
-            png = (await this.page.screenshot()).toString('base64');
+            png = (await this.screen()).toString('base64');
         const found = await this.page.evaluate(
             async ({ png, at, reach }) => {
                 const image = await createImageBitmap(
@@ -411,9 +440,11 @@ export function sizeOf(parts) {
 
 /** Runs in every page before its own scripts. It reports what broke the policy, and the contacts that are no request. */
 function reportFromPage() {
-    document.addEventListener('securitypolicyviolation', (e) =>
-        reportViolation(`${e.effectiveDirective}: ${e.blockedURI || 'inline'}`),
-    );
+    document.addEventListener('securitypolicyviolation', (e) => {
+        // WebKit puts a style of its own into the page it makes of a plain text, such as the license notices
+        if (document.contentType !== 'text/plain')
+            reportViolation(`${e.effectiveDirective}: ${e.blockedURI || 'inline'}`);
+    });
     // These go past the proxy of the fixture `elsewhere`, so that a page makes one is the finding.
     for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport'])
         window[name] &&= new Proxy(window[name], {
@@ -430,7 +461,9 @@ function reportFromPage() {
             if (known.has(href)) continue;
             known.add(href);
             const { protocol, host } = new URL(href);
-            if (protocol !== 'data:' && host !== location.host) reportViolation(`contact: ${href} (${rel})`);
+            // Firefox puts files of its own, at the last two, into the pages it makes of a plain text and of an error
+            if (!['data:', 'resource:', 'chrome:'].includes(protocol) && host !== location.host)
+                reportViolation(`contact: ${href} (${rel})`);
         }
     }).observe(document, { subtree: true, childList: true, attributeFilter: ['href'] });
 }
@@ -438,12 +471,15 @@ function reportFromPage() {
 /** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions} PageArgs */
 /** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
 /** @typedef {{ contact: (target: string) => void, proxy: { server: string, bypass: string } }} Elsewhere */
-/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void }, { root: string, address: string, elsewhere: Elsewhere }, PageArgs, WorkerArgs>} */
+/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void, engines: void }, { root: string, address: string, elsewhere: Elsewhere }, PageArgs, WorkerArgs>} */
 const fixtures = {
     root: [null, { option: true, scope: 'worker' }],
     address: [
-        async ({ root }, use) => {
-            const server = await serve(root);
+        async ({ root, browserName }, use) => {
+            // This header makes Firefox and WebKit start the page in another process, and then Playwright sometimes waits
+            // for ever for the page to open. tests/site.test.mjs tests the header.
+            const without = browserName === 'chromium' ? [] : ['cross-origin-opener-policy'],
+                server = await serve(root, 0, without);
             await use(`http://127.0.0.1:${server.address().port}/`);
             server.close();
             server.closeAllConnections();
@@ -486,7 +522,8 @@ const fixtures = {
             await context.exposeBinding('reportViolation', (_, text) => found.push(text));
             await context.addInitScript(reportFromPage);
             context.on('console', (m) => {
-                if (/content security policy/i.test(m.text())) found.push(m.text());
+                if (/content security policy/i.test(m.text()) && !m.page()?.url().endsWith('.txt'))
+                    found.push(m.text());
             });
             context.on('request', (r) => contact(r.url()));
             elsewhere.contact = (target) => found.push(`contact: ${target}`);
@@ -507,8 +544,17 @@ const fixtures = {
         },
         { auto: true },
     ],
-    app: async ({ page, address }, use, info) => {
-        const app = new App(page, address, /\bdirect\b/.test(info.title));
+    // and one that an engine cannot do runs only in the others
+    engines: [
+        async ({ browserName }, use, info) => {
+            const entry = limitOf(browserName, info);
+            info.skip(!!entry, `not in ${browserName}: ${entry?.limit}`);
+            await use();
+        },
+        { auto: true },
+    ],
+    app: async ({ page, address, violations }, use, info) => {
+        const app = new App(page, address, violations, /\bdirect\b/.test(info.title));
         await use(app);
         await app.finish();
     },

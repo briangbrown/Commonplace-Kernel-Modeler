@@ -13,6 +13,7 @@ This is a living document: a change that makes a statement here untrue also chan
 | `node tests/random/run.mjs 17` | Plays the [random edits](#random-edits) of seed 17, and shortens them when they fail. It takes a stored sequence too. |
 | `node tests/quarantine.mjs` | Runs the tests in quarantine, and no other. |
 | `npm run test:browser` | Runs every browser test, and checks that none was lost. |
+| `npm run test:engines` | Runs the browser tests in [Firefox and WebKit](#firefox-and-webkit). |
 | `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. With `--whole` every browser test runs on each copy, which takes hours on one machine. |
 | `npx playwright test groups` | Runs the browser tests of one file, `groups.spec.mjs`. |
 | `npx playwright test -g "wheel"` | Runs the browser tests whose title matches. |
@@ -39,7 +40,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `app.js` |
 | `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
-| `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
+| `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
 | `tests/privacy.test.mjs` | The words of the privacy page's promise, and the links to the page |
@@ -47,7 +48,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
 | `tests/workflows.test.mjs` | What every workflow on GitHub must keep to, and what the workflow Pictures saves |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
-| `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
+| `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json`. And that the limits of the engines are those that the documents name. |
 | `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
 | `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
 | `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
@@ -115,6 +116,7 @@ The seed in it gives the whole sequence only at its commit.
 | `random-edits` | Plays new seeds for ten minutes, counted up from the number of the run |
 | `quarantine` | Runs the tests in quarantine |
 | `defects` | Runs every browser test on each copy with a [seeded defect](#seeded-defects), shared by eleven machines |
+| `firefox`, `webkit` | Run every browser test in [that engine](#firefox-and-webkit) |
 | `tell` | Tells of a failure |
 
 It blocks nothing.
@@ -144,7 +146,7 @@ To run a listed browser test yourself, use `node tests/quarantine.mjs`, because 
 
 ## The browser tests
 
-They run on Playwright's test runner, in headless Chromium with software drawing.
+They run on Playwright's test runner, in headless Chromium with software drawing, and in [Firefox and WebKit](#firefox-and-webkit).
 `playwright.config.mjs` holds the settings.
 `tests/scenarios/` holds one `*.spec.mjs` file per subject, and `app.mjs`, which they all use.
 `stored.mjs` holds what the tests of saving share, such as how to fill the browser's storage.
@@ -153,7 +155,31 @@ They run on `dist/`, the site as it is deployed, and each run builds it first.
 `build/serve.mjs` serves it with the response headers of `_headers`, so every test runs under the content security policy.
 The fixture `violations` in `app.mjs` lists what any page of a test did against it, and each contact with another site.
 
-The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, and the keyboard, the wheel, the focus, saving, opening and restoring.
+The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, the colors of the view, a start with late styles, and the keyboard, the wheel, the focus, saving, opening and restoring.
+
+### Firefox and WebKit
+
+`playwright.engines.mjs` runs the same tests in the two other engines.
+It is a configuration of its own, so that `npm test` needs Chromium alone.
+
+| Project | Runs | When |
+| --- | --- | --- |
+| `firefox-core`, `webkit-core` | The core set | On every pull request, in the two jobs `engines` |
+| `firefox`, `webkit` | Every test, among them the cases of the kernel contract in a page | Every night |
+
+```sh
+npx playwright install firefox webkit   # once
+npm run test:engines -- --project=webkit-core
+npx playwright test --config playwright.engines.mjs --project=firefox groups
+```
+
+- **Firefox needs a screen on Linux.** Without a window and a graphics card it has no WebGL 2, so the tests open its window. On a computer without a screen, put `xvfb-run --auto-servernum --server-args="-screen 0 4000x3000x24"` before the command, as GitHub does. The pointer of such a screen rests in its middle, and on a small one that is inside the windows. Then each window that another test opens makes the page believe that the pointer left it, and the label at the pointer goes.
+- **The header Cross-Origin-Opener-Policy is left out** for these two engines. It makes them start a page in another process, and then Playwright sometimes waits for ever for the page to open. `tests/site.test.mjs` tests the header.
+- **What an engine cannot do** is an entry of `tests/scenarios/engines.mjs`, by tag, file or title. The tests it names are skipped in that engine, and each entry is a row under [what is not tested in every engine](../limitations/browsers-and-devices.md#what-is-not-tested-in-every-engine). `tests/count.test.mjs` fails when the two differ, or when an entry names no test.
+- **A test that sends touches** has the tag `@touch`, because Playwright can send drags and several fingers only to Chromium.
+- **A double-click in Firefox waits for the work on its first press.** Playwright sends the second press there only when the page has handled the first. When that work takes more than about 380 ms, as it can on a slow machine, the two count as single clicks. A test that fails so says nothing about Plumbline: a hand does not wait.
+- **A picture of the page** comes from `app.screen()`, never from `page.screenshot()`. It waits for the frame that the browser shows, and forgives the style sheet that Playwright adds to the page in WebKit for each picture.
+- **A failure in one engine** is a defect of Plumbline, a mistake in the test, or a limit of the engine. Repair the first two for all engines. Only the third becomes an entry.
 
 ### Adding a scenario
 
@@ -230,7 +256,7 @@ A recording holds positions, times and keys, and nothing else.
 | A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
 | A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |
 | A number of tests that differs from `count.json`, or a project without tests | `tests/count.test.mjs`, and `count.mjs` in a whole `npm run test:browser` |
-| A test that did not run and is not in quarantine | `count.mjs`, only in `npm run test:browser` |
+| A test that did not run, and is neither in quarantine nor left out by its engine | `count.mjs`, only in `npm run test:browser` and `npm run test:engines` |
 | A forgotten `test.only` | The configuration |
 | A use of `window.plumbline` outside the test hook | `tests/hook.test.mjs` |
 | A fixed wait, or an action that `app` does not have | `npm run check:code` |
@@ -240,7 +266,7 @@ A failed test is never run again by itself: a retry would hide a race.
 ### When a test fails
 
 `test-results/` holds a folder for each failed test, with a screenshot of the end and a trace: every step with the page before and after it.
-On GitHub, a failed run offers the same folder as an artifact, `browser-test-results-` and the number of the part that failed.
+On GitHub, a failed run offers the same folder as an artifact, `browser-test-results-` and the number of the part, or the name of the engine, that failed.
 
 ## The test hook
 
@@ -319,12 +345,12 @@ Besides what fails the gate, it fails in these cases:
 | --- | --- |
 | `these tests hung until their time was over` | The defect made a test wait for something that never came. Let it check what it waits for, so that it fails at once and says why. |
 | `these tests fail without a defect`, of the copy `unbroken` | This copy has no defect, so the test is unreliable or needs something that a copy lacks. Repair it first: it proves nothing on the other copies. |
-| `Timed out waiting` | The tests of one copy took more than 18 minutes, so some never ran. See which tests became slow, or raise `WHOLE` in `run.mjs` and the time of the job. |
+| `Timed out waiting` | The tests of one copy took more than 30 minutes, so some never ran. On most of GitHub's computers they take 11 to 18. See which tests became slow, or raise `WHOLE` in `run.mjs` and the time of the job. |
 | `this copy could not be built` | The build fails with this defect. Change what the defect writes. |
 | `stopped before these were tested` | The job ended early. Its log says why. |
 
 `--part 2/11` takes every eleventh copy, from the second, as the second of the eleven machines does.
-With more than 22 copies, add a machine in `nightly.yml`: each has 42 minutes, for two copies.
+With more than 22 copies, add a machine in `nightly.yml`: each has 66 minutes, for two copies.
 On a computer that is busy with other work, add `--workers 2`, and `--minutes 40` for more time.
 
 To add one, append an entry.
