@@ -116,6 +116,21 @@ test('the notes are the section of the release, and nothing else', () => {
     );
 });
 
+test('the links in the notes lead to the documents of that release', () => {
+    const p = project();
+    p.prepare('0.1.0');
+    p.commit({
+        'CHANGELOG.md': p.files['CHANGELOG.md'].replace(
+            '- A fault.',
+            '- A [limit](docs/limits.md#one), the [site](https://example.com/) and [above](#fixed).',
+        ),
+    });
+    assert.match(
+        check('release', 'v0.1.0', p.cwd).notes,
+        /- A \[limit\]\(https:\/\/github\.com\/\S+\/blob\/v0\.1\.0\/docs\/limits\.md#one\), the \[site\]\(https:\/\/example\.com\/\) and \[above\]\(#fixed\)\./,
+    );
+});
+
 test('a release can be checked before its tag is made, and then does not move', () => {
     const p = project();
     const at = p.prepare('0.1.0');

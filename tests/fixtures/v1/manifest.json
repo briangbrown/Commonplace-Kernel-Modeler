@@ -27,6 +27,21 @@
      {"id":"root","name":"Model","faces":0,"edges":0,"vertices":0,"solids":0,"open":0,"volume":null,"paint":{}}
    ]
   },
+  "garden-room.json": {
+   "writtenBy": "The build of main at commit 66592a9, from which release 0.1.0 was prepared, with kernel 0.2.0.",
+   "holds": "A garden room drawn in meters: four walls with a window, the floor that Push/Pull put into a group of its own, and a painted post placed four times.",
+   "sha256": "d776317e27ed51e5e8207622e3109f813896e5e5efc785cf5fd3ede067d6093e",
+   "kernel": "0.2.0",
+   "units": "m",
+   "placed": 6,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":0,"edges":0,"vertices":0,"solids":0,"open":0,"volume":null,"paint":{}},
+     {"id":"d-mycnuacu3fo","name":"Floor","faces":1,"edges":4,"vertices":4,"solids":0,"open":1,"volume":null,"paint":{}},
+     {"id":"d-mycnuc198x1","name":"Group","faces":14,"edges":36,"vertices":24,"solids":1,"open":0,"volume":10.00800000000001,"paint":{}},
+     {"id":"d-mycnudq1dqt","name":"Group 2","faces":6,"edges":12,"vertices":8,"solids":1,"open":0,"volume":0.05399999999999993,"paint":{"#8a8f98":6}}
+   ]
+  },
   "groups.json": {
    "holds": "One group placed four times: as drawn, moved, turned and stretched. A second group, and a box in the model itself.",
    "sha256": "9c083fdfab6a36ede574c8f7bcb270b9aaa9bd633f2759b31c172e00ae40231b",

@@ -5,28 +5,27 @@ This is a living document.
 
 ## When to use it
 
-- The owner wants what is on `main` to go live.
+- What is on `main` shall go live.
 - The live site has to go back.
 
 The live site moves only when the owner has approved it, in words ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 
 ## Once, before the first release
 
-1. The owner imports `release.json`, `tags.json` and `versions.json` from `.github/rulesets/`: Settings, Rules, Rulesets, New ruleset, Import a ruleset. The list then shows five, each Active.
-2. The owner may want to approve each move with a click: Settings, Environments, `live`, Required reviewers. A waiting run holds up the next. Not verified.
-
-Both guard against slips, [not against somebody who can push](../architecture/README.md#build-and-deployment).
+The owner imports the files of `.github/rulesets/`: Settings, Rules, Rulesets, New ruleset, Import a ruleset.
+All five are active since 1 January 2027.
+They guard against slips, [not against somebody who can push](../architecture/README.md#build-and-deployment).
 
 ## Steps
 
-1. **Prepare a pull request.**
+1. **Prepare a pull request,** and merge it when its checks pass. Nothing goes live yet.
    - `npm version 0.1.1 --no-git-tag-version`. A patch only repairs faults. What changes files or storage is a minor release ([D006](../designs/D006-release-delivery.md#release-identity)).
    - In `CHANGELOG.md`, move the text below Unreleased into a section for the release, as its first lines describe.
    - For a new minor release, add the pair of lines for the replaced one to `_redirects`, and its address to `tests/site.test.mjs`.
    - Add a file that the preview saved to `tests/fixtures/v1/`, with what it must show.
-2. **Check by hand,** on the preview of the pull request, with the table below. Write the results into it.
-3. **Get the owner's approval,** then merge.
-4. **Check the commit:** `git switch main`, `git pull --tags`, `node build/release.mjs release v0.1.1`. It prints "v0.1.1 can go live", or every reason why not.
+2. **Check its commit by hand,** with the table below. The check Cloudflare Pages of the commit links to a preview that never changes. Write the results into the pull request.
+3. **Get the owner's approval** for this commit. Meanwhile, merge no change to `.github/workflows/`: GitHub could refuse the move.
+4. **Check the commit:** `git fetch --tags origin`, `git switch --detach <commit>`, `node build/release.mjs release v0.1.1`. It prints "v0.1.1 can go live", or why not.
 5. **Tag it:** `git tag v0.1.1`, then `git push origin v0.1.1`. A tag can never be moved or deleted.
 6. **Watch the workflow Release** under Actions. `release` checks again, `move` moves the branch and publishes the notes, and `smoke` compares the live site with the build. All three are green.
 
