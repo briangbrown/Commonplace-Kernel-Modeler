@@ -132,14 +132,15 @@ Each pair above has at least 9.3:1, so every mark reaches 3:1 on any paint.
 | State | Outline | Faces |
 | --- | --- | --- |
 | Hover | 2 px | Unchanged |
-| Selected | 2.5 px | Dots, with the paint visible between them |
+| Selected | 2.5 px | Dots, with paint visible between them |
 | Will be erased | 2 px | Crossed hatch |
 | Selected but locked ([D016](D016-objects.md)) | 2.5 px, dashed | Unchanged |
 
 - **An object is outlined by its real shape**, not a box. Pointing at a hidden object's outliner row shows its outline, dashed.
-- **Hidden parts of a highlight** are thin, pale dashes. Above 50 highlighted objects they are left out (VIS-11).
-- **Around an edited object** the model stays solid: paint turns gray and lighter, edges pale, and shadows stay. A switch leaves only edges, for work inside a building (VIS-12).
-- State and fading are values per object, not separate materials.
+- **Hidden parts of a highlight** are thin, pale dashes. Above 50 objects they are left out (VIS-11).
+- **Around an edited object** the model stays solid: paint turns gray and lighter, edges pale, and shadows stay. A switch leaves only edges, to work indoors (VIS-12).
+- State and fading are values per object, not materials.
+- #432 built the dots; D024-4 adds outlines and the rest.
 
 ### Marks that tools draw
 

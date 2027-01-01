@@ -44,7 +44,13 @@ for (const density of [1, 2])
             await app.press('Space');
             const view = await page.locator('#view').boundingBox(),
                 at = await app.at([4, 0, 2]);
-            const places = [[(at.x - view.x) * density, (at.y - view.y) * density]];
+            // twice as wide as the marks of a selected face need to repeat, because its own color is seen between them
+            const WIDE = 20;
+            const places = Array.from({ length: 10 * WIDE }, (_, i) =>
+                [at.x - view.x + (i % WIDE), at.y - view.y + Math.floor(i / WIDE)].map((c) => c * density),
+            );
+            const repeatsAfter = (colors, n) =>
+                colors.every((color, i) => i % WIDE >= WIDE - n || `${color}` === `${colors[i + n]}`);
             const shown = async () => read(page, await app.screen(view), places);
             const plain = await shown();
             await app.click([4, 0, 2]);
@@ -52,16 +58,18 @@ for (const density of [1, 2])
                 { selection } = await app.session();
             expect(selection.faces).toHaveLength(1);
             expect(selected.colors, 'the screen marks the selected face').not.toEqual(plain.colors);
+            expect(
+                Array.from({ length: WIDE - 1 }, (_, i) => i + 1).find((n) => repeatsAfter(selected.colors, n)),
+                'CSS pixels from one dot of a row to the next, at every density',
+            ).toBe(10);
             const file = await app.download('png');
             expect(file?.name).toBe('model.png');
-            const {
-                size,
-                colors: [face],
-            } = await read(page, file.bytes, places);
+            const { size, colors } = await read(page, file.bytes, places),
+                [face] = colors;
             expect(size, 'the whole CSS pixels of the view, times the density').toEqual(
                 [view.width, view.height].map((n) => Math.floor(n) * density),
             );
-            expect([face], 'the color the face has on the screen when it is not selected').toEqual(plain.colors);
+            expect(colors, 'the color the face has on the screen when it is not selected').toEqual(plain.colors);
             expect(face[0], `it is painted red-brown: ${face}`).toBeGreaterThan(face[2] + 60);
             await app.drawn();
             expect((await shown()).colors, 'the screen still marks it').toEqual(selected.colors);

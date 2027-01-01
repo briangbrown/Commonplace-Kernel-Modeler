@@ -101,7 +101,7 @@ test('a tool chosen while Follow Me works stays chosen', async ({ app }) => {
     expect((await app.session()).tool).toBe('rect');
 });
 
-test('a face that Offset makes is not selected in a group that was entered meanwhile', async ({ app }) => {
+test('a group that is made leaves what is selected in a group that was entered meanwhile', async ({ app }) => {
     await app.open();
     await boxGroup(app, 4, 4, 4);
     await app.press('m');
@@ -110,20 +110,20 @@ test('a face that Offset makes is not selected in a group that was entered meanw
     await app.hover([3, 0, 0]);
     await app.type(`10'`);
     await app.box(4, 4, 4);
-    await app.press('f');
-    await app.click([2, 2, 4]);
-    await app.hover([1, 2, 4]);
-    const inGroup = await app.at([12, 2, 4]);
+    await app.press('Space');
+    await app.click([2, 0, 2], { count: 3 });
+    const inGroup = await app.at([12, 2, 4]),
+        side = await app.at([12, 0, 2]);
     await whileBusy(app, async ({ keyboard, mouse }) => {
-        await keyboard.type(`1'`);
-        await keyboard.press('Enter');
-        await keyboard.press('Space');
+        await keyboard.press('g');
         await mouse.click(inGroup.x, inGroup.y, { clickCount: 2 });
+        await mouse.click(side.x, side.y);
     });
     const { editing, selection } = await app.session();
     expect(editing).not.toBe(null);
-    expect(selection).toEqual({ faces: [], edges: [], instances: [] });
-    expect((await app.model()).faces, 'the ring was made').toBe(7);
+    expect(selection).toEqual({ faces: [expect.any(String)], edges: [], instances: [] });
+    const { faces, groups } = await app.model();
+    expect([faces, groups.length], 'the group was made').toEqual([0, 2]);
 });
 
 test('after Delete, Scale shows no grips of what is gone, and scales what is chosen next', async ({ app }) => {
