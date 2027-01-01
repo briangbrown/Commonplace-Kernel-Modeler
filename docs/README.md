@@ -20,6 +20,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Know what does not work today, and in which browsers Plumbline was tested | [What does not work today](limitations/README.md) |
 | Run the tests, or add one | [Testing](architecture/testing.md) |
 | Deploy the site, or take a new kernel | [Runbooks](runbooks/README.md) |
+| Add a dependency, or take an update | [Adding and updating dependencies](runbooks/updating-dependencies.md) |
 | Know where a user's work is kept, and what leaves the device | [Privacy](guide/explanation/privacy.md) |
 | Know why a rule exists | [Decision records](decisions/README.md) |
 | Look up a term | [Glossary](glossary.md) |

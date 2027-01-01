@@ -1,0 +1,42 @@
+# What GitHub's update bot opens pull requests for (D006, "Dependencies"). It merges none: a person judges each one,
+# as docs/runbooks/updating-dependencies.md says. Fixes of known weaknesses come at once, without the wait below.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    # A harmful version is often found and withdrawn within days. The notice about the kernel is never merged, so it
+    # need not wait.
+    cooldown:
+      default-days: 7
+      exclude: ["@commonplace-technologies/*"]
+    # A package belongs to the first group that it matches. A shipped package that is in no group gets a pull request
+    # of its own.
+    groups:
+      # Only a notice. It fails the kernel's upgrade gate until somebody follows docs/runbooks/upgrading-the-kernel.md.
+      kernel:
+        patterns: ["@commonplace-technologies/*"]
+      # With its types, which would otherwise come with the tools and no longer fit.
+      three:
+        patterns: ["three", "@types/three"]
+      tools:
+        dependency-type: development
+    # Held to what the installed kernel accepts. tests/dependencies.test.mjs says when a new kernel accepts more.
+    ignore:
+      - dependency-name: three
+        versions: [">=0.189.0"]
+      - dependency-name: "@types/three"
+        versions: [">=0.189.0"]
+      - dependency-name: zod
+        versions: [">=5.0.0"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
