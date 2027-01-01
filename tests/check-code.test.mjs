@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, afterEach } from 'node:test';
 import { checkStyle, checkTypes, functionName } from '../build/check-code.mjs';
+import { checkQuarantine } from './quarantine.mjs';
 
 const root = path.join(import.meta.dirname, '..');
 const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'check-code-'));
@@ -212,6 +213,46 @@ test('text that becomes markup fails in every file of the application', () => {
             [...MARKUP].sort(),
             file,
         );
+});
+
+// D005: the gate skips five tests at most, each with an issue, and never one that is gone.
+test('a sixth test in quarantine fails', () => {
+    const file = 'tests/scenarios/view.spec.mjs';
+    const titles = [...fs.readFileSync(path.join(root, file), 'utf8').matchAll(/^test\(\s*'(.+?)',/gm)].map(
+        (m) => m[1],
+    );
+    const entries = titles.slice(0, 6).map((title, i) => ({ file, title, issue: i + 1 }));
+    assert.equal(entries.length, 6);
+    put('tests/quarantine.json', JSON.stringify(entries, null, 2));
+    const found = checkQuarantine(copy).map((e) => e.message);
+    assert.deepEqual(found, ['quarantine: it has 6 entries, and 5 are allowed: repair one of these tests']);
+    const { status, errors } = command();
+    assert.equal(status, 1);
+    assert.ok(errors.includes(`tests/quarantine.json:1: ${found[0]}`), errors.join('\n'));
+
+    put('tests/quarantine.json', JSON.stringify(entries.slice(1), null, 2));
+    assert.deepEqual(checkQuarantine(copy), []);
+});
+
+test('an entry in quarantine needs an issue and a test that exists', () => {
+    const file = 'tests/serve.test.mjs',
+        browser = 'tests/scenarios/view.spec.mjs';
+    const [, title] = fs.readFileSync(path.join(root, file), 'utf8').match(/^test\('(.+?)',/m);
+    /** @type {[any, string][]} */
+    const faults = [
+        [{ file, title }, 'it has no issue: give the number of an issue on GitHub'],
+        [{ file, title, issue: '12' }, 'it has no issue: give the number of an issue on GitHub'],
+        [{ file, title: `${title} too`, issue: 12 }, `${file} has no test with this title`],
+        [{ file: browser, title, issue: 12 }, `${browser} has no test with this title`],
+        [{ file: 'tests/gone.spec.mjs', title, issue: 12 }, 'tests/gone.spec.mjs has no test with this title'],
+    ];
+    put('tests/quarantine.json', JSON.stringify([...faults.map(([entry]) => entry)], null, 2));
+    assert.deepEqual(
+        checkQuarantine(copy).map((e) => e.message),
+        faults.map(([{ title: of }, words]) => `quarantine: "${of}": ${words}`),
+    );
+    put('tests/quarantine.json', JSON.stringify([{ file, title, issue: 12 }], null, 2));
+    assert.deepEqual(checkQuarantine(copy), []);
 });
 
 test('the list of functions over the limit has to be exact', () => {

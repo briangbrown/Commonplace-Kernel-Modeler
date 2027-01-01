@@ -2,7 +2,7 @@
 
 Plumbline is a direct 3D modeler for architects that runs in a browser, built on the Commonplace geometry kernel.
 Read this file before changing anything.
-It is short on purpose: the documents it links to hold the detail.
+The documents it links to hold the detail.
 
 ## Before you change code
 
@@ -37,12 +37,12 @@ These hold whatever a design says:
 | `npm ci` | Installs the pinned dependencies. |
 | `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. |
 | `npm run serve` | Builds the site and serves it on port 8080; with `-- .`, the sources. |
-| `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests in headless Chromium (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) shows the flags and how to add a test. |
+| `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) has the flags. |
 | `npm run test:defects` | Breaks copies of the application, and demands that the tests notice each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change. |
-| `npm run check:code` | Checks format, lint, complexity and types. `npm run format` repairs the format. |
-| `npm run check:docs` | Checks the documents: links, identifiers, structure, limits, paths and commands. `npm run update:docs` rewrites the tables that repeat other documents. |
-| `npm run build:site` | Builds `dist/`, the folder that is deployed. |
+| `npm run check:code` | Checks format, lint, complexity, types and the quarantine. `npm run format` repairs the format. |
+| `npm run check:docs` | Checks the documents: links, structure, limits and commands. `npm run update:docs` rewrites the tables that repeat other documents. |
+| `npm run build:site` | Builds `dist/`, which is deployed. |
 
 ## Where things are
 
@@ -53,14 +53,16 @@ These hold whatever a design says:
 | `index.html`, `app.css`, `boot.js` | The page, its styles, and what loads `app.js`. |
 | `tests/scenarios/` | The browser tests: real or recorded (`tests/recordings/`) mouse, keyboard and touch. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
+| `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
+| `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when kernel packages differ in version, a name or refusal code changes, or an older kernel loses part of a file. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
-| `build/` | The builds of the bundle, notices and site, the local server, and the checks of code, documents, releases and deployments. |
+| `build/` | Builds of the bundle, notices and site, the local server, and checks of code, documents, releases and deployments. |
 | `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |
-| `.github/` | The workflows, among them the required check `gate`, the rules of branches and tags, and the templates. |
-| `CONTRIBUTING.md`, `SECURITY.md` | How outside contributions work, and how to report a weakness in private. |
-| `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting configuration. |
+| `.github/` | The workflows with the required check `gate`, rules of branches and tags, and templates. |
+| `CONTRIBUTING.md`, `SECURITY.md` | Outside contributions, and private reports of weaknesses. |
+| `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting. |
 | `docs/` | All documentation, from [`docs/README.md`](docs/README.md). |
 
 ## Documents

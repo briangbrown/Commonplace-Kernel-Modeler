@@ -1,0 +1,52 @@
+{
+  "seed": null,
+  "commit": "faf1b8e461f9c910853441c1ffde6e77b1e94719",
+  "failure": {
+    "check": "undo",
+    "kind": "push",
+    "step": 6,
+    "message": "At the end: After undo the model should be as it was, but the model, root, volume was 3.9860386085520005 and is 3.986038608552 Seed 20087 found it. It is the line that hangs into an opening again: without it the kernel adds the volume up in another order, and tests/random/play.mjs leaves the last digits out."
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[10, 20, 0], [14, 20, 0], [14, 25.5, 0], [10, 25.5, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [10.25, 22.75, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 6.5
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [14, 22.75, 3.25],
+        "toward": [1, 0, 0]
+      },
+      "from": [0.375, 0.5],
+      "to": [0.875, 0.75]
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -0.5
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [14, 22.75, 3.25],
+        "toward": [1, 0, 0]
+      },
+      "from": [0.75, 0.25],
+      "to": [0.875, 0.625]
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -0.5
+    }
+  ]
+}

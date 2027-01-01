@@ -17,7 +17,7 @@
     "format": "biome format --write",
     "serve": "npm run build:site && node build/serve.mjs",
     "test": "npm run test:node && npm run test:browser",
-    "test:node": "node --test \"tests/**/*.test.mjs\"",
+    "test:node": "node tests/run-node.mjs",
     "test:browser": "playwright test --add-reporter=./tests/scenarios/count.mjs",
     "test:defects": "node tests/defects/run.mjs",
     "contract:update": "node tests/contract/update.mjs"

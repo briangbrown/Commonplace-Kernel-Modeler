@@ -40,8 +40,10 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [The kernel's version at run time](#the-kernels-version-at-run-time) | Ready to file | None known | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
 | [A dry run in every tool of the MCP server](#a-dry-run-in-every-tool-of-the-mcp-server) | Ready to file | None known | None | [`mcp-dry-run`](../../tests/kernel-requests/mcp-dry-run.mjs) |
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Ready to file | None known | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
+| [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Ready to file | None known | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 
-All 17 cases were run on 0.2.0, on `dccf108` of 29 December and on `b2b1c86`.
+The first 17 cases were run on 0.2.0, on `dccf108` of 29 December and on `b2b1c86`.
+The last was run on 0.2.0 only.
 Every gap is open on the first two.
 On `b2b1c86` the six marked Built upstream are closed, and the other eleven are open.
 The kernel's own list of known limitations at `b2b1c86` comes near one of them, the upright arc.
@@ -148,6 +150,13 @@ Plumbline does not use the server, and [D031](../designs/D031-agents.md) makes a
 
 The server reads a cancel only after the calls sent before it (KB-10).
 The kernel's documentation says that a running call is not stopped. It does not mention a waiting one.
+
+### Undo keeps a line that hangs into an opening
+
+A rectangle that is drawn partly over a window leaves a side in the open air.
+After any later edit, undo takes that side out of the window's outline and counts it as a wire.
+The shape and the counts stay the same, and the volume differs at most in its last digits, so nobody sees it.
+The [random edits](testing.md#random-edits) found it, and leave this difference out after undo and redo.
 
 ## Not on the list
 

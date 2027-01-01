@@ -4,7 +4,9 @@
 import { test as base, expect } from '@playwright/test';
 import * as K from '@commonplace-technologies/kernel';
 import fs from 'node:fs';
+import path from 'node:path';
 import { serve } from '../../build/serve.mjs';
+import { skippedBrowserTest } from '../quarantine.mjs';
 
 export { expect, K };
 export const FT = 0.3048;
@@ -396,7 +398,7 @@ export function sizeOf(parts) {
 
 /** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions} PageArgs */
 /** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
-/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[] }, { root: string, address: string }, PageArgs, WorkerArgs>} */
+/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void }, { root: string, address: string }, PageArgs, WorkerArgs>} */
 const fixtures = {
     root: [null, { option: true, scope: 'worker' }],
     address: [
@@ -425,6 +427,15 @@ const fixtures = {
             // what a page has reported arrives before its answer to this
             for (const page of context.pages()) await page.evaluate(() => {});
             expect(found, 'nothing against the content security policy').toEqual([]);
+        },
+        { auto: true },
+    ],
+    // before every test: one in quarantine runs only in the nightly run. count.mjs takes no other skipped test.
+    quarantine: [
+        async ({ root: _ }, use, info) => {
+            const entry = skippedBrowserTest(path.join(import.meta.dirname, '../..'), info.file, info.title);
+            info.skip(!!entry, `in quarantine: issue ${entry?.issue}`);
+            await use();
         },
         { auto: true },
     ],

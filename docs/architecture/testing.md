@@ -9,7 +9,9 @@ This is a living document: a change that makes a statement here untrue also chan
 | Command | What it does |
 | --- | --- |
 | `npm test` | Runs the Node tests, then the browser tests. |
-| `npm run test:node` | Runs every `*.test.mjs` file under `tests/` in Node, without a browser. For one file: `node --test tests/core/undo.test.mjs`. |
+| `npm run test:node` | Runs every `*.test.mjs` file under `tests/` in Node, without a browser and without the tests in [quarantine](#quarantine). For one file: `node --test tests/core/undo.test.mjs`. |
+| `node tests/random/run.mjs 17` | Plays the [random edits](#random-edits) of seed 17, and shortens them when they fail. It takes a stored sequence too. |
+| `node tests/quarantine.mjs` | Runs the tests in quarantine, and no other. |
 | `npm run test:browser` | Runs every browser test, and checks that none was lost. |
 | `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
 | `npx playwright test groups` | Runs the browser tests of one file, `groups.spec.mjs`. |
@@ -36,6 +38,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | Files | What they test |
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `app.js` |
+| `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
@@ -46,6 +49,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
 | `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
+| `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
 The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
@@ -71,6 +75,62 @@ A comment such as `// Limitation: explode-needs-closed-solids` above a test, her
 Such a test asserts what a user would rather have otherwise.
 When it fails, the limit moved: correct the entry, or retire it, in the same pull request.
 `npm run check:docs` compares the comments with the entries.
+
+## Random edits
+
+`tests/random/` makes sequences of 18 to 32 edits and plays them through the seam.
+`generate.mjs` makes a sequence from a seed, as plain data, and never looks at the model.
+A step names what it acts on by its place, for example the face at a point that looks along a direction.
+So the steps that are left still mean the same when others are taken out.
+A step whose thing is gone counts as refused.
+
+| When | What is checked |
+| --- | --- |
+| After each step | `validate` finds nothing. The undo list holds every edit. A refused step changed neither this list nor the model. |
+| At each undo and redo, also within the sequence | The model is as it was. |
+| At the end | Every step is undone and made again, and the saved model opens as the same model in another document. |
+
+Models are compared by shape, paint, names and matrices, never by id.
+Undo and redo may differ in one way, which is a defect of the kernel: [a line that hangs into an opening](kernel-requests.md#undo-keeps-a-line-that-hangs-into-an-opening).
+`differenceAfterUndo()` in `play.mjs` says what it leaves out for that line, and for no other.
+
+A failure prints its seed and a command.
+The command `node tests/random/run.mjs 17` leaves out steps as long as the same check fails after the same kind of step.
+Then it writes what is left to a file in `tests/sequences/`, with the seed, the commit and what failed.
+
+1. Repair the defect.
+2. Run `npm run format`, and commit the file with the repair. It is played on every pull request from then on.
+3. When the repair has to wait for another work item, add `"known": "D014-2"`, with the id of that item. The sequence must then fail as it did, until the repair removes the line.
+
+A file is played from its steps, so a change to `generate.mjs` does not touch it.
+The seed in it gives the whole sequence only at its commit.
+
+## The nightly run
+
+`.github/workflows/nightly.yml` runs every night on `main`, and by hand from the Actions page.
+It plays new seeds for ten minutes, counted up from the number of the run, and the tests in quarantine.
+It blocks nothing.
+A failure is told in one issue, "The nightly run failed": `build/nightly-issue.mjs` opens it, or adds a comment while it is open.
+The shortened sequences are kept with the run, as the artifact `failed-sequences`.
+
+To add a job, give it an output `report`, which `tell()` in that script writes, and add the job to `needs` of the job `tell`.
+A report over 6,000 characters is cut, and with more than ten failed jobs all share 60,000.
+Only `tell` may write issues, and it runs no test.
+
+## Quarantine
+
+A test that fails with no cause in the change is listed in `tests/quarantine.json`, with an issue that says what was seen:
+
+```json
+[{ "file": "tests/scenarios/view.spec.mjs", "title": "the wheel zooms toward the cursor", "issue": 123 }]
+```
+
+The gate then skips this test and no other, and the nightly run plays it.
+It still counts in `count.json`.
+A seeded defect that names it still runs it, because it has to notice the defect.
+`npm run check:code` fails on a sixth entry, on one without an issue, and on one that does not name exactly one test.
+A Node test in a `describe` goes by its title, or by the title of the `describe` and its own when another test has the same. A whole `describe` is no entry.
+To run a listed browser test yourself, use `node tests/quarantine.mjs`, because the other commands skip it.
 
 ## The browser tests
 
@@ -158,7 +218,7 @@ A recording holds positions, times and keys, and nothing else.
 | A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
 | A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |
 | A number of tests that differs from `count.json`, or a project without tests | `tests/count.test.mjs`, and `count.mjs` in a whole `npm run test:browser` |
-| A test that did not run | `count.mjs`, only in `npm run test:browser` |
+| A test that did not run and is not in quarantine | `count.mjs`, only in `npm run test:browser` |
 | A forgotten `test.only` | The configuration |
 | A use of `window.plumbline` outside the test hook | `tests/hook.test.mjs` |
 | A fixed wait, or an action that `app` does not have | `npm run check:code` |

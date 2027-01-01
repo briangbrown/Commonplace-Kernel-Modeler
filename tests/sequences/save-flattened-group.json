@@ -1,0 +1,30 @@
+{
+  "seed": null,
+  "commit": "11818ff5225f478206c53d52a7f08be338dfdde7",
+  "failure": {
+    "check": "save",
+    "kind": "the end",
+    "step": 3,
+    "message": "At the end: The saved model was refused: This file is damaged, at insts.0.matrix. Try another copy of it."
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[36, 2, 0], [40, 2, 0], [40, 11.5, 0], [36, 11.5, 0]]
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [38, 6.75, 3],
+        "toward": [0, 0, 1]
+      }
+    },
+    {
+      "do": "scale",
+      "groups": [[38, 6.75, 1.5]],
+      "faces": [],
+      "about": [36, 2, 0],
+      "by": [1, 1, 0]
+    }
+  ]
+}

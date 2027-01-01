@@ -90,8 +90,8 @@ export function wantedSections(source) {
     return kept;
 }
 
-function load(page) {
-    const lines = wantedSections(fs.readFileSync(APP, 'utf8'));
+function load(source, page) {
+    const lines = wantedSections(source);
     lines[0] = "'use strict';"; // as in a module; line 1 is a comment
     const body = `${lines.join('\n')}\nreturn { ${NAMES.join(', ')} };`;
     return vm.compileFunction(body, PARAMETERS, { filename: APP.href })(...PARAMETERS.map((name) => page[name]));
@@ -101,16 +101,17 @@ function load(page) {
  * A new, empty document with its own undo list. Lengths are meters, matrices are 16 numbers by columns.
  * Edits resolve to `{ ok: true, value, message }`, or to `{ ok: false, message }` when they were refused.
  * An error that is not a refusal is thrown. `kernel` stands in for the kernel, for a test that watches how it is used.
- * @param {{ kernel?: any }} [options]
+ * `source` is the text of another app.js, such as a copy with a seeded defect.
+ * @param {{ kernel?: any, source?: string }} [options]
  */
-export async function createCore({ kernel = K } = {}) {
+export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'utf8') } = {}) {
     await K.loadKernel();
     let message = '',
         broken = null,
         whole = true;
     const errors = [],
         reported = [];
-    const app = load({
+    const app = load(source, {
         K: kernel,
         KERNEL_FLOOR,
         KERNEL_RELEASE,

@@ -1,11 +1,13 @@
-// Fails a run when a test was lost or did not run (D005). `npm run test:browser` adds this reporter.
+// Fails a run when a test was lost or did not run (D005). Only a test in quarantine may be skipped (tests/quarantine.mjs). `npm run test:browser` adds this reporter.
 // count.json holds how many tests each file has, and how many are in the core set.
 // CI runs the tests in parts, and a part cannot tell what another one lost. So tests/count.test.mjs has Playwright
 // list all tests, and this counts the list.
 import fs from 'node:fs';
 import path from 'node:path';
+import { skippedBrowserTest } from '../quarantine.mjs';
 
-const STORED = path.join(import.meta.dirname, 'count.json');
+const STORED = path.join(import.meta.dirname, 'count.json'),
+    ROOT = path.join(import.meta.dirname, '../..');
 
 const flag = (name) => process.argv.some((a) => a === name || a.startsWith(`${name}=`));
 const listed = flag('--list'),
@@ -33,7 +35,7 @@ export default class Count {
                 name = project.project().name;
             if (!listed)
                 for (const t of tests)
-                    if (t.outcome() === 'skipped')
+                    if (t.outcome() === 'skipped' && !skippedBrowserTest(ROOT, t.location.file, t.title))
                         wrong.push(`Did not run: ${t.titlePath().filter(Boolean).join(' › ')}`);
             if (this.isPart) continue;
             if (name !== 'full') {
