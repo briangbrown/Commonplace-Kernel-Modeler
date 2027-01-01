@@ -1,16 +1,6 @@
 // The kernel's MCP server runs a call that was canceled while it waited.
 // No register row: the application does not use the server.
-//
-// Feature request: a canceled call that has not started is not run
-//
-// What you are trying to do:
-//   Let a person stop an agent that has sent several edits. The server runs one call at a time, in order.
-//   docs/kernel/MCP.md says that a cancel does not stop a call that is running, and that is fine.
-//   But the cancel waits in the same line as the calls, so a call that has not started is run as well.
-// What you would like:
-//   The server reads `notifications/cancelled` when it arrives, and drops the call it names if that call is still waiting.
-// What you have tried instead:
-//   Sending one call at a time and holding the rest back in the client. Then the client cannot send calls together.
+// Upstream issue 1798 holds this request, filed on 1 January 2027.
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

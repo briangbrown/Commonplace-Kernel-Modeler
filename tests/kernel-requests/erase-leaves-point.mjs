@@ -1,15 +1,6 @@
 // `erase` leaves a point where an erased line went through an erased face.
 // Workaround register row 11: Plumbline erases each point that no line reaches after every other erase.
-//
-// Bug report: erase leaves an isolated vertex where a side of one face met the inside of another
-//
-// What you expected:
-//   Two rectangles go through each other, and `erase` takes every face and every edge in one call. The model is empty.
-// What happened:
-//   One vertex stays, where a side of the upright rectangle met the inside of the flat one. It belongs to no edge, and
-//   `bodies()` counts it as a body that is not closed.
-// Anything else:
-//   Nothing is left when the edges are erased one after another. A second `erase` with the id of the vertex takes it.
+// Upstream issue 1794 holds this request, filed on 1 January 2027.
 import { draw, erase, loadKernel, Model, query } from '@commonplace-technologies/kernel';
 
 await loadKernel();

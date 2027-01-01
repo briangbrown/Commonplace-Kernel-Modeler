@@ -1,15 +1,6 @@
 // Naming a writer a second time issues its ids again, over the entities that hold them.
 // No register row: the application never names a writer twice.
-//
-// Bug report: loadKernel with a writer named before reissues its ids, and a verb replaces the faces that hold them
-//
-// What you expected:
-//   Two rectangles drawn apart are two faces, whoever is the writer. Or `loadKernel` refuses a writer it has had before.
-// What happened:
-//   The second rectangle gets the ids of the first and takes its place. The verb returns ok, with no notice and with
-//   nothing in `created`, and `validate` finds no problem. The first rectangle is gone.
-// Anything else:
-//   The id counter starts again when another writer is named. Going on from where that writer stopped would do.
+// Upstream issue 1796 holds this request, filed on 1 January 2027.
 import { draw, loadKernel, Model, query } from '@commonplace-technologies/kernel';
 
 const model = new Model();

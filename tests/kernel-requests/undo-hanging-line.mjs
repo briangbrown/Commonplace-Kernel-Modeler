@@ -1,16 +1,6 @@
 // Undo detaches a line that hangs into an opening from the outline of the opening.
 // No register row: the shape stays the same, and tests/random/play.mjs leaves the difference out.
-//
-// Bug report: undo does not restore the outline of an opening that a line hangs into
-//
-// What you expected:
-//   After an edit and `undo`, the model is as it was before the edit.
-//   A box has an opening through it, and a rectangle is drawn on the box, partly over the opening.
-//   Its lower side ends in the open air, on an edge that belongs to the outline of the opening and is no wire.
-// What happened:
-//   Any edit after that, here a rectangle far away, and `undo`: the edge has left the outline and is now a wire.
-//   The counts and the positions are the same, and so is the volume up to its last digits.
-//   `validate` finds nothing before or after.
+// Upstream issue 1795 holds this request, filed on 1 January 2027.
 import { draw, loadKernel, Model, offset, query, undo } from '@commonplace-technologies/kernel';
 
 await loadKernel();
