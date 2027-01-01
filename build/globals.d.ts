@@ -7,6 +7,8 @@ declare var plumbline;
 declare var moments, refused, forgets, broken, held, release;
 // What tests/scenarios/app.mjs puts on every page.
 declare var reportViolation;
+// What build/smoke.mjs puts on the page that it starts.
+declare var reportSmoke;
 
 // Node's own declarations are a package of their own, which no design has admitted yet.
 declare module 'node:*';

@@ -2,8 +2,11 @@
 
 What changed for the people who use Plumbline, newest first.
 A pull request that changes what they see adds its line under Unreleased, in the same pull request.
-Each release ends with a line about going back to the release before it: `safe`, or `barrier` when that one could lose work.
-[D006](docs/designs/D006-release-delivery.md#release-identity) has the rules.
+A release has a heading such as `0.1.0 (2027-01-31)`, then a few sentences for users, then its lists.
+Its last line says what happens to your work if the site has to go back to the release before it.
+`Rollback: safe` means that the earlier release opens what you saved with this one.
+`Rollback: barrier` means that it could not open it, or would lose work, so the site never goes back past this release.
+[D006](docs/designs/D006-release-delivery.md#release-identity) has the rules, and `build/release.mjs` checks them.
 
 ## Unreleased
 

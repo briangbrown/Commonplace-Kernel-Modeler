@@ -7,4 +7,5 @@ A change to a procedure changes its runbook in the same pull request.
 | Runbook | For |
 | --- | --- |
 | [Deploying](deploying.md) | How the site reaches the web, its settings, and a failed deployment |
+| [Releasing](releasing.md) | How a version goes live, the checks by hand, and the way back |
 | [Upgrading the kernel](upgrading-the-kernel.md) | Taking a new version of the geometry kernel |

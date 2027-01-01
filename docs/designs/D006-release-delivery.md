@@ -117,7 +117,7 @@ Not verified: that the hosting service's build matches CI's.
 
 A release follows a runbook, `docs/runbooks/releasing.md` ([D027](D027-documentation-system.md) sets its format).
 A pull request closes the Unreleased section and opens it with a few sentences for users (D026-8), the owner tags the merged commit, and a workflow checks tag and changelog, keeps the replaced minor release at its address, moves `release` and publishes the notes.
-Not verified: that a repository rule can let only this workflow move `release`; if not, the owner does.
+Not verified: that GitHub lets this workflow push to `release`; if not, the owner does.
 
 **Roll forward by default.**
 A rollback moves `release` to an earlier tag, never past a `barrier`.
@@ -135,7 +135,7 @@ That is safe only once an older build refuses newer data without overwriting it 
 - **Boot loader.** `index.html` names one small script, which loads the application and shows a readable message if that fails. Phase 0 ships it with today's names and `no-cache` on every file.
 - **Update prompt.** The page reads `build.json` at start, on regaining focus and when a lazy load fails. Any other `commit`, newer or older, shows "Update available"; accepting writes pending saves, then reloads.
 - **One file list,** derived from the build output, not from fixed names (OPS-6).
-- **Hosting rules.** One cache rule matches each path. Not verified: otherwise the service joins the values of both rules. The build ships `404.html`, without which a missing file gets the start page. The smoke test checks both.
+- **Hosting rules.** One cache rule matches each path, because the service joins the values of two. The build ships `404.html`, without which a missing file gets the start page. The smoke test checks both.
 - **One local server** serves `dist/` on `localhost` with `_headers` applied by path, for `npm run serve` and the suite (OPS-6, SEC-8).
 - **`vendor.js` leaves the repository** in D002-1. Until then CI fails if the committed copy differs from a rebuild (SEC-6).
 - **Source maps.** Only the application's are deployed: the kernel's is 13.8 MB (D002).
@@ -293,3 +293,5 @@ The owner accepted both recommendations on 31 December 2026.
 | 2026-12-31 | Earlier versions keep addresses of their own: a sentence under "Channels", a step of the release procedure, and D006-11. | The owner asked for it, and answered "Create both" about the branches `v0` and `release`. |
 | 2026-12-31 | Two statements marked "Not verified" were checked: every branch gets a preview, and a missing file is answered with the start page unless the site has `404.html`. | Corrections of fact. |
 | 2026-12-31 | "License and notices" states the license as decided, no longer as recommended. Both open questions are marked as answered. One reference is shorter, to stay within the word limit. | The owner answered "Apache-2.0", and "Build all of it", which accepts the recommendations. |
+| 2027-01-01 | Two statements marked "Not verified" are settled. By the code of the hosting service's own tool (wrangler 4.177.0), it joins the values of two rules that name one header. A repository rule can demand that a check passed on a commit, and not that a certain workflow pushes it. | Corrections of fact. |
+| 2027-01-01 | Details that the release check adds to "Release identity": a version is one step after the newest, and a tag that was refused uses up its number. A release of the same minor version as the newest one is never a `barrier`. A rollback reads the rollback lines on `main`, so that a barrier found out later counts. The newest release leads forward again after a rollback. From the first release, only the hosting service's dashboard leads back. The branch of each earlier version is locked, and the owner can demand an approval before the live site moves. The smoke test runs on the preview of `main` and on the live site, not on the preview of each pull request, whose files CI tests in its own build. | Details settled while building D006-5. |

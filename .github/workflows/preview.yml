@@ -1,0 +1,35 @@
+# After each merge: does the preview of `main` serve the files that are built here (D006)? It waits for the hosting
+# service, so it runs beside CI and is no part of `gate`, which a pull request needs before the merge.
+name: Preview
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# The preview shows the newest commit alone, so a newer merge ends the wait for an older one.
+concurrency:
+  group: preview-of-main
+  cancel-in-progress: true
+
+env:
+  ADDRESS: https://main.cpk-model.pages.dev/
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run build:site
+      - run: npx playwright install --with-deps chromium
+      - run: node build/smoke.mjs "$ADDRESS"

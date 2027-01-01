@@ -51,14 +51,35 @@ function headerRules(lines) {
 const redirectRules = (lines) =>
     lines.map((line) => {
         const [from, to, status] = line.split(/\s+/);
-        return { where: pattern(from), to, status: Number(status) };
+        return { from, where: pattern(from), to, status: Number(status) };
     });
+
+/** What `_headers` and `_redirects` in `folder` ask of the host. The smoke test asks whether the host does it. */
+export function rulesOf(folder) {
+    const headers = headerRules(linesOf(path.join(folder, '_headers'))),
+        redirects = redirectRules(linesOf(path.join(folder, '_redirects')));
+    return {
+        /** The headers of an address. Like the host, which gives both values when two rules name one header. */
+        headersAt(address) {
+            const all = {};
+            for (const { where, name, value } of headers)
+                if (where.test(address)) all[name] = all[name] ? `${all[name]}, ${value}` : value;
+            return all;
+        },
+        /** Where an address leads, and with which status, or null when no rule names it. */
+        redirectAt(address) {
+            const rule = redirects.find((r) => r.where.test(address));
+            return rule ? { status: rule.status, to: rule.to.replace(':splat', rule.where.exec(address)[1]) } : null;
+        },
+        /** The addresses that the redirects name, as they are written. */
+        redirected: redirects.map(({ from }) => from),
+    };
+}
 
 /** Serves `folder`, on a free port unless `port` names one. Answers with the server once it listens. */
 export async function serve(folder, port = 0) {
     const root = path.resolve(folder),
-        rules = headerRules(linesOf(path.join(root, '_headers'))),
-        redirects = redirectRules(linesOf(path.join(root, '_redirects')));
+        { headersAt, redirectAt } = rulesOf(root);
     const fileAt = (address) => {
         const file = path.join(root, address.endsWith('/') ? `${address}index.html` : address);
         return file.startsWith(root + path.sep)
@@ -77,13 +98,6 @@ export async function serve(folder, port = 0) {
             return null;
         }
     };
-    /** The headers of an address. Like the host, which gives both values when two rules name one header. */
-    const headersAt = (address) => {
-        const headers = {};
-        for (const { where, name, value } of rules)
-            if (where.test(address)) headers[name] = headers[name] ? `${headers[name]}, ${value}` : value;
-        return headers;
-    };
     const server = http.createServer((request, response) => {
         const found = find(request.url);
         if (!found) {
@@ -92,14 +106,9 @@ export async function serve(folder, port = 0) {
         }
         const { url, address, file } = found,
             headers = headersAt(address);
-        const redirect = redirects.find((r) => r.where.test(address));
+        const redirect = redirectAt(address);
         if (redirect) {
-            response
-                .writeHead(redirect.status, {
-                    ...headers,
-                    location: redirect.to.replace(':splat', redirect.where.exec(address)[1]) + url.search,
-                })
-                .end();
+            response.writeHead(redirect.status, { ...headers, location: redirect.to + url.search }).end();
             return;
         }
         const body = file ?? fileAt('/404.html');

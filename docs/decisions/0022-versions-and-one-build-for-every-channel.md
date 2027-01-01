@@ -36,7 +36,7 @@ The hosting service builds both, without a secret in the repository ([ADR-0012](
 
 ## In the code
 
-- `package.json` still says 1.0.0. Version 0.1.0 and the build stamp: not yet built (D006-3).
+- `package.json` holds the version, and `build/site.mjs` puts it into the build stamp. `build/release.mjs` checks the number of a release.
 - `wrangler.toml` and `build/site.mjs`: what the hosting service builds and serves. `.node-version` pins Node.
-- `build.json` with the hashes: not yet built (D006-4). The comparison after each deployment: not yet built (D006-5).
+- `build/site.mjs` writes `build.json` with the hashes. `build/smoke.mjs` compares them with what is served, after each merge and each release.
 - Feature flags: not yet built (D006-7, Phase 1).

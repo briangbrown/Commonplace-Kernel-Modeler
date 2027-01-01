@@ -26,6 +26,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | Copies the deployed files into `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
 | `build/serve.mjs` | Serves a folder to this computer only, with the headers, redirects and page for unknown addresses that the host applies. |
+| `build/smoke.mjs` | The [smoke test](#releases): compares what an address serves with `dist/`, and starts the page in Chromium. It reads the host's rules with `build/serve.mjs`. |
+| `build/release.mjs` | The [release check](#releases), and the move of the branch `release`. |
 | `build/check-docs.mjs`, `build/doc-tables.mjs`, `build/docs-lib.mjs` | The documentation check, the generator of the tables that repeat other documents, and how both read Markdown. |
 | `build/check-code.mjs`, `biome.jsonc`, `tsconfig.json` | The check of the code and its rules: [Format, lint and types](#format-lint-and-types). |
 | `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
@@ -36,6 +38,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/defects/` | Ways to break the application that the browser tests must notice, and their runner. |
 | `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
+| `tests/smoke.test.mjs`, `tests/release.test.mjs` | Tests of the smoke test, on a made-up site with one fault at a time, and of the release check and the move, on a made-up repository, and of what the release workflow and the rulesets must contain. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
@@ -255,7 +258,25 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 - **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
 - **Saved files.** The kernel that `KERNEL_FLOOR` names loads and saves again what the installed one saves, and every record must come back the same. The models are those of `tests/contract/scenarios.mjs`, which call every verb that `app.js` uses, and the frozen files. Today both are kernel 0.2.0. Once the floor is older than the installed kernel, it is the development dependency `kernel-floor`. The gate also fails when a save of the kernel has a member that `tests/contract/floor.mjs` does not list, and when no frozen file was written with the installed kernel.
 
-`.github/rulesets/` holds the two rules that have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`. A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
+`.github/rulesets/` holds the rules of branches and tags.
+Two have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`.
+Three are for the owner to import before the first release: `release.json` lets a commit into `release` only when the check `release` passed on it, `tags.json` keeps every tag `v*` from being moved or deleted, and `versions.json` does the same for the branch of each earlier version, such as `v0.1`.
+They guard against slips, not against somebody with write access: a pushed tag runs the workflow and the release check of its own commit, which that person could have changed.
+A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
+
+### Releases
+
+[Releasing](../runbooks/releasing.md) is the procedure, and these are its parts.
+
+| Workflow | Starts | Does |
+| --- | --- | --- |
+| `.github/workflows/preview.yml` | After each push to `main` | Builds `main`, and runs the smoke test on its preview. It is no part of `gate`, because it waits for the host. |
+| `.github/workflows/release.yml` | A pushed tag such as `v0.1.0` | `release` checks it, `move` moves the branch `release` and publishes the notes, and `smoke` runs the smoke test on the live site. `move` runs in the environment `live`, in which the owner can demand an approval. |
+| The same | By hand, with the tag of an earlier release | `rollback` checks the way back, then `move` and `smoke` as above. The newest tag leads forward again. |
+
+- **The release check** reads the tag's commit: it is on `main`, comes after what is live, and has the version in `package.json`, its section in `CHANGELOG.md` and the addresses of all earlier minor releases in `_redirects`. The version is one step after the newest release. An old tag counts as a release only if it passes the same rules, so one that was refused uses up its number and nothing else. A way back must not pass a release that `CHANGELOG.md` on `main` marks `barrier`.
+- **The move** first creates a branch such as `v0.1` for a minor release that is replaced, at the commit that was live. A branch that is already there must be at a release of that version. Each push names the commit that it expects to replace, so it fails when something else has moved the branch. This is the only job that may write, and it installs no package.
+- **The smoke test** waits up to ten minutes until the address serves the expected commit. Then it compares the list of files, each file's hash, the headers and the redirects with what was built, asks for an unknown address, and starts the page: no error, no failed request, nothing against the security policy, and the right build stamp. It names every difference.
 
 ## Content security policy
 
