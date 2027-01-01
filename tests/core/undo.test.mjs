@@ -109,20 +109,16 @@ for (const [where, setUp] of Object.entries({
 })) {
     test(`edits of several kernel steps in ${where} are dropped before the kernel forgets them`, async () => {
         const core = await createCore();
-        let face;
-        const inset = async () => {
-            const [group] = core.read().instances;
-            face ??= core.faces(group?.definition)[0].id;
-            const r = await core.run('inset', { face, distance: 0.5 * FT, inside: group?.id });
-            [face] = r.value.faces;
-            return r;
-        };
+        const pairs = Array.from({ length: 40 }, (_, i) => apart(2, 100 + 2 * i));
         // recorded from the empty document on, so that an undo too many is compared too
         const steps = await backAndForth(
             core,
-            await record(core, [...setUp.map((edit) => () => edit(core)), ...Array(40).fill(inset)]),
+            await record(core, [
+                ...setUp.map((edit) => () => edit(core)),
+                ...pairs.map((lines) => () => core.run('lines', { lines, inside: core.read().instances[0]?.id })),
+            ]),
         );
-        assert.ok(steps > 0 && steps < CAP, `${steps} steps`);
+        assert.ok(steps > 0 && steps < pairs.length, `${steps} steps`);
     });
 }
 
@@ -133,16 +129,11 @@ const lineByLine = (core, lines) => lines.map((points) => () => core.run('line',
 
 test('an edit that costs two kernel steps takes one step from a full list, and says so', async () => {
     const core = await createCore();
-    let face, message;
+    let message;
     const states = await record(core, [
-        ...lineByLine(core, apart(47)),
+        ...lineByLine(core, apart(48)),
         async () => {
-            const r = await core.run('rectangle', { corners: level(0, 0, 20, 14) });
-            [face] = r.value.faces;
-            return r;
-        },
-        async () => {
-            const r = await core.run('inset', { face, distance: 0.5 * FT });
+            const r = await core.run('lines', { lines: apart(2, 100) });
             message = r.message;
             return r;
         },

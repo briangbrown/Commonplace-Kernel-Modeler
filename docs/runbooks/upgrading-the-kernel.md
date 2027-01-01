@@ -19,7 +19,7 @@ Its pull request is only a notice, and fails: close it when yours is open.
 5. **Run the Node tests:** `npm run test:node`. Each failure is a sentence, and the tables below say what to do.
 6. **Run the rest:** `npm run test:browser`, then `npm run test:defects`. Both pass.
 7. **Open older files.** Save the sample building with the live site, and open it with `npm run serve`. The model, its groups and its paint are the same.
-8. **Look at [the workaround register](../architecture/kernel-workarounds.md).** "Upstream changes to watch" names two entries that no test notices.
+8. **Look at [the workaround register](../architecture/kernel-workarounds.md).** Correct both lists under "Upstream changes to watch".
 9. **Open the pull request.** Its description lists what changed for Plumbline, the workarounds that went, and whether `KERNEL_FLOOR` rose. Merge it when `gate` passes. It ships as a release of its own.
 
 | The tests say | Do |

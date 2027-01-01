@@ -142,6 +142,20 @@ export const refusalCodes = {
         "unsupported-geometry",
         "zero-distance"
     ],
+    "insert": [
+        "cannot-build",
+        "invalid-operands",
+        "load-failed",
+        "loading",
+        "not-committed",
+        "not-rigid",
+        "postcondition-refused",
+        "read-only-context",
+        "same-operand",
+        "threw",
+        "unsupported-geometry",
+        "zero-distance"
+    ],
     "intersect": [
         "cannot-build",
         "coincidence-contradicts",

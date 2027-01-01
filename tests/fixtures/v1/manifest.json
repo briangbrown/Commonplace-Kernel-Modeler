@@ -55,6 +55,21 @@
      {"id":"d-myc26t045fb","name":"Bench","faces":6,"edges":12,"vertices":8,"solids":1,"open":0,"volume":1.9999999999999998,"paint":{}}
    ]
   },
+  "kernel-0.2.1.json": {
+   "writtenBy": "The build that first had kernel 0.2.1. It was made on the branch of that upgrade before its merge, so the commit in its stamp is not on `main`.",
+   "holds": "What changed with that kernel: a painted box whose group was exploded into the empty model, a curb from an offset, and Follow Me around a star, whose floor and profile stay in the model.",
+   "sha256": "2bb01c3466040611beb7e5d4838a6065937826b6b99f207466cba475279335cf",
+   "kernel": "0.2.1",
+   "units": "ftin",
+   "placed": 3,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":7,"edges":22,"vertices":18,"solids":1,"open":1,"volume":0.4247526988800001,"paint":{"#b23a2e":1}},
+     {"id":"d-myd7vmmzatr","name":"Floor","faces":1,"edges":4,"vertices":4,"solids":0,"open":1,"volume":null,"paint":{}},
+     {"id":"d-myd7vmnydho","name":"Group 2","faces":10,"edges":24,"vertices":16,"solids":1,"open":0,"volume":0.18405950284800057,"paint":{}},
+     {"id":"d-myd7vmu9i8s","name":"Follow Me","faces":40,"edges":80,"vertices":40,"solids":1,"open":0,"volume":0.04852931109066553,"paint":{}}
+   ]
+  },
   "long-name.json": {
    "holds": "A name of 299 characters.",
    "sha256": "d32b26ba6338fe07ce223658faa4115cda5f36207adbbe95cdaf5526a3007d0f",

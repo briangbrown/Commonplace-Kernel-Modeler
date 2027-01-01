@@ -280,7 +280,7 @@ flowchart TD
 - **Stored path.** The core loads the definition version each `before` label names, from a restore point or a source the host attached (D012), keeping the one it replaces for redo.
 - **Parked definitions.** A removed definition stays in the adapter, with its kernel history, while a history entry names it. New and Open park the whole `Geometry` (D003), so undo still works.
 - **End of reach.** A step neither path can serve leaves the list with every older one, with a notice. One transaction always fits (Reach); a longer batch needs a restore point.
-- **Limits.** The undo limit counts user actions (DOCS-19) and sets the kernel history of new definitions, in place of 400 (KA-15). A loaded or cloned definition keeps 50 kernel steps, or 25 Offsets (workaround 8). The memory that history keeps in use counts against D007's budget (PERF-13).
+- **Limits.** The undo limit counts user actions (DOCS-19) and sets the kernel history of new definitions, in place of 400 (KA-15). A loaded or cloned definition keeps 50 kernel steps (workaround 8). The memory that history keeps in use counts against D007's budget (PERF-13).
 
 Redo mirrors undo.
 
@@ -369,3 +369,4 @@ The owner accepted both recommendations on 1 January 2027.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | Both open questions are marked as answered. A sentence that repeated the dependency of D004-3 on D009-1 is gone, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter text changes no meaning. |
+| 2027-01-01 | "Or 25 Offsets" is gone from Limits: since kernel 0.2.1 an offset costs one kernel step. | A correction found in the upgrade to kernel 0.2.1. |

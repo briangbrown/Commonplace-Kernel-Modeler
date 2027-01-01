@@ -230,15 +230,24 @@ test('direct: after an undo, an edit refused halfway leaves no wrong step to red
 
 test('an edit that costs several kernel steps says that it shortened the undo list', async ({ app }) => {
     await app.open();
-    await app.lines(lines(47));
+    await app.lines(lines(46));
     await app.rectangle(20, 14);
-    await app.press('f');
-    await app.click([2, 7, 0]);
-    await app.hover([3, 7, 0]);
-    await app.type('6"');
+    await app.lines([
+        [
+            [10, 0, 0],
+            [10, 14, 0],
+        ],
+    ]);
+    await app.press('p');
+    await app.click([5, 7, 0]); // the other half goes into a group of its own first
+    await app.nudge(0, -40);
+    await app.type(`2'`);
     expect(await app.session()).toMatchObject({
         undo: 47,
-        status: { text: 'The undo list was shortened: it goes back 47 steps now.', error: false },
+        status: {
+            text: 'The face beside the one you pushed was moved into its own group, “Faces”, so the push made a solid. The undo list was shortened: it goes back 47 steps now.',
+            error: false,
+        },
     });
 });
 

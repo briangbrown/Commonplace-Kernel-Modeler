@@ -102,12 +102,12 @@ interface Geometry {
   // A passed check is advice: canRun tests operands only, and said yes to a push
   // that would remove the solid (KA-7).
   //   drawLine, drawRectangle, drawCircle, drawArc, drawBox   draw.*                                   workaround 5
-  //   pushFace, insetFace                                     offset                                   workarounds 1, 4
-  //   sweepProfile                                            sweep                                    workarounds 2, 3
+  //   pushFace, insetFace                                     offset                                   workaround 1
+  //   sweepProfile                                            sweep                                    workaround 2
   //   transform, applyMatrix                                  transformEntities, planTransform, move   workaround 10
   //   erase, extract                                          erase, clone                             workaround 6
   //   copyOutlines (from D016-6)                              draw.*, unite                            its own row
-  //   combine (facets: "allow" | "refuse")                    unite, subtract, intersect               workaround 9
+  //   combine (facets: "allow" | "refuse")                    unite, subtract, intersect, insert
   //     "refuse" passes the kernel's exactOnly, so the faceting engine never answers.
   //     Phase 1 keeps today's "allow", and the result names the engine that answered.
   // Workaround 7: face colors follow Edit.lineage until paint moves to D010's attributes (D018).
@@ -247,9 +247,8 @@ The [spike](../reviews/2027-01-read-model-spike/README.md) of 1 January 2027 pas
 
 **Decision: each workaround is one adapter function with one probe, and a failing probe blocks the upgrade until the workaround is retired or its entry corrected.**
 
-The interface above names the function for each of the [register](../architecture/kernel-workarounds.md)'s ten rows.
+The interface above names the function for each live row of the [register](../architecture/kernel-workarounds.md).
 A probe asserts the kernel behavior its row describes, so it fails once the workaround is no longer needed.
-Rows 6 and 7 describe a missing verb, so their probes assert the export list, and row 6's that a Boolean refuses an open body or a wire (measured).
 
 The upgrade's pull request removes the workaround and marks its row Retired.
 If the kernel only misbehaves differently, it corrects probe and row.
@@ -380,3 +379,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2026-12-31 | Both open questions are marked as answered. "Upstream requests" says that a channel to the maintainers exists, where it was an assumption. One sentence lost three words, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendations, and said that the channel exists (owner decision 5). |
 | 2027-01-01 | The moved faces and their lines are erased in one kernel call, or one after the other where the kernel refuses that. The second way refills more holes, and the new face can take the place of the pushed one. Their loose lines go along, because one that stays keeps the solid open (measured for D003-4). | Corrections found while building D003-4. |
 | 2027-01-01 | "The read model and its spike" holds the results of D003-5. They correct what is read again after an edit, the rule for a closed body at a seam, when a pick is approximate, when a number counts as changed, and the record of a sampled curve, which gains its middle. The review replaces the earlier measurements in Node. | Corrections found by the spike that this design asks for. |
+| 2027-01-01 | Kernel 0.2.1 ends rows 3, 4 and 9 of the register, so the interface no longer names them, and `insert` joins it. Rows 6 and 7 no longer describe a missing verb, so the sentence about their probes is gone. | Corrections found in the upgrade to kernel 0.2.1. |

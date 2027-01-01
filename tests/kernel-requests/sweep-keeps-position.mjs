@@ -1,5 +1,5 @@
-// `sweep` moves the profile onto the path instead of sweeping it where it is drawn.
-// Workaround register row 2. Upstream issue 1550 holds this request, so there is nothing to file.
+// Before kernel 0.2.1 `sweep` always moved the profile onto the path instead of sweeping it where it is drawn.
+// Workaround register row 2, which that release cut short. Upstream issue 1550 held this request.
 import { draw, loadKernel, Model, query, sweep } from '@commonplace-technologies/kernel';
 
 await loadKernel();
@@ -19,11 +19,10 @@ const path = await draw.line(model, {
         [0, 5, 0],
     ],
 });
-const options = /** @type {any} */ ({ position: 'keep' }); // only asked for
 const swept = await sweep(
     model,
     { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds },
-    options,
+    { position: 'keep' },
 );
 const { min, max } = query(model).bounds();
 

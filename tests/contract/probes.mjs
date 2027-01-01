@@ -1,13 +1,12 @@
-// One probe per row of the workaround register, docs/architecture/kernel-workarounds.md, in its order.
+// One probe per live row of the workaround register, docs/architecture/kernel-workarounds.md, in its order.
 // A probe asserts the kernel behavior its row describes, so it fails when the workaround is no longer needed.
 // Then retire the workaround and its row, or correct the row and the probe when the kernel only behaves differently.
 // Never loosen a probe to make an upgrade pass.
-import { accepted, equal, near, ok, refused } from './check.mjs';
+import { accepted, equal, near, refused } from './check.mjs';
 import {
     box,
     box432,
-    extent,
-    isBox,
+    faceToward,
     matrix,
     newModel,
     quietly,
@@ -20,24 +19,14 @@ import {
     wires,
 } from './shapes.mjs';
 
-/** The names of everything a caller of the kernel can call. */
-const callable = (K) => [...Object.keys(K), ...Object.keys(K.draw).map((name) => `draw.${name}`)];
-
-/** Edges that join a corner made by this result to one that was there before. */
-function cornerEdges(q, result) {
-    const fresh = new Set(result.created.vertices);
-    return q.edgeIds().filter((id) => {
-        const e = q.edge(id);
-        return fresh.has(e.start) !== fresh.has(e.end);
-    });
-}
-
 /** A 16 by 12 floor plan: a ring 0.5 wide, and the floor that fills its hole. */
 async function ringAndFloor(K) {
     const model = await sheet(K, 0, 0, 16, 12),
         q = K.query(model);
-    const inset = accepted(await K.offset(model, { mode: 'inset', faceIds: q.faceIds(), distance: 0.5 }), 'the inset');
-    accepted(await K.erase(model, { entityIds: cornerEdges(q, inset) }), 'erasing the corner edges');
+    accepted(
+        await K.offset(model, { mode: 'inset', faceIds: q.faceIds(), distance: 0.5 }, { miters: false }),
+        'the inset',
+    );
     const ring = q.faceIds().find((id) => q.face(id).holes.length),
         floor = q.faceIds().find((id) => id !== ring);
     equal(q.counts().faceCount, 2, 'the ring and the floor');
@@ -110,395 +99,190 @@ export const probes = [
         },
     ),
 
-    probe(2, 'sweep centers the profile on the path at the mean of its corners, and mirrors it', async ({ K }) => {
-        // corners whose mean, (1.25, 1), is neither the middle of the profile's extent nor its center of area
-        const model = newModel(K),
-            q = K.query(model);
-        const profile = accepted(
-            await K.draw.line(model, {
-                points: [
-                    [0, 0, 0],
-                    [4, 0, 0],
-                    [1, 0, 2],
-                    [0, 0, 2],
-                ],
-                closed: true,
-            }),
-            'the profile',
-        );
-        const path = accepted(
-            await K.draw.line(model, {
-                points: [
-                    [0, 0, 0],
-                    [0, 10, 0],
-                ],
-            }),
-            'the path',
-        );
-        accepted(
-            await K.sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds }),
-            'sweep',
-        );
-        isBox(K, model, 'a solid with four sides');
-        near(volume(K, model), 50, 'its volume');
-        // drawn from 0 to 4 across and 0 to 2 up
-        near(
-            extent(K, model),
-            [
-                [-1.25, 0, -1],
-                [2.75, 10, 1],
-            ],
-            'its extent',
-        );
-        // drawn with the long side at the bottom
-        near(
-            q
-                .vertexIds()
-                .map((id) => q.position(id))
-                .filter((p) => p[0] > 2)
-                .map((p) => p[2]),
-            [1, 1],
-            'the height of the long side',
-        );
-
-        // what the workaround relies on: along X, the first edge of the outline lies along Y
-        const along = newModel(K);
-        const turned = accepted(
-            await K.draw.line(along, {
-                points: [
-                    [0, 0, 9],
-                    [0, 4, 9],
-                    [0, 1, 11],
-                    [0, 0, 11],
-                ],
-                closed: true,
-            }),
-            'the profile along X',
-        );
-        const face = K.query(along).face(turned.created.faces[0]),
-            corners = face.outline.map((id) => K.query(along).position(id).slice(1));
-        equal(face.normal, [1, 0, 0], 'the way it looks');
-        const [[fromY, fromZ], [toY, toZ]] = corners,
-            length = Math.hypot(toY - fromY, toZ - fromZ),
-            [c, s] = [(toY - fromY) / length, (toZ - fromZ) / length];
-        const held = corners.map(([y, z]) => [c * (y - 1.25) + s * (z - 10), c * (z - 10) - s * (y - 1.25)]);
-        const ahead = accepted(
-            await K.draw.line(along, {
-                points: [
-                    [0, 0, 0],
-                    [10, 0, 0],
-                ],
-            }),
-            'the path along X',
-        );
-        accepted(
-            await K.sweep(along, { profileFaceId: turned.created.faces[0], pathEdgeIds: ahead.value.halfEdgeIds }),
-            'sweep along X',
-        );
-        near(
-            K.query(along)
-                .vertexIds()
-                .map((id) => K.query(along).position(id))
-                .filter((p) => p[0] < 1)
-                .map(([, y, z]) => [y, z])
-                .sort((a, b) => a[0] - b[0]),
-            held.sort((a, b) => a[0] - b[0]),
-            'the corners along X',
-        );
-
-        // and for a curved outline, here a half circle: the mean of 16 points an edge, and the line to the first of them
-        const curved = newModel(K),
-            [left, right] = [
-                [0, 0, 9],
-                [0, 2, 9],
+    probe(2, 'after a slight bend, sweep leaves the last end off square, and refuses a closed path', async ({ K }) => {
+        const sweptAlong = async (points, closed) => {
+            const model = newModel(K);
+            const across = [
+                [3, 0, 0],
+                [3, 1, 0],
+                [3, 1, 1],
+                [3, 0, 1],
             ];
-        accepted(await K.draw.line(curved, { points: [left, right] }), 'the straight side');
-        accepted(await K.draw.arc(curved, { start: right, end: left, through: [0, 1, 10] }), 'the arc');
-        const [round] = K.query(curved).faceIds(),
-            last = K.query(curved).position(K.query(curved).face(round).outline.at(-1));
-        equal(last, right, 'the corner from which the first edge starts');
-        const nearly = accepted(
-            await K.draw.line(curved, {
-                points: [
-                    [0, 0, 0],
-                    [10, 0, 0],
-                    [20, 0.01, 0],
-                ],
-            }),
-            'the path with a slight bend',
-        );
-        accepted(
-            await K.sweep(curved, { profileFaceId: round, pathEdgeIds: nearly.value.halfEdgeIds }),
-            'sweep of a half circle',
-        );
-        const ends = K.query(curved)
-                .vertexIds()
-                .map((id) => K.query(curved).position(id)),
-            high = 1 / Math.tan(Math.PI / 32) / 32, // how high the mean is above the straight side
-            [cos, sin] = [-Math.sin(Math.PI / 32), Math.cos(Math.PI / 32)];
+            const profile = accepted(await K.draw.rectangle(model, { corners: across }), 'the profile');
+            const path = accepted(await K.draw.line(model, { points, closed }), 'the path');
+            if (closed) accepted(await K.erase(model, { entityIds: path.created.faces }), 'erasing the face inside');
+            const operands = { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds };
+            return { model, result: await K.sweep(model, operands, { position: 'keep' }) };
+        };
+        // how far the last end of a 1 wide solid leans along X, where the last run rises by `bend` on 10
+        const lean = async (bend) => {
+            const points = [
+                [3, 0, 5],
+                [13, 0, 5],
+                [23, bend, 5],
+            ];
+            const { model, result } = await sweptAlong(points, false);
+            accepted(result, 'sweep along a bent path');
+            const q = K.query(model),
+                ends = q.vertexIds().map((id) => q.position(id)[0]);
+            return Math.max(...ends) - Math.min(...ends.filter((x) => x > 18));
+        };
         near(
-            ends
-                .filter((p) => p[0] < 1)
-                .map(([, y, z]) => [y, z])
-                .sort((a, b) => a[0] - b[0]),
-            [
-                [-1, -high],
-                [1, -high],
-                [0, 1 - high],
-            ]
-                .map(([y, z]) => [cos * y + sin * z, cos * z - sin * y])
-                .sort((a, b) => a[0] - b[0]),
-            'the corners of the half circle, and the top of its arc',
+            await lean(0.1),
+            0.1 / Math.hypot(10, 0.1),
+            'the lean after a bend of half a degree, square to the last run',
         );
-        // the last end should be square to the last run, and is square to the one before
-        near(
-            ends.filter((p) => p[0] > 11).map((p) => p[0]),
-            [20, 20, 20],
-            'the last end after a slight bend',
-        );
-    }),
+        near(await lean(0.01), 0, 'the lean after a bend of 0.06 degrees, square to the run before');
 
-    probe(3, 'sweep refuses a closed path', async ({ K }) => {
-        const model = newModel(K);
-        const profile = accepted(
-            await K.draw.rectangle(model, {
-                corners: [
-                    [-0.5, 0, 0],
-                    [0.5, 0, 0],
-                    [0.5, 0, 1],
-                    [-0.5, 0, 1],
-                ],
-            }),
-            'the profile',
-        );
-        const loop = accepted(
-            await K.draw.line(model, {
-                points: [
-                    [0, 0, 5],
-                    [0, 10, 5],
-                    [10, 10, 5],
-                    [10, 0, 5],
-                ],
-                closed: true,
-            }),
-            'the path',
-        );
-        accepted(await K.erase(model, { entityIds: loop.created.faces }), 'erasing the face inside the path');
-        const before = text(K, model);
-        equal(wires(K.query(model)).length, 4, 'loose edges of the path');
-        refused(
-            await K.sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: loop.value.halfEdgeIds }),
-            'path-not-open-chain',
-            'sweep along a closed path',
-        );
-        equal(text(K, model), before, 'the model');
-
-        // what the workaround relies on: a sweep that stops short of its start and a straight piece unite into one ring
-        const pieces = [];
-        for (const points of [
-            [
-                [0, 6, 0],
-                [0, 10, 0],
-                [10, 10, 0],
-                [10, 0, 0],
-                [0, 0, 0],
-                [0, 4, 0],
-            ],
-            [
-                [0, 4, 0],
-                [0, 6, 0],
-            ],
-        ]) {
-            const piece = newModel(K);
-            const across = accepted(
-                await K.draw.rectangle(piece, {
-                    corners: [
-                        [-0.5, 5, 7.5],
-                        [0.5, 5, 7.5],
-                        [0.5, 5, 8.5],
-                        [-0.5, 5, 8.5],
-                    ],
-                }),
-                'the profile',
-            );
-            const run = accepted(await K.draw.line(piece, { points }), 'a part of the path');
-            accepted(
-                await K.sweep(piece, { profileFaceId: across.created.faces[0], pathEdgeIds: run.value.halfEdgeIds }),
-                'sweep along a part of the path',
-            );
-            pieces.push(piece);
-        }
-        accepted(await K.unite(pieces[0], { other: pieces[1] }), 'uniting the pieces');
-        // four walls of four sides each: nothing is left of the joins
-        equal(
-            [summary(K, pieces[0]).faces, summary(K, pieces[0]).closed, summary(K, pieces[0]).problems],
-            [16, [true], 0],
-            'faces, bodies and problems of the ring',
-        );
-        near(volume(K, pieces[0]), 40, 'the volume of the ring');
-    }),
-
-    probe(4, 'an inset adds edges from the old corners to the new ones', async ({ K }) => {
-        const model = await sheet(K, 0, 0, 16, 12),
-            q = K.query(model);
-        const operands = { mode: 'inset', faceIds: q.faceIds(), distance: 0.5 };
-        // the preview hides them by the corners a dry run says it would make
-        const dry = accepted(await K.offset(model, operands, { dryRun: true }), 'a dry run of the inset'),
-            fresh = new Set(dry.created.vertices);
-        const { edges } = dry.value.frame;
-        equal(
-            [fresh.size, edges.length, edges.filter((e) => fresh.has(e.startId) !== fresh.has(e.endId)).length],
-            [4, 12, 4],
-            'new corners, edges and corner edges of a dry run',
-        );
-        const inset = accepted(await K.offset(model, operands), 'the inset');
-        equal(
-            [cornerEdges(q, inset).length, q.counts().faceCount, q.counts().edgeCount],
-            [4, 5, 12],
-            'corner edges, faces and edges',
-        );
-        // what the workaround relies on: without them one ring is left, and the result named the inner face first
-        accepted(await K.erase(model, { entityIds: cornerEdges(q, inset) }), 'erasing the corner edges');
-        equal(
-            q
-                .faceIds()
-                .map((id) => q.face(id).holes.length)
-                .sort(),
-            [0, 1],
-            'holes of the two faces left',
-        );
-        near(q.face(inset.value.ids[0]).area, 15 * 11, 'the area of the inner face');
+        const around = (bend) => [
+            [0, 0, 5],
+            [10, -bend, 5],
+            [20, 0, 5],
+            [20, 15, 5],
+            [0, 15, 5],
+        ];
+        accepted((await sweptAlong(around(0.1), true)).result, 'sweep along a closed path with a bend of a degree');
+        refused((await sweptAlong(around(0.005), true)).result, 'path-curve-kind', 'and with one of 0.06 degrees');
     }),
 
     probe(
         5,
-        'a closed outline touching a solid at one corner succeeds without a face, and without a notice',
+        'a closed outline touching a solid at one corner makes no face, and not every verb says so',
         async ({ K }) => {
-            const outline = { points: rect(4, 3, 7, 5, 2), closed: true };
-            for (const [name, draw] of /** @type {[string, (m: any) => any][]} */ ([
-                ['a rectangle', (m) => K.draw.rectangle(m, { corners: outline.points })],
-                ['a closed line', (m) => K.draw.line(m, outline)],
+            const points = rect(4, 3, 7, 5, 2),
+                circle = { center: [5, 3, 2], radius: 1, normal: [0, 0, 1] };
+            const sideBySide = async (m) => {
+                let last;
+                for (const [i, p] of points.entries())
+                    last = accepted(await K.draw.line(m, { points: [p, points[(i + 1) % 4]] }), 'one side');
+                return last;
+            };
+            for (const [name, draw, says] of /** @type {[string, (m: any) => any, string[]][]} */ ([
+                ['a rectangle', (m) => K.draw.rectangle(m, { corners: points }), ['point-touch']],
+                ['a closed line', (m) => K.draw.line(m, { points, closed: true }), ['point-touch']],
+                ['a line for each side', sideBySide, []],
+                ['a circle', (m) => K.draw.circle(m, circle), []],
             ])) {
                 const model = await box432(K),
                     q = K.query(model);
                 const r = accepted(await draw(model), name);
                 equal(
-                    [r.created.faces.length, r.created.halfEdges.length, r.notices.length],
-                    [0, 8, 0],
-                    `faces, half-edges and notices of ${name} at a corner`,
+                    [r.created.faces, r.notices.map((n) => n.code)],
+                    [[], says],
+                    `faces and notices of ${name} at a corner`,
                 );
-                equal([q.counts().faceCount, wires(q).length], [6, 4], 'faces and loose edges of the model');
+                equal([q.counts().faceCount, wires(q).length], [6, 4], `faces and loose edges of the model, ${name}`);
                 const alone = accepted(await draw(newModel(K)), name);
                 equal(alone.created.faces.length, 1, `faces of ${name} in a model of its own`);
             }
         },
     ),
 
-    probe(6, 'no verb copies geometry between models, and a Boolean refuses an open body or a wire', async ({ K }) => {
-        equal(
-            callable(K).filter((name) => /cop(y|ie)|clone|duplic|extract|transfer|transplant|paste/i.test(name)),
-            [],
-            'verbs that copy',
-        );
-        const model = await box432(K),
-            before = text(K, model);
-        const open = await sheet(K, 1, 1, 3, 2, 1),
-            loose = newModel(K);
-        accepted(
-            await K.draw.line(loose, {
-                points: [
-                    [0, 0, 0],
-                    [1, 1, 1],
-                ],
-            }),
-            'a loose edge',
-        );
-        refused(await K.unite(model, { other: open }), 'exact-refused', 'uniting a sheet with a box');
-        refused(await K.unite(model, { other: loose }), 'unsupported-input', 'uniting a loose edge with a box');
-        refused(await K.unite(open, { other: model }), 'exact-refused', 'uniting a box with a sheet');
-        equal(text(K, model), before, 'the box');
-    }),
+    probe(
+        6,
+        'extract keeps a corner where a line ended that stays behind, and erasing that corner can fill a hole',
+        async ({ K }) => {
+            const sides = (model) => {
+                const q = K.query(model);
+                return q.faceIds().map((id) => [q.face(id).outline.length, ...q.face(id).holes.map((h) => h.length)]);
+            };
+            const model = await sheet(K, 0, 0, 4, 3),
+                q = K.query(model),
+                [face] = q.faceIds();
+            const points = [
+                [1, 0, 0],
+                [1, -2, 0],
+            ];
+            const line = accepted(await K.draw.line(model, { points }), 'a line that ends on the outline').value
+                .halfEdgeIds;
+            const extracted = accepted(K.extract(model, { entityIds: [face] }), 'extract').model;
+            equal(sides(extracted), [[5]], 'corners of the extracted face');
+            // what the workaround does instead
+            const clone = model.clone();
+            accepted(await K.erase(clone, { entityIds: line }), 'erasing the line from a clone');
+            equal(sides(clone), [[4]], 'corners of the face that is left of a clone');
 
-    probe(7, 'no verb sets the color of a face, though the kernel carries one', async ({ K }) => {
-        equal(
-            callable(K).filter((name) => /colou?r|attribut|tag|paint|material|appearance/i.test(name)),
-            [],
-            'verbs that set a color',
-        );
+            // the corner cannot always go afterwards: here it is on the hole of a ring, whose floor was divided
+            const { model: plan, ring } = await ringAndFloor(K);
+            const across = [
+                [8, 0.5, 0],
+                [8, 11.5, 0],
+            ];
+            accepted(await K.draw.line(plan, { points: across }), 'a line across the floor');
+            const alone = accepted(K.extract(plan, { entityIds: [ring] }), 'extract').model,
+                a = K.query(alone);
+            equal(sides(alone), [[4, 6]], 'corners of the extracted ring');
+            const entityIds = a.vertexIds().filter((id) => a.position(id)[0] === 8);
+            accepted(await K.erase(alone, { entityIds }), 'erasing the two corners');
+            equal(sides(alone), [[4]], 'corners of the face that is left: the hole is gone');
+        },
+    ),
+
+    probe(7, 'annotate sets the color of a face, and the kernel carries it through a split', async ({ K }) => {
         const model = await box432(K),
             q = K.query(model);
-        ok(
-            q.faceIds().every((id) => (q.face(id).color ?? null) === null),
-            'a new face has no color',
-        );
-        // the only way in is the saved form
-        const saved = JSON.parse(JSON.stringify(K.saveModel(model)));
-        const top = q.faceIds().find((id) => q.face(id).normal[2] > 0.999);
-        saved.mesh.faces.find((f) => f.id === top).color = '#c96f4a';
-        const painted = accepted(K.loadModel(saved, { tolerances: 'keep' }), 'a saved model with a color').model;
-        accepted(
-            await K.draw.line(painted, {
-                points: [
-                    [2, 0, 2],
-                    [2, 3, 2],
-                ],
-            }),
-            'a line across the painted face',
-        );
-        const p = K.query(painted);
-        equal(
-            p
+        const colors = () =>
+            q
                 .faceIds()
-                .map((id) => p.face(id).color)
-                .filter(Boolean),
-            ['#c96f4a', '#c96f4a'],
-            'the colors of the two halves',
-        );
+                .map((id) => q.face(id).color ?? null)
+                .filter(Boolean);
+        equal(colors(), [], 'the colors of a new model');
+        const faceIds = [faceToward(q, [0, 0, 1])];
+        accepted(await K.annotate(model, { faceIds, color: '#c96f4a' }), 'annotate');
+        const points = [
+            [2, 0, 2],
+            [2, 3, 2],
+        ];
+        accepted(await K.draw.line(model, { points }), 'a line across the painted face');
+        equal(colors(), ['#c96f4a', '#c96f4a'], 'the colors of its two halves');
     }),
 
-    probe(8, 'a clone and a loaded model have histories of their own, of 50 steps', async ({ K }) => {
-        const drawSixty = async (model) => {
-            for (let i = 0; i < 60; i++)
-                accepted(
-                    await K.draw.line(model, {
-                        points: [
-                            [i, 10, 0],
-                            [i + 0.5, 10, 0],
-                        ],
-                    }),
-                    'a line',
-                );
-        };
-        const undoAll = (model) => {
-            let n = 0;
-            while (K.undo(model)) n++;
-            return n;
-        };
-        const model = await box432(K);
-        const copies = [model.clone(), reloaded(K, model)];
-        equal(
-            copies.map((copy) => K.undo(copy)),
-            [false, false],
-            'undo on a clone and on a loaded model',
-        );
-        for (const copy of copies) {
-            await drawSixty(copy);
-            equal(undoAll(copy), 50, 'steps a copy can undo of 60');
-        }
-        // the model keeps the 400 steps it was made with, and none of its copies' steps
-        await drawSixty(model);
-        equal(undoAll(model), 61, 'steps the model can undo of 61');
-    }),
-
-    probe(9, 'unite refuses an empty model', async ({ K }) => {
-        const empty = newModel(K);
-        refused(
-            await K.unite(empty, { other: await box432(K) }),
-            'unsupported-input',
-            'uniting a box into an empty model',
-        );
-        equal(summary(K, empty).faces, 0, 'faces of the empty model');
-    }),
+    probe(
+        8,
+        'a clone and a loaded model have histories of their own, of 50 steps if they are given none',
+        async ({ K }) => {
+            const drawSixty = async (model) => {
+                for (let i = 0; i < 60; i++)
+                    accepted(
+                        await K.draw.line(model, {
+                            points: [
+                                [i, 10, 0],
+                                [i + 0.5, 10, 0],
+                            ],
+                        }),
+                        'a line',
+                    );
+            };
+            const undoAll = (model) => {
+                let n = 0;
+                while (K.undo(model)) n++;
+                return n;
+            };
+            const model = await box432(K);
+            const copies = [model.clone(), reloaded(K, model)];
+            equal(
+                copies.map((copy) => K.undo(copy)),
+                [false, false],
+                'undo on a clone and on a loaded model',
+            );
+            for (const copy of copies) {
+                await drawSixty(copy);
+                equal(undoAll(copy), 50, 'steps a copy can undo of 60');
+            }
+            const history = () => new K.MeshHistory({ maxStackSize: 400 });
+            const given = [
+                model.clone({ history: history() }),
+                accepted(K.loadModel(K.saveModel(model), { history: history() }), 'a saved model').model,
+            ];
+            for (const copy of given) {
+                await drawSixty(copy);
+                equal(undoAll(copy), 60, 'steps a copy can undo of 60, given a history of 400');
+            }
+            // the model keeps the 400 steps it was made with, and none of its copies' steps
+            await drawSixty(model);
+            equal(undoAll(model), 61, 'steps the model can undo of 61');
+        },
+    ),
 
     probe(10, 'move accepts only rotation and translation, and transformEntities refuses a mirror', async ({ K }) => {
         const model = await box(K, 0, 0, 4, 3, 0, 2),

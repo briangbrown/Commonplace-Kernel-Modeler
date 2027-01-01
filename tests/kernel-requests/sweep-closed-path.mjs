@@ -1,5 +1,5 @@
-// `sweep` refuses a path that closes in a loop.
-// Workaround register row 3. Upstream issue 1557 holds this request, so there is nothing to file.
+// Before kernel 0.2.1 `sweep` refused a path that closes in a loop.
+// Workaround register row 3, which that release retired. Upstream issue 1557 held this request.
 import { draw, erase, loadKernel, Model, query, sweep } from '@commonplace-technologies/kernel';
 
 await loadKernel();

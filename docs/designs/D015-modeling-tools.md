@@ -131,12 +131,11 @@ It turned a face that crosses its own axis into two overlapping solids, and a sw
 **Decision: the profile keeps its drawn position and orientation; what cannot be made so is refused.**
 
 1. The profile is read alone and the path drawn clear of it, so neither adds a corner to the other.
-2. The sweep is made in a turned position, where the kernel's placement gives the drawn one, then turned back.
-3. An open path takes one sweep, no join.
-4. A closed path starts inside its longest straight stretch clear of corners. One long sweep and one short straight piece are united there.
-5. D001-10's volume and position tests stay as the final check.
+2. One sweep with the kernel's `position: 'keep'` follows an open or a closed path.
+3. An end that the kernel leaves off square after a slight bend is made square. A closed path with one is refused.
+4. D001-10's volume and position tests stay as the final check.
 
-[Measured](../reviews/2026-12/measurements.md), with an independent check:
+[Measured](../reviews/2026-12/measurements.md) on kernel 0.2.0, whose `sweep` had no such option and took no closed path, with an independent check:
 
 | Paths, with 2 to 4 profiles each | Right | Refused | Wrong |
 | --- | --- | --- | --- |

@@ -1,9 +1,8 @@
-// A clone and a loaded model cannot be given a history, so they undo 50 steps at most.
-// Workaround register row 8. Upstream issue 1556 holds this request, so there is nothing to file.
+// Before kernel 0.2.1 a clone and a loaded model could not be given a history, so they undid 50 steps at most.
+// Workaround register row 8. Upstream issue 1556 held this request.
 import { draw, loadKernel, loadModel, MeshHistory, Model, saveModel, undo } from '@commonplace-technologies/kernel';
 
 await loadKernel();
-// The option `history` is only asked for, so the types do not know it.
 const model = new Model();
 await draw.rectangle(model, {
     corners: [
@@ -13,7 +12,7 @@ await draw.rectangle(model, {
         [0, 10, 0],
     ],
 });
-async function undoable(make) {
+async function undoable(/** @type {(history: MeshHistory) => any} */ make) {
     const copy = make(new MeshHistory({ maxStackSize: 400 }));
     for (let i = 0; i < 60; i++)
         await draw.line(copy, {
@@ -26,8 +25,8 @@ async function undoable(make) {
     while (undo(copy)) steps++;
     return steps;
 }
-const cloned = await undoable((history) => /** @type {any} */ (model).clone({ history }));
-const loaded = await undoable((history) => /** @type {any} */ (loadModel)(saveModel(model), { history }).model);
+const cloned = await undoable((history) => model.clone({ history }));
+const loaded = await undoable((history) => /** @type {any} */ (loadModel(saveModel(model), { history })).model);
 
 console.log(
     `Now:    given a history of 400 steps, a clone takes back ${cloned} of 60 steps, and a loaded model ${loaded}`,
