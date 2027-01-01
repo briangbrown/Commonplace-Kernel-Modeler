@@ -1,0 +1,48 @@
+name: Truth pass
+description: For maintainers. Before a release, compare each page of the documentation with what is true.
+title: "Truth pass before release <version>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write the version into the title, and create the issue with every box empty.
+        Each box names one or more pages, then what they are compared with.
+        Read the whole page. Look up each statement in the code, run each command, and try each action.
+        Code and tests are right, and a page that disagrees is corrected. If the code looks wrong, open an issue about that.
+        Tick a box when its pages are true, or when their corrections are merged. Close the issue when every box is ticked.
+        "The site" is the preview of the newest commit on main: that commit's check Cloudflare Pages links to it.
+        Leave out the tables that `npm run update:docs` writes.
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit on main that the pages are compared with.
+    validations:
+      required: true
+  - type: checkboxes
+    id: pages
+    attributes:
+      label: Pages
+      description: The documentation check keeps this list complete.
+      # A box is a quoted text: the pages from the root of the repository, a colon, and what to compare them with.
+      # A folder, with a slash at its end, stands for the pages directly in it.
+      options:
+        - label: "README.md: the site, for the tools, the keys and the browsers; each command, run in a fresh copy; the picture, beside the site."
+        - label: "AGENTS.md, CLAUDE.md: the scripts in package.json, the files in each folder, and the accepted decision records."
+        - label: "CONTRIBUTING.md, SECURITY.md: the forms under New issue, the button for private reports in the Security tab, and the rules in .github/rulesets/."
+        - label: "CHANGELOG.md: the pull requests merged since the last release. Each change that a user notices has its line, and the site does what the line says."
+        - label: "docs/README.md: the folders and pages under docs/, and the Status line of each design."
+        - label: "docs/standards/documentation.md: what build/check-docs.mjs and build/doc-tables.mjs do, and the folders under docs/."
+        - label: "docs/glossary.md: the words in the site and the names in src/, and for each term the document that its row names."
+        - label: "docs/roadmap.md: the text outside the tables with docs/designs/D000-overview.md, and the issue numbers with the issues."
+        - label: "docs/designs/README.md, docs/designs/coverage.md, docs/decisions/README.md, docs/reviews/README.md, docs/lessons/README.md: the text outside the generated tables with the files in each folder, and with the documentation standard."
+        - label: "docs/architecture/README.md: src/app.js and the other files in src/, section by section; build/, .github/workflows/ and _headers, for the build and the deployment."
+        - label: "docs/architecture/testing.md: the test scripts in package.json, each run once; the files in tests/; the workflows in .github/workflows/."
+        - label: "docs/architecture/kernel-workarounds.md: the kernel version in package.json, the marked places in src/, and the probes in tests/contract/probes.mjs."
+        - label: "docs/architecture/kernel-requests.md: the kernel version in package.json; the cases in tests/kernel-requests/, each run once; and, for each state, the upstream issues, the release notes and the branch main in https://github.com/commonplace-technologies/kernel."
+        - label: "docs/guide/explanation/privacy.md: the site, with the browser's storage and network tools open; the files that Save and each export make."
+        - label: "docs/limitations/README.md, docs/limitations/live/: the site. Try what each entry describes, and then what it says to do instead."
+        - label: "docs/limitations/browsers-and-devices.md: playwright.config.mjs, playwright.engines.mjs, tests/scenarios/engines.mjs, .github/workflows/, and the results of checks by hand in the pull requests of earlier releases."
+        - label: "docs/runbooks/README.md, docs/runbooks/deploying.md, docs/runbooks/releasing.md: .github/workflows/, build/release.mjs, build/smoke.mjs and the last run of the workflow Release. For the settings of the hosting: wrangler.toml, .node-version, and the last runs of the workflows Preview and Release, which are green when the preview and the live site serve what the build command makes."
+        - label: "docs/runbooks/updating-dependencies.md, docs/runbooks/upgrading-the-kernel.md: package.json, .github/dependabot.yml, the scripts that the steps name, and the last pull request that followed each page."
+        - label: "docs/runbooks/working-in-a-container.md: the files in .devcontainer/, and the steps, followed once from the start."

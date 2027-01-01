@@ -6,23 +6,24 @@ This is a living document.
 ## When to use it
 
 - What is on `main` shall go live.
-- The live site has to go back.
+- The live site must go back.
 
-The live site moves only when the owner has approved it, in words ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
+The live site moves only when the owner approved it, in words ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 [Rules](../architecture/README.md#build-and-deployment) guard its branches and tags against slips.
 
 ## Steps
 
-1. **Prepare a pull request,** and merge it when its checks pass.
+1. **Make the truth pass.** Open an issue with the form [Truth pass](../../.github/ISSUE_TEMPLATE/truth-pass.yml), do what each box says, and merge the corrections.
+2. **Prepare a pull request,** and merge it when its checks pass.
    - `npm version 0.1.1 --no-git-tag-version`. A patch only repairs faults. What changes files or storage is a minor release ([D006](../designs/D006-release-delivery.md#release-identity)).
    - In `CHANGELOG.md`, move the text below Unreleased into a section for the release, as its first lines describe.
    - For a new minor release, add the pair of lines for the replaced one to `_redirects`, and its address to `tests/site.test.mjs`.
    - Add a file that the preview saved to `tests/fixtures/v1/`, with what it must show.
-2. **Check its commit by hand,** with the table below. The commit's check Cloudflare Pages links to a preview that never changes. Write the results into the pull request.
-3. **Get the owner's approval** for this commit. Meanwhile, merge no change to `.github/workflows/`: GitHub could refuse the move.
-4. **Check the commit:** `git fetch --tags origin`, `git switch --detach <commit>`, `node build/release.mjs release v0.1.1`. It prints "v0.1.1 can go live", or why not.
-5. **Tag it:** `git tag v0.1.1`, then `git push origin v0.1.1`. Or the owner publishes a release on GitHub with this tag, and the commit as Target, never `main`. A tag can never be moved or deleted.
-6. **Watch the workflow Release** under Actions. `release` checks again, `move` moves the branch and publishes the notes, and `smoke` compares the live site with the build. All three are green.
+3. **Check its commit by hand,** with the table below. The commit's check Cloudflare Pages links to a preview that never changes. Write the results into the pull request.
+4. **Get the owner's approval** for this commit. Meanwhile, merge no change to `.github/workflows/`: GitHub could refuse the move.
+5. **Check the commit:** `git fetch --tags origin`, `git switch --detach <commit>`, `node build/release.mjs release v0.1.1`. It prints "v0.1.1 can go live", or why not.
+6. **Tag it:** `git tag v0.1.1`, then `git push origin v0.1.1`. Or the owner publishes a release on GitHub with this tag, and the commit as Target, never `main`. A tag can never be moved or deleted.
+7. **Watch the workflow Release** under Actions. `release` checks again, `move` moves the branch and publishes the notes, and `smoke` compares the live site with the build. All are green.
 
 ## Checks by hand
 
@@ -48,10 +49,10 @@ A design adds its row when its feature ships.
 
 | What failed | What to do |
 | --- | --- |
-| `release` | Nothing has moved. Correct `main`, and tag the next number. If a branch is in the way, the owner removes it, then runs the job again. |
-| `move`, because GitHub refused the push | The owner runs the `git push` from the log, then the failed jobs again. Not verified: this can happen when no branch has the commit's workflow files any more. |
+| `release` | Nothing moved. Correct `main`, and tag the next number. If a branch is in the way, the owner removes it, then runs the job again. |
+| `move`, because GitHub refused the push | The owner runs the `git push` from the log, then the failed jobs again. Not verified: this can happen when no branch has the commit's workflow files. |
 | `smoke`: the commit did not come | See [Deploying](deploying.md#when-a-deployment-fails). Then run the failed job again. |
-| `smoke`: differences | What is live was not tested. Go back, then look for the cause. For `v0.1.0`, first run the failed job again: its check waits too little. |
+| `smoke`: differences | What is live was not tested. Go back, then find the cause. For `v0.1.0`, first run the failed job again: its check waits too little. |
 
 ## Undo
 
@@ -62,7 +63,7 @@ From the first release, the workflow has no way back.
 The owner rolls back in the [dashboard](deploying.md#undo), `release` stays, and the repair is the next number.
 
 1. From a later one: under Actions, Release, choose Run workflow, the branch `main` and the tag, such as `v0.1.0`.
-2. `rollback` refuses to pass a `barrier`: the older release would lose work. One found out later is marked on `main` first.
+2. `rollback` refuses to pass a `barrier`: the older release would lose work. One found later is marked on `main` first.
 3. `move` and `smoke` are green, and the live site names the older release.
 4. The newest release's tag leads forward again in the same way.
 5. Write when, why and the run's address into an issue.
