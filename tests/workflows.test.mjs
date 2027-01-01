@@ -18,6 +18,7 @@ const FOLDER = path.join(import.meta.dirname, '../.github/workflows'),
 const WRITERS = {
     'release/move': 'contents', // moves the branch of the live site
     'pictures/save': 'contents', // saves reference pictures on the branch it was started on
+    'nightly/tell': 'issues', // opens one issue about a night that failed, or adds to it
 };
 
 /** The jobs of a workflow, each as its text. */

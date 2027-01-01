@@ -11,6 +11,18 @@ export const level = (x0, y0, x1, y1, z = 0) => [ft(x0, y0, z), ft(x1, y0, z), f
 /** A matrix that moves by feet. */
 export const moveBy = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, ...ft(x, y, z), 1];
 
+/** A small seeded generator (mulberry32), so that a failure repeats. */
+export function generator(seed) {
+    const next = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+    const whole = (from, to) => from + Math.floor(next() * (to - from + 1));
+    return { next, whole, pick: (list) => list[whole(0, list.length - 1)] };
+}
+
 /** The value of an edit that must succeed. */
 export async function ok(result) {
     const r = await result;

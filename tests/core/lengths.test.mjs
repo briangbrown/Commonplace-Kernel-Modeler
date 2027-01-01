@@ -2,25 +2,13 @@
 // The everyday forms it still refuses or misreads (BUG-13, UX-5) are not here: they come with D013-1.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FT, IN } from './helpers.mjs';
+import { FT, generator, IN } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
 const { parseLength, formatLength } = await createCore();
 const SEED = 20261231,
     EACH = 400;
 const UNITS = ['ftin', 'm', 'mm'];
-
-/** A small seeded generator (mulberry32), so that a failure repeats. */
-function generator(seed) {
-    const next = () => {
-        seed = (seed + 0x6d2b79f5) | 0;
-        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-    };
-    const whole = (from, to) => from + Math.floor(next() * (to - from + 1));
-    return { next, whole, pick: (list) => list[whole(0, list.length - 1)] };
-}
 
 /** A decimal number as typed, with its value made from whole numbers: `12`, `12.5`, `.5`. */
 function decimal({ whole, pick }) {

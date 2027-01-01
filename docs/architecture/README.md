@@ -46,6 +46,9 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations, and of the [limits](../limitations/README.md) that users meet. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
+| `tests/random.test.mjs`, `tests/random/`, `tests/sequences/` | [Random edits](testing.md#random-edits): sequences made from seeds and played in Node, and those that failed once. |
+| `tests/quarantine.json`, `tests/quarantine.mjs`, `tests/run-node.mjs`, `tests/quarantine.test.mjs` | The list of unreliable tests, its check and its run, the run of the Node tests without them, and their test: [Quarantine](testing.md#quarantine). |
+| `build/nightly-issue.mjs`, `tests/nightly-issue.test.mjs` | Tells of a failed [nightly run](testing.md#the-nightly-run) in one issue, and its test. |
 | `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
 | `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release and for a new kernel, with the entry that `describe.mjs` prints and one more in `tests/scenarios/count.json`, and never change one. `resaved-by-0.1.6.json` is what an older kernel made of one of them. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. |
 
@@ -339,11 +342,11 @@ The notice bar offers that model as a file, and a way to [store new work](#the-s
 | `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
 | `npm run build:site` | Runs the build, then `build/site.mjs` |
 | `npm run serve` | Runs `npm run build:site`, then `build/serve.mjs` on `dist/`, on port 8080. With `-- .` it serves the source files |
-| `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity and types |
+| `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity, types and the list of tests in quarantine |
 | `npm run format` | Formats the code, except `app.js` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
-| `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document and the operations), then the browser tests in headless Chromium |
+| `npm test` | Runs `tests/run-node.mjs`: every `*.test.mjs` file under `tests/` in Node, without the tests in quarantine (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document, the operations and the random edits). Then it runs the browser tests in headless Chromium, also without them |
 | `npm run test:defects` | Runs the browser tests named for each broken copy of the application |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 
@@ -353,8 +356,9 @@ The host builds each push with `npm run build:site` and serves `dist/` ([ADR-001
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 `.github/workflows/ci.yml` runs the build, the checks of code and documents and the tests on every pull request and on `main`.
 Its last job, `gate`, passes only if all the others did.
-Only two jobs of all workflows may write, and neither runs a package or a test: `move` of the release, and `save` of `.github/workflows/pictures.yml`.
-That workflow is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
+`.github/workflows/nightly.yml` plays new random edits and the tests in quarantine every night on `main`. It blocks nothing, and [tells of a failure in one issue](testing.md#the-nightly-run).
+`.github/workflows/pictures.yml` is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
+Only three jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares four things:
 
 - **Versions.** `package.json`, `package-lock.json`, the installed packages and `THIRD-PARTY-NOTICES.txt` name one exact version for all kernel packages. The notices stand for `vendor.js`, which the same build writes and which names no version. `kernel-floor`, described under "Saved files", is outside this comparison.

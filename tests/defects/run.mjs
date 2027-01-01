@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
+import { WANTED } from '../quarantine.mjs';
 import { DEFECTS } from './defects.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -30,8 +31,10 @@ function run(folder, titles) {
         '--grep',
         grep,
     ];
+    // a test in quarantine still has to notice its defect
+    const env = { ...process.env, PLUMBLINE_ROOT: folder, [WANTED]: '1' };
     return new Promise((done) => {
-        const p = spawn(process.execPath, args, { cwd: root, env: { ...process.env, PLUMBLINE_ROOT: folder } });
+        const p = spawn(process.execPath, args, { cwd: root, env });
         let out = '',
             noise = '';
         p.stdout.on('data', (d) => {

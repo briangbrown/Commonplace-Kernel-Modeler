@@ -1,0 +1,47 @@
+{
+  "seed": null,
+  "commit": "faf1b8e461f9c910853441c1ffde6e77b1e94719",
+  "failure": {
+    "check": "save",
+    "kind": "the end",
+    "step": 5,
+    "message": "At the end: The model should be the same after saving and opening, but the model, root, bounds, min, 2 was -0 and is 0 Seed 1111 found it. It was no defect: a file holds no minus zero, and tests/random/play.mjs takes it for a zero."
+  },
+  "steps": [
+    {
+      "do": "line",
+      "points": [[32, 27.5, 0], [32, 24, 0], [37.5, 24, 0], [37.5, 27.5, 0]]
+    },
+    {
+      "do": "arc",
+      "start": [37.5, 27.5, 0],
+      "end": [32, 27.5, 0],
+      "bulge": [34.75, 28, 0]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [34.75, 25.75, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 8
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [32, 25.75, 4],
+        "toward": [-1, 0, 0]
+      },
+      "from": [0.125, 0.625],
+      "to": [0.625, 0.875]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [34.75, 27.5, 4],
+        "toward": [0, 1, 0]
+      },
+      "distance": -1
+    }
+  ]
+}

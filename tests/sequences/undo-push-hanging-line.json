@@ -1,0 +1,61 @@
+{
+  "seed": null,
+  "commit": "11818ff5225f478206c53d52a7f08be338dfdde7",
+  "failure": {
+    "check": "undo",
+    "kind": "push",
+    "step": 7,
+    "message": "At the end: After undo the model should be as it was, but an outline around an opening lost the line that hung into it. The kernel request \"Undo keeps a line that hangs into an opening\" holds it, and tests/random/play.mjs leaves it out."
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[26, 20, 0], [34.5, 20, 0], [34.5, 23.5, 0], [26, 23.5, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [30.25, 21.75, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 4
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [30.25, 20, 2],
+        "toward": [0, -1, 0]
+      },
+      "from": [0.25, 0.5],
+      "to": [0.75, 0.75]
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -8.5
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [30.25, 21.75, 4],
+        "toward": [0, 0, 1]
+      }
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [30.75, 18.5, 2],
+        "toward": [0, -1, 0]
+      },
+      "from": [0.5, 0.625],
+      "to": [0.875, 0.75],
+      "inside": [30.75, 20.25, 2]
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -1,
+      "inside": [30.75, 20.25, 2]
+    }
+  ]
+}
