@@ -3,6 +3,7 @@
 // and the tests stay, so everything it hands out is plain data: no model, no matrix object, no live document.
 import fs from 'node:fs';
 import vm from 'node:vm';
+import { createSession } from '../../src/client/session/index.ts';
 import { K, THREE } from '../../src/packages.ts';
 
 const APP = new URL('../../src/app.js', import.meta.url),
@@ -17,7 +18,6 @@ const WANTED = {
 };
 const NAMES = [
     'Refusal',
-    'state',
     'Part',
     'parseLength',
     'parseSize',
@@ -28,7 +28,7 @@ const NAMES = [
     'formatVolume',
     'doc',
     'defOf',
-    'ctx',
+    'contextIn',
     'savedText',
     'readDoc',
     'history',
@@ -36,8 +36,6 @@ const NAMES = [
     'onDocument',
     'undoAction',
     'redoAction',
-    'selection',
-    'clearSelection',
     'ops',
     'buildSample',
 ];
@@ -152,18 +150,19 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         reportError: (e) => {
             reported.push(e.message);
         },
-        setStatus: (text) => {
-            message = text || '';
-        },
-        clearPreview() {},
-        syncView() {
-            if (broken) throw new Error(broken);
-        },
     });
-    const { doc, state, selection, ops, history } = app;
-    app.onDocument.shown = (all) => {
-        whole = all;
-    };
+    const { doc, ops, history, onDocument } = app;
+    const contextIn = /** @type {(inst: any) => { part: any, inst: any }} */ (app.contextIn),
+        { state, selection, select, ctx } = createSession({ doc, contextIn, onDocument });
+    // what the page does then: it draws, and it says the words
+    onDocument('ended', ({ drawn }) => {
+        if (!drawn) return;
+        whole = !broken;
+        if (broken) throw new Error(broken);
+    });
+    onDocument('ended', ({ words }) => {
+        message = words;
+    });
 
     const vec = (p) => new THREE.Vector3(...p),
         points = (list) => list.map(vec),
@@ -190,40 +189,44 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         follows: follows && [follows].flat(),
     });
 
+    /** The operations, asked for in the group that is edited, as the page does. */
+    const edit = Object.fromEntries(
+        Object.entries(ops).map(([name, run]) => [name, (...rest) => run(ctx().inst, ...rest)]),
+    );
+    /** Nothing is drawn here, so every document can be shown. */
+    const replace = (label, next) => edit.replaceDocument(label, next, { fits() {} });
     const operations = {
-        line: (a) => ops.line(points(a.points), a.closed),
-        closeChainAsGroup: (a) => ops.closeChainAsGroup(points(a.points), a.edges),
-        rectangle: (a) => ops.rectangle(points(a.corners), a.face),
-        circle: (a) => ops.circle(vec(a.center), a.radius, vec(a.normal), a.face),
-        arc: (a) => ops.arc(vec(a.start), vec(a.end), vec(a.bulge)),
-        push: (a) => ops.push(a.face, a.distance, names(a)),
-        inset: (a) => ops.inset(a.face, a.distance),
+        line: (a) => edit.line(points(a.points), a.closed),
+        closeChainAsGroup: (a) => edit.closeChainAsGroup(points(a.points), a.edges),
+        rectangle: (a) => edit.rectangle(points(a.corners), a.face),
+        circle: (a) => edit.circle(vec(a.center), a.radius, vec(a.normal), a.face),
+        arc: (a) => edit.arc(vec(a.start), vec(a.end), vec(a.bulge)),
+        push: (a) => edit.push(a.face, a.distance, names(a)),
+        inset: (a) => edit.inset(a.face, a.distance),
         transform: (a) =>
-            ops.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), {
+            edit.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), {
                 copy: !!a.copy,
                 ...names(a),
             }),
-        arrayCopies: (a) => ops.arrayCopies('Array', a.matrices.length, (k) => matrix(a.matrices[k - 1]), names(a)),
-        erase: (a) => ops.erase(a.entities ?? [], instances(a.instances)),
-        paint: (a) => ops.paint(a.faces ?? [], a.color, instances(a.instances)),
+        arrayCopies: (a) => edit.arrayCopies('Array', a.matrices.length, (k) => matrix(a.matrices[k - 1]), names(a)),
+        erase: (a) => edit.erase(a.entities ?? [], instances(a.instances)),
+        paint: (a) => edit.paint(a.faces ?? [], a.color, instances(a.instances)),
         makeGroup(a) {
-            app.clearSelection();
-            for (const f of a.faces ?? []) selection.faces.add(f);
-            for (const e of a.edges ?? []) selection.edges.add(e);
-            return ops.makeGroup();
+            select(a);
+            return edit.makeGroup([...selection.faces], [...selection.edges]);
         },
-        makeUnique: (a) => ops.makeUnique(instance(a.instance)),
-        rename: (a) => ops.rename(instance(a.instance), a.name),
-        removeIfEmpty: (a) => ops.removeIfEmpty(instance(a.instance)),
-        explode: (a) => ops.explode(instance(a.instance)),
-        boolean: (a) => ops.boolean(a.kind, instance(a.instance), instance(a.other)),
-        followMe: (a) => ops.followMe(a.path, a.profile),
-        new: () => ops.replaceDocument('New', { root: new app.Part(), defs: new Map(), insts: [] }),
+        makeUnique: (a) => edit.makeUnique(instance(a.instance)),
+        rename: (a) => edit.rename(instance(a.instance), a.name),
+        removeIfEmpty: (a) => edit.removeIfEmpty(instance(a.instance), () => ctx().inst),
+        explode: (a) => edit.explode(instance(a.instance)),
+        boolean: (a) => edit.boolean(a.kind, instance(a.instance), instance(a.other)),
+        followMe: (a) => edit.followMe(a.path, a.profile),
+        new: () => replace('New', { root: new app.Part(), defs: new Map(), insts: [] }),
         // Not an operation of the application, which has none with so many steps: one edit with a kernel step for each
         // line. `between` runs after each, before the edit goes on.
         lines(a) {
-            const { part: p } = app.ctx();
-            return app.transact('Lines', async (tx) => {
+            const { part: p, inst } = ctx();
+            return app.transact('Lines', inst, async (tx) => {
                 for (const line of a.lines) {
                     await tx.k(p, (m) => K.draw.line(m, { points: line }));
                     await a.between?.();
@@ -254,12 +257,12 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
 
     /** Does `work` while the unit setting is `units`, for a function that reads the setting. */
     function inUnits(units, work) {
-        const was = state.units;
-        state.units = units;
+        const was = doc.units;
+        doc.units = units;
         try {
             return work();
         } finally {
-            state.units = was;
+            doc.units = was;
         }
     }
     function typed(read) {
@@ -354,9 +357,9 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         async open(text) {
             const { next, refused } = await app.readDoc(text);
             if (refused) return { ok: false, message: refused };
-            return result(() => ops.replaceDocument('Open', next));
+            return result(() => replace('Open', next));
         },
-        openSample: () => result(async () => ops.replaceDocument('Sample', await app.buildSample())),
+        openSample: () => result(async () => replace('Sample', await app.buildSample())),
 
         /** What a typed text means: `{ value }`, or `{ refused }` with the message. A length and a pair are in meters. */
         typed: {

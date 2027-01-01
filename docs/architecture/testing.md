@@ -40,7 +40,8 @@ Test here everything that needs no page, no pointer and no browser storage.
 
 | Files | What they test |
 | --- | --- |
-| `tests/core/` | The document, the units, undo and the operations of `src/app.js`. `seam.test.mjs` also lists the names that this code may take from the page and from the later sections. |
+| `tests/core/` | The document, the units, undo and the operations of `src/app.js`. `seam.test.mjs` also lists the names that this code may take from the page, and allows none of a later section. |
+| `tests/session.test.mjs` | The [session](README.md#state): what it does when it hears the events of the core, without the application |
 | `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
 | `tests/models.test.mjs` | The [model library](#the-model-library): no saved model got worse |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |

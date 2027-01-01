@@ -28,6 +28,7 @@ const KEPT = [
     'rotate-snap-dead',
     'mouse-camera-dead',
     'nothing-drawn',
+    'edit-unseen',
     'back-faces-white',
     'shadows-lost',
     'another-site',

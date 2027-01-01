@@ -133,7 +133,7 @@ interface EntityRef {
   path?: Id[]                            // instances from the root, or from an object's parent, down to the placement
 }
 interface Settings {                     // declared keys, changed only by command
-  "units.length": string                 // today: state.units; values and behavior: D013
+  "units.length": string                 // today: doc.units; values and behavior: D013
   "units.precision": number
   // reserved: "site.origin", "site.north" (D020); "annotations.style" (D019); "drawings.title-block" (D021); "kernel.tolerances", the only way to change the kernel's
   // tolerances (COLLAB-17, D033)
@@ -308,7 +308,7 @@ Assumption: 32 levels and 256 steps are ample.
 
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
-| D010-1 | Plain-data document: schemas, mapping from `doc`, `Part` and `state.units`, invariant checker | 1 | M | D002-6, D003-6 | The suite passes unchanged, `structuredClone` copies the open document, and the checker passes after every scenario, one of which merges a painted face. |
+| D010-1 | Plain-data document: schemas, mapping from `doc` and `Part`, invariant checker | 1 | M | D002-6, D003-6 | The suite passes unchanged, `structuredClone` copies the open document, and the checker passes after every scenario, one of which merges a painted face. |
 | D010-2 | Ids from the host replace `newId`; the writer's form; document id and name | 1 | S | D010-1 | With supplied ids two runs of a script give the same ids, and no new id holds a clock value. |
 | D010-3 | Definition and document version labels; lineage steps; this design's lineage cases in the kernel contract suite | 1 | M | D010-1, D003-1 | After commit, undo and redo, each label is the one the commit gave, and a divided face's step names both pieces. |
 | D010-4 | Entity references and the resolver; selection and edit context hold them | 1 | M | D010-3, D002-7 | For API-18's box and copy a selected face names its definition, a reference read before a split resolves to both pieces, and one to an erased face is refused. |
@@ -332,3 +332,4 @@ The owner accepted both recommendations on 1 January 2027.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | Both open questions are marked as answered. Three sentences lost five words between them, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter wording changes no meaning. |
+| 2027-01-01 | The units are part of `doc`, and no longer of `state`. | A correction found while building D002-3. |

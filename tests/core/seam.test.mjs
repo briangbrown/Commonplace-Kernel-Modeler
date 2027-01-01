@@ -29,9 +29,8 @@ function namesMissingIn(text) {
     return [...new Set(found)].sort();
 }
 
-test('sections 1 to 5 and 13 take nothing from the page and the later sections but these names', async () => {
+test('sections 1 to 5 and 13 take no name from a later section, and from the page only these', async () => {
     const TAKEN = {
-        'from later sections, until D002-3': ['clearPreview', 'setStatus', 'syncView'],
         'from the page, and the seam gives its own': ['BUILD', 'console', 'reportError'],
         'from the page, in functions that only the page calls': ['document', 'navigator'],
     };
@@ -39,7 +38,8 @@ test('sections 1 to 5 and 13 take nothing from the page and the later sections b
     const allowed = /^import\b[^;]*from\s*'\.\/(?:packages\.ts|base\/[^']+|core\/[^']+)';/gm,
         imported = await importsOf(app.match(allowed).join('\n'));
     const core = wantedSections(app).join('\n'),
-        why = 'this code is to become the core, which knows no page: hand the new name in, as `onDocument` does';
+        why =
+            'this code is to become the core, which knows no page: let the page do it when it hears an event of `onDocument`';
     assert.deepEqual(
         namesMissingIn(core).filter((name) => !(name in imported)),
         Object.values(TAKEN).flat().sort(),
@@ -104,7 +104,7 @@ test('two cores do not share a document', async () => {
     assert.deepEqual(two.history(), { undo: [], redo: [] });
 });
 
-test('a refusal keeps its message when the operation refuses before it starts an edit', async () => {
+test('Make group says why it makes none of nothing, and none inside a group', async () => {
     const core = await createCore();
     const inside = await boxGroup(core, 0, 0, 4, 4, 4);
     const [{ id }] = core.faces(core.read().instances[0].definition);
