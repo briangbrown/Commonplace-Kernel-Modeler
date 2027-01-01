@@ -10,6 +10,14 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+## 0.1.1 (2027-01-01)
+
+This release repairs faults of 0.1.0.
+Follow Me goes around more closed paths, and what it makes counts as one solid.
+Explode keeps the paint of a group, and no longer refuses a solid because of a point that nobody sees.
+When a newer version of Plumbline is there, the page says so, and waits until you choose to reload.
+[What does not work today](docs/limitations/README.md) lists the known limits.
+
 ### Added
 
 - When a newer version of Plumbline is there, a bar over the view says "Update available". Nothing else changes until you choose Reload. Your model is saved first, and where a reload would lose work, the bar says so and offers to save a file.
@@ -28,6 +36,8 @@ Its last line says what happens to your work if the site has to go back to the r
 - When Move, Rotate or Scale cannot read a typed value, the reason stays on the status line while the pointer moves, as with Push/Pull and Offset. It went away when faces or lines were moved.
 - The button Flat PDF says what the file holds: the selected faces, one selected group, the group you are editing, or what is in no group.
 - After an update, Back no longer opens a page that says that it could not start, or that mixes two versions. A page of 0.1.0 can still do so once, and Reload repairs it.
+
+Rollback: safe
 
 ## 0.1.0 (2027-01-01)
 
