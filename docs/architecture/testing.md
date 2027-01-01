@@ -37,6 +37,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `app.js` |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
+| `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |

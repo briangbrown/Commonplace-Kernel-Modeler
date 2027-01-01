@@ -94,14 +94,15 @@ function load(page) {
 /**
  * A new, empty document with its own undo list. Lengths are meters, matrices are 16 numbers by columns.
  * Edits resolve to `{ ok: true, value, message }`, or to `{ ok: false, message }` when they were refused.
- * An error that is not a refusal is thrown.
+ * An error that is not a refusal is thrown. `kernel` stands in for the kernel, for a test that watches how it is used.
+ * @param {{ kernel?: any }} [options]
  */
-export async function createCore() {
+export async function createCore({ kernel = K } = {}) {
     await K.loadKernel();
     let message = '';
     const errors = [];
     const app = load({
-        K,
+        K: kernel,
         KERNEL_FLOOR,
         KERNEL_RELEASE,
         THREE,
