@@ -86,7 +86,7 @@ A step whose thing is gone counts as refused.
 
 | When | What is checked |
 | --- | --- |
-| After each step | `validate` finds nothing. The undo list holds every edit. A refused step changed neither this list nor the model. |
+| After each step | `validate` finds nothing. The undo list holds every edit. A refused step changed neither this list nor the model. An accepted one changed the model, unless it is one that can find everything as it would make it, such as a line drawn twice. |
 | At each undo and redo, also within the sequence | The model is as it was. |
 | At the end | Every step is undone and made again, and the saved model opens as the same model in another document. |
 

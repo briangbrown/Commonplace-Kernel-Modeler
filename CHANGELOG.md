@@ -10,6 +10,14 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Fixed
+
+- Every button works from the keyboard: Enter and Space press the one that has the focus, and it keeps the focus. The arrow keys step through Units and Theme. After a click with the mouse, the keys go to the model as before.
+- While you edit a group, clicks reach it through the faded parts in front of it. The corners and edges of faded parts still give points to snap to, and Push/Pull still ends flush with their faces. Where a faded face covers the group, "On Face" now means the face of the group.
+- Push/Pull, Offset and Follow Me name the group when you click a face inside one, and a double-click there opens the group. They used to say "Click a face".
+- Subtract no longer deletes the second group when the two do not overlap. It is refused, with the names of the groups, and so are a Union, an Intersect and an Explode that would change nothing.
+- Drawing a line, an arc, a rectangle or a circle again over itself adds no step to undo.
+
 ## 0.1.0 (2027-01-01)
 
 The first release with a number.

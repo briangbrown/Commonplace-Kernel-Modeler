@@ -71,11 +71,11 @@ One known behavior has no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Takes the outline back and draws the shape in a group of its own. |
+| Plumbline | Takes the outline back and draws the shape in a group of its own. A circle drawn over itself makes no face either: that one is only taken back. |
 | Kind | Kernel design |
 | Observed at | Kernel 0.2.0. The verb succeeds. |
 | Upstream | By design: see [Not on the list](kernel-requests.md#not-on-the-list). |
-| Code | `drawShape`, `ops.closeChainAsGroup`, `tools.line.place` |
+| Code | `drawShape`, `boundsFace`, `ops.closeChainAsGroup`, `tools.line.place` |
 | Probe | `register row 5` |
 | Findings | BUG-17: outlines closed with arcs are missed. ARCH-13. |
 | Retire when | The kernel makes the face, or says that it did not. In the second case the detection goes and the group stays. |

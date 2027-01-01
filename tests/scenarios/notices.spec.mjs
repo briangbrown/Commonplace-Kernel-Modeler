@@ -129,11 +129,12 @@ test('the buttons of a notice work with Tab, Enter and Space', async ({ app, pag
         'a change of the model leaves the focus',
     ).toBeFocused();
     expect((await app.download(() => app.press('Enter')))?.name).toBe('model.plumbline.json');
-    await expect(page.locator('#view canvas'), 'the keys go to the model again').toBeFocused();
-    await app.press('Tab', 'Tab');
+    await expect(page.getByRole('button', { name: 'Save a file' }), 'the button keeps the focus').toBeFocused();
+    await app.press('Tab');
     await expect(page.getByRole('button', { name: 'Keep this model here' })).toBeFocused();
     await app.press('Space');
     expect((await kept(app)).stored).toEqual(await app.contents());
+    await expect(page.locator('#view canvas'), 'the notice is gone, and the keys go to the model').toBeFocused();
 });
 
 test('after a visit the bar gives the age of the restored model, until it is closed or the model is saved again', async ({
@@ -629,7 +630,7 @@ const TABS = {
     'opened by a link to an empty model': (tab) => tab.open('?empty'),
     'overtaken by another tab': async (tab, app) => {
         await tab.open('');
-        await line(app, 9);
+        await line(app, (await app.model()).edges); // elsewhere each time: a line that is there already changes nothing
         await app.idle();
         await expect.poll(async () => (await tab.session()).save).toBe('paused');
     },

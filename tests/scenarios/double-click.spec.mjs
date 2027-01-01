@@ -207,6 +207,40 @@ for (const [key, name] of [
     });
 }
 
+for (const [key, name] of [
+    ['p', 'Push/Pull'],
+    ['f', 'Offset'],
+]) {
+    test(`${name}: only a double-click on a group enters it, and no click that begins or ends a step`, async ({
+        app,
+    }) => {
+        await openForReplay(app);
+        await app.box(8, 8, 1);
+        await app.press('Control+a', 'g', 'Escape');
+        await app.box(4, 4, 4); // stands in the group, whose top shows around it
+        await app.press(key);
+        const editing = async () => (await app.session()).editing;
+        const { x, y } = await app.at([4, 2, 1]); // on the lower edge of a wall: the group shows below it
+        await quickly(app, async (mouse) => {
+            await mouse.click(x, y + 2);
+            await mouse.click(x, y - 2);
+        });
+        const before = await undos(app);
+        await app.hover([4, 2, 2.5]);
+        await app.type(`3"`);
+        expect([await editing(), await undos(app)], 'the second click began a step').toEqual([null, before + 1]);
+        await app.click([4, 1, 3]);
+        const { x: endX, y: endY } = await app.at([5, 1, 1]);
+        await quickly(app, async (mouse) => {
+            await mouse.click(endX, endY);
+            await mouse.click(endX, endY);
+        });
+        expect(await editing(), 'the first click ended a step').toBe(null);
+        await doubleClick(app, [7.5, 1, 1]);
+        expect(await editing(), 'a double-click on the group').not.toBe(null);
+    });
+}
+
 test('a click that selects a face, P, and a click right after it begin a push', async ({ app }) => {
     await openForReplay(app);
     await app.box(4, 4, 4);

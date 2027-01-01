@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 3,950 lines. |
+| `app.js` | The application: one module of about 4,150 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -131,6 +131,16 @@ A kernel step ends a model's redo for good, even if it is taken back.
 So if the correction ran one before it was refused, the replaced operation runs again, and what it makes gets new ids.
 For the same reason, any edit refused after a kernel step empties the redo list, and the status line says so.
 
+A verb that draws or combines can be accepted and change nothing, such as a line over an edge that is there.
+Its result names nothing that was made, removed or changed (`changedNothing`).
+Then `Tx.draw` takes the kernel's step back at once, and the edit leaves no step to undo.
+It empties the redo list all the same, for the reason above.
+
+- A line, an arc, a rectangle or a circle that is there already is no refusal: the status line says so, and the Line tool goes on from its end.
+- A chain of lines that ends around a face that is there is left as it is (`boundsFace`). The kernel divides the outline of a circle that is drawn again, so that is taken back.
+- Union, Subtract, Intersect and Explode are refused, because a group would be gone without a trace.
+- No other verb is asked. A push in an open shape that only moves corners names nothing either, and is an edit.
+
 ### Targets
 
 An action can wait on the queue behind others, for example while a large file is read or a picture is made.
@@ -235,6 +245,7 @@ In Push/Pull and Offset the second click ends the step that the first one began,
 How far the pointer moved between the two does not count.
 When the first click ended a step, the second begins no other.
 A click that found no face to begin on does not count, so a quick one after it is a first one (`beginsNothing`).
+A click that named a group does count: a second one on that group enters it, and one on a face beside it begins a step (`namedGroup`).
 A refused distance is not repeated: the one before it is.
 
 **Typed values.** `state.typing` is the text in the measurements box, and null when nothing is being typed.
@@ -244,6 +255,7 @@ After a refused digit the value is empty from the start, so that Delete cannot e
 A value, also an empty one, lives from its first character until one of these:
 
 - Enter, unless the value is refused, or Escape.
+- Tab, which moves the focus.
 - A key that is a shortcut and no part of the value.
 - A press that works the tool, or any press outside the drawing area. On touch that is a tap or a drag of one finger.
 - Undo or redo, if the value was refused.
@@ -269,8 +281,28 @@ When the key was part of a shortcut such as Ctrl+S or typed a mark, as Option do
 **Held keys.** An arrow key, Escape, G and Ctrl+S act once, however long they are held.
 Undo, redo and the keys of a value repeat.
 
+**Buttons.** Enter and Space press the button that has the focus, and Enter opens a link (`PRESSED_BY`).
+The browser presses it, and the keyboard handler only stands aside.
+The button keeps the focus, and a held Enter presses it once.
+Every other key does what it does elsewhere.
+
+- After a press of the pointer the model has the focus, also when the press slid off the button. So a button that has the focus was reached by the keyboard, and after the mouse Space still chooses Select and Enter still applies a value.
+- Tab ends a value that is being typed. A value typed while a button has the focus gets Enter and Space first.
+- When the press takes the button away or turns it off, the model gets the focus (`focusLeft`). A row of the group list is made anew at each change, and the new row gets the focus of the old one.
+
 **Menus.** A menu that is opened with the pointer gives the focus back to the model when it closes, also without a choice.
-A menu that was reached with Tab keeps the focus until something is chosen.
+A menu that was reached with Tab keeps the focus, also after a choice, because each press of an arrow key is one.
+
+## Picking and snapping
+
+A click takes what is first under the pointer: a face or edge of the model, or a whole group (`pickEntity`).
+While a group is edited, only that group is picked, and only its own faces hide its edges, corners and other points.
+What lies outside it is drawn faded. It gives snaps and never takes a click.
+
+- `infer` answers with two faces: `front`, the first under the pointer, and `hit`, which is the one of the edited group wherever there is one. So a point on a face is one of the edited group where the two overlap, in the Tape Measure too. `planeAt` takes the plane to draw on from `hit`, and from `front` when the point lies on a faded face.
+- Push/Pull ends flush with `front` when that is a parallel face, and otherwise with `hit`.
+- A click beside the edited group clears the selection, and a double-click there leaves the group, also on a faded part.
+- Push/Pull, Offset and Follow Me need one face, and take it from `faceForClick`. On a face in a group it names the group, and a double-click enters it. On a face outside the edited group it says so.
 
 ## State
 
@@ -384,8 +416,6 @@ So a model that was only restored is no work, and a tab with nothing else closes
 
 `showNotice` in section 11 makes the bar: it takes a key, a text and a list of buttons, and an empty text removes the notice.
 The bar shares its place with the bar of an edited group, at the top of the viewport, and only the notices themselves take the pointer.
-The keyboard handler of section 10 leaves Enter and Space to a button in a notice.
-Other buttons do not get those keys yet: that is D001-9 of [D001](../designs/D001-stabilization.md).
 
 ## Erasing
 
