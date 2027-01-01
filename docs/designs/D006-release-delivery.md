@@ -113,7 +113,7 @@ CI builds `dist/` and keeps its `build.json`.
 Once the origin's `build.json` names the same commit, the smoke test compares the hash of every listed file, checks response headers against `_headers`, and starts the page without errors.
 A mismatch fails the release; later a missed budget does too (D007-10, D007-11).
 The proof needs a reproducible build: two clean rebuilds matched the committed bundle byte for byte (OPS report).
-Not verified: that the hosting service's build matches CI's.
+The hosting service's build matches CI's byte for byte (checked after each merge).
 
 A release follows a runbook, `docs/runbooks/releasing.md` ([D027](D027-documentation-system.md) sets its format).
 A pull request closes the Unreleased section and opens it with a few sentences for users (D026-8), the owner tags the merged commit, and a workflow checks tag and changelog, keeps the replaced minor release at its address, moves `release` and publishes the notes.
@@ -295,3 +295,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2026-12-31 | "License and notices" states the license as decided, no longer as recommended. Both open questions are marked as answered. One reference is shorter, to stay within the word limit. | The owner answered "Apache-2.0", and "Build all of it", which accepts the recommendations. |
 | 2027-01-01 | Two statements marked "Not verified" are settled. By the code of the hosting service's own tool (wrangler 4.177.0), it joins the values of two rules that name one header. A repository rule can demand that a check passed on a commit, and not that a certain workflow pushes it. | Corrections of fact. |
 | 2027-01-01 | Details that the release check adds to "Release identity": a version is one step after the newest, and a tag that was refused uses up its number. A release of the same minor version as the newest one is never a `barrier`. A rollback reads the rollback lines on `main`, so that a barrier found out later counts. The newest release leads forward again after a rollback. From the first release, only the hosting service's dashboard leads back. The branch of each earlier version is locked, and the owner can demand an approval before the live site moves. The smoke test runs on the preview of `main` and on the live site, not on the preview of each pull request, whose files CI tests in its own build. | Details settled while building D006-5. |
+| 2027-01-01 | The statement that the hosting service's build was not yet compared with CI's is settled: the check after each merge found them equal. | A correction of fact. |

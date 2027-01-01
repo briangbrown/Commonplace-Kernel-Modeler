@@ -207,7 +207,7 @@ Not verified: what these rows say about SketchUp.
 
 | # | Decision | Why | Rejected alternative |
 | --- | --- | --- | --- |
-| 1 | Materials are document objects that faces refer to. Replaces [ADR-0009](../decisions/0009-face-colors-kept-by-the-application.md). | One change reaches every use, and a name has a home. | A color on each face, as today. |
+| 1 | Materials are document objects that faces refer to. Replaces the color of [ADR-0033](../decisions/0033-attribute-tables-and-one-object-envelope.md) D5. | One change reaches every use, and a name has a home. | A color on each face, as today. |
 | 2 | Plumbline's tables stay the store of paint, even if the kernel gains a setter. A setter would only replace the throwaway copy. | A kernel face holds one color: no material id, and nothing for a copy. | Moving paint into the kernel's face record (KA-5). |
 | 3 | A material can sit on a face, a copy or a component, and the nearest wins. | A copy can differ, and an evenly painted component stores one entry. | Faces and copies only: painting one evenly painted post would show nothing. |
 | 4 | A click on an object paints that copy. | FEAT-21, and SketchUp's habit. | All copies, as today. |

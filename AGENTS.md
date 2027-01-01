@@ -2,23 +2,24 @@
 
 Plumbline is a direct 3D modeler for architects that runs in a browser, built on the Commonplace geometry kernel.
 Read this file before changing anything.
-The documents it links to hold the detail.
+Its links hold the detail.
 
 ## Before you change code
 
 1. Find the work item in the issue title, for example `D004-2`, and read its design in [`docs/designs/`](docs/designs/README.md). The design is the source of truth. The issue only points to it.
 2. Read [D000](docs/designs/D000-overview.md) for the rules every change follows.
 3. Check the design's Status line. Build only from a design marked **Accepted**, unless the owner tells you otherwise in words.
-4. If the design is wrong or unclear, say so and change the design in the same pull request. Do not work around it silently.
+4. If the design is wrong or unclear, say so and change the design in the same pull request. Never work around it silently.
 
 ## Rules in force
 
 These come from accepted [decision records](docs/decisions/README.md).
+Where a record says "not yet built", the older rule it names still holds, or, if none, today's behavior.
 
 - The kernel makes all geometry. Never build or edit solids yourself (ADR-0002).
 - The application is static files. No server code (ADR-0003).
 - Models are stored in meters, with Z up (ADR-0004).
-- Every edit runs through the one edit queue, inside a transaction (ADR-0007).
+- Every edit runs through the one edit queue, inside a transaction (ADR-0026).
 - A user's work stays on their device. No analytics, no automatic error reports, and nothing is sent until the user chooses to send it (ADR-0014).
 - All kernel packages have one exact version and are upgraded together, in a pull request that changes nothing else (ADR-0019).
 - Never push to the branch `v0` or `release`. A tag `v*` moves `release`, the live site: push one only after the owner approved that release (ADR-0013).
@@ -41,7 +42,7 @@ These hold whatever a design says:
 | `npm run test:defects` | Breaks copies of the application, and demands that the tests notice each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change. |
 | `npm run check:code` | Checks format, lint, complexity, types and the quarantine. `npm run format` repairs the format. |
-| `npm run check:docs` | Checks the documents: links, structure, limits and commands. `npm run update:docs` rewrites the tables that repeat other documents. |
+| `npm run check:docs` | Checks the documents. `npm run update:docs` rewrites the tables that repeat other documents. |
 | `npm run build:site` | Builds `dist/`, which is deployed. |
 
 ## Where things are
@@ -57,7 +58,7 @@ These hold whatever a design says:
 | `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
 | `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
-| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when kernel packages differ in version, a name or refusal code changes, or an older kernel loses part of a file. Never edit its `stored-*.mjs` by hand. |
+| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate compares the kernel's versions, names, refusal codes and files with the stored ones. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
 | `build/` | Builds of the bundle, notices and site, the local server, and checks of code, documents, releases and deployments. |
 | `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |
@@ -71,5 +72,5 @@ These hold whatever a design says:
 - Follow the [documentation standard](docs/standards/documentation.md), and run `npm run check:docs`.
 - A pull request that changes behavior also changes the living documents it makes untrue, and `CHANGELOG.md` if users notice.
 - A pull request description says `Implements D004-2` and closes that issue.
-- Never set a design or a decision record to Accepted on your own judgment. Only the owner accepts. You may prepare the change when the owner has said so, and you cite their words.
+- Never set a design or a decision record to Accepted on your own judgment. Only the owner accepts. You may prepare the change when the owner has said so, citing their words.
 - Progress lives in issues, not in documents.

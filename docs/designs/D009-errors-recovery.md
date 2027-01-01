@@ -297,6 +297,14 @@ D009-10 adds the file to the bug form of D006-2.
 
 ## Open questions
 
+The owner accepted the recommendation on 1 January 2027.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | When a move would push a solid through itself, refuse or warn? | Refuse. Warn and commit. | Refuse. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2027-01-01 | The open question is marked as answered. | The owner answered "Yes, go straight on", which accepts the recommendation. |

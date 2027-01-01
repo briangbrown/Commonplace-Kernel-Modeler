@@ -112,7 +112,7 @@ Erasable means that deleting the type annotations leaves the JavaScript that run
 The compiler only checks: the bundler removes types for the page, and Node runs the sources as written, so a test needs no build (measured).
 Lint rules that read types still need the 6.0 line (ECO-6), so D005 does without them.
 
-If the owner chooses JavaScript with checked type comments, the tree, rules, checks and build stay the same.
+The owner chose TypeScript on 1 January 2027 ([ADR-0024](../decisions/0024-typescript-sources-and-a-two-stage-build.md)).
 
 ### The core boundary and the host
 
@@ -293,6 +293,14 @@ Until its last section moves, `app.js` is one layer that may import anything.
 
 ## Open questions
 
+The owner accepted the recommendation on 1 January 2027.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | Does anyone use `window.plumbline` from the console? | Nobody. Someone does. | Assume nobody: the README does not mention it. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2027-01-01 | The open question is marked as answered. "Language" says that the owner chose TypeScript, where it said what would follow from the other choice. | The owner answered "Yes, go straight on", which accepts the recommendation, and "Yes, TypeScript". |

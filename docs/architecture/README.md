@@ -145,6 +145,7 @@ An STL export is refused then, because it is made from what is drawn.
 ### The limits of the undo list
 
 The limits are 48 transactions and 48 kernel steps on one model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)).
+That record is superseded, and the code follows it until D004-5 builds the limits of [ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md).
 
 ## Input
 
@@ -417,5 +418,6 @@ It has no Web Bluetooth there, so the warning is harmless.
 
 ## Where this is going
 
-[D000 Overview](../designs/D000-overview.md) proposes the target architecture and the order of work.
-[D002 Code architecture](../designs/D002-architecture.md) proposes the module structure that replaces this one.
+[D000 Overview](../designs/D000-overview.md) sets the target architecture and the order of work.
+[D002 Code architecture](../designs/D002-architecture.md) describes the modules that will replace `app.js`.
+Their rules are in the decision records: TypeScript and the build in [ADR-0024](../decisions/0024-typescript-sources-and-a-two-stage-build.md), the layers in [ADR-0025](../decisions/0025-layers-and-a-core-of-plain-data.md), and the document in [ADR-0031](../decisions/0031-definitions-and-instances-that-nest.md).

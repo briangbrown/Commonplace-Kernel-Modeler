@@ -305,7 +305,6 @@ Redo mirrors undo.
 | 3 Corrected edits | `push`, `inset`, `transform`, `arrayCopies`, with their previews |
 | 4 Definitions and documents | `makeGroup`, `makeUnique`, `explode`, `boolean`, `followMe`, then `replaceDocument` and the sample |
 
-The waves start after D009's first catalog item.
 Until its wave an operation keeps its `Tx`, which shares the undo list and names the definitions it touched for the change record.
 Units become a document setting (D010); D013 moves the units control onto `setSetting` (API-16, DATA-15).
 `replaceDocument` takes a whole document as data, units included, as one undo step; D012 opens documents through `restore`, and D032 merges through `applyMerge`.
@@ -358,7 +357,15 @@ Units become a document setting (D010); D013 moves the units control onto `setSe
 
 ## Open questions
 
+The owner accepted both recommendations on 1 January 2027.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | How many actions should undo keep? | 48, as today. More, within a memory budget. | 48 in Phase 1; D007 raises it once the House model is measured. |
 | 2 | Is a message enough when undo ends early on an opened model? | A message. Automatic restore points. | A message; D012's local history goes further back. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2027-01-01 | Both open questions are marked as answered. A sentence that repeated the dependency of D004-3 on D009-1 is gone, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter text changes no meaning. |

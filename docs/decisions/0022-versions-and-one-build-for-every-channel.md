@@ -38,5 +38,5 @@ The hosting service builds both, without a secret in the repository ([ADR-0012](
 
 - `package.json` holds the version, and `build/site.mjs` puts it into the build stamp. `build/release.mjs` checks the number of a release.
 - `wrangler.toml` and `build/site.mjs`: what the hosting service builds and serves. `.node-version` pins Node.
-- `build/site.mjs` writes `build.json` with the hashes. `build/smoke.mjs` compares them with what is served, after each merge and each release.
+- `build/site.mjs` writes `build.json` with the hashes. `build/smoke.mjs` compares them with what is served, after each merge and each release. They have matched after every merge since 1 January 2027, which settles the "Not verified" above.
 - Feature flags: not yet built (D006-7, Phase 1).

@@ -26,8 +26,8 @@ A version that repairs a weakness goes first.
 | A name is gone, and Plumbline uses it | Change the code that uses it. The kernel's guide names what replaces it. |
 | A name is gone or new, and Plumbline does not use it | Nothing. |
 | A verb has a refusal code that is new or gone | Look at where the code shows that refusal. |
-| A probe fails, and the kernel now does the right thing | Remove the workaround from the code with its probe, and set the status of its entry in the register to Retired. |
-| "The gap is closed", from the case of a [kernel request](../architecture/kernel-requests.md) | Set the request's state to Released, and remove what Plumbline did meanwhile. |
+| A probe fails, and the kernel now does the right thing | Remove the workaround and its probe, and set its entry in the register to Retired, unless the entry says to keep it. |
+| "The gap is closed", from the case of a [kernel request](../architecture/kernel-requests.md) | Set the request's state to Released, and remove what Plumbline did meanwhile, unless the register says to keep it. |
 | A probe fails, and the kernel does something else that is wrong | Correct the workaround, its entry and its probe. |
 | A behavior case fails | Plumbline relies on it: change the code, or ask for it to be put back. |
 
@@ -42,8 +42,8 @@ The next table is about saved files.
 | No file was saved with this kernel | Save one with `npm run serve` into `tests/fixtures/v1/`. Compare what `node tests/fixtures/describe.mjs <file>` prints with the screen, and add it to `manifest.json`. Raise `reader.spec.mjs` in `tests/scenarios/count.json` by one: each such file is a browser test. |
 | A record of an earlier file is gone or changed | Compare the model with the live site. If nothing is lost, make the table an exception in the test, and say why. |
 
-When each difference is settled, `npm run contract:update` stores the kernel's names and codes as they are now.
-Do not run it before: it hides what the suite is there to show.
+When each difference is settled, `npm run contract:update` stores the kernel's names and codes.
+Do not run it before: it hides what the suite shows.
 
 ## Check
 

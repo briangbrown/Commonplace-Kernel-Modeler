@@ -222,7 +222,7 @@ Not verified: what these rows say about SketchUp.
 
 | # | Decision | Why | Rejected alternative |
 | --- | --- | --- | --- |
-| 1 | Section planes join Plumbline. Narrows [ADR-0011](../decisions/0011-first-version-exclusions.md), which excluded them (owner decision 8). | Interiors, plans and sections depend on them. | Hiding only. |
+| 1 | Section planes join Plumbline. Follows [ADR-0036](../decisions/0036-beyond-the-founding-brief.md), which added them (owner decision 8). | Interiors, plans and sections depend on them. | Hiding only. |
 | 2 | On screen the outline comes from the read model. | Milliseconds, not seconds. | The kernel's `subtract` at rest, as FEAT-1 proposes. The graphics card alone (VIS report, O11): no outline to snap to. |
 | 3 | Drawings use `subtract`. | `viewDrawing` needs models, and arcs stay arcs. | Waiting for a section verb. |
 | 4 | Planes belong to the root. Departs from SketchUp, where a plane in a group cuts that group (D000 rule 3). | One set of planes serves every draw call. | A plane in any definition. |

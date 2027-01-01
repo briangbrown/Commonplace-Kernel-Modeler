@@ -86,7 +86,7 @@ The last column names the document that defines the term in full.
 | Restore point | Definitions saved before a batch, so that it can be undone past the kernel's own history. | [D004](designs/D004-command-model.md) |
 | Parked definition | A definition that has left the document but is kept while an undo step still names it. | [D004](designs/D004-command-model.md) |
 | Preview | A display of what a command would do, made without committing it. | [D004](designs/D004-command-model.md) |
-| Refusal | An edit that a command or the kernel declined. The document is unchanged, and the caller gets a code and a sentence. | [D009](designs/D009-errors-recovery.md) |
+| Refusal | An edit that a command or the kernel declined. The document is unchanged, and the caller gets a code with its values. | [D009](designs/D009-errors-recovery.md) |
 | Notice | Something the user should know that is not a refusal: a warning that comes with a result, or a condition that lasts. | [D009](designs/D009-errors-recovery.md) |
 | Fault | A failure nobody expected. It is logged and reported, never shown as a refusal. | [D009](designs/D009-errors-recovery.md) |
 | Executor | The one part of the core that checks commands and runs them in transactions on the queue. | [D004](designs/D004-command-model.md) |

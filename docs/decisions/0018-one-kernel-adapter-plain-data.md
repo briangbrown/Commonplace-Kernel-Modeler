@@ -39,3 +39,4 @@ Release 0.2.0 moved or removed 121 of its 598 exports (KC-2).
 - The adapter, in `core/kernel/`: not yet built (D003-6 to D003-9, Phase 1).
 - Facets on request: not yet built (D015-6, Phase 3).
 - `build/vendor-entry.js` holds the only kernel imports today. `app.js` calls the kernel directly.
+- The check that will hold D1, with the other layers ([ADR-0025](0025-layers-and-a-core-of-plain-data.md)): not yet built (D002-2).
