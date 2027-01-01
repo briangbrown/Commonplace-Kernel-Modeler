@@ -10,7 +10,7 @@ The browser tests run in three engines, the parts of a browser that show a page:
 Chrome and Edge are built on Chromium, and Safari on WebKit.
 
 - **Before a change is merged:** every test in Chromium, and the most important ones in Firefox and WebKit. Those are a test for each tool, the keyboard, the wheel, the focus, the colors of the view, and saving, opening and restoring a model.
-- **Every night:** every test in Firefox and WebKit, except for [two kinds](#what-is-not-tested-in-every-engine).
+- **Every night:** every test in Firefox and WebKit, except for [a few kinds](#what-is-not-tested-in-every-engine).
 
 | Part | How it is tested |
 | --- | --- |
