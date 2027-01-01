@@ -38,6 +38,7 @@ Models are saved to files of your own, and exported as STEP, STL, flat patterns 
 Plumbline saves the model in this browser after each change, and the next visit brings it back.
 
 - The browser keeps one model. New and Open keep the one they replace as a previous copy, but no button brings that copy back after a reload yet. **Save anything you want to keep:** it downloads the model as a file.
+- A saved file holds the model and not the steps that led to it. The place of an erased face, or of an erased line that divided or closed a face, can still remain in it.
 - A tab opened by the link `?sample` or `?empty` is not saved in the browser, so a link never replaces your model.
 - When two tabs hold the model and one of them saves a change, the other stops saving.
 - A tab that is not saved says so at the bottom of the window, with the reason.

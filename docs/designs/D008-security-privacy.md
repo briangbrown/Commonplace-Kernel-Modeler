@@ -209,7 +209,7 @@ It lists what a user can send.
 
 | Sent | Holds | Leaves out |
 | --- | --- | --- |
-| A saved file (D011) | The whole model, hidden parts included, names, thumbnail, build stamp, time of the last change, the author's name and the site's place if set, ids that tie copies together. The surface of an erased face can remain. | Edit history, from D011-2 |
+| A saved file (D011) | The whole model, hidden parts included, names, thumbnail, build stamp, time of the last change, the author's name and the site's place if set, ids that tie copies together. Traces of erased faces and lines can remain. | Edit history, from D011-2 |
 | The diagnostics file (D009) | Build, browser and languages, graphics renderer, counts, recent actions | The model, unless the user adds it |
 | A `?doc=` address (D012) | An id that opens nothing elsewhere | The document |
 

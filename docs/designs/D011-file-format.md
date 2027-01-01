@@ -43,7 +43,7 @@ Two stamps and a four-sentence promise govern compatibility, and stored files fr
 - Refusal wording: [D009](D009-errors-recovery.md). The reference page: [D027](D027-documentation-system.md).
 - Earlier document versions in a file, compare and merge: [D032](D032-sharing-history.md).
 - Signing, encryption, and a binary geometry codec (DATA-17).
-- Removing unused surface records, which keep an erased face's plane and edges (measured, DATA-6): upstream offers no supported way.
+- Removing unused surface records, which keep an erased face's plane and edges, and erased lines that bounded a face (measured, DATA-6): upstream offers no supported way.
 
 ## Design
 
@@ -157,7 +157,7 @@ The reader drops the first and cuts the second.
 D011-1 checks this shape with the schema library in the bundle, code generation off (D002, D008).
 
 D011-2 saves each `mesh` as `{ format, formatVersion, mesh }`, still as version 1.
-That form has no edit record or save stamp, and a model opened from it starts no new record.
+It has no edit record or stamp, and a model opened from it starts none.
 Two saves of an unchanged model are byte-equal.
 Today's build opens it, stamps included (all measured).
 
@@ -305,7 +305,7 @@ After that, raising `requires.schema` needs a major release.
 | --- | --- |
 | File format | This design is the file format. Other designs add only in its open places. |
 | Performance | The budgets above. Reading the Building-size document took 191 MB of memory (measured). |
-| Security and privacy | One reader for every outside document. Files list no edits, but erased faces stay readable in unused surface records, and ids tie copies together. |
+| Security and privacy | One reader for every outside document. Files list no edits, but unused surface records show erased faces and face edges, and ids tie copies together. |
 | Accessibility | None: refusals and notices are text from D009's catalog. |
 | Help and documentation | D027-10 generates the reference. The [glossary](../glossary.md) gains archive, manifest, canonical form, fixture, kernel floor and open place. |
 | Tests | Fixtures, round trips, the floor check and budget runs. |
@@ -341,3 +341,9 @@ After that, raising `requires.schema` needs a major release.
 | 1 | Which extension and media type? They cannot change once version 2 ships. | `.plumbline` and `application/vnd.plumbline+zip`. A shorter extension. | As given; registration can wait. |
 | 2 | Is the STEP copy written by default? | Only when asked. On every Save to a file. | Only when asked, until D028 writes instances as placements. |
 | 3 | May the format be declared stable while the kernel's save functions are experimental? | Wait. Declare anyway. | Wait until stable. |
+
+## Changes after acceptance
+
+| Date | Change | Agreed |
+| --- | --- | --- |
+| 2027-01-01 | "Leaves no trace" in the row of D011-2 holds for a line that never bounded a face. A line that divided or closed a face, erased alone, leaves one unused surface record with a point and its direction, which survives save and open and adds to the size of the file (measured). Plumbline cannot drop such records: see the non-goals, which now name these lines, as do the privacy rows here and in D008. | A correction found while reviewing D011-2. The owner approved that work item with Phase 0, while this design is still Proposed. |
