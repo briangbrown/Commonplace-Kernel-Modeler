@@ -60,7 +60,7 @@ test('a Shift and right-drag slides it without turning', async ({ app }) => {
     ]);
 });
 
-test('two fingers orbit and zoom the camera', async ({ app, page }) => {
+test('two fingers orbit and zoom the camera', { tag: '@touch' }, async ({ app, page }) => {
     await app.open('?sample');
     const touch = await touching(page),
         b = await page.locator('#view').boundingBox(),
@@ -85,7 +85,7 @@ test('two fingers orbit and zoom the camera', async ({ app, page }) => {
     expect(await size(), 'zoom').toBeGreaterThan(1.2 * height);
 });
 
-test('one finger uses the tool (tap selects the roof)', async ({ app, page }) => {
+test('one finger uses the tool (tap selects the roof)', { tag: '@touch' }, async ({ app, page }) => {
     await app.open('?sample');
     const touch = await touching(page),
         roof = await app.at(ROOF);
@@ -121,7 +121,8 @@ test('a view that the browser takes away says so, every edit counts, and it come
     const lost = page.locator('#notices').getByText('The browser has stopped drawing the model.');
     await scene(async () => {});
     const save = page.locator('#notice-view').getByRole('button', { name: 'Save a file' });
-    const undisturbed = await page.locator('#view').screenshot();
+    const view = await page.locator('#view').boundingBox(),
+        undisturbed = await app.screen(view);
     const exported = (await app.download('png')).bytes;
 
     await scene(async () => {
@@ -138,7 +139,7 @@ test('a view that the browser takes away says so, every edit counts, and it come
     await page.evaluate(() => document.dispatchEvent(new Event('returned')));
     await expect(lost).toHaveCount(0);
     await app.drawn();
-    expect((await page.locator('#view').screenshot()).equals(undisturbed), 'the same view').toBe(true);
+    expect((await app.screen(view)).equals(undisturbed), 'the same view').toBe(true);
     expect((await app.download('png')).bytes.equals(exported), 'the same exported picture').toBe(true);
     await app.press('Escape');
     await app.command('undo');

@@ -67,8 +67,8 @@ test('no text from outside becomes a part of a command', () => {
         const values = commands.flatMap((command) =>
             [...command.matchAll(/\$\{\{(.*?)\}\}/g)].map(([, v]) => v.trim()),
         );
-        // the number of a part, which the workflow itself lists
-        for (const value of values) assert.equal(value, 'matrix.part', workflow);
+        // the number of a part, or the name of an engine, which the workflow itself lists
+        for (const value of values) assert.match(value, /^matrix\.(part|engine)$/, workflow);
     }
 });
 

@@ -36,7 +36,7 @@ A design adds its row when its feature ships.
 
 | Where | Check | From |
 | --- | --- | --- |
-| Safari on a Mac, and Firefox | Draw a rectangle, push it, type a length, undo. Save, press New, open the file. Reload: the model is back. | [D005](../designs/D005-quality-engineering.md#browsers) |
+| Safari on a Mac, and Firefox | Draw a rectangle, push it, type a length, undo. Save, New, open the file. Reload ten times: the model returns. | [D005](../designs/D005-quality-engineering.md#browsers) |
 | The same | The letter of each tool, Undo and Redo reach Plumbline, not the browser. | [D022](../designs/D022-interface-shell.md) |
 | A trackpad | Scroll, pinch and a drag do what the hint says. | [D023](../designs/D023-touch-pen-trackpad.md) |
 | A real touch screen | One finger draws. Two fingers orbit and zoom. | [D023](../designs/D023-touch-pen-trackpad.md) |

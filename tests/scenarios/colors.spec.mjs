@@ -22,10 +22,9 @@ const darkest = (pixels) => pixels.reduce((a, b) => (range(b).high < range(a).hi
 const HUE = 8,
     FLAT = 6;
 
-test('an unpainted face is white in front and blue-gray behind, and a painted one has the hue of its paint', async ({
-    app,
-    page,
-}) => {
+test('an unpainted face is white in front and blue-gray behind, and a painted one has the hue of its paint', {
+    tag: '@core',
+}, async ({ app, page }) => {
     await app.open();
     await app.box(8, 6, 4);
     const whites = await app.colors([
@@ -57,7 +56,9 @@ test('an unpainted face is white in front and blue-gray behind, and a painted on
     expect(range(side).low - range(back).high, `and darker than a front, ${side}`).toBeGreaterThan(30);
 });
 
-test('a solid casts its shadow on the ground, and one part of a building on another', async ({ app }) => {
+test('a solid casts its shadow on the ground, and one part of a building on another', { tag: '@core' }, async ({
+    app,
+}) => {
     await app.open('?sample');
     const [ground, shade, wall, under] = await app.colors([
         [18, -4, 0],
@@ -79,7 +80,9 @@ test('a solid casts its shadow on the ground, and one part of a building on anot
     ).toBeLessThan(0.85);
 });
 
-test('edges are dark lines, the axes are red, green and blue, and ground and background differ', async ({ app }) => {
+test('edges are dark lines, the axes are red, green and blue, and ground and background differ', {
+    tag: '@core',
+}, async ({ app }) => {
     await app.open();
     await app.box(8, 6, 4);
     for (const edge of await app.colors(
@@ -114,5 +117,70 @@ test('edges are dark lines, the axes are red, green and blue, and ground and bac
     ]) {
         expect(hueApart(seen, bytes(color)), `the ${axis} axis: ${seen}`).toBeLessThan(HUE);
         expect(range(seen).strength, `the ${axis} axis is no gray: ${seen}`).toBeGreaterThan(50);
+    }
+});
+
+const AXES = { red: '#d92d20', green: '#2e9e44', blue: '#2b6fdb' };
+/**
+ * Demands each axis from edge to edge of the view: its color at every point of it that is on the canvas, at distances from
+ * `from` that grow by 15% up to its end. Those of `inSight` must be there.
+ */
+async function expectWholeAxes(app, where, from = [0, 0, 0], inSight = Object.keys(AXES)) {
+    const reaches = Array.from({ length: 96 }, (_, i) => 0.01 * 1.15 ** i).flatMap((t) => [t, -t]),
+        on = Object.keys(AXES).flatMap((axis, i) =>
+            reaches.map((t) => ({ axis, p: [0, 1, 2].map((k) => (k === i ? from[k] + t : 0)) })),
+        ),
+        [origin, ...at] = await app.screens([[0, 0, 0], ...on.map(({ p }) => p)]);
+    // the three meet at the origin, where one hides the others
+    const inView = on.filter((_, i) => at[i].onCanvas && Math.hypot(at[i].x - origin.x, at[i].y - origin.y) > 20);
+    const seen = await app.colors(
+        inView.map(({ p }) => p),
+        { reach: 3, pick: strongest },
+    );
+    for (const [axis, color] of Object.entries(AXES)) {
+        const along = inView.map(({ axis, p }, i) => ({ axis, p, seen: seen[i] })).filter((each) => each.axis === axis);
+        if (inSight.includes(axis)) expect(along.length, `${where}, the ${axis} axis is in view`).toBeGreaterThan(5);
+        // The negative half is paler, and a line between two rows of pixels gives each a part of its color. Ground and
+        // background have a strength of 9 and 7, and other hues.
+        const missing = along
+            .filter(({ seen }) => range(seen).strength < 10 || hueApart(seen, bytes(color)) > 20)
+            .map(({ p, seen }) => `${p.map((c) => c.toFixed(2))}: ${seen}`);
+        expect(missing, `${where}, the ${axis} axis is drawn from edge to edge`).toEqual([]);
+    }
+}
+
+test('the axes run through the whole view from far away, from above, from the side and in a wider window', {
+    tag: '@core',
+}, async ({ app }) => {
+    await app.open();
+    await app.lines([
+        [
+            [2, 3, 0],
+            [10, 9, 4],
+        ],
+    ]);
+    for (const view of ['top', 'right']) {
+        await app.view(view);
+        await expectWholeAxes(app, view);
+    }
+    await app.view('iso');
+    for (let i = 0; i < 12; i++) await app.wheel([6, 6, 2], 240);
+    await expectWholeAxes(app, 'far away');
+    await app.page.setViewportSize({ width: 1800, height: 700 });
+    await app.screen(); // the view follows with the next frame
+    await expectWholeAxes(app, 'in a wider window');
+});
+
+test('the axes run through the whole view at every step closer', { tag: '@core' }, async ({ app }) => {
+    await app.open();
+    for (const [name, point, inSight] of /** @type {[string, number[], string[]?][]} */ ([
+        ['the origin', [0, 0, 0]],
+        ['the red axis', [6, 0, 0], ['red']],
+    ])) {
+        await app.view('iso');
+        for (let steps = 3; steps <= 12; steps += 3) {
+            for (let i = 0; i < 3; i++) await app.wheel(point, -240);
+            await expectWholeAxes(app, `${steps} steps closer to ${name}`, point, inSight);
+        }
     }
 });

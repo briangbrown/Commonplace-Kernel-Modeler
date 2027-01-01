@@ -19,6 +19,7 @@
     "test": "npm run test:node && npm run test:browser",
     "test:node": "node tests/run-node.mjs",
     "test:browser": "playwright test --add-reporter=./tests/scenarios/count.mjs",
+    "test:engines": "playwright test --config playwright.engines.mjs --add-reporter=./tests/scenarios/count.mjs",
     "test:defects": "node tests/defects/run.mjs",
     "contract:update": "node tests/contract/update.mjs"
   },

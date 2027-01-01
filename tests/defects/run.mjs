@@ -23,7 +23,7 @@ const COMMIT = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'u
 const UNBROKEN = { id: 'unbroken', title: 'The application as it is', caughtBy: [] };
 /** How many copies are tested at once, with how many tests each, and after how long the tests of one copy are stopped. */
 const NAMED = { copies: 3, workers: 1, minutes: 5 },
-    WHOLE = { copies: 1, workers: 4, minutes: 18 };
+    WHOLE = { copies: 1, workers: 4, minutes: 30 };
 
 /** How often the text that a defect changes occurs in the file that it names. */
 export function occurrences({ file, find }) {

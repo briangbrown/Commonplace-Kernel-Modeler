@@ -113,7 +113,10 @@ test('x10 leaves the first side to the pointer', async ({ app }) => {
     await app.open();
     await beginRectangle(app, 'm');
     await app.type('x10');
-    expect(await sides(app)).toEqual([+(6 * FT).toFixed(6), 10]);
+    const [first, second] = await sides(app);
+    expect(second).toBe(10);
+    // as exact as the pointer, which Firefox and WebKit place on whole pixels: half of one is about 2 cm here
+    expect(Math.abs(first - 6 * FT)).toBeLessThan(0.05);
 });
 
 test.describe('with a German browser language', () => {

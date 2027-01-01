@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { tell } from '../build/nightly-issue.mjs';
+import Nightly from './scenarios/nightly.mjs';
 
 const SCRIPT = path.join(import.meta.dirname, '../build/nightly-issue.mjs');
 const TITLE = 'The nightly run failed',
@@ -123,19 +124,41 @@ test('a later failure adds a comment to the issue that is open', async (t) => {
     assert.match(written[0].body, /seed/);
 });
 
-test('a run that fails in many places still tells of each', async (t) => {
+/** The report of a job, in which `act` tells it, as the job that writes the issue gets it. */
+function reported(t, act) {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nightly-')), 'output');
     t.after(() => fs.rmSync(path.dirname(file), { recursive: true }));
     const before = process.env.GITHUB_OUTPUT;
     process.env.GITHUB_OUTPUT = file;
-    tell('{"do":"push","face":"last","distance":-1}\n'.repeat(1000));
+    act();
     if (before === undefined) delete process.env.GITHUB_OUTPUT;
     else process.env.GITHUB_OUTPUT = before;
+    return fs.readFileSync(file, 'utf8').replace('report=', '').trim();
+}
 
-    const report = fs.readFileSync(file, 'utf8').replace('report=', '').trim(),
+test('a run that fails in many places still tells of each', async (t) => {
+    const report = reported(t, () => tell('{"do":"push","face":"last","distance":-1}\n'.repeat(1000))),
         names = Array.from({ length: 12 }, (_, i) => `job-${i}`);
     const needs = Object.fromEntries(names.map((name) => [name, { result: 'failure', outputs: { report } }]));
     const [{ body }] = (await run(t, needs)).written;
     for (const name of names) assert.ok(body.includes(`**${name}**: failure`), name);
     assert.equal(body.match(/The rest was cut\. The log of the job has it\./g).length, names.length);
+});
+
+test('the report of the browser tests names each that failed, and why', (t) => {
+    const a = (title, outcome, ...messages) => ({
+        title,
+        outcome: () => outcome,
+        location: { file: '/home/tests/scenarios/view.spec.mjs' },
+        results: [{ errors: messages.map((message) => ({ message })) }],
+    });
+    const reporter = new Nightly();
+    reporter.onBegin(null, {
+        allTests: () => [
+            a('the wheel', 'expected'),
+            a('a drag', 'unexpected', '\u001b[31mError: no turn\u001b[39m\nmore', 'x'),
+        ],
+    });
+    const report = reported(t, () => reporter.onEnd());
+    assert.equal(JSON.parse(report), 'view.spec.mjs: "a drag"\n    Error: no turn');
 });

@@ -13,7 +13,8 @@ async function faultsWith({ browser, address, root }, file, change, time) {
         await route.fulfill({ response, body: change(await response.text()) });
     });
     const build = JSON.parse(fs.readFileSync(path.join(root, 'build.json'), 'utf8'));
-    const faults = await startFaults(page, address, build, time);
+    // a copy: closing may take a last picture of the page, and in WebKit that adds a style sheet, which the policy refuses
+    const faults = [...(await startFaults(page, address, build, time))];
     await page.context().close();
     return faults;
 }

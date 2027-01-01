@@ -38,9 +38,9 @@ These hold whatever a design says:
 | `npm ci` | Installs the pinned dependencies. |
 | `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. |
 | `npm run serve` | Builds the site and serves it on port 8080; with `-- .`, the sources. |
-| `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests (`npm run test:browser`). `npx playwright install chromium` installs the browser once. [Testing](docs/architecture/testing.md) has the flags. |
+| `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests (`npm run test:browser`; in Firefox and WebKit `npm run test:engines`). `npx playwright install` brings the browsers. [Testing](docs/architecture/testing.md) has the flags. |
 | `npm run test:defects` | Breaks copies of the application, and demands that the tests notice each. |
-| `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Run it only in a kernel upgrade, after looking at each change. |
+| `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Only in a kernel upgrade, after looking at each change. |
 | `npm run check:code` | Checks format, lint, complexity, types and the quarantine. `npm run format` repairs the format. |
 | `npm run check:docs` | Checks the documents. `npm run update:docs` rewrites the tables that repeat other documents. |
 | `npm run build:site` | Builds `dist/`, which is deployed. |
@@ -54,7 +54,7 @@ These hold whatever a design says:
 | `index.html`, `app.css`, `boot.js` | The page, its styles, and what loads `app.js`. |
 | `tests/scenarios/` | The browser tests: real or recorded (`tests/recordings/`) mouse, keyboard and touch. |
 | `tests/pictures/` | Reference pictures. Only the workflow Pictures draws them. |
-| `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
+| `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/random/`, `tests/sequences/` | Random edits, and those that failed. |
 | `tests/quarantine.json` | Five unreliable tests at most, which the gate skips. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |

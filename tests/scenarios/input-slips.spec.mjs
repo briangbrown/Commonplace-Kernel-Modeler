@@ -74,7 +74,9 @@ const TOOLS = [
     ['Tape Measure', ['t'], [[0, 0, 3]], [6, 0, 3], 0],
 ];
 for (const [name, keys, begin, end, edits] of TOOLS)
-    test(`${name}: fingers that turn the view change nothing, and the tool goes on where it was`, async ({ app }) => {
+    test(`${name}: fingers that turn the view change nothing, and the tool goes on where it was`, {
+        tag: '@touch',
+    }, async ({ app }) => {
         await openForReplay(app);
         await app.box(6, 4, 3);
         const { undo } = await app.session();
@@ -90,7 +92,9 @@ for (const [name, keys, begin, end, edits] of TOOLS)
         if (!edits) expect([await kept(app), await app.status()]).not.toEqual([before, '']);
     });
 
-test('a rectangle begun before two fingers turn the view keeps its first corner', async ({ app }) => {
+test('a rectangle begun before two fingers turn the view keeps its first corner', { tag: '@touch' }, async ({
+    app,
+}) => {
     await openForReplay(app);
     await app.press('r');
     await finger(app, [0, 0, 0]);
@@ -104,9 +108,9 @@ test('a rectangle begun before two fingers turn the view keeps its first corner'
 });
 
 // The first finger of this recording slides down the front of the box, which would aim Push/Pull inward and Line along it.
-test('a size typed after two fingers turned the view pulls the face outward, as it does without them', async ({
-    app,
-}) => {
+test('a size typed after two fingers turned the view pulls the face outward, as it does without them', {
+    tag: '@touch',
+}, async ({ app }) => {
     await openForReplay(app);
     await app.box(6, 4, 3);
     await app.press('p');
@@ -116,9 +120,9 @@ test('a size typed after two fingers turned the view pulls the face outward, as 
     expect(await volume(app)).toBe(96);
 });
 
-test('a line begun before two fingers turned the view has no direction yet, so a length is refused', async ({
-    app,
-}) => {
+test('a line begun before two fingers turned the view has no direction yet, so a length is refused', {
+    tag: '@touch',
+}, async ({ app }) => {
     await openForReplay(app);
     await app.box(6, 4, 3);
     await app.press('l');
@@ -130,7 +134,7 @@ test('a line begun before two fingers turned the view has no direction yet, so a
     expect(await app.status()).toContain('is not a value this tool can use right now.');
 });
 
-test('two fingers that turn the view leave a move where the mouse aimed it', async ({ app }) => {
+test('two fingers that turn the view leave a move where the mouse aimed it', { tag: '@touch' }, async ({ app }) => {
     await openForReplay(app);
     await app.box(6, 4, 3);
     await app.press('Control+a', 'g', 'm');
@@ -147,18 +151,23 @@ for (const [name, keys, start] of /** @type {[string, string[], number[]][]} */ 
     ['Move', ['Control+a', 'm'], [6, 0, 3]],
     ['Scale', ['Control+a', 's'], [6, 0, 3]],
 ]))
-    test(`${name}: a drag that the system takes away leaves no trace in the picture`, async ({ app, page }) => {
+    test(`${name}: a drag that the system takes away leaves no trace in the picture`, { tag: '@touch' }, async ({
+        app,
+        page,
+    }) => {
         await openForReplay(app);
         await app.box(6, 4, 3);
         await app.press(...keys);
         await finger(app, start);
-        const picture = () => page.locator('#view').screenshot(),
+        const picture = async () => app.screen(await page.locator('#view').boundingBox()),
             before = await picture();
         await replay(app, 'fingers-taken-by-the-system');
         expect((await picture()).equals(before)).toBe(true);
     });
 
-test('a finger that trembles as it taps places one end of a line, and the next tap the other', async ({ app }) => {
+test('a finger that trembles as it taps places one end of a line, and the next tap the other', {
+    tag: '@touch',
+}, async ({ app }) => {
     await openForReplay(app);
     await app.press('l');
     await replay(app, 'two-taps-that-tremble');
@@ -171,7 +180,10 @@ for (const [name, keys, start, aim] of /** @type {[string, string[], number[], n
     ['Move', ['Control+a', 'm'], [6, 0, 3], [6, 0, 1]],
     ['Line', ['l'], [0, 0, 3], [6, 0, 3]],
 ]))
-    test(`${name}: after a size typed while a finger aims, lifting it does nothing more`, async ({ app, page }) => {
+    test(`${name}: after a size typed while a finger aims, lifting it does nothing more`, { tag: '@touch' }, async ({
+        app,
+        page,
+    }) => {
         await app.open();
         await app.box(6, 4, 3);
         await app.press(...keys);
@@ -194,7 +206,9 @@ for (const [name, keys, start, aim] of /** @type {[string, string[], number[], n
         expect((await kept(app)).undo, 'the next tap begins a step').toBe(typed.undo);
     });
 
-test('one finger draws a rectangle, pulls a face, erases edges and selects with a frame', async ({ app }) => {
+test('one finger draws a rectangle, pulls a face, erases edges and selects with a frame', { tag: '@touch' }, async ({
+    app,
+}) => {
     await app.open();
     await app.press('r');
     await finger(app, [0, 0, 0], [2, 1, 0], [4, 3, 0]);
@@ -213,10 +227,9 @@ test('one finger draws a rectangle, pulls a face, erases edges and selects with 
     expect((await app.session()).selection.edges).not.toHaveLength(0);
 });
 
-test('a finger acts when it lifts, not when it lands, and not at all when Escape or another tool comes first', async ({
-    app,
-    page,
-}) => {
+test('a finger acts when it lifts, not when it lands, and not at all when Escape or another tool comes first', {
+    tag: '@touch',
+}, async ({ app, page }) => {
     await app.open();
     await app.box(6, 4, 3);
     const touch = await touching(page),
@@ -236,7 +249,10 @@ test('a finger acts when it lifts, not when it lands, and not at all when Escape
     expect((await app.session()).undo, 'painted').toBe(before.undo + 1);
 });
 
-test('Escape takes back what a finger has begun, and it places nothing when it lifts', async ({ app, page }) => {
+test('Escape takes back what a finger has begun, and it places nothing when it lifts', { tag: '@touch' }, async ({
+    app,
+    page,
+}) => {
     await app.open();
     await app.box(6, 4, 3);
     await app.click([3, 2, 3]);
@@ -262,7 +278,10 @@ test('Escape takes back what a finger has begun, and it places nothing when it l
     expect((await app.session()).tool).toBe('paint');
 });
 
-test('a finger that the canvas loses is not taken for the first of two later', async ({ app, page }) => {
+test('a finger that the canvas loses is not taken for the first of two later', { tag: '@touch' }, async ({
+    app,
+    page,
+}) => {
     await app.open();
     await app.box(6, 4, 3);
     const touch = await touching(page),
@@ -470,7 +489,10 @@ test('a click ends a value that was emptied again, so Delete erases what is then
     expect((await app.model()).faces).toBe(5);
 });
 
-test('turning the view does not end a value, so Delete still spares the selection', async ({ app, page }) => {
+test('turning the view does not end a value, so Delete still spares the selection', { tag: '@touch' }, async ({
+    app,
+    page,
+}) => {
     await openForReplay(app);
     await app.box(6, 4, 3);
     await app.click([3, 2, 3]);

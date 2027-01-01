@@ -1322,19 +1322,39 @@ const groundShadow = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.S
 groundShadow.receiveShadow = true; groundShadow.renderOrder = -2; groundShadow.frustumCulled = false;
 scene.add(ground, groundShadow);
 
-{   // the axes: red X, green Y, blue Z; the negative halves paler
-    const pos = [], col = [], L = 2000;
-    AXES.forEach((a, i) => {
-        const c1 = new THREE.Color(AXIS_COLORS[i]), c2 = c1.clone().lerp(new THREE.Color(0xe8ecef), 0.6);
-        pos.push(0, 0, 0, a.x * L, a.y * L, a.z * L, 0, 0, 0, -a.x * L, -a.y * L, -a.z * L);
-        col.push(c1.r, c1.g, c1.b, c1.r, c1.g, c1.b, c2.r, c2.g, c2.b, c2.r, c2.g, c2.b);
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const axes = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true }));
-    axes.frustumCulled = false;
-    scene.add(axes);
+const AXIS_LENGTH = 2000;   // meters, to either side
+const axes = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ vertexColors: true }));
+axes.frustumCulled = false;
+scene.add(axes);
+{   // the axes: red X, green Y, blue Z; the negative halves paler. cutAxes gives each half its two ends
+    const col = [];
+    for (const color of AXIS_COLORS) {
+        const c1 = new THREE.Color(color), c2 = c1.clone().lerp(new THREE.Color(0xe8ecef), 0.6);
+        for (const c of [c1, c1, c2, c2]) col.push(c.r, c.g, c.b);
+    }
+    axes.geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(col.length), 3));
+    axes.geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+}
+/** The part of a ray from the origin that is inside every plane, as the distances where it begins and ends: equal when there is none. */
+function insidePlanes(planes, along, length) {
+    let from = 0, to = length;
+    for (const { normal, constant } of planes) {
+        const turn = normal.dot(along);
+        if (turn > 0) from = Math.max(from, -constant / turn);
+        else if (turn < 0) to = Math.min(to, -constant / turn);
+        else if (constant < 0) to = 0;
+    }
+    return from < to ? [from, to] : [0, 0];
+}
+/** Ends each half of each axis a little outside the view. A browser may not draw a line at all that ends behind the eye or far outside the view. */
+function cutAxes() {
+    const wider = new M4().makeScale(0.9, 0.9, 1).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    const { planes } = new THREE.Frustum().setFromProjectionMatrix(wider), at = axes.geometry.attributes.position;
+    AXES.forEach((axis, i) => [1, -1].forEach((way, half) => {
+        const along = axis.clone().multiplyScalar(way);
+        insidePlanes(planes, along, AXIS_LENGTH).forEach((t, end) => at.setXYZ(4 * i + 2 * half + end, along.x * t, along.y * t, along.z * t));
+    }));
+    at.needsUpdate = true;
 }
 
 const lineMats = [];
@@ -1648,6 +1668,7 @@ function resize() {
     const w = viewEl.clientWidth || 1, h = viewEl.clientHeight || 1;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    cutAxes();
     for (const m of lineMats) m.resolution.set(w, h);
     requestRender();
 }
@@ -1668,6 +1689,7 @@ function applyCamera() {
     camera.matrixWorldInverse.copy(camera.matrix).invert();
     camera.matrixWorldNeedsUpdate = false;
     camera.position.copy(cam.pos);
+    cutAxes();
     requestRender();
 }
 camera.updateMatrixWorld = function () { this.matrixWorld.copy(this.matrix); this.matrixWorldInverse.copy(this.matrix).invert(); };
@@ -2945,9 +2967,9 @@ function evOf(e, clicks = 1) {
     const r = viewEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, clicks, button: e.button };
 }
-/** The plain event of a press, with the number of presses that this tool got here in a row. */
+/** The plain event of a press, with the number of presses that this tool got here in a row: by when they were made, because the work on the first can hold up the next. */
 function pressOf(e) {
-    const now = performance.now(), L = pointer.last, ev = evOf(e);
+    const now = e.timeStamp, L = pointer.last, ev = evOf(e);
     const n = now - L.t < 380 && Math.hypot(ev.x - L.x, ev.y - L.y) < 6 && L.tool === state.tool ? L.n + 1 : 1;
     pointer.last = { t: now, x: ev.x, y: ev.y, n, tool: state.tool };
     return { ...ev, clicks: n };
@@ -4032,8 +4054,9 @@ function pictureOfView() {
         for (const { pl } of before) { pl.g.visible = true; pl.g.matrix.copy(pl.matrix); setPlacementGeo(pl, pl.part.geo, false); }
         return new Promise((done) => {
             // drawn and read in one turn: the browser may clear the canvas once it has shown it
-            renderer.render(scene, camera); canvas.toBlob(done, 'image/png');
+            renderer.render(scene, camera);
             if (renderer.getContext().isContextLost()) throw new Refusal('The 3D view has stopped. Save your model, then reload the page.');
+            canvas.toBlob(done, 'image/png');
         });
     } finally {
         for (const { o, visible } of marks) o.visible = visible;

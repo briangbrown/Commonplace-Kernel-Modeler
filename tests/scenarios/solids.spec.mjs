@@ -107,7 +107,7 @@ test('rectangle touching a box at one corner', async ({ app }) => {
     await app.box(4, 4, 4);
     const before = await app.model();
     await app.press('r');
-    await app.click([4, 4, 0]);
+    await app.click([4.03, 4.03, 0]); // from the ground beside it, because the face under the pointer gives the plane
     expect(await app.snap(), 'starts on the box corner').toBe('Endpoint');
     await app.hover([6, 6, 0]);
     await app.type(`4',4'`);

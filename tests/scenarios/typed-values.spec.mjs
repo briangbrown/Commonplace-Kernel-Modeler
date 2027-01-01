@@ -250,7 +250,9 @@ test('after a refused distance or angle, the next one still corrects the same ed
     await app.type('30');
     await refuses(app, '0', /moves nothing/);
     await app.type('60');
-    expect(await volumes(app), 'half as high: the cosine of 60°').toEqual([48]);
+    // the middle is as exact as the pointer, which in WebKit knows only whole pixels
+    const [half] = await volumes(app);
+    expect(half, 'half as high: the cosine of 60°').toBeCloseTo(48, 0);
     expect((await app.session()).undo, 'the rectangle, the push and the turn').toBe(3);
 });
 

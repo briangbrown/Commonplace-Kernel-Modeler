@@ -721,6 +721,34 @@ for (const [times, asked, where] of /** @type {[number, boolean, string][]} */ (
         expect(await asks(tab)).toBe(asked);
     });
 
+// Limitation: busy-tab-closes-without-asking
+test('closing a tab with work that is saved nowhere asks, unless the page is busy for longer than Firefox or WebKit waits', async ({
+    app,
+    browserName,
+}) => {
+    await app.open('?empty');
+    for (const { busy, closes } of [
+        { busy: 500, closes: ['webkit'] },
+        { busy: 2000, closes: ['webkit', 'firefox'] },
+    ]) {
+        const tab = await app.another();
+        await tab.open('?empty');
+        await line(tab);
+        await tab.page.evaluate((ms) => {
+            addEventListener('beforeunload', () => {
+                for (const end = performance.now() + ms; performance.now() < end; );
+            });
+        }, busy);
+        await tab.page.keyboard.press('t'); // without a key or a click, a browser never asks
+        const answer = Promise.race([
+            tab.page.waitForEvent('dialog').then((d) => d.dismiss().then(() => d.type())),
+            tab.page.waitForEvent('close').then(() => 'closed'),
+        ]);
+        await tab.page.close({ runBeforeUnload: true });
+        expect(await answer, `busy for ${busy} ms`).toBe(closes.includes(browserName) ? 'closed' : 'beforeunload');
+    }
+});
+
 test('a direct edit that is refused is no work: leaving the empty model does not ask', async ({ app }) => {
     await app.open('?empty');
     const tab = await app.another();

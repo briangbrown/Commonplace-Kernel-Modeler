@@ -81,6 +81,10 @@ test('every file that the pages and scripts name is deployed', () => {
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
 });
 
+test('the page preloads no script, because on a reload WebKit would take an old one from its memory (D005)', () => {
+  assert.doesNotMatch(read('index.html').replace(/<!--[\s\S]*?-->/g, ''), /modulepreload|rel="?preload/);
+});
+
 // A change here is a decision about security: an exception gets a decision record (D008).
 const HEADERS = `/*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
