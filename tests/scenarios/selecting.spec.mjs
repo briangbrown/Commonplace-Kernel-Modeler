@@ -52,3 +52,75 @@ test('Delete erases the selected face', async ({ app }) => {
     await app.press('Delete');
     expect(await app.model()).toMatchObject({ faces: 5, edges: 12, solids: 0, open: 1 });
 });
+
+/** The canvas loses the pointer at its next move, as when the browser or the system takes it. */
+const loseThePointer = (page) =>
+    page.evaluate(() => {
+        const canvas = document.querySelector('#view canvas');
+        const lose = (/** @type {PointerEvent} */ e) => canvas.releasePointerCapture(e.pointerId);
+        canvas.addEventListener('pointermove', lose, { once: true });
+    });
+
+test('a window goes away when the canvas loses the pointer, and selects nothing', async ({ app, page }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.view('top');
+    await app.click([3, 2, 3]);
+    const { selection } = await app.session(),
+        marquee = page.locator('#marquee'),
+        { x, y } = await app.at([-1, -1, 0]),
+        inside = await app.at([5, 3, 3]);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y - 40, { steps: 2 });
+    await expect(marquee).toBeVisible();
+    await loseThePointer(page);
+    await page.mouse.move(inside.x, inside.y, { steps: 3 });
+    await expect(marquee).toBeHidden();
+    await page.mouse.up();
+    await app.drawn();
+    expect((await app.session()).selection).toEqual(selection);
+    await page.mouse.move(x, y, { steps: 3 });
+    await expect(marquee, 'it does not follow the pointer either').toBeHidden();
+    await app.drag([-1, -1, 0], [5, 3, 3]);
+    expect((await app.session()).selection, 'the next window works').not.toEqual(selection);
+});
+
+test('a press that the canvas loses does not count as the first click of a double-click', async ({ app, page }) => {
+    await app.open('?sample');
+    const roof = (await app.model()).groups.find((g) => g.name === 'Roof');
+    const { x, y } = await app.at([8, 2, 10.2]);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await loseThePointer(page);
+    await page.mouse.move(x + 1, y);
+    await page.mouse.up();
+    await page.mouse.down();
+    await page.mouse.up();
+    await app.drawn();
+    expect(await app.session()).toMatchObject({ editing: null, selection: { instances: [roof?.id] } });
+});
+
+test('when the canvas loses the pointer while it turns the view, the view stops, and a line goes on', async ({
+    app,
+    page,
+}) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('l');
+    await app.click([0, 0, 3]);
+    const { x, y } = await app.at([3, 2, 3]);
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.move(x + 30, y);
+    await loseThePointer(page);
+    await page.mouse.move(x + 40, y);
+    await app.drawn();
+    const turned = await app.screenOf([6, 4, 3]);
+    await page.mouse.move(x + 90, y, { steps: 3 });
+    await app.drawn();
+    expect(await app.screenOf([6, 4, 3])).toEqual(turned);
+    await page.mouse.up({ button: 'right' });
+    await app.click([6, 4, 3]);
+    expect(await app.model(), 'the top is cut in two').toMatchObject({ faces: 7, edges: 13 });
+});

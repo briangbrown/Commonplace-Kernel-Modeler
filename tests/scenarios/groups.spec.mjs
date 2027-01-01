@@ -194,3 +194,85 @@ test('a rectangle that misses the slope of a stretched roof is flagged', async (
         error: true,
     });
 });
+
+// The group list (D001-11, BUG-22). The first of two clicks moves the list, so the second falls beside the row.
+const rowsOf = (app) => app.page.locator('#outline button');
+
+test('a double-click on any row of the group list opens that group, and no other', async ({ app }) => {
+    await app.open('?sample');
+    const ids = (await app.model()).groups.map((g) => g.id);
+    for (const before of ['nothing selected', 'another group being edited']) {
+        for (const [i, id] of ids.entries()) {
+            if (before === 'nothing selected') await app.press('Escape', 'Escape');
+            await rowsOf(app).nth(i).dblclick();
+            await app.drawn();
+            expect((await app.session()).editing, `row ${i + 1}, ${before}`).toBe(id);
+            await expect(app.page.locator('#view canvas')).toBeFocused();
+        }
+    }
+    await rowsOf(app).last().dblclick();
+    await app.drawn();
+    expect(await app.session(), 'nor does it leave the group or touch a color').toMatchObject({
+        editing: ids.at(-1),
+        undo: 0,
+    });
+});
+
+test('a click on a row of the group list selects its group, and the one after it, elsewhere, acts for itself', async ({
+    app,
+    page,
+}) => {
+    await app.open('?sample');
+    const ids = (await app.model()).groups.map((g) => g.id);
+    await rowsOf(app).nth(1).click();
+    await rowsOf(app)
+        .nth(3)
+        .click({ modifiers: ['Shift'] });
+    expect((await app.session()).selection.instances).toEqual([ids[1], ids[3]]);
+    await expect(page.locator('#outline .on')).toHaveCount(2);
+    await page.click('.sw[data-color="#a8482e"]');
+    await app.drawn();
+    expect((await app.session()).undo, 'painted').toBe(1);
+});
+
+/** Opens the sample and erases all that is in the first of its four posts, which share their shape. */
+async function emptyPost(app) {
+    await app.open('?sample');
+    const posts = (await app.model()).groups.filter((g) => /^Post/.test(g.name));
+    await rowsOf(app).filter({ hasText: 'Post' }).first().click();
+    await app.command('g-edit');
+    await app.press('Control+a', 'Delete');
+    expect((await app.session()).editing).toBe(posts[0].id);
+    return posts[0];
+}
+for (const [how, leave] of /** @type {[string, (app: any) => Promise<any>][]} */ ([
+    ['Escape', (app) => app.press('Escape')],
+    ['the button Done', (app) => app.command('exit-group')],
+    ['a double-click beside it', (app) => app.click([8, 2, 10.2], { count: 2 })],
+    ['a click on another row', (app) => rowsOf(app).filter({ hasText: 'Roof' }).first().click()],
+    ['a double-click on its own row', (app) => rowsOf(app).filter({ hasText: 'editing' }).dblclick()],
+]))
+    test(`an emptied group and its copies leave the list when ${how} leaves the group`, async ({ app }) => {
+        await emptyPost(app);
+        await leave(app);
+        await app.drawn();
+        expect(await app.session()).toMatchObject({
+            editing: null,
+            undo: 2,
+            status: { text: '“Post” was empty, so its 4 copies were removed.', error: false },
+        });
+        await expect(rowsOf(app)).toHaveText(['Roof', 'Floor', 'Porch deck', 'Porch roof']);
+    });
+
+test('undo after an emptied group was left leads back into it, and then brings its geometry back', async ({ app }) => {
+    const post = await emptyPost(app);
+    await app.press('Escape', 'Control+z');
+    expect(await app.session()).toMatchObject({ editing: post.id, undo: 1, redo: 1 });
+    await expect(rowsOf(app).filter({ hasText: 'Post' })).toHaveText(['Post (editing)', 'Post', 'Post', 'Post']);
+    expect(await app.info()).toMatch(/^Inside “Post”\|Faces0/);
+    await app.press('Control+z');
+    expect((await app.model()).groups.find((g) => g.id === post.id)).toEqual(post);
+    await app.press('Control+y', 'Control+y');
+    expect((await app.session()).editing).toBe(null);
+    await expect(rowsOf(app)).toHaveCount(4);
+});

@@ -478,11 +478,13 @@ function show(left = false, built = false) {
  * is asked for in. Only the queue can tell: at the key press that edit may still wait there, and others behind it.
  *
  * `whole`: the action puts another document in place, which came through the reader or is empty. It has no target.
+ * `when`: for an action that the user did not ask for. It is asked when the turn comes, and after a no nothing happens or is said.
  */
-function transact(label, fn, { id = newId('t'), replaces = null, follows = null, whole = false, faces = [], ids = [], insts = [] } = {}) {
+function transact(label, fn, { id = newId('t'), replaces = null, follows = null, whole = false, faces = [], ids = [], insts = [], when = /** @returns {boolean} */ () => true } = {}) {
     previewToken++;
     const at = ctx(), model = doc.id;
     return enqueue(async () => {
+        if (!when()) return null;
         const held = history.undo.length, tx = new Tx(label, fn, replaces ?? id, at);
         let replaced = null, refusal = null;
         running = tx;
@@ -959,6 +961,20 @@ const ops = {
             if (short && short !== old) tx.app(() => { d.name = short; }, () => { d.name = old; });
         }, { insts: [inst] });
     },
+    /**
+     * The user left a group. When nothing is left in it, nobody can see it or click it, so it is removed with its copies
+     * (BUG-22). Undo leads back into it, so that the next undo is seen: the one of the edit that emptied it.
+     */
+    removeIfEmpty(inst) {
+        const empty = () => { const n = defOf(inst).part.q.counts(); return !n.faceCount && !n.edgeCount; };
+        return transact('Remove empty group', async (tx) => {
+            const { name } = defOf(inst), copies = doc.insts.filter((i) => i.defId === inst.defId);
+            tx.app(() => {}, () => { state.editInst = inst; clearSelection(); });   // `show` leaves a group that is gone
+            for (const i of copies) removeInstance(tx, i);
+            tx.note(`“${name}” was empty, so ${copies.length > 1 ? `its ${copies.length} copies were` : 'it was'} removed.`);
+            if (history.redo.some((t) => t.label !== tx.label)) tx.note(REDO_LOST);
+        }, { when: () => doc.insts.includes(inst) && ctx().inst?.defId !== inst.defId && empty() });   // it can have been entered again
+    },
     /** Explode: unite the group's solid into the model. Closed solids only. */
     explode(inst) {
         return transact('Explode group', async (tx) => {
@@ -972,7 +988,7 @@ const ops = {
                 const oldM = root.model, oldC = root.colors, colors = new Map(d.part.colors);
                 tx.app(() => { root.model = other; root.colors = colors; }, () => { root.model = oldM; root.colors = oldC; });
             } else {
-                if (!root.q.bodies().every((b) => b.closed)) throw new Refusal('Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces first.');
+                if (!root.q.bodies().every((b) => b.closed)) throw new Refusal('Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces and lines first.');
                 const r = await tx.k(root, (m) => K.unite(m, { other }));
                 if (changedNothing(r)) throw new Refusal(`Nothing changed: “${d.name}” lies inside the model, so it adds nothing to it.`);
             }
@@ -1987,6 +2003,7 @@ function exitGroup() {
     state.editInst = null; clearSelection();
     if (doc.insts.includes(inst)) selection.insts.add(inst);
     show(true); setStatus('');
+    ops.removeIfEmpty(inst);
 }
 
 /** What is under the cursor: an edge or face of the context, or (outside a group) a group instance. */
@@ -3018,9 +3035,17 @@ function fingerUp(e) {
     else if (!press.moved) tool.click(ev);
     else if (!tool.busy || tool.busy()) endDrag(tool, ev);   // a drag that aimed no step, or one that is over, ends in nothing
 }
-/** The system took a finger away, or the canvas lost it: it did not lift, so it places nothing. */
+/**
+ * The system took the press away, or the canvas lost it, so no release follows. What a finger did is taken back. For the mouse
+ * and the pen the tool's step ends, and what the press itself already did, such as paint or a line to the next point, stays.
+ */
+function pressLost(e) {
+    if (e.pointerType === 'touch') fingerLost(e);
+    else if (pointer.cam) endCamera();
+    else { pointer.press = null; pointer.last.n = 0; activeTool()?.cancel?.(); }   // the next press is the first
+}
 function fingerLost(e) {
-    if (!pointer.touches.delete(e.pointerId)) return;
+    if (!pointer.touches.delete(e.pointerId)) return;   // it lifted before
     withdrawPress();
     if (pointer.steering) steer(); else if (pointer.cam) endCamera();
 }
@@ -3083,11 +3108,9 @@ canvas.addEventListener('pointerup', (e) => {
     if (tool.up) tool.up(ev);
     else if (press.moved && tool.busy?.()) endDrag(tool, ev);
 });
-canvas.addEventListener('pointercancel', (e) => {
-    if (e.pointerType === 'touch') { fingerLost(e); return; }
-    pointer.cam = null; pointer.press = null; activeTool()?.cancel?.();
-});
-canvas.addEventListener('lostpointercapture', (e) => { if (e.pointerType === 'touch') fingerLost(e); });   // after a lift it is gone already
+canvas.addEventListener('pointercancel', pressLost);
+// The canvas loses the pointer after every release too. Then there is no press any more, and a step that goes on is left alone.
+canvas.addEventListener('lostpointercapture', (e) => { if (e.pointerType === 'touch' || pointer.press || pointer.cam) pressLost(e); });
 canvas.addEventListener('pointerleave', () => { if (!pointer.press) hideSnap(); });
 canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -3291,6 +3314,7 @@ function buildInterface() {
     button('fit', 'Zoom to fit', 'Z', zoomFit);
     button('group', 'Make group', 'G', () => ops.makeGroup());
     bar.appendChild($('#about')); // the page holds it; its place is under the tools
+    keepDoubleClicks($('#side'));
 
     document.addEventListener('click', (e) => {
         const t = /** @type {Element} */ (e.target), c = /** @type {HTMLElement} */ (t.closest?.('[data-cmd]'));
@@ -3366,6 +3390,52 @@ function loadPrefs() {
         if (['auto', 'light', 'dark'].includes(p.theme)) setTheme(p.theme);
     } catch { /* storage is off */ }
     $('#units').value = state.units;
+}
+
+/** The row of each group in the list. It stays while the group does, so it keeps the focus and takes both clicks of a double-click (BUG-22). */
+const listRows = new WeakMap();
+function makeListRow(inst) {
+    const b = document.createElement('button');
+    b.addEventListener('click', (e) => {
+        if (state.editInst) exitGroup();
+        if (!e.shiftKey) clearSelection();
+        selection.insts.add(inst);
+        updateSelectionOverlay(); updatePanel();
+        if (state.tool === 'scale') tools.scale.refresh();
+    });
+    b.addEventListener('dblclick', () => enterGroup(inst));
+    listRows.set(inst, b);
+    return b;
+}
+function updateGroupList() {
+    const out = $('#outline'), rows = new Set(doc.insts.map((inst) => listRows.get(inst) ?? makeListRow(inst)));
+    for (const old of [...out.children]) if (!rows.has(old)) old.remove();
+    for (const [i, inst] of doc.insts.entries()) {
+        const b = listRows.get(inst), name = defOf(inst).name + (state.editInst === inst ? ' (editing)' : '');
+        b.className = 'orow' + (selection.insts.has(inst) || state.editInst === inst ? ' on' : '');
+        if (b.textContent !== name) b.textContent = name;
+        if (out.children[i] !== b) out.insertBefore(b, out.children[i] ?? null);
+    }
+    if (!doc.insts.length) out.append(textElement('span', 'No groups yet. Select geometry and press G.', 'muted'));
+}
+
+/**
+ * The first click on a row of the group list selects its group, which makes the panel above the list longer or shorter.
+ * So the second of a double-click can fall on another row, or on a color. It belongs to the row that got the first.
+ */
+function keepDoubleClicks(/** @type {HTMLElement} */ side) {
+    let first = null;
+    const keep = (/** @type {MouseEvent} */ e) => {
+        const row = /** @type {Element} */ (e.target).closest('.orow');
+        if (e.detail < 2) first = row;
+        if (!first || first === row) return;
+        e.stopPropagation();
+        if (e.type !== 'dblclick') return;
+        canvas.focus({ preventScroll: true });
+        if (first.isConnected) first.dispatchEvent(new MouseEvent('dblclick'));   // the first click can have taken an emptied group away
+    };
+    side.addEventListener('click', keep, true);
+    side.addEventListener('dblclick', keep, true);
 }
 
 /** @param {Part} part */
@@ -3453,25 +3523,7 @@ function updatePanel() {
         const pair = ['g-union', 'g-subtract', 'g-intersect'].includes(b.dataset.cmd);
         b.style.display = (pair ? two : one) ? '' : 'none';
     }
-    const out = $('#outline'), focused = out.contains(document.activeElement) ? /** @type {HTMLElement} */ (document.activeElement).dataset.inst : null;
-    out.replaceChildren();
-    if (!doc.insts.length) out.append(textElement('span', 'No groups yet. Select geometry and press G.', 'muted'));
-    for (const inst of doc.insts) {
-        const b = document.createElement('button');
-        b.dataset.inst = inst.id;
-        b.className = 'orow' + (selection.insts.has(inst) || state.editInst === inst ? ' on' : '');
-        b.textContent = defOf(inst).name + (state.editInst === inst ? ' (editing)' : '');
-        b.addEventListener('click', (e) => {
-            if (state.editInst) exitGroup();
-            if (!e.shiftKey) clearSelection();
-            selection.insts.add(inst);
-            updateSelectionOverlay(); updatePanel();
-            if (state.tool === 'scale') tools.scale.refresh();
-        });
-        b.addEventListener('dblclick', () => enterGroup(inst));
-        out.appendChild(b);
-        if (inst.id === focused) b.focus({ preventScroll: true });   // the row that had the focus is gone with the old list
-    }
+    updateGroupList();
     $('#ctxbar').style.display = c.inst ? 'flex' : 'none';
     if (c.inst) $('#ctxname').textContent = `Editing “${defOf(c.inst).name}”`;
     $('#units').value = state.units;   // New and Open change them, and so does their undo
