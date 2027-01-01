@@ -15,10 +15,10 @@ The live site moves only when the owner approved it, in words ([ADR-0013](../dec
 
 1. **Make the truth pass.** Open an issue with the form [Truth pass](../../.github/ISSUE_TEMPLATE/truth-pass.yml), do what each box says, and merge the corrections.
 2. **Prepare a pull request,** and merge it when its checks pass.
-   - `npm version 0.1.1 --no-git-tag-version`. A patch only repairs faults. What changes files or storage is a minor release ([D006](../designs/D006-release-delivery.md#release-identity)).
-   - In `CHANGELOG.md`, move the text below Unreleased into a section for the release, as its first lines describe.
-   - For a new minor release, add the pair of lines for the replaced one to `_redirects`, and its address to `tests/site.test.mjs`.
-   - Add a file that the preview saved to `tests/fixtures/v1/`, with what it must show.
+   - `npm version 0.1.1 --no-git-tag-version`. A patch only repairs faults. New abilities or changes to files or storage make it minor ([D006](../designs/D006-release-delivery.md#release-identity)).
+   - In `CHANGELOG.md`, move the text below Unreleased into the release's section, as its first lines describe.
+   - For a minor release, add the pair of lines for the replaced one to `_redirects`, and its address to `tests/site.test.mjs`.
+   - Add a file saved by the preview to `tests/fixtures/v1/`, with both entries that [Files](../architecture/README.md#files) names.
 3. **Check its commit by hand,** with the table below. The commit's check Cloudflare Pages links to a preview that never changes. Write the results into the pull request.
 4. **Get the owner's approval** for this commit. Meanwhile, merge no change to `.github/workflows/`: GitHub could refuse the move.
 5. **Check the commit:** `git fetch --tags origin`, `git switch --detach <commit>`, `node build/release.mjs release v0.1.1`. It prints "v0.1.1 can go live", or why not.

@@ -102,6 +102,31 @@ test('a model that is one group has a flat pattern too', async ({ app }) => {
     expect(file.bytes.toString('latin1')).toMatch(/^%PDF-1\.4[\s\S]*%%EOF\s*$/);
 });
 
+// Limitation: flat-pdf-holds-one-group
+test('the flat pattern holds the one selected group, or else what is in no group, or else the first group', async ({
+    app,
+    page,
+}) => {
+    const rows = page.locator('#outline button'),
+        pattern = async () => {
+            const text = (await app.download('pdf')).bytes.toString('latin1');
+            return { title: /\/Title \((.*?)\)/.exec(text)[1], text };
+        };
+    await app.open('?sample');
+    const loose = await pattern();
+    expect(loose.title, 'of the walls, which are in no group').toBe('Flat pattern');
+    await rows.nth(0).click();
+    expect((await pattern()).title, 'of the one selected group').toBe('Roof');
+    await rows.nth(1).click({ modifiers: ['Shift'] });
+    expect(await pattern(), 'two selected groups').toEqual(loose);
+
+    await app.press('Escape');
+    await app.click([16, 2, 2], { count: 3 }); // the walls
+    await app.press('Delete');
+    expect(await app.model(), 'all that is left is in groups').toMatchObject({ faces: 0 });
+    expect((await pattern()).title, 'of the first group').toBe('Roof');
+});
+
 test('an empty model has nothing to export or to lay flat, and each button says so', async ({ app }) => {
     await app.open();
     const said = [];

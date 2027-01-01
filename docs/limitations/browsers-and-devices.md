@@ -9,7 +9,7 @@ This is a living document: a change to `playwright.config.mjs`, `playwright.engi
 The browser tests run in three engines, the parts of a browser that show a page: Chromium, Firefox and WebKit.
 Chrome and Edge are built on Chromium, and Safari on WebKit.
 
-- **Before a change is merged:** every test in Chromium, and the most important ones in Firefox and WebKit. Those are a test for each tool, the keyboard, the wheel, the focus, the colors of the view, and saving, opening and restoring a model.
+- **Before a change is merged:** every test in Chromium, and the most important ones in Firefox and WebKit. Those are a test for each tool, the keyboard, the wheel, the focus, the colors of the view, saving, opening and restoring a model, a slow start, and what happens after an update.
 - **Every night:** every test in Firefox and WebKit, except for [a few kinds](#what-is-not-tested-in-every-engine).
 
 | Part | How it is tested |
@@ -20,7 +20,7 @@ Chrome and Edge are built on Chromium, and Safari on WebKit.
 | Window | Every browser test at 1360 by 860 pixels, and the most important ones at 1024 by 700 too, in Chromium. A few use other sizes, or a screen of double density. |
 | Mouse, wheel and keyboard | Playwright sends the browser the events of a mouse and of a keyboard. |
 | Touch | In Chromium only. Tests send it the events of a touch screen: one finger uses a tool, and two orbit and zoom. No screen is touched. |
-| Save and the exports | Tests press Save, STEP, STL, Flat PDF and PNG, take the file that the browser downloads, and check its name and its contents, but of the PDF only that it is whole. The window in which a browser asks where to save never appears. |
+| Save and the exports | Tests press Save, STEP, STL, Flat PDF and PNG, take the file that the browser downloads, and check its name and its contents, but of the PDF only its title and that it is whole. No test checks that its drawing is right. The window in which a browser asks where to save never appears. |
 | Open | Tests press Open, and hand over a file when the browser asks for one. The window in which you choose a file never appears. |
 
 Shapes, sizes, undo and saved files are also tested in Node, without a browser.

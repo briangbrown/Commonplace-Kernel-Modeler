@@ -54,4 +54,4 @@ The record stays in force until that design is accepted and a later record says 
 
 1. Copy [`TEMPLATE.md`](TEMPLATE.md) to `nnnn-short-slug.md` with the next free number.
 2. State the decision as a sentence in the title.
-3. Add it to the table above.
+3. Run `npm run update:docs`, which adds it to the table above.

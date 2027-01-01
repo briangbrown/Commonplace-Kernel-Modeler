@@ -173,8 +173,9 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 ## Upstream changes to watch
 
 [Kernel requests](kernel-requests.md) lists what Plumbline asks of the kernel's project, with a runnable case and the state of each request.
-On the kernel's `main` branch at `e18df2a` of 1 January 2027, not yet released, one entry changes:
+On the kernel's `main` branch at `3365e05` of 1 January 2027, not yet released, two entries change:
 
+- **1:** a window cut through the walls that a push left open is made, and no longer refused. The walls stay open, so the workaround stays, and its probe has to change.
 - **10:** a verb `mirror` reflects bodies. A stretch still needs `transformEntities`.
 
 What 0.2.1 offers and Plumbline does not use yet:

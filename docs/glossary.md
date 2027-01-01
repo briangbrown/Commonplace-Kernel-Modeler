@@ -2,6 +2,7 @@
 
 One meaning per term.
 Designs, code comments, messages and the interface use these words in these senses.
+Many of them name what a design will add, so a row here does not say that the thing exists today.
 A new term is added here first, and when a term changes, it changes here first.
 The last column names the document that defines the term in full.
 
@@ -160,7 +161,7 @@ The last column names the document that defines the term in full.
 | Number format | Whether the point or the comma is the decimal mark. A device preference. | [D013](designs/D013-units-typed-input.md) |
 | Read-back | The value as Plumbline understood it, shown beside the measurements box before Enter. | [D013](designs/D013-units-typed-input.md) |
 | Correction | A value typed after a shape is finished, which resizes that shape in the same undo step. | [D013](designs/D013-units-typed-input.md) |
-| Status line | The line over the viewport that shows the result of the last action. | [D022](designs/D022-interface-shell.md) |
+| Status line | The line that shows the result of the last action: today in the bar below the viewport, later over the viewport. | [D022](designs/D022-interface-shell.md) |
 | Panel dock | The place at the side of the window where panels are shown. | [D022](designs/D022-interface-shell.md) |
 | Command palette | A search box that finds and runs any action. | [D022](designs/D022-interface-shell.md) |
 | Text outline | The model described in words, row by row, for people who cannot see it and for agents. | [D025](designs/D025-accessibility-i18n.md) |
@@ -293,7 +294,7 @@ The last column names the document that defines the term in full.
 | "Reference" alone | Entity reference, or reference content |
 | "Storey" | Level |
 | "Command" for a menu entry | Action |
-| "Operation" for the new model. It names today's 18 functions | Command |
+| "Operation" for the new model. It names today's functions `ops` | Command |
 | "Diff" or "patch" for what an edit changed | Change record. A read-model patch is the display data that travels with it |
 | "Error" for an expected refusal | Refusal |
 | "Runner" for what runs a tool | Tool runner |

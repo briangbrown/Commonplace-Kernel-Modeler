@@ -25,6 +25,8 @@ Its last line says what happens to your work if the site has to go back to the r
 - What Follow Me makes counts as one solid, also where the path runs through the middle of the profile. A point that nobody sees could stay in it, and then Explode refused the group.
 - Explode keeps the paint of the group. It was lost when the model held something else outside its groups.
 - Erasing faces that go through each other leaves no point behind that nobody sees. With one, a closed group showed "not a closed solid", and Explode refused it. Models that hold one from before are right again.
+- When Move, Rotate or Scale cannot read a typed value, the reason stays on the status line while the pointer moves, as with Push/Pull and Offset. It went away when faces or lines were moved.
+- The button Flat PDF says what the file holds: the selected faces, one selected group, the group you are editing, or what is in no group.
 - After an update, Back no longer opens a page that says that it could not start, or that mixes two versions. A page of 0.1.0 can still do so once, and Reload repairs it.
 
 ## 0.1.0 (2027-01-01)

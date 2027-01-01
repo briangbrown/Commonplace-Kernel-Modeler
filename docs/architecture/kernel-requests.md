@@ -39,7 +39,7 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Values of a refusal as numbers](#values-of-a-refusal-as-numbers) | Ready to file | None known | None | [`refusal-values`](../../tests/kernel-requests/refusal-values.mjs) |
 | [A refusal writes nothing to the console](#a-refusal-writes-nothing-to-the-console) | Released | [1553](https://github.com/commonplace-technologies/kernel/issues/1553) | None | [`refusal-console`](../../tests/kernel-requests/refusal-console.mjs) |
 | [Lineage for corners and healed edges](#lineage-for-corners-and-healed-edges) | Ready to file | None known | None | [`lineage-gaps`](../../tests/kernel-requests/lineage-gaps.mjs) |
-| [Cut a model with a plane](#cut-a-model-with-a-plane) | Ready to file | None known | None | [`section`](../../tests/kernel-requests/section.mjs) |
+| [Cut a model with a plane](#cut-a-model-with-a-plane) | Built upstream | [1699](https://github.com/commonplace-technologies/kernel/pull/1699) | None | [`section`](../../tests/kernel-requests/section.mjs) |
 | [The kernel's version at run time](#the-kernels-version-at-run-time) | Ready to file | None known | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
 | [A dry run in every tool of the MCP server](#a-dry-run-in-every-tool-of-the-mcp-server) | Ready to file | None known | None | [`mcp-dry-run`](../../tests/kernel-requests/mcp-dry-run.mjs) |
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Ready to file | None known | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
@@ -84,7 +84,7 @@ A closed path is refused, so Follow Me refuses a path that it took with kernel 0
 An arch gives `ok` and almost no volume (KA-19).
 The application refuses curved paths, so nobody meets this yet.
 Curved paths for Follow Me need it, or a check of the volume.
-On `main` at `b2b1c86` the option `position: 'keep'` gave the right volume, and the default did not.
+On 0.2.1 the option `position: 'keep'` gives the right volume, and the default does not.
 The kernel's list of known limitations there said that a sweep with this frame follows the arc in straight pieces. It did not say that the solid collapses.
 
 ### Copy faces and edges between models
@@ -152,11 +152,12 @@ Dimensions and notes will follow edges and corners.
 
 Plans and sections need exact outlines (KA-10).
 [D017](../designs/D017-sections.md) computes them on screen and subtracts a large box for drawings.
+On `main` at `3365e05` of 1 January 2027 a verb `section` gives these outlines, with exact curves and areas. No release has it yet.
 
 ### The kernel's version at run time
 
 Saved files and problem reports should name it.
-D003's adapter will read it from the package while building.
+Plumbline's build reads it from the package, so the page and every saved file name it already.
 
 ### A dry run in every tool of the MCP server
 

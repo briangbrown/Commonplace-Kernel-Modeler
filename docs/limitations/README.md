@@ -11,6 +11,7 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [An outline closed with an arc makes no face at the corner of a solid](live/curve-at-a-corner-makes-no-face.md) | Draw the outline away from the solid, make it a group with G, and move the group to the corner. |
 | [Explode works only with closed solids](live/explode-needs-closed-solids.md) | Make the loose faces and lines a group of their own, or erase them. To change an open group, double-click it and edit it from inside. |
 | [A face drawn alone can turn over](live/face-alone-turns-over.md) | Go on working: only the side that you see has changed, not the shape, and a solid shows only the fronts of its faces. Erase the line before you push the face into a solid, because a line that stays in the wall can keep the solid open. |
+| [Flat PDF holds one group, or only what is in no group](live/flat-pdf-holds-one-group.md) | Select one group, press Flat PDF, and do the same for each other group. |
 | [Follow Me takes only a profile that is square to its path, fits around it and has no hole](live/follow-me-needs-a-fitting-profile.md) | Draw the profile square to an edge of the path and beside it, and small enough for the corners and gaps of the path. For a pipe, follow the outline and the hole as two solid profiles, then use Subtract. |
 | [Follow Me takes only flat paths of straight edges](live/follow-me-needs-a-flat-straight-path.md) | Draw a curve as a run of short straight lines. Follow each flat part of any other path on its own. Draw a side with an almost straight corner as one straight line. |
 | [Intersect is refused when two groups do not overlap](live/intersect-needs-an-overlap.md) | Move one group into the other first. |
@@ -18,7 +19,7 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [Paint is lost when solids are combined](live/paint-is-lost-when-solids-combine.md) | Combine the solids first, then paint. |
 | [Painting one copy of a group paints them all](live/paint-reaches-every-copy.md) | Select the copy and press Make unique before you paint it. |
 | [The title inside a PDF keeps only plain English letters](live/pdf-title-loses-letters.md) | Give the file a name that says what it holds. |
-| [Pushing one part of a divided face that is connected to a wall or a solid leaves an open shape](live/push-beside-a-flat-face.md) | Undo, make the face a group with G, then double-click the group and push the face there. |
+| [Pushing one part of a divided face that is connected to a wall or a solid leaves an open shape](live/push-beside-a-flat-face.md) | Undo, make the face a group with G, then double-click the group and push the face there. Inside a group, where G is refused, undo, erase the faces and lines beside the face, then push it again. |
 | [A shape that touches a solid only at a corner becomes a group](live/shape-at-a-corner-becomes-a-group.md) | Double-click the group to go on with the shape, for example to push it up. |
 | [A STEP file holds no names and no colors](live/step-holds-no-names-or-colors.md) | Send a picture of the painted model beside the file, and name the parts in the other program. |
 | [Inside a stretched group, sizes are not shown and some tools do not work](live/stretched-group-shows-no-sizes.md) | Measure with Tape Measure, which is right everywhere. Draw on sloped faces with Line. Draw circles and arcs outside the group. |
@@ -28,7 +29,7 @@ Three things are not in this list:
 
 - **Browsers and devices.** [Browsers and devices](browsers-and-devices.md) says where Plumbline was tested, and where it never was.
 - **Features that do not exist yet.** They are on the [roadmap](../roadmap.md), for example [guides](../designs/D014-inference-guides.md#work-items), [section planes](../designs/D017-sections.md#work-items) and [groups inside groups](../designs/D016-objects.md#work-items).
-- **Other faults.** The [review of December 2026](../reviews/2026-12/README.md) describes them. The [first phase of the roadmap](../roadmap.md#phase-0-safe-ground) repairs the most serious ones now. Others wait for a later phase, for example [a site of several kilometers that is blank after Zoom to fit](../designs/D020-views-scenes.md#work-items).
+- **Other faults.** The [review of December 2026](../reviews/2026-12/README.md) describes them. The [first phase of the roadmap](../roadmap.md#phase-0-safe-ground) repaired the most serious ones in release 0.1.0. Others wait for a later phase, for example [a site of several kilometers that is blank after Zoom to fit](../designs/D020-views-scenes.md#work-items).
 
 ## Retired
 

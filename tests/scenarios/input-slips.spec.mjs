@@ -712,7 +712,7 @@ test('the reason of a refusal stays while the pointer moves, and goes when the t
     await app.open();
     await app.box(6, 4, 3);
     const why = `“12-6” cannot be read as a length. Type, for example, 12'-6".`;
-    for (const key of ['p', 'f']) {
+    for (const key of ['p', 'f', 'm']) {
         await app.press(key);
         await app.click([3, 2, 3]);
         await app.nudge(9, 9);
