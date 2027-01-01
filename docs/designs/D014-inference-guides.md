@@ -78,7 +78,7 @@ interface SnapDeclaration {
 }
 interface SnapInput {
   pointer: { x: number; y: number }
-  // All a row knows of the camera, so snaps work the same in perspective and in parallel projection.
+  // All a row knows of the camera, so snaps work the same in every projection (D020).
   view: { ray(x: number, y: number): Ray; project(p: Vec3): { x: number; y: number }; eye(p: Vec3): Vec3 }
   near: Near[]                                 // what the index found within reach, with its read-model records;
                                                // asked once per pointer move, and the model is never scanned

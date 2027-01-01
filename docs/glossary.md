@@ -184,6 +184,9 @@ The last column names the document that defines the term in full.
 
 | Term | Meaning | Source |
 | --- | --- | --- |
+| Parallel projection | A view without vanishing points: equal lengths draw equal at any depth, so it has a scale. | [D020](designs/D020-views-scenes.md) |
+| Two-point perspective | A perspective in which upright lines stay upright, as in an architect's street view. | [D020](designs/D020-views-scenes.md) |
+| Backdrop | Sky and ground, painted behind the model. It hides nothing. | [D024](designs/D024-visual-design-rendering.md) |
 | Scene | A saved view, with its visible tags, display style, sections and sun. | [D020](designs/D020-views-scenes.md) |
 | Active plane | A section plane that cuts the view now. Which planes are active belongs to the session. | [D017](designs/D017-sections.md) |
 | Trial plane | A section plane that is being placed, dragged or tried, and is not in the document. | [D017](designs/D017-sections.md) |
@@ -191,6 +194,8 @@ The last column names the document that defines the term in full.
 | Display style | How the model is drawn, such as Shaded, Hidden line or X-ray. | [D024](designs/D024-visual-design-rendering.md) |
 | Token | A named color with one meaning, used by the interface and the view alike. | [D024](designs/D024-visual-design-rendering.md) |
 | Casing | The contrasting edge around a mark or outline, so that it shows on any paint. | [D024](designs/D024-visual-design-rendering.md) |
+| Shader | A small program that runs on the graphics card. | [D024](designs/D024-visual-design-rendering.md) |
+| Draw call | One instruction to the graphics card to draw something. Many of them make a frame slow. | [D007](designs/D007-performance.md) |
 | Sheet | A page of a drawing set, with placed views and a title block. | [D021](designs/D021-drawings-output.md) |
 | Placed view | A scene shown on a sheet at a stated scale. | [D021](designs/D021-drawings-output.md) |
 | Line drawing | A view worked out as lines at full size, with hidden lines removed. | [D021](designs/D021-drawings-output.md) |
