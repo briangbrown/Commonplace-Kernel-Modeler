@@ -1,6 +1,6 @@
 // Undo and redo lead only to states that existed, whatever was refused in between (D001-5).
 // tests/core/undo.test.mjs walks through full undo lists, which takes long in a page.
-import { expect, FT, K, test } from './app.mjs';
+import { addressOf, expect, FT, K, test } from './app.mjs';
 
 /** Everything in the document but its ids, which are new when an operation runs again: shape, paint, names and places. */
 async function look(app) {
@@ -283,12 +283,12 @@ test('direct: the faces inside a pushed ring share one group, which keeps their 
 
 /** Opens Plumbline with a kernel that answers `false` once to `undo` or `redo` when `forget` says so. */
 async function openForgetful(app) {
-    await app.page.route('**/kernel.js', (route) =>
+    await app.page.route(addressOf('kernel.js'), (route) =>
         route.fulfill({
             contentType: 'text/javascript',
             body: `
-        export * from './kernel.js?whole';
-        import * as kernel from './kernel.js?whole';
+        export * from '${route.request().url()}?whole';
+        import * as kernel from '${route.request().url()}?whole';
         const answer = (name) => (model) => { if (window.forgets !== name) return kernel[name](model); window.forgets = ''; return false; };
         export const undo = answer('undo'), redo = answer('redo');`,
         }),

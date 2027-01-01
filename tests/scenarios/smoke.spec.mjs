@@ -2,13 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { startFaults } from '../../build/smoke.mjs';
-import { expect, test } from './app.mjs';
+import { addressOf, expect, test } from './app.mjs';
 
 /** What the smoke test says of the site when the host serves `file` with its text changed. */
 async function faultsWith({ browser, address, root }, file, change, time) {
     // a context of its own, as in the smoke test: nothing else listens there
     const page = await browser.newPage();
-    await page.route(address + file, async (route) => {
+    await page.route(file ? addressOf(file) : address, async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, body: change(await response.text()) });
     });

@@ -26,6 +26,7 @@ after(() => {
 const FILES = {
     '404.html': 'No page here',
     'app.js': 'export {};',
+    'assets/part.js': 'export const part = 1;',
     'core/read.js': 'export const read = 1;',
     'index.html': 'The start page',
 };
@@ -38,7 +39,7 @@ const build = { product: 'plumbline', release: '0.1.0', commit: COMMIT, kernel: 
 fs.writeFileSync(listFile, JSON.stringify(build));
 fs.writeFileSync(
     path.join(folder, '_headers'),
-    "/*\n  Content-Security-Policy: default-src 'none'\n  Cache-Control: no-cache\n/core/*\n  X-Core: yes\n  Cache-Control: no-transform\n",
+    "/*\n  Content-Security-Policy: default-src 'none'\n  Cache-Control: no-cache\n/core/*\n  X-Core: yes\n  Cache-Control: no-transform\n/assets/*\n  ! Cache-Control\n  Cache-Control: max-age=900\n",
 );
 fs.writeFileSync(
     path.join(folder, '_redirects'),
@@ -66,7 +67,6 @@ async function host(alter = (answer) => answer) {
         else {
             const from = await fetch(`http://127.0.0.1:${local.address().port}${file}`, { redirect: 'manual' });
             answer = { status: from.status, headers: Object.fromEntries(from.headers), body: await from.text() };
-            if (from.status === 404) answer.headers['cache-control'] = 'no-store';
         }
         const { status, headers, body } = alter({ ...answer, address });
         response.writeHead(status, { ...headers, 'x-from-the-host': 'yes' }).end(body);
@@ -133,23 +133,32 @@ for (const [what, where, change, says] of [
     ],
     ['a redirect for good', '/v0/some/page', () => ({ status: 301 }), /^\/v0\/some\/page: the answer is 301/],
     [
-        'the application at an unknown address',
-        '/smoke-test/no-such-page',
-        () => ({ status: 200 }),
-        /unknown address is 200/,
+        'a file with a hashed name that browsers ask for each time',
+        '/assets/part.js',
+        ({ headers }) => ({ headers: { ...headers, 'cache-control': 'no-cache, max-age=900' } }),
+        /^\/assets\/part\.js: the header cache-control is "no-cache, max-age=900", not "max-age=900"/,
     ],
-    [
-        'another page at an unknown address',
-        '/smoke-test/no-such-page',
-        () => ({ body: 'The start page' }),
-        /does not show 404\.html/,
-    ],
-    [
-        'a page for unknown addresses that browsers may keep',
-        '/smoke-test/no-such-page',
-        ({ headers }) => ({ headers: { ...headers, 'cache-control': 'max-age=60' } }),
-        /no-such-page: the header cache-control is "max-age=60"/,
-    ],
+    // below /assets/ an answer that is not the file would be kept under its name
+    ...['/smoke-test/no-such-page', '/assets/no-such-file.js'].flatMap((unknown) => [
+        [
+            `the application at the unknown address ${unknown}`,
+            unknown,
+            () => ({ status: 200 }),
+            /unknown address is 200/,
+        ],
+        [
+            `another page at the unknown address ${unknown}`,
+            unknown,
+            () => ({ body: 'The start page' }),
+            /does not show 404\.html/,
+        ],
+        [
+            `a page that browsers may keep at the unknown address ${unknown}`,
+            unknown,
+            ({ headers }) => ({ headers: { ...headers, 'cache-control': 'max-age=900' } }),
+            /no-such-\S+: the header cache-control is "max-age=900", not "no-store"/,
+        ],
+    ]),
 ])
     test(`the smoke test names ${what}, and nothing else`, async () => {
         const faults = await faultsWhen(where, change);
@@ -161,7 +170,7 @@ test('every difference in the list is named', async () => {
     const other = {
         ...build,
         release: '0.0.9',
-        files: [{ ...files[0], sha256: 'ff' }, files[1], files[2], { path: 'x.js' }],
+        files: [{ ...files[0], sha256: 'ff' }, ...files.slice(1, -1), { path: 'x.js' }],
     };
     const faults = await faultsWhen('/build.json', () => ({ body: JSON.stringify(other) }));
     assert.deepEqual(faults, [

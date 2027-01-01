@@ -135,7 +135,7 @@ That is safe only once an older build refuses newer data without overwriting it 
 - **Boot loader.** `index.html` names one small script, which loads the application and shows a readable message if that fails. Phase 0 ships it with today's names and `no-cache` on every file.
 - **Update prompt.** The page reads `build.json` at start, on regaining focus and when a lazy load fails. Any other `commit`, newer or older, shows "Update available"; accepting writes pending saves, then reloads.
 - **One file list,** derived from the build output, not from fixed names (OPS-6).
-- **Hosting rules.** One cache rule matches each path, because the service joins the values of two. The build ships `404.html`, without which a missing file gets the start page. The smoke test checks both.
+- **Hosting rules.** Each path gets one cache value: the rule for `assets/` takes the general one away, because the service joins two. The build ships `404.html`, without which a missing file gets the start page. The smoke test checks both.
 - **One local server** serves `dist/` on `localhost` with `_headers` applied by path, for `npm run serve` and the suite (OPS-6, SEC-8).
 - **`vendor.js` leaves the repository** in D002-1. Until then CI fails if the committed copy differs from a rebuild (SEC-6).
 - **Source maps.** Only the application's are deployed: the kernel's is 13.8 MB (D002).
@@ -259,7 +259,7 @@ A flag at `on` is deleted in the next release.
 | --- | --- |
 | The hosting service's build and CI's build differ in bytes. | Pin Node and every tool. CI builds the branch head. |
 | A faulty worker strands users on a broken build. | Keep it small and tested, never cache `sw.js`, and offer the recovery action. |
-| Not verified: the hosting service drops old hashed files while a page needs one. | A failed lazy load shows the update prompt. From Phase 2 the worker holds the whole release. |
+| The hosting service drops old hashed files while a page needs one. | A failed lazy load shows the update prompt. From Phase 2 the worker holds the whole release. |
 
 ## Work items
 
@@ -300,3 +300,6 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | D006-8 depends on D006-4 and no longer on D006-5. It needs what D006-5 has built, but D006-5 is done only after the second release, which has to wait for D006-8. | A correction found while building D002-1. |
 | 2027-01-01 | The smoke test compares again for up to three minutes, because the host does not switch over everywhere at once. At the release of 0.1.0 it compared in those seconds and failed, and the next run found no difference. The owner can also tag a commit by publishing a release on GitHub, as they did for 0.1.0: it starts the same workflow. | Seen at the first release. |
 | 2027-01-01 | Details of "Dependencies". The bot waits until a version is seven days old, except for the kernel and for a fix of a known weakness. It opens one pull request for the tools and one for the actions. It has one schedule for all packages, so its monthly pull request for the kernel is only a notice: a person looks for new versions more often, and D003's procedure decides. three.js comes with its types. zod, which the table does not name, is shipped: it gets a pull request of its own, and like three.js it stays within the kernel's accepted range, so that the site holds one copy. | Details settled while building D006-6. |
+| 2027-01-01 | "Hosting rules" says how each path gets one cache value. The risk about old hashed files is no longer marked "Not verified": the service can keep them for up to a week, and says that they can go at any time. | Corrections of fact, from the service's documentation and its own tool (wrangler 4.177.0). |
+| 2027-01-01 | The page asks for `build.json` at most once in 10 minutes when it regains the focus. The prompt says first when a reload would lose work, and offers to save a file. A build whose prompt was closed is offered again in that tab only when a lazy load fails, because a reload repairs that. | Details settled while building D006-8. |
+| 2027-01-01 | The page preloads the scripts of its start, which hashed names allow again. A first visit on a slow line is about 11 % shorter in all three engines. | Measured while building D006-8. |

@@ -2,7 +2,7 @@
 # what the application needs: scripts, styles and data from its own address (D008).
 # index.html holds a copy of it. An exception goes to the one address that needs it,
 # and gets a decision record. `no-cache` lets a browser keep a file but makes it ask
-# each time whether the file changed, so an old file from the cache does not meet a new one.
+# each time whether the file changed. After Back some browsers do not ask, and open the old page.
 /*
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Cross-Origin-Opener-Policy: same-origin
@@ -13,7 +13,14 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cache-Control: no-cache
 
+# The name of each of these files holds the hash of its content (D006), so a browser may keep them for good: a page, old
+# or new, names the files of its own build. The line with `!` takes the value of the rule above away. Without it the host
+# would join both. An address here that no file has is never kept: the host answers 404 with `no-store`.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
 # The worker of the runner (D008) may load its own scripts, and fetch nothing. The host gives this address both policies,
 # and a browser keeps to all that it is given.
-/hosts/browser/runner-worker.js
+/assets/runner-worker.*
   Content-Security-Policy: default-src 'none'; script-src 'self'

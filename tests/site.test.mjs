@@ -8,6 +8,7 @@ import path from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LIBRARIES } from '../build/library-list.mjs';
+import { fileNamed, plain } from '../build/names.mjs';
 import { rulesOf } from '../build/serve.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,13 +55,24 @@ buildSite(site);
 const git = gitIn(site),
   commit = git('rev-parse', 'HEAD');
 const read = (file) => fs.readFileSync(path.join(site, 'dist', file), 'utf8');
+/** Where the site has the file that is called so without its hash. */
+const at = (name) => fileNamed(path.join(site, 'dist'), name);
+const listed = (dist = path.join(site, 'dist')) =>
+  JSON.parse(fs.readFileSync(path.join(dist, 'build.json'), 'utf8')).files.map((f) => f.path);
+/** What the build noted of each script of the application, by its plain name. */
+const made = () =>
+  Object.fromEntries(
+    Object.entries(JSON.parse(fs.readFileSync(path.join(site, 'out/application.json'), 'utf8'))).map(
+      ([file, output]) => [plain(file.replace(/^dist\//, '')), output],
+    ),
+  );
 
 test('every file that the pages and scripts name is deployed', () => {
   const named = [];
   for (const page of ['index.html', '404.html'])
     for (const [, url] of read(page).matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g))
       if (!url.startsWith('data:')) named.push(url);
-  const scripts = ['boot.js']; // and every file that one of them imports
+  const scripts = [at('boot.js')]; // and every file that one of them imports
   for (const script of scripts)
     for (const [, url] of read(script).matchAll(
       /\b(?:(?:import|export)[\w\s$,*{}]*from|import\(?|new Worker\(new URL\()"(\.[^"]+)"/g,
@@ -72,30 +84,27 @@ test('every file that the pages and scripts name is deployed', () => {
         scripts.push(file);
       }
     }
-  for (const url of [
-    '/404.css',
-    './app.css',
-    './boot.js',
-    'app.js',
-    'kernel.js',
-    'three.js',
-    'zod.js',
-    'hosts/browser/runner-worker.js',
-  ])
-    assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
+  const names = named.map((url) => plain(path.posix.join('.', url).replace(/^\//, '')));
+  for (const name of ['404.css', 'app.css', 'boot.js', 'app.js', 'kernel.js', 'three.js', 'zod.js', 'runner-worker.js'])
+    assert.ok(names.includes(name), `${name}: ${named.join(' ')}`);
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
 });
 
 test('the first script needs no other, so that it can say that one is missing (D006)', () => {
-  const { imports } = JSON.parse(fs.readFileSync(path.join(site, 'out/application.json'), 'utf8'))['dist/boot.js'];
   assert.deepEqual(
-    imports.map(({ path: file, kind }) => [file, kind]),
-    [['dist/app.js', 'dynamic-import']],
+    made()['boot.js'].imports.map(({ path: file, kind }) => [file, kind]),
+    [[`dist/${at('app.js')}`, 'dynamic-import']],
   );
 });
 
-test('the page preloads no script, because on a reload WebKit would take an old one from its memory (D005)', () => {
-  assert.doesNotMatch(read('index.html').replace(/<!--[\s\S]*?-->/g, ''), /modulepreload|rel="?preload/);
+test('the page asks at once for every script that the application needs to start, and for no other (D006)', () => {
+  const needed = [at('app.js')]; // and all that one of them imports before it runs
+  for (const script of needed)
+    for (const [, name] of read(script).matchAll(/\b(?:import|export)\b[\w\s$,*{}]*(?:from)?"\.\/([^"]+)"/g))
+      if (!needed.includes(`assets/${name}`)) needed.push(`assets/${name}`);
+  const preloaded = [...read('index.html').matchAll(/<link rel="modulepreload" href="\.\/([^"]+)">/g)].map((m) => m[1]);
+  assert.deepEqual(preloaded.sort(), needed.sort());
+  assert.deepEqual(needed.map(plain).sort(), ['app.js', 'kernel.js', 'three.js', 'zod.js']);
 });
 
 // A change here is a decision about security: an exception gets a decision record (D008).
@@ -108,7 +117,10 @@ const HEADERS = `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cache-Control: no-cache
-/hosts/browser/runner-worker.js
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/assets/runner-worker.*
   Content-Security-Policy: default-src 'none'; script-src 'self'
 `;
 
@@ -132,13 +144,27 @@ test('the page carries the policy of the headers, before it loads anything (D008
 test('the worker of the runner gets the policy of the page and its own, and no other address does (D008)', () => {
   const { headersAt } = rulesOf(path.join(site, 'dist')),
     policyOf = (address) => headersAt(address)['content-security-policy'];
-  assert.equal(
-    policyOf('/hosts/browser/runner-worker.js'),
-    `${policyOf('/')}, default-src 'none'; script-src 'self'`,
-    'as the host joins them, and a browser keeps to both',
-  );
-  for (const { path: file } of JSON.parse(read('build.json')).files)
-    if (file !== 'hosts/browser/runner-worker.js') assert.equal(policyOf(`/${file}`), policyOf('/'), file);
+  const workers = [at('runner-worker.js'), `${at('runner-worker.js')}.map`];
+  for (const worker of workers)
+    assert.equal(
+      policyOf(`/${worker}`),
+      `${policyOf('/')}, default-src 'none'; script-src 'self'`,
+      `${worker}: as the host joins them, and a browser keeps to both`,
+    );
+  for (const file of listed()) if (!workers.includes(file)) assert.equal(policyOf(`/${file}`), policyOf('/'), file);
+});
+
+test('a browser keeps a file with a hash in its name for good, and asks each time about any other (D006)', () => {
+  const { headersAt } = rulesOf(path.join(site, 'dist')),
+    kept = (file) => headersAt(`/${file}`)['cache-control'];
+  const hashed = listed().filter((file) => file.startsWith('assets/'));
+  for (const file of hashed) {
+    assert.match(file, /^assets\/[\w-]+\.[0-9a-f]{12}\.(?:css|js|js\.map)$/);
+    assert.equal(kept(file), 'public, max-age=31536000, immutable', file);
+  }
+  const fixed = ['', 'build.json', ...listed().filter((file) => !hashed.includes(file))];
+  assert.deepEqual(fixed, ['', 'build.json', '404.html', 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.txt', 'index.html']);
+  for (const file of fixed) assert.equal(kept(file), 'no-cache', file);
 });
 
 test('no server code answers in place of the files, because the host sends none of the headers with it (ADR-0003)', () => {
@@ -266,6 +292,37 @@ test('a build of the same commit in another folder, time zone and language is th
   assert.equal(fs.readFileSync(path.join(other, 'dist/build.json'), 'utf8'), read('build.json'));
 });
 
+test('a change renames the file that it is in and every file that leads there, and nothing else has another name (D006)', () => {
+  const other = folder();
+  buildSite(other);
+  const gitThere = gitIn(other),
+    dist = path.join(other, 'dist'),
+    before = listed(dist);
+  /** Commits a change, builds, and answers the plain names of the files with a hash that have another name now. */
+  const renamed = (file, change) => {
+    if (file) fs.writeFileSync(path.join(other, file), change(fs.readFileSync(path.join(other, file), 'utf8')));
+    gitThere('commit', '--quiet', '--all', '--allow-empty', '--message', 'Another commit');
+    execFileSync(process.execPath, ['build/site.mjs'], { cwd: other });
+    const now = listed(dist);
+    assert.ok(fs.readFileSync(path.join(dist, 'index.html'), 'utf8').includes(gitThere('rev-parse', 'HEAD')));
+    return now.filter((name) => !before.includes(name)).map(plain);
+  };
+  assert.deepEqual(renamed(), [], 'another commit of the same files');
+  const styles = renamed('app.css', (text) => `${text}/* changed */\n`);
+  assert.deepEqual(styles, ['app.css'], 'only the page names it');
+  const worker = renamed('src/hosts/browser/runner-worker.js', (text) => `${text}postMessage('more');\n`);
+  assert.deepEqual(
+    worker.sort(),
+    ['app.css', 'app.js', 'app.js.map', 'boot.js', 'boot.js.map', 'runner-worker.js', 'runner-worker.js.map'],
+    'the application starts the worker, and the first script loads the application',
+  );
+  const library = path.join(other, 'out/zod.content-hash.js');
+  fs.appendFileSync(library, '// another version\n');
+  const all = renamed();
+  for (const name of ['zod.js', 'kernel.js']) assert.ok(all.includes(name), `${name}: ${all}`);
+  assert.ok(!all.includes('three.js'), 'it does not use that library');
+});
+
 test('the build writes only where git does not look, and nothing of it is committed', () => {
   assert.deepEqual(git('status', '--porcelain', '--ignored').split('\n'), ['?? node_modules', '!! dist/', '!! out/']);
   assert.equal(execFileSync('git', ['ls-files', 'dist', 'out'], { cwd: root, encoding: 'utf8' }), '');
@@ -273,7 +330,7 @@ test('the build writes only where git does not look, and nothing of it is commit
 
 test('each library file has every name that it should, and the scripts of the application hold no code of a package', async () => {
   for (const [library, { packages }] of Object.entries(LIBRARIES)) {
-    const found = Object.keys(await import(pathToFileURL(path.join(site, 'dist', `${library}.js`)).href));
+    const found = Object.keys(await import(pathToFileURL(path.join(site, 'dist', at(`${library}.js`))).href));
     for (const [name, taken] of Object.entries(packages))
       assert.deepEqual(
         (taken === '*' ? Object.keys(await import(name)) : taken).filter((n) => !found.includes(n)),
@@ -282,8 +339,7 @@ test('each library file has every name that it should, and the scripts of the ap
       );
   }
   // code from a package would be deployed without its license in the notices
-  const made = Object.values(JSON.parse(fs.readFileSync(path.join(site, 'out/application.json'), 'utf8'))),
-    inputs = [...new Set(made.flatMap((output) => Object.keys(output.inputs)))];
+  const inputs = [...new Set(Object.values(made()).flatMap((output) => Object.keys(output.inputs)))];
   assert.ok(inputs.includes('src/app.js'), inputs.join());
   assert.deepEqual(
     inputs.filter((file) => !file.startsWith('src/')),
@@ -292,22 +348,22 @@ test('each library file has every name that it should, and the scripts of the ap
 });
 
 test('the schema library is told to make no code from text before anything can use it, because the policy forbids it (D008)', async () => {
-  const { z } = await import(pathToFileURL(path.join(site, 'dist/zod.js')).href);
+  const { z } = await import(pathToFileURL(path.join(site, 'dist', at('zod.js'))).href);
   assert.equal(z.config().jitless, true);
-  assert.match(read('kernel.js'), /\bimport\{z as \w+\}from"\.\/zod\.js"/);
+  assert.match(read(at('kernel.js')), /\bimport\{z as \w+\}from"\.\/zod\.[0-9a-f]{12}\.js"/);
 });
 
 test('the map of each script of ours is deployed and names its sources, and no library names a map', () => {
-  const { files } = JSON.parse(read('build.json')),
-    maps = files.map((f) => f.path).filter((file) => file.endsWith('.map'));
-  assert.deepEqual(maps, ['app.js.map', 'boot.js.map', 'hosts/browser/runner-worker.js.map']);
+  const maps = listed().filter((file) => file.endsWith('.map'));
+  assert.deepEqual(maps.map(plain), ['app.js.map', 'boot.js.map', 'runner-worker.js.map']);
   for (const map of maps) {
     const script = map.replace(/\.map$/, '');
     assert.ok(read(script).endsWith(`\n//# sourceMappingURL=${path.basename(map)}\n`), script);
     for (const source of JSON.parse(read(map)).sources.filter((name) => name !== 'kernel:version'))
       assert.ok(fs.existsSync(path.join(site, 'dist', path.dirname(map), source)), source);
   }
-  for (const library of Object.keys(LIBRARIES)) assert.doesNotMatch(read(`${library}.js`), /\n\/\/# sourceMappingURL/);
+  for (const library of Object.keys(LIBRARIES))
+    assert.doesNotMatch(read(at(`${library}.js`)), /\n\/\/# sourceMappingURL/);
 });
 
 test('the build stops at a package that no library file holds, and at a name that one lacks', () => {
@@ -348,7 +404,7 @@ test('the build stops at a package that no library file holds, and at a name tha
 });
 
 test('the build stops at a package without a license text or with an unlisted license', () => {
-  const WRITTEN = ['out/fixture.js', 'out/THIRD-PARTY-NOTICES.txt'];
+  const WRITTEN = ['out/fixture.content-hash.js', 'out/THIRD-PARTY-NOTICES.txt'];
   const build = (license, files) => {
     const dir = folder();
     const at = path.join(dir, 'node_modules', 'fixture');

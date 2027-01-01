@@ -1,5 +1,5 @@
 {
-  "core": 28,
+  "core": 31,
   "files": {
     "build.spec.mjs": 10,
     "buttons.spec.mjs": 9,
@@ -35,9 +35,11 @@
     "start.spec.mjs": 7,
     "targets.spec.mjs": 10,
     "tools.spec.mjs": 16,
+    "two-builds.spec.mjs": 3,
     "typed-values.spec.mjs": 25,
     "undo-integrity.spec.mjs": 12,
     "units.spec.mjs": 12,
+    "update.spec.mjs": 34,
     "view.spec.mjs": 12
   }
 }

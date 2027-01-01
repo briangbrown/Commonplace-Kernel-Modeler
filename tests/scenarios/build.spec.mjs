@@ -1,7 +1,7 @@
 // The site as it is deployed: the stamp of its build, and what the page shows when a part of it is missing (D006).
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, started, test } from './app.mjs';
+import { addressOf, expect, started, test } from './app.mjs';
 
 test('the page and the files it saves name the release, commit and kernel of the build', async ({
     app,
@@ -47,11 +47,14 @@ test('a bundle that lacks an export ends in a message, and a reload with the rig
     await page.evaluate(() => plumbline.idle());
     const model = await page.evaluate(() => plumbline.read());
 
-    await page.route('**/three.js', async (route) => {
-        const response = await route.fetch(),
-            whole = await response.text(),
+    // The next build has other names, as every build with another content: each hash is turned round.
+    const turned = (text) => text.replace(/\.[0-9a-f]{12}\./g, (hash) => [...hash].reverse().join(''));
+    await page.route('**/*', async (route) => {
+        const url = route.request().url(),
+            response = await route.fetch({ url: turned(url) }),
+            whole = turned(await response.text()),
             body = whole.replace(' as LineMaterial,', ' as LineMaterial2,');
-        expect(body, 'the file has lost an export').not.toBe(whole);
+        if (url.includes('/three.')) expect(body, 'the file has lost an export').not.toBe(whole);
         await route.fulfill({ response, body });
     });
     await page.goto(address);
@@ -61,7 +64,7 @@ test('a bundle that lacks an export ends in a message, and a reload with the rig
     );
     await expect(failure(page)).toContainText('The model kept in this browser is unchanged.');
 
-    await page.unroute('**/three.js');
+    await page.unroute('**/*');
     await expect(page.getByRole('button', { name: 'Reload' }), 'the keyboard is already there').toBeFocused();
     await page.keyboard.press('Enter');
     await started(page);
@@ -70,7 +73,7 @@ test('a bundle that lacks an export ends in a message, and a reload with the rig
 
 for (const missing of ['app.css', 'app.js', 'kernel.js', 'three.js', 'zod.js'])
     test(`a site without ${missing} says that it could not start`, async ({ page, address }) => {
-        await page.route(`**/${missing}`, (route) =>
+        await page.route(addressOf(missing), (route) =>
             route.fulfill({ status: 404, contentType: 'text/html', body: 'There is no page at this address' }),
         );
         await page.goto(address);
@@ -82,8 +85,8 @@ test('a site whose styles arrive after the first script starts all the same', { 
     app,
     page,
 }) => {
-    const first = page.waitForResponse('**/boot.js');
-    await page.route('**/app.css', async (route) => {
+    const first = page.waitForResponse(addressOf('boot.js'));
+    await page.route(addressOf('app.css'), async (route) => {
         await (await first).finished();
         await route.continue();
     });

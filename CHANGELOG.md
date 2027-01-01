@@ -10,6 +10,14 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Added
+
+- When a newer version of Plumbline is there, a bar over the view says "Update available". Nothing else changes until you choose Reload. Your model is saved first, and where a reload would lose work, the bar says so and offers to save a file.
+
+### Fixed
+
+- After an update, Back no longer opens a page that says that it could not start, or that mixes two versions. A page of 0.1.0 can still do so once, and Reload repairs it.
+
 ## 0.1.0 (2027-01-01)
 
 The first release with a number.

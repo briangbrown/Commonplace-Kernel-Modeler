@@ -38,7 +38,8 @@ ADR-0003 stays in force: a service needs a decision of its own.
 
 ## In the code
 
-- `src/app.js` makes no network request: `autosaveNow` writes to `localStorage`, `download` hands the user a file, and `eraseData` removes what the browser keeps.
+- `src/app.js` sends nothing: `autosaveNow` writes to `localStorage`, `download` hands the user a file, and `eraseData` removes what the browser keeps.
+- `src/hosts/browser/update.ts` makes the only request of its own. It asks the site for `build.json`, one of the application's files, to learn of an update, and sends nothing with it.
 - `_headers`: `connect-src 'self'` lets the page contact only its own origin.
 - The promise in writing: [Privacy](../guide/explanation/privacy.md). `tests/privacy.test.mjs` holds its words.
 - A test that fails when the page contacts another address: not yet built (D008-2).

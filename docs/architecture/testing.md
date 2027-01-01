@@ -45,7 +45,8 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/models.test.mjs` | The [model library](#the-model-library): no saved model got worse |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
-| `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, that two builds are the same, what is in each library file, and the license rule |
+| `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, how long each file may be kept, that two builds are the same, that a change renames only the files that lead to it, what is in each library file, and the license rule |
+| `tests/names.test.mjs` | How a file gets its name from its content, also when two name each other |
 | `tests/privacy.test.mjs` | The words of the privacy page's promise, and the links to the page |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
@@ -197,7 +198,7 @@ They run on `dist/`, the site as it is deployed, and each run builds it first.
 `build/serve.mjs` serves it with the response headers of `_headers`, so every test runs under the content security policy.
 The fixture `violations` in `app.mjs` lists what any page of a test did against it, and each contact with another site.
 
-The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, the colors of the view, a start with late styles, and the keyboard, the wheel, the focus, saving, opening and restoring.
+The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, the colors of the view, a start with late styles, and the keyboard, the wheel, the focus, saving, opening, restoring and an update of the site.
 
 ### Firefox and WebKit
 
@@ -221,6 +222,7 @@ npx playwright test --config playwright.engines.mjs --project=firefox groups
 - **A test that sends touches** has the tag `@touch`, because Playwright can send drags and several fingers only to Chromium.
 - **A double-click in Firefox waits for the work on its first press.** Playwright sends the second press there only when the page has handled the first. When that work takes more than about 380 ms, as it can on a slow machine, the two count as single clicks. A test that fails so says nothing about Plumbline: a hand does not wait.
 - **A picture of the page** comes from `app.screen()`, never from `page.screenshot()`. It waits for the frame that the browser shows, and forgives the style sheet that Playwright adds to the page in WebKit for each picture.
+- **A file with a hash in its name stays in the browser,** and WebKit then does not ask for it again, not even when a test stands in for it. Stand in before the first visit, or answer with `cache-control: no-store`.
 - **A failure in one engine** is a defect of Plumbline, a mistake in the test, or a limit of the engine. Repair the first two for all engines. Only the third becomes an entry.
 
 ### Adding a scenario

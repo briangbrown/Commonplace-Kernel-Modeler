@@ -37,6 +37,8 @@ const KEPT = [
     'unsaved-untold',
     'erasing-leaves-the-model',
     'untried-document',
+    'update-unasked',
+    'update-loses-work',
 ];
 
 test('every seeded defect is kept, and no id stands for two', () => {

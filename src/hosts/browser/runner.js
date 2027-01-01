@@ -38,8 +38,8 @@ export function tryOut(definitions, { signal, patience = PATIENCE, onDefinition,
         }, 1000);
         signal.addEventListener('abort', () => end(stopped('canceled')));
         try {
-            // the address on the site, as seen from app.js, which holds this code there; `_headers` has a rule for it
-            worker = new Worker(new URL('./hosts/browser/runner-worker.js', import.meta.url), { type: 'module' });
+            // the name on the site, where the build puts the hash (build/names.mjs). `_headers` has a rule for it
+            worker = new Worker(new URL('./runner-worker.content-hash.js', import.meta.url), { type: 'module' });
         } catch {
             end(stopped('unavailable'));
             return;

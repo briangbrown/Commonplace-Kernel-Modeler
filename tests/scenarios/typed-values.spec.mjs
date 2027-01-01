@@ -1,6 +1,6 @@
 // A typed value changes only the edit it was typed for, and the tools forget an edit with the state it was made in (D001-6).
 // tests/core/typed-values.test.mjs tests the rule itself, without a page.
-import { expect, FT, test } from './app.mjs';
+import { addressOf, expect, FT, test } from './app.mjs';
 
 const NOT_NOW = /^“.+” is not a value this tool can use right now\.$/;
 const ZERO = /^“0” is too small: a size is at least 0\.001 mm\. Type, for example, 12'-6"\.$/;
@@ -367,12 +367,12 @@ test('walls that a negative height turned down stay down when a later height is 
 
 /** Opens Plumbline with a kernel that waits in one verb until `release` is called. The keys pressed meanwhile are faster than the edits. */
 async function openSlow(app, verb) {
-    await app.page.route('**/kernel.js', (route) =>
+    await app.page.route(addressOf('kernel.js'), (route) =>
         route.fulfill({
             contentType: 'text/javascript',
             body: `
-        export * from './kernel.js?whole';
-        import * as kernel from './kernel.js?whole';
+        export * from '${route.request().url()}?whole';
+        import * as kernel from '${route.request().url()}?whole';
         export const ${verb} = async (...given) => { if (!given[2]?.dryRun) await window.held; return kernel.${verb}(...given); };`,
         }),
     );

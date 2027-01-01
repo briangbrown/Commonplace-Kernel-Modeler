@@ -2,8 +2,8 @@
 //   node build/smoke.mjs <address> [<build.json>]
 // Run `npm run build:site` on the commit first. The list is dist/build.json unless another is named, and `_headers` and
 // `_redirects` are read beside it. It waits until the address serves that commit, then compares every listed file, the
-// headers, the redirects and the page for an unknown address, and starts the page in Chromium. While the host may still be
-// switching over, it compares again. It names every difference that stays.
+// headers, which say how long a browser may keep a file, the redirects and the page for an unknown address, and starts the
+// page in Chromium. While the host may still be switching over, it compares again. It names every difference that stays.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,8 @@ const WAIT = 10 * 60_000, // for the host's own build, which starts when this on
     SETTLE = 3 * 60_000, // for the host to switch over everywhere, after its first answer with the new files
     EVERY = 10_000,
     ANSWER = 60_000; // for one file, or for the page to start
-const UNKNOWN = '/smoke-test/no-such-page';
+/** Addresses that no file has. What comes from `/assets/` is kept for a year, and this answer there must not be. */
+const UNKNOWN = ['/smoke-test/no-such-page', '/assets/no-such-file.js'];
 
 const hash = (content) => createHash('sha256').update(content).digest('hex');
 /** One line, whatever a server or a page says: a line of its own could be a command to the workflow that runs this. */
@@ -82,10 +83,12 @@ export function listFaults(text, servedText) {
 /** The headers that `_headers` gives an address, compared with those of an answer. What the host adds is no fault. */
 function headerFaults(rules, address, headers, isUnknown = false) {
     const faults = [];
-    for (const [name, value] of Object.entries(rules.headersAt(address))) {
+    const expected = rules.headersAt(address);
+    // the host forbids keeping the page for an unknown address at all, whatever a rule here says
+    if (isUnknown) expected['cache-control'] = 'no-store';
+    for (const [name, value] of Object.entries(expected)) {
         const got = headers.get(name);
-        // the host forbids keeping the page for an unknown address at all, which is stricter than any rule here
-        if (got === value || (isUnknown && name === 'cache-control' && /\bno-store\b/.test(got))) continue;
+        if (got === value) continue;
         faults.push(
             `${address}: the header ${name} is ${got === null ? 'missing' : `"${oneLine(got)}", not "${value}"`}`,
         );
@@ -130,13 +133,13 @@ async function redirectFaults(base, rules, from) {
 }
 
 /** An address that no file and no redirect has. Without a page for it, the host would answer with the application. */
-async function unknownFaults(base, rules, files) {
-    const { status, headers, body } = await ask(new URL(UNKNOWN, base)),
+async function unknownFaults(base, rules, files, address) {
+    const { status, headers, body } = await ask(new URL(address, base)),
         page = files.find((f) => f.path === '404.html'),
         faults = [];
-    if (status !== 404) faults.push(`${UNKNOWN}: the answer to an unknown address is ${status}, not 404`);
-    if (hash(body) !== page?.sha256) faults.push(`${UNKNOWN}: an unknown address does not show 404.html`);
-    return [...faults, ...headerFaults(rules, UNKNOWN, headers, true)];
+    if (status !== 404) faults.push(`${address}: the answer to an unknown address is ${status}, not 404`);
+    if (hash(body) !== page?.sha256) faults.push(`${address}: an unknown address does not show 404.html`);
+    return [...faults, ...headerFaults(rules, address, headers, true)];
 }
 
 /** Everything that can be compared without a browser. */
@@ -157,7 +160,7 @@ export async function servedFaults(base, listFile, servedText) {
         headerFaults(rules, '/build.json', (await ask(new URL('/build.json', base))).headers),
     );
     for (const from of rules.redirected) await look(from, () => redirectFaults(base, rules, from));
-    await look(UNKNOWN, () => unknownFaults(base, rules, files));
+    for (const address of UNKNOWN) await look(address, () => unknownFaults(base, rules, files, address));
     return faults;
 }
 

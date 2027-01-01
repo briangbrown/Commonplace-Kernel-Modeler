@@ -1,5 +1,5 @@
 // The panels, the themes, the keyboard and where it goes.
-import { expect, test } from './app.mjs';
+import { addressOf, expect, test } from './app.mjs';
 
 test('info panel: a flat face, a curved wall and an arc', async ({ app }) => {
     await app.open();
@@ -128,12 +128,12 @@ function noteFrames() {
 /** Opens Plumbline with `noteFrames`, and with a kernel that notes when it measures a volume or an area. */
 async function openNoting(app) {
     await app.page.addInitScript(noteFrames);
-    await app.page.route('**/kernel.js', (route) =>
+    await app.page.route(addressOf('kernel.js'), (route) =>
         route.fulfill({
             contentType: 'text/javascript',
             body: `
-        export * from './kernel.js?whole';
-        import * as kernel from './kernel.js?whole';
+        export * from '${route.request().url()}?whole';
+        import * as kernel from '${route.request().url()}?whole';
         export const query = (model) => {
             const q = kernel.query(model), { massProperties } = Object.getPrototypeOf(q);
             q.massProperties = (...given) => { window.noted.push('measured'); return massProperties.apply(q, given); };

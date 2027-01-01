@@ -211,4 +211,28 @@ export const DEFECTS = [
         replace: 'let got = await readDoc(source, words);',
         caughtBy: ['where no worker can begin, the user is asked before the page reads a file or the stored model'],
     },
+    {
+        id: 'update-unasked',
+        title: 'The page reloads by itself when the site has another build',
+        finding: 'OPS-7',
+        file: 'src/app.js',
+        find: 'offered = wanted ? { commit, chosen: false } : null;',
+        replace: 'if (wanted) location.reload();',
+        caughtBy: [
+            'a tab that stays open over an update goes on with its own build, until the user takes the new one',
+            'another build is offered without taking the focus or ending a tool, and nothing but a click reloads the page',
+        ],
+    },
+    {
+        id: 'update-loses-work',
+        title: 'A reload for an update loses unsaved work without a word in the notice',
+        finding: 'D006-8',
+        file: 'src/app.js',
+        find: 'if ([...lost].some(([what, words]) => told.get(what) !== words)) {',
+        replace: 'if (!lost) {',
+        caughtBy: [
+            'in a tab that a link opened, the notice says that a reload loses the model, and a file saves it',
+            'the notice says too when a model is lost that only Undo brings back',
+        ],
+    },
 ];

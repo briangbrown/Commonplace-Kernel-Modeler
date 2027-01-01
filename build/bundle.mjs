@@ -1,6 +1,7 @@
 // What the two stages of the build share (D002): how a script is made, and how it finds the libraries.
 import { readFileSync } from 'node:fs';
 import { LIBRARIES } from './library-list.mjs';
+import { blank } from './names.mjs';
 
 /** Where the first stage puts the libraries, and both put their records. Git ignores it. */
 export const OUT = 'out';
@@ -28,9 +29,9 @@ const asksForMore = ({ path: name, kind, importer }, library) =>
 /**
  * Leaves the libraries out of a script, which imports each from its file. A page does not know a package by its name: an
  * import map would tell it, but that is a script inside the page, which the content security policy forbids.
- * `own` is the library that is being made, and `site` is the way from the script to the top folder of the site.
+ * `own` is the library that is being made.
  */
-export const librariesApart = ({ own = null, site = './' } = {}) => ({
+export const librariesApart = ({ own = null } = {}) => ({
     name: 'libraries-apart',
     setup(build) {
         build.onResolve({ filter: /^[^./]/ }, (asked) => {
@@ -41,7 +42,7 @@ export const librariesApart = ({ own = null, site = './' } = {}) => ({
                 if (asksForMore(asked, library))
                     return { errors: [{ text: `${library}.js holds a part of ${name}: import each name by itself` }] };
                 // an import that is not used goes away
-                return { path: `${site}${library}.js`, external: true, sideEffects: false };
+                return { path: `./${blank(`${library}.js`)}`, external: true, sideEffects: false };
             }
             if (own) return undefined; // a part of this library
             return { errors: [{ text: `${name} is in no library file: add it to build/library-list.mjs` }] };

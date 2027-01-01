@@ -1,7 +1,7 @@
 // Which code of the application the tests ran (D005). It is a report: nothing fails on a number in it.
 //   PLUMBLINE_COVERAGE=<folder> npm run test:node     the tests note there what they ran, and so do the browser tests
 //   node build/coverage.mjs <folder>                  the report of everything noted in the folder, as a table
-// The browser engine counts by place in the script that it ran. A script with a source map beside it, as `dist/app.js`
+// The browser engine counts by place in the script that it ran. A script with a source map beside it, as `app.js` in `dist/`
 // has, is reported as the sources that the map names.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

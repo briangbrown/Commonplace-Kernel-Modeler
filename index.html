@@ -6,8 +6,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Plumbline — direct 3D modeler</title>
-<link rel="stylesheet" href="./app.css">
-<!-- No modulepreload: on a reload WebKit takes such a file from its memory without asking for a newer one, so after an update an old file would meet new ones. -->
+<link rel="stylesheet" href="./assets/app.content-hash.css">
+<!-- The browser asks for these with the first script, and not one after the other as it meets their names. -->
+<link rel="modulepreload" href="./assets/app.content-hash.js">
+<link rel="modulepreload" href="./assets/kernel.content-hash.js">
+<link rel="modulepreload" href="./assets/three.content-hash.js">
+<link rel="modulepreload" href="./assets/zod.content-hash.js">
 </head>
 <body>
 <div id="app">
@@ -116,6 +120,6 @@
   <svg data-icon="fit" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect class="a" x="8.5" y="8.5" width="7" height="7"/></svg>
   <svg data-icon="group" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" stroke-dasharray="2.4 2.4"/><rect class="a" x="6.5" y="6.500" width="6" height="6"/><rect x="11.500" y="11.500" width="6" height="6"/></svg>
 </template>
-<script type="module" src="./boot.js"></script>
+<script type="module" src="./assets/boot.content-hash.js"></script>
 </body>
 </html>
