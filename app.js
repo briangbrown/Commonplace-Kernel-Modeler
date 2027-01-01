@@ -120,6 +120,15 @@ function localLength(c, worldLen, localDir) {
     const scale = d.applyMatrix4(new M4().copy(c.matrix).setPosition(0, 0, 0)).length() || 1;
     return worldLen / scale;
 }
+/** Two directions in the plane that a direction is square to, at right angles to each other. */
+const across = (n) => { const u = n.clone().cross(AXES[Math.abs(n.z) < 0.9 ? 2 : 0]).normalize(); return [u, n.clone().cross(u)]; };
+/** Whether a matrix scales directions alike and keeps the right angles between them. */
+function scalesEvenly(matrix, directions) {
+    const to = directions.map((d) => d.clone().applyMatrix4(new M4().copy(matrix).setPosition(0, 0, 0))), size = to[0].lengthSq();
+    return to.every((a, i) => Math.abs(a.lengthSq() - size) < 1e-6 * size && to.slice(0, i).every((b) => Math.abs(a.dot(b)) < 1e-6 * size));
+}
+/** Whether the context is a group stretched along one axis, with a side grip of Scale: no one factor turns its lengths into those the user sees (BUG-6). */
+const isStretched = (c) => !scalesEvenly(c.matrix, AXES);
 
 /**
  * What a save keeps of a model: the kernel's records and their format. The kernel also gives a stamp that is new at
@@ -208,6 +217,7 @@ class Tx {
         this.follows = null;  // the step that this one adds to, if a typed count made it
         this.selects = null;  // what is selected once it is done: { faces, insts }, either of which can be missing
         this.left = false;    // it replaced the document
+        this.warned = false;  // what it made is not what the user can expect, and one of its notes says so
         this.begun = false;   // it changed something, so the document is between two states until it ends
         this.ran = false;   // a kernel verb changed a model, which ends that model's redo even if the change is taken back
         /** @type {[number, number] | null} */
@@ -228,6 +238,7 @@ class Tx {
     /** An app change with its inverse. */
     app(redo, undo) { redo(); this.begun = true; this.steps.push({ redo, undo }); }
     note(text) { if (!this.notes.includes(text)) this.notes.push(text); }
+    warn(text) { this.note(text); this.warned = true; }
     /** Workaround 7: no verb sets face color, so carry colors along `became.faces`. */
     followColors(part, r) {
         const lines = r.became?.faces;
@@ -400,7 +411,7 @@ function transact(label, fn, { id = newId('t'), replaces = null, follows = null,
             show(tx.left);
             const words = refusal ?? [...tx.notes], left = history.undo.length;
             if (left && left < held) words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
-            setStatus(words.join(' '), !!refusal);
+            setStatus(words.join(' '), !!refusal || tx.warned);
             if (tx.steps.length || replaced) onDocument.changed(tx); // refused or not: what was taken back may differ from what was there
             afterEdit?.(label);
         }
@@ -545,6 +556,31 @@ async function drawShape(tx, c, name, draw) {
     return { faces: [], inst, result: g };
 }
 
+/** What to tell the user when the body of a pushed face did not become a solid, or null (BUG-9). */
+function openAfterPush(/** @type {Part['q']} */ q, faceId, grouped) {
+    const body = q.bodyOf(faceId);
+    if (!body || body.closed) return null;
+    if (!body.edgeIds.some((e) => q.edge(e)?.faceIds.length === 1)) return 'A loose line keeps this from being a closed solid. Erase the line.';
+    return `The faces beside it stayed joined to it, so this is not a closed solid. ${grouped
+        ? 'Undo, erase the faces and lines beside it, then push it again.' : 'Undo, make this face a group with G, then push it inside the group.'}`;
+}
+
+const STRETCHED = 'This group is stretched, so';
+/** Whether a push in a stretched group moves a face straight out, and so by the distance shown. */
+function pushesStraight(c, face) {
+    if (!face.flat) return false;
+    const n = vec(face.normal);
+    return n.clone().transformDirection(c.matrix).dot(n.applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(c.matrix))) > 1 - 1e-9;
+}
+function warnUnevenInset(tx, c, face) {
+    if (face.flat && !scalesEvenly(c.matrix, across(vec(face.normal)))) tx.warn(`${STRETCHED} the offset is not the same on every side. Measure it with Tape.`);
+}
+/** Whether local points lie in the plane of a face, if that is there. */
+function liesOn(/** @type {Part['q']} */ q, faceId, points) {
+    const f = faceId && q.face(faceId);
+    return !f?.flat || points.every((p) => Math.abs(vec(p).sub(vec(q.position(f.outline[0]))).dot(vec(f.normal))) < 1e-6);
+}
+
 const ops = {
     /** A line through world points. Resolves to { faces, halfEdgeIds }. */
     line(points, closed = false) {
@@ -568,12 +604,17 @@ const ops = {
             return { inst };
         }, { ids: halfEdgeIds.slice(-1) });   // the line that closed it: the ones before can have been split since
     },
-    rectangle(corners) {
-        return transact('Rectangle', (tx, c) => drawShape(tx, c, 'Rectangle',
-            (m) => K.draw.rectangle(m, { corners: corners.map((p) => toLocal(c, p)) })));
+    /** A rectangle through world points, meant to lie on a face if `hostFaceId` names one. */
+    rectangle(corners, hostFaceId = null) {
+        return transact('Rectangle', (tx, c) => {
+            const local = corners.map((p) => toLocal(c, p));
+            if (isStretched(c) && !liesOn(c.part.q, hostFaceId, local)) tx.warn(`${STRETCHED} this rectangle does not lie on the face. Undo, then draw it with Line.`);
+            return drawShape(tx, c, 'Rectangle', (m) => K.draw.rectangle(m, { corners: local }));
+        });
     },
     circle(center, radius, normal, hostFaceId = null) {
         return transact('Circle', (tx, c) => {
+            if (isStretched(c)) throw new Refusal(`${STRETCHED} a circle in it would become an ellipse. Leave the group and draw it there.`);
             const inv = ctxInv(c);
             const n = arr(normal.clone().transformDirection(inv));
             const params = { center: toLocal(c, center), radius: localLength(c, radius, null), normal: n };
@@ -584,6 +625,7 @@ const ops = {
     },
     arc(start, end, bulge) {
         return transact('Arc', async (tx, c) => {
+            if (isStretched(c)) throw new Refusal(`${STRETCHED} an arc in it would not be round. Leave the group and draw it there.`);
             const r = await tx.k(c.part, (m) => K.draw.arcTwoPoint(m, { start: toLocal(c, start), end: toLocal(c, end), bulge: toLocal(c, bulge) }));
             return { faces: r.created?.faces || [] };
         });
@@ -595,7 +637,8 @@ const ops = {
     push(faceId, distance, opts = {}) {
         return transact('Push/Pull', async (tx, c) => {
             const q = c.part.q;
-            const f = q.face(faceId);
+            const f = q.face(faceId), straight = !isStretched(c) || pushesStraight(c, f), wasSolid = q.bodyOf(faceId)?.closed;
+            let floors = 0;
             // Workaround 1: walls beside a floor stay open. Move the floor into its own group first,
             // and all floors into one group: that is one kernel step, however many there are.
             if (f.flat && f.holes.length && !q.bodyOf(faceId)?.closed) {
@@ -610,17 +653,23 @@ const ops = {
                 }
                 if (inner.length) {
                     await groupFrom(tx, c, inner, [], 'Floor');
-                    tx.note(`${inner.length > 1 ? `The ${inner.length} faces inside the ring were moved into one group` : 'The face inside the ring was moved into its own group'}, so the walls close into a solid.`);
+                    floors = inner.length;
                 }
             }
             const by = typeof distance === 'function' ? distance() : distance;
             const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance: by }));
+            // A push that raises new walls is to make a solid. One that only stretches the walls of an open shape leaves it as the user made it.
+            const open = wasSolid || r.created?.faces?.length ? openAfterPush(q, faceId, !!c.inst) : null;
+            if (floors) tx.note(`${floors > 1 ? `The ${floors} faces inside the ring were moved into one group` : 'The face inside the ring was moved into its own group'}${q.bodyOf(faceId)?.closed ? ', so the walls close into a solid' : ''}.`);
+            if (open) tx.warn(open);
+            if (!straight) tx.warn(`${STRETCHED} the face moved at a slant, and not by the distance shown. Measure it with Tape.`);
             return { ids: r.value?.ids || [] };
         }, { ...opts, faces: [faceId] });
     },
     /** Offset a face's outline inside it (negative: outside), leaving one ring, and select the face that it made. */
     inset(faceId, distance, opts = {}) {
         return transact('Offset', async (tx, c) => {
+            warnUnevenInset(tx, c, c.part.q.face(faceId));
             const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'inset', faceIds: [faceId], distance }));
             // Workaround 4: erase the new edges that join an old corner to a new one.
             const q = c.part.q, fresh = new Set(r.created?.vertices || []);
@@ -762,6 +811,7 @@ const ops = {
             const inst = addInstance(tx, def.id, c.matrix);
             await eraseLoose(tx, c.part, [profileFaceId], []);
             tx.selects = { insts: c.inst ? [] : [inst] };
+            if (isStretched(c)) tx.warn(`${STRETCHED} the profile can change its size at a corner. Measure it with Tape.`);
             return { inst };
         }, { faces: [profileFaceId], ids: path });
     },
@@ -828,6 +878,56 @@ function dropCollinear(points, closed) {
     return out;
 }
 
+/** The points of a flat path moved to the left of its direction, where `normal` is up, and along `normal`, with its corners. */
+function offsetPath(pts, closed, normal, side, height) {
+    const n = pts.length;
+    const perpOf = (i) => normal.clone().cross(pts[(i + 1) % n].clone().sub(pts[i]).normalize());
+    return pts.map((p, i) => {
+        const prev = closed ? (i - 1 + n) % n : i - 1, next = i;
+        const hasPrev = closed || i > 0, hasNext = closed || i < n - 1;
+        let shift;
+        if (hasPrev && hasNext) {
+            const p1 = perpOf(prev), p2 = perpOf(next);
+            const bis = p1.clone().add(p2);
+            const k = 1 + p1.dot(p2);
+            if (k < 1e-6) throw new Refusal('The path doubles back on itself.');
+            shift = bis.multiplyScalar(side / k);
+        } else shift = perpOf(hasNext ? next : prev).multiplyScalar(side);
+        return p.clone().add(shift).addScaledVector(normal, height);
+    });
+}
+
+const SQUARE = Math.cos(Math.PI / 180);   // Follow Me takes a profile within one degree of square to its path (BUG-16)
+const NOT_SQUARE = 'The profile is not square to the path. Draw it square to the edge of the path that is nearest to it.';
+
+/** The corners of a flat face, and points between them on every edge, which tell a curve or a groove from its mirror image. */
+function outlinePoints(/** @type {Part['q']} */ q, faceId) {
+    const f = q.face(faceId), points = f.outline.map((v) => q.position(v));
+    for (const id of new Set(f.edgeIds.map((e) => q.edgeIdOf(e)))) for (const t of [0.25, 0.5, 0.75]) points.push(q.edgePointAt(id, t));
+    return points.map(vec);
+}
+
+/**
+ * Whether the solid of Follow Me holds the outline of the profile, where it was drawn and along its edge of the path. Each
+ * lane is a point of the outline and the two ends of the line that it runs along that edge, from corner to corner. Near a
+ * corner, the next edge can cover the drawn place, so only what lies outside is wrong there. The lane is tested on both
+ * sides of `join`, where two halves can meet: the kernel can turn one half and not the other.
+ */
+function holdsProfile(/** @type {K.Model} */ model, lanes, join) {
+    const q = K.query(model), at = (p) => q.classifyPointInBody(arr(p));
+    return lanes.every(([p, a, b]) => {
+        const d = b.clone().sub(a), t = clamp(join.clone().sub(a).dot(d) / d.lengthSq(), 0, 1);
+        return ['on', 'in'].includes(at(p)) && [t / 2, (1 + t) / 2].every((u) => at(a.clone().addScaledVector(d, u)) === 'on');
+    });
+}
+
+/** Whether the solid of Follow Me has its right volume: the area of the profile times the length of the path through its centroid. */
+function hasSweptVolume(/** @type {K.Model} */ model, area, through, closed) {
+    const length = through.reduce((sum, p, i) => sum + (i || closed ? p.distanceTo(through.at(i - 1)) : 0), 0);
+    const volume = K.query(model).massProperties()?.volume ?? NaN;
+    return Math.abs(volume - area * length) <= 1e-6 * area * length;
+}
+
 /**
  * The solid a profile makes along a path, as a new model in the part's frame, where the profile was drawn.
  * @param {Part} part
@@ -842,7 +942,9 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
     const closed = raw.closed, n = pts.length;
     if (closed && n < 3) throw new Refusal('The path is too short to follow.');
 
-    const corners = pf.outline.map((v) => vec(q.position(v)));
+    // read where the profile is alone, as `sweep` will see it: in the part, the path can add a corner to its outline
+    const profileOnly = async () => isolate(part.model.clone(), [profileFaceId]);
+    const alone = K.query(await profileOnly()), corners = alone.face(profileFaceId).outline.map((v) => vec(alone.position(v)));
     const mean = corners.reduce((s, p) => s.add(p), new V3()).multiplyScalar(1 / corners.length);
     const pn = vec(pf.normal);
 
@@ -873,36 +975,20 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
         const dist = p.distanceTo(mean), facing = Math.abs(d.normalize().dot(pn));
         if (!best || dist < best.dist - 1e-7 * size || (Math.abs(dist - best.dist) <= 1e-7 * size && facing > best.facing)) best = { i, t, p, dist, facing };
     }
-    if (best.facing < 0.2) throw new Refusal('The profile must face along the path: draw it square to the path edge it starts on.');
+    if (best.facing < SQUARE) throw new Refusal(NOT_SQUARE);
 
     // Workaround 2: sweep centers the profile on the path, so run the path through the profile's center.
     const [sa, sb] = seg(best.i);
     const sdir = sb.clone().sub(sa).normalize();
     const w = mean.clone().sub(best.p);
-    const height = w.dot(normal);
-    const side = w.dot(normal.clone().cross(sdir));
-    const perpOf = (i) => { const [a, b] = seg(i); return normal.clone().cross(b.clone().sub(a).normalize()); };
-    const moved = pts.map((p, i) => {
-        const prev = closed ? (i - 1 + n) % n : i - 1, next = i;
-        const hasPrev = closed || i > 0, hasNext = closed || i < n - 1;
-        let shift;
-        if (hasPrev && hasNext) {
-            const p1 = perpOf(prev), p2 = perpOf(next);
-            const bis = p1.clone().add(p2);
-            const k = 1 + p1.dot(p2);
-            if (k < 1e-6) throw new Refusal('The path doubles back on itself.');
-            shift = bis.multiplyScalar(side / k);
-        } else shift = perpOf(hasNext ? next : prev).multiplyScalar(side);
-        return p.clone().add(shift).addScaledVector(normal, height);
-    });
+    const sideways = normal.clone().cross(sdir);
+    const moved = offsetPath(pts, closed, normal, w.dot(sideways), w.dot(normal));
     const mseg = (i) => [moved[i], moved[(i + 1) % n]];
     for (let i = 0; i < segCount; i++) {
         const [a, b] = mseg(i), [oa, ob] = seg(i);
         if (b.clone().sub(a).dot(ob.clone().sub(oa)) <= 1e-12) throw new Refusal('The profile is too far from the path for its corners: the offset path collapses.');
     }
 
-    // The profile alone, in a model of its own.
-    const profileOnly = async () => isolate(part.model.clone(), [profileFaceId]);
     const sweepRun = async (run, slide) => {
         const model = await profileOnly();
         if (slide.length() > 1e-12) must(await K.move(model, { matrix: kmat(new M4().makeTranslation(slide.x, slide.y, slide.z)) }), 'Move');
@@ -961,6 +1047,22 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
     }
     const check = K.validate(result);
     if (check.problems?.length) throw new Refusal('Follow Me could not make a clean solid along this path.');
+
+    // The kernel's `ok` is no proof: workaround 2 can turn, mirror or move the profile (KA-1), and workaround 3 can
+    // spoil a corner where the halves join (BUG-3). What cannot be tested is refused too.
+    const lanes = outlinePoints(q, profileFaceId).map((p) => {
+        const away = p.clone().sub(best.p), run = offsetPath(pts, closed, normal, away.dot(sideways), away.dot(normal));
+        return [p, run[best.i], run[(best.i + 1) % n]];
+    });
+    if (!holdsProfile(result, lanes, closed ? start : mean)) {
+        throw new Refusal(best.facing < 1 - 1e-12 ? NOT_SQUARE
+            : 'Follow Me would turn or move this profile, so it made nothing. Draw an upright square instead, or try another edge. On a straight path, use Push/Pull.');
+    }
+    const whole = q.massProperties({ faceIds: [profileFaceId] }), centroid = vec(whole?.areaCentroid ?? [NaN, NaN, NaN]);
+    const through = offsetPath(pts, closed, normal, centroid.sub(best.p).dot(sideways), 0);
+    if (!hasSweptVolume(result, whole?.area, through, closed)) {
+        throw new Refusal('Follow Me would get a corner of this path wrong, so it made nothing. Draw the profile at another edge of the path, away from its corners.');
+    }
     return result;
 }
 
@@ -1651,7 +1753,7 @@ function enterGroup(inst) {
     activeTool()?.cancel?.();
     state.editInst = inst; clearSelection();
     show(true);
-    setStatus(`Editing “${defOf(inst).name}”. Every copy changes with it. Press Esc when done.`);
+    setStatus(`Editing “${defOf(inst).name}”. Every copy changes with it. Press Esc when done.${isStretched(ctx()) ? ` ${STRETCHED} its sizes are not shown.` : ''}`);
 }
 function exitGroup() {
     if (!state.editInst) return;
@@ -1908,9 +2010,9 @@ tools.rect = {
     },
     commit() {
         if (Math.abs(this.a) < 1e-7 || Math.abs(this.b) < 1e-7) return;
-        const corners = this.corners();
+        const corners = this.corners(), { host } = this;
         this.reset();
-        ops.rectangle(corners);
+        ops.rectangle(corners, host);
     },
     value(text) {
         if (!this.p0) return false;
@@ -2176,7 +2278,7 @@ tools.offset = {
             if (e?.kind !== 'face') { beginsNothing('Click a face to offset.'); return; }
             const c = ctx(), q = c.part.q, f = q.face(e.id);
             if (!f?.flat) { beginsNothing('Offset works on flat faces.', true); return; }
-            this.s = { faceId: e.id, p0: e.hit.point.clone(), n: hitNormal(e.hit, true), d: 0, edgeIds: f.edgeIds.map((id) => q.edgeIdOf(id)), scale: localLength(c, 1, null) ? 1 / localLength(c, 1, null) : 1 };
+            this.s = { faceId: e.id, p0: e.hit.point.clone(), n: hitNormal(e.hit, true), d: 0, edgeIds: f.edgeIds.map((id) => q.edgeIdOf(id)), scale: 1 / localLength(c, 1, arr(across(vec(f.normal))[0])) };
             setHover(null);
             return;
         }
@@ -2991,6 +3093,7 @@ function unrollsFlat(q, id) { try { const r = q.develop(id, { exactOnly: true })
 function updatePanel() {
     const c = ctx(), q = c.part.q, rows = [];
     const row = (k, v) => rows.push(textElement('dt', k), textElement('dd', v));
+    const stretched = isStretched(c), sized = (k, v) => { if (!stretched) row(k, v); };
     const sizeOf = (box) => { const s = box.getSize(new V3()); return `${formatLength(s.x)} × ${formatLength(s.y)} × ${formatLength(s.z)}`; };
     const faces = [...selection.faces], edges = [...selection.edges], insts = [...selection.insts];
     let title;
@@ -3016,7 +3119,7 @@ function updatePanel() {
         title = 'Face';
         if (f) {
             const mp = f.area ?? q.massProperties({ faceIds: faces })?.area;
-            row('Area', mp == null ? '—' : formatArea(mp * (1 / localLength(c, 1, null)) ** 2));
+            sized('Area', mp == null ? '—' : formatArea(mp * (1 / localLength(c, 1, null)) ** 2));
             row('Surface', f.flat ? 'flat' : f.surface);
             row('Unrolls flat', f.flat || unrollsFlat(q, faces[0]) ? 'yes' : 'no');
             row('Edges', f.edgeIds.length);
@@ -3026,23 +3129,23 @@ function updatePanel() {
         const e = q.edge(edges[0]), cv = q.edgeCurve(edges[0]);
         title = e?.curve === 'line' ? 'Edge' : cv?.kind === 'arc' ? (Math.abs(cv.sweepDegrees) >= 359.999 ? 'Circle' : 'Arc') : 'Curve';
         const len = q.edgeLength(edges[0]);
-        if (len != null) row('Length', formatLength(len / localLength(c, 1, null)));
-        if (cv?.kind === 'arc') { row('Radius', formatLength(cv.radius / localLength(c, 1, null))); row('Sweep', `${Math.abs(cv.sweepDegrees).toFixed(1)}°`); }
+        if (len != null) sized('Length', formatLength(len / localLength(c, 1, null)));
+        if (cv?.kind === 'arc') { sized('Radius', formatLength(cv.radius / localLength(c, 1, null))); sized('Sweep', `${Math.abs(cv.sweepDegrees).toFixed(1)}°`); }
         row('Faces on it', e?.faceIds.length ?? 0);
     } else if (faces.length || edges.length || insts.length) {
         title = [faces.length && `${faces.length} face${faces.length > 1 ? 's' : ''}`, edges.length && `${edges.length} edge${edges.length > 1 ? 's' : ''}`, insts.length && `${insts.length} group${insts.length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
         const k = 1 / localLength(c, 1, null);
         if (faces.length) {
             const mp = q.massProperties({ faceIds: faces });
-            if (mp) row('Area', formatArea(mp.area * k * k));
+            if (mp) sized('Area', formatArea(mp.area * k * k));
             const fs = new Set(faces), whole = q.bodies().filter((b) => b.closed && b.faceIds.some((f) => fs.has(f)));
-            if (whole.length && whole.every((b) => b.faceIds.every((f) => fs.has(f))) && faces.length === whole.reduce((s, b) => s + b.faceIds.length, 0) && mp?.volume != null) row('Volume', formatVolume(Math.abs(mp.volume) * k ** 3));
+            if (whole.length && whole.every((b) => b.faceIds.every((f) => fs.has(f))) && faces.length === whole.reduce((s, b) => s + b.faceIds.length, 0) && mp?.volume != null) sized('Volume', formatVolume(Math.abs(mp.volume) * k ** 3));
             const flat = faces.filter((f) => q.face(f)?.flat || unrollsFlat(q, f)).length;
             row('Unroll flat', flat === faces.length ? 'all' : `${flat} of ${faces.length}`);
         }
-        if (edges.length) row('Length', formatLength(edges.reduce((s, id) => s + (q.edgeLength(id) || 0), 0) * k));
+        if (edges.length) sized('Length', formatLength(edges.reduce((s, id) => s + (q.edgeLength(id) || 0), 0) * k));
         const box = targetBox({ ids: [...faces, ...edges], insts });
-        if (!box.isEmpty()) row('Size', sizeOf(box));
+        if (!box.isEmpty()) sized('Size', sizeOf(box));
     } else {
         const n = q.counts(), bodies = q.bodies(), solids = bodies.filter((b) => b.closed).length;
         title = c.inst ? `Inside “${defOf(c.inst).name}”` : 'Model';
@@ -3050,11 +3153,12 @@ function updatePanel() {
         row('Solids', solids + (bodies.length > solids ? ` (+${bodies.length - solids} open)` : ''));
         if (n.faceCount) {
             const mp = q.massProperties(), k = 1 / localLength(c, 1, null);
-            if (mp && solids && solids === bodies.length) row('Volume', formatVolume(mp.volume * k ** 3));
-            const box = c.part.geo?.box; if (box && !box.isEmpty()) row('Size', sizeOf(box.clone().applyMatrix4(c.matrix)));
+            if (mp && solids && solids === bodies.length) sized('Volume', formatVolume(mp.volume * k ** 3));
+            const box = c.part.geo?.box; if (box && !box.isEmpty()) sized('Size', sizeOf(box.clone().applyMatrix4(c.matrix)));
         }
         if (!c.inst) row('Groups', doc.insts.length);
     }
+    if (stretched) row('Sizes', 'not shown, because this group is stretched. Measure with Tape.');
     $('#info-title').textContent = title;
     $('#info').replaceChildren(...rows);
     const one = insts.length === 1 && !faces.length && !edges.length, two = insts.length === 2 && !faces.length && !edges.length;

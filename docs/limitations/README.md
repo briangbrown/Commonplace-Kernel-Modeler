@@ -11,13 +11,16 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [Explode works only with closed solids](live/explode-needs-closed-solids.md) | Make the loose faces and lines a group of their own, or erase them. To change an open group, double-click it and edit it from inside. |
 | [A face drawn alone can turn over](live/face-alone-turns-over.md) | Go on working: only the side that you see has changed, not the shape, and a solid shows only the fronts of its faces. Erase the line before you push the face into a solid, because a line that stays in the wall can keep the solid open. |
 | [Follow Me takes only flat paths of straight edges](live/follow-me-needs-a-flat-straight-path.md) | Draw a curve as a run of short straight lines. Follow each flat part of any other path on its own. |
+| [Follow Me refuses most profiles that are not square](live/follow-me-refuses-most-profiles.md) | On a straight path, push the profile with Push/Pull. Around corners, use an upright square, or draw the profile at another edge of the path. |
 | [Intersect is refused when two groups do not overlap](live/intersect-needs-an-overlap.md) | Move one group into the other first. |
 | [The browser keeps only one model](live/one-model-in-the-browser.md) | Save every model that you want to keep as a file, and work in one tab. |
 | [Paint is lost when solids are combined](live/paint-is-lost-when-solids-combine.md) | Combine the solids first, then paint. |
 | [Painting one copy of a group paints them all](live/paint-reaches-every-copy.md) | Select the copy and press Make unique before you paint it. |
 | [The title inside a PDF keeps only plain English letters](live/pdf-title-loses-letters.md) | Give the file a name that says what it holds. |
+| [Pushing a face beside another flat face leaves an open shape](live/push-beside-a-flat-face.md) | Undo, make the face a group with G, then double-click the group and push the face there. |
 | [A shape that touches a solid only at a corner becomes a group](live/shape-at-a-corner-becomes-a-group.md) | Double-click the group to go on with the shape, for example to push it up. |
 | [A STEP file holds no names and no colors](live/step-holds-no-names-or-colors.md) | Send a picture of the painted model beside the file, and name the parts in the other program. |
+| [Inside a stretched group, sizes are not shown and some tools do not work](live/stretched-group-shows-no-sizes.md) | Measure with Tape Measure, which is right everywhere. Draw on sloped faces with Line. Draw circles and arcs outside the group. |
 | [Undo goes back 48 steps at most](live/undo-reaches-48-steps.md) | Save a file before a long change that you may want to take back. |
 
 Three things are not in this list:

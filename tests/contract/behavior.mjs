@@ -770,6 +770,33 @@ export const behavior = [
         },
     },
     {
+        name: 'queries: a point is in a solid, out of it or on its surface, and a face has an area and a centroid without its holes',
+        async run({ K }) {
+            const q = K.query(await box432(K));
+            /** @type {[number, number, number][]} */
+            const points = [
+                [2, 1, 1],
+                [2, 1, 3],
+                [0, 0, 0],
+                [2, 0, 0],
+                [2, 1, 2],
+                [2, 1, 2.0001],
+                [2, 1, 1.9999],
+            ];
+            equal(
+                points.map((p) => q.classifyPointInBody(p)),
+                ['in', 'out', 'on', 'on', 'on', 'out', 'in'],
+                'points within, beyond, on a corner, an edge and a face, and a tenth of a millimeter from that face',
+            );
+            const model = await sheet(K, 0, 0, 4, 4);
+            accepted(await K.draw.rectangle(model, { corners: rect(2, 1, 3, 3) }), 'a hole that is off the middle');
+            const r = K.query(model),
+                ring = r.faceIds().find((id) => r.face(id).holes.length),
+                { area, areaCentroid } = r.massProperties({ faceIds: [ring] });
+            near([area, ...areaCentroid], [14, (16 * 2 - 2 * 2.5) / 14, 2, 0], 'the area and the centroid of the ring');
+        },
+    },
+    {
         name: 'pickFace: the first face along a ray, or nothing',
         async run({ K }) {
             const model = await box432(K),

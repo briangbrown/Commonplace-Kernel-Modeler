@@ -122,3 +122,75 @@ test('explode unites a solid group into the model', async ({ app }) => {
     expect(after).toMatchObject({ solids: 1, open: 0 });
     expect(after.groups.map((g) => g.name)).toEqual(before.groups.map((g) => g.name).filter((n) => n !== 'Porch roof'));
 });
+
+/** Groups everything, and stretches the group with the grip at a point of its side to `factor` times its size. */
+async function stretch(app, grip, towards, factor) {
+    await app.press('Space', 'Control+a', 'g', 's');
+    await app.click(grip);
+    await app.hover(towards);
+    await app.type(String(factor));
+    await app.press('Space');
+    await app.view('fit');
+}
+
+test('inside a stretched group the panel gives no sizes and says why, and a circle is refused', async ({ app }) => {
+    await app.open();
+    await app.box(4, 4, 4);
+    await stretch(app, [2, 2, 4], [2, 2, 5], 2);
+    expect((await app.model()).groups[0].box).toEqual([0, 0, 0, 4, 4, 8].map((v) => expect.closeTo(v, 6)));
+    expect(await app.info(), 'from outside, its sizes are right').toMatch(/Size4' × 4' × 8'Volume128\.00 ft³/);
+    await app.click([2, 0, 4], { count: 2 });
+    expect(await app.status()).toMatch(/This group is stretched, so its sizes are not shown\.$/);
+    const why = 'Sizesnot shown, because this group is stretched. Measure with Tape.';
+    expect(await app.info()).toBe(`Inside “Group”|Faces6Edges12Solids1${why}`);
+    await app.click([2, 0, 4]);
+    expect(await app.info()).toBe(`Face|Surfaceflat` + `Unrolls flatyesEdges4Paintnone${why}`);
+    const before = await app.contents();
+    await app.press('c');
+    await app.click([2, 0, 4]);
+    await app.hover([3, 0, 4]);
+    await app.type(`1'`);
+    expect((await app.session()).status).toEqual({
+        text: 'This group is stretched, so a circle in it would become an ellipse. Leave the group and draw it there.',
+        error: true,
+    });
+    expect(await app.contents()).toEqual(before);
+});
+
+test('in a group stretched along red, a typed offset of a face that looks along red is right', async ({ app }) => {
+    await app.open();
+    await app.box(4, 4, 4);
+    await stretch(app, [4, 2, 2], [5, 2, 2], 2);
+    await app.click([8, 2, 2], { count: 2 });
+    await app.press('f');
+    await app.click([8, 2, 2]);
+    await app.hover([8, 2, 3]);
+    await app.type(`6"`);
+    expect((await app.session()).status).toEqual({ text: '', error: false });
+    const [, { q }] = await app.parts();
+    const areas = q.faceIds().map((id) => q.massProperties({ faceIds: [id] }).area / 0.3048 ** 2);
+    const [ring, inner] = areas.sort((a, b) => a - b);
+    expect(inner, 'a border of 6″ leaves 3′ by 3′ of the face of 4′ by 4′').toBeCloseTo(9, 6);
+    expect(ring).toBeCloseTo(16 - 9, 6);
+});
+
+test('a rectangle that misses the slope of a stretched roof is flagged', async ({ app }) => {
+    await app.open();
+    await app.box(4, 4, 4);
+    await app.press('m');
+    await app.click([2, 4, 4]);
+    await app.press('ArrowUp');
+    await app.hover([2, 4, 4.5]); // only the direction counts; higher up lies a notice, which a wide font makes longer
+    await app.type(`3'`);
+    await app.view('fit');
+    await stretch(app, [2, 0, 3.5], [2, -2, 3.5], 3); // the slope now rises from y −8 to 4, and z 4 to 7
+    await app.click([2, -2, 5.5], { count: 2 });
+    await app.press('r');
+    await app.click([1, -4, 5]);
+    await app.hover([3, -3, 5.25]);
+    await app.type(`1',1'`);
+    expect((await app.session()).status).toEqual({
+        text: 'This group is stretched, so this rectangle does not lie on the face. Undo, then draw it with Line.',
+        error: true,
+    });
+});

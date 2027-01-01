@@ -232,6 +232,10 @@ test.describe('each tool', { tag: '@core' }, () => {
         const g = (await app.model()).groups[0];
         expect(g, `open path: one closed solid of 0.25 ft² × 16' = 4.00 ft³`).toMatchObject({ solids: 1, open: 0 });
         expect(g.volume, `open path: one closed solid of 0.25 ft² × 16' = 4.00 ft³`).toBeCloseTo(4, 2);
+        expect(
+            g.box.map((v) => +v.toFixed(6)),
+            'its start is where the profile was drawn',
+        ).toEqual([0, -0.25, 0, 10.25, 6, 0.5]);
     });
 
     test('Paint: a color that follows its face', async ({ app }) => {
