@@ -27,6 +27,7 @@ export class App {
     #errors = [];
     #problems = [];
     #pointer = { x: 0, y: 0 };
+    #clicked = { at: 0, x: 0, y: 0 };
     #tabs = [];
     constructor(page, address, direct) {
         this.page = page;
@@ -122,12 +123,19 @@ export class App {
     async nudge(dx, dy) {
         await this.#moveTo({ x: this.#pointer.x + dx, y: this.#pointer.y + dy });
     }
-    /** Clicks a model point `count` times, with a key held if `hold` names one. */
+    /**
+     * Clicks a model point `count` times, with a key held if `hold` names one. Two calls at one place never make a
+     * double-click: the application counts presses within 380 ms, and a fast computer needs less for what lies between.
+     */
     async click(p, { count = 1, hold = null } = {}) {
         if (hold) await this.page.keyboard.down(hold);
         await this.hover(p);
         const s = await this.at(p);
+        const last = this.#clicked;
+        if (Math.hypot(s.x - last.x, s.y - last.y) < 7)
+            await this.page.waitForFunction((end) => Date.now() > end, last.at + 380);
         await this.page.mouse.click(s.x, s.y, { clickCount: count });
+        this.#clicked = { at: Date.now(), x: s.x, y: s.y };
         if (hold) await this.page.keyboard.up(hold);
         await this.drawn();
     }

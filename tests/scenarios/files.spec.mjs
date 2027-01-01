@@ -16,6 +16,8 @@ test('STEP reads back as nine closed solids, with the volume and bounds of the m
     const size = sizeOf(await app.parts()),
         back = await readStep(file.bytes);
     expect(back.ok).toBe(true);
+    // the privacy page says so, and changes with it
+    expect(file.bytes.toString(), 'no name of a group, and no color').not.toMatch(/roof|floor|porch|'post'|colou?r/i);
     const models = /** @type {Extract<typeof back, { ok: true }>} */ (back).bodies.map(({ model }) => K.query(model));
     const solids = models.flatMap((q) =>
         q.bodies().map((b) => ({ closed: b.closed, points: b.vertexIds.map((v) => q.position(v).map((c) => c / FT)) })),

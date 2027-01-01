@@ -20,6 +20,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Know what does not work today, and in which browsers Plumbline was tested | [What does not work today](limitations/README.md) |
 | Run the tests, or add one | [Testing](architecture/testing.md) |
 | Deploy the site, or take a new kernel | [Runbooks](runbooks/README.md) |
+| Know where a user's work is kept, and what leaves the device | [Privacy](guide/explanation/privacy.md) |
 | Know why a rule exists | [Decision records](decisions/README.md) |
 | Look up a term | [Glossary](glossary.md) |
 | Write or change a document | [Documentation standard](standards/documentation.md) |
@@ -32,6 +33,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | [`decisions/`](decisions/README.md) | One rule per record, with what was rejected | Frozen when accepted |
 | [`reviews/`](reviews/README.md) | Dated reviews with their evidence | Frozen when published |
 | [`architecture/`](architecture/README.md) | How the code works today, how it is tested, the kernel workaround register, and the [requests to the kernel's project](architecture/kernel-requests.md) | Living |
+| `guide/` | Pages for the people who use Plumbline. So far one: [Privacy](guide/explanation/privacy.md) | Living |
 | [`runbooks/`](runbooks/README.md) | Procedures, step by step | Living |
 | [`lessons/`](lessons/README.md) | What went wrong once, and the rule that came of it | Frozen when merged |
 | [`limitations/`](limitations/README.md) | What does not work today, a page for each limit with its test, and what was tested where | Live, then retired |

@@ -38,7 +38,7 @@ ADR-0003 stays in force: a service needs a decision of its own.
 
 ## In the code
 
-- `app.js` makes no network request: `autosaveNow` writes to `localStorage`, and `download` hands the user a file.
+- `app.js` makes no network request: `autosaveNow` writes to `localStorage`, `download` hands the user a file, and `eraseData` removes what the browser keeps.
 - `_headers`: `connect-src 'self'` lets the page contact only its own origin.
-- The privacy page: not yet built (D008-4).
+- The promise in writing: [Privacy](../guide/explanation/privacy.md). `tests/privacy.test.mjs` holds its words.
 - A test that fails when the page contacts another address: not yet built (D008-2).

@@ -77,6 +77,8 @@ change(DESIGN, () =>
     ),
 );
 change(RECORD, () => fromTemplate('decisions', '9999', 'Accepted'));
+// room for the words that the tests add: the real readme is near its limit
+change('README.md', (t) => t.replace(/^(## Tools\n).*?(?=^## )/ms, '$1\nThey are at the left.\n\n'));
 update();
 const setStatus = (from, to) => {
     change(DESIGN, (t) => t.replace(`| Status | ${from} |`, `| Status | ${to} |`));

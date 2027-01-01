@@ -2837,11 +2837,12 @@ const PALETTE = [null, '#f5f1e8', '#d9d4c7', '#8a8f98', '#4a4f57', '#c96f4a', '#
 const commands = {
     'new': () => ops.replaceDocument('New', { root: new Part(), defs: new Map(), insts: [] }, { notes: ['New model. Undo brings the last one back.'] }),
     open: () => $('#file').click(),
-    save: () => enqueue(() => { download('model.plumbline.json', savedText(), 'application/json'); work.delete(doc.id); }),
+    save: () => enqueue(() => { download('model.plumbline.json', savedText(), 'application/json'); work.delete(doc.id); restored.delete(doc.id); }),
     step: () => exportText('step').then((t) => t && download('model.step', t, 'model/step')),
     stl: () => exportText('stl').then((t) => t && download('model.stl', t, 'model/stl')),
     pdf: () => exportText('pdf').then((t) => t && download('flat-pattern.pdf', Uint8Array.from(t, (ch) => ch.charCodeAt(0) & 255), 'application/pdf')),
     png: () => exportPicture().then((b) => b && download('model.png', b, 'image/png')),
+    'erase-data': () => askToErase(),
     undo: undoAction, redo: redoAction, fit: zoomFit,
     'view-iso': () => setView('iso'), 'view-top': () => setView('top'), 'view-front': () => setView('front'),
     'view-right': () => setView('right'), 'view-back': () => setView('back'), 'view-left': () => setView('left'),
@@ -2888,7 +2889,7 @@ function buildInterface() {
     }
     button('fit', 'Zoom to fit', 'Z', zoomFit);
     button('group', 'Make group', 'G', () => ops.makeGroup());
-    bar.appendChild($('#licenses')); // the page holds it; its place is under the tools
+    bar.appendChild($('#about')); // the page holds it; its place is under the tools
 
     document.addEventListener('click', (e) => {
         const t = /** @type {Element} */ (e.target), c = /** @type {HTMLElement} */ (t.closest?.('[data-cmd]'));
@@ -2951,7 +2952,7 @@ function setTheme(v) {
     if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
     $('#theme').value = v;
 }
-function savePrefs() { try { localStorage.setItem('plumbline.prefs', JSON.stringify({ units: state.units, theme: $('#theme').value })); } catch { /* storage is off */ } }
+function savePrefs() { if (!erased) try { localStorage.setItem('plumbline.prefs', JSON.stringify({ units: state.units, theme: $('#theme').value })); } catch { /* storage is off */ } }
 function loadPrefs() {
     try {
         const p = JSON.parse(localStorage.getItem('plumbline.prefs') || '{}');
@@ -3102,6 +3103,7 @@ const known = { mark: 'none', id: 0, by: null, empty: true };
 let changed = false;     // the document, since this tab last read or wrote the stored model
 /** The models that hold work of this tab which is in no file: the `id` of each, and the mark of its text when that was stored, or null if it changed since. */
 const work = new Map();
+const restored = new Set(); // the `id` of each model, not empty, that came from storage and that this tab has not saved as a file since
 let unstored = Infinity; // the `id` of the earliest model that was replaced before its last change could be stored
 let news = false;        // the stored model was restored, and nothing was written or closed since
 let autosaveTimer = 0;
@@ -3203,6 +3205,7 @@ function nowStored(mark) {
     if (work.has(doc.id)) work.set(doc.id, mark);
     // the address of a link would open the link's model at the next visit, and not this one
     if (openedByLink()) window.history.replaceState(null, '', location.pathname);
+    if (erased) { erased = false; savePrefs(); } // the user chose to keep something here again
     setSaving('saved');
 }
 /** Writes the document now if the rule allows it: when the timer ends, when the page is hidden or left, and before New and Open. */
@@ -3304,6 +3307,11 @@ function downloadStored() {
     if (text) download('stored-model.plumbline.json', text, 'application/json');
     else setStatus('The stored model was removed from this browser.', true);
 }
+function downloadPrevious() {
+    const text = localStorage.getItem(PREVIOUS_KEY);
+    if (text) download('previous-model.plumbline.json', text, 'application/json');
+    else setStatus('The previous model was removed from this browser.', true);
+}
 /** The previous copy that could not be opened, as the notice bar offers it: its text, and the sentence that says why. */
 let refusedCopy = null;
 /** Offers that copy as a file, also when the browser no longer keeps it: then nothing else holds it. */
@@ -3338,6 +3346,7 @@ async function loadOther() {
     openModel('Load the other model', got, 'Loaded the model of the other tab. Undo brings yours back.', { by: 'restore', also(tx) {
         let there = { state: 'saved', reason: null, savedAt: stored.savedAt, changed: false, unstored: Infinity,
             known: { mark: stored.mark, id: doc.id, by: doc.by, empty: isEmpty() } };
+        let wasErased = false; // before this step attached the tab
         const change = () => {
             const here = { ...saving, changed, unstored, known: { ...known } };
             ({ changed, unstored } = there);
@@ -3345,10 +3354,93 @@ async function loadOther() {
             setSaving(there.state, there.reason);
             there = here;
             noticeOthers(); // who may have written since
+            if (attached()) { wasErased = erased; erased = false; } else erased ||= wasErased;
         };
         tx.app(change, change);
         tx.loadsStored = true;
     } });
+}
+
+/* Erasing (D008). No open tab writes anything back, until its user chooses there to keep a model. */
+
+let erased = false; // whether this browser's data was erased since this tab last stored its model, or was attached to another's
+/** Tells every open tab: storage that is empty already sends no event when it is cleared. Null where the browser refuses it together with storage. */
+const erasing = (() => { try { return new BroadcastChannel('plumbline.erasing'); } catch { return null; } })();
+if (erasing) erasing.onmessage = () => window.plumbline.ready.then(() => {
+    try {
+        const { text, mark } = readStored();
+        if (!text || (attached() && mark === known.mark)) localStorage.clear(); // what this tab wrote before it could know goes too
+        sessionStorage.clear();
+    } catch { /* storage is off */ }
+    stopSaving();
+}, () => { /* it did not start, and stores nothing */ });
+function stopSaving() {
+    clearTimeout(autosaveTimer); autosaveTimer = 0;
+    erased = true;
+    for (const id of restored) work.set(id, null); // from now on this tab may be all that holds them
+    if (saving.state !== 'detached') setSaving('paused', 'cleared');
+}
+/** The models that may be in no file, each with what saves it as one, and `seen`, which changes when they or the stored model do. */
+async function onlyHere() {
+    autosaveNow(); // storage holds the last change then
+    const { text, previous, mark } = readStored(), found = [];
+    const isOpen = attached() && mark === known.mark && (!changed || doc.id === known.id); // the stored model is the open one
+    if (!isEmpty() && (work.has(doc.id) || restored.has(doc.id) || (text && isOpen))) found.push(['the open model', commands.save]);
+    if (text && !isOpen) {
+        const { next } = await readDoc(text); // one that cannot be read may hold anything
+        if (!next || !isEmpty(next)) found.push(['the stored model', downloadStored]);
+    }
+    if (previous) found.push(['the previous copy', downloadPrevious]);
+    return { found, seen: [mark, ...found.map(([name]) => name)].join() };
+}
+const notErased = (e) => setStatus(`Nothing was erased: ${WHY_UNSAVED[whyFailed(e)]}.`, true);
+/** Names what exists only here and offers to save it. Asked `again`, it offers to erase. */
+const askToErase = (again = false) => enqueue(async () => {
+    try {
+        const { found, seen } = await onlyHere(), names = new Intl.ListFormat('en').format(found.map(([name]) => name));
+        const only = names && ` Unless you saved ${found.length > 1 ? 'them as files, these are' : 'it as a file, this is'} only here: ${names}.`;
+        const cancel = ['Cancel', () => showNotice('erase', '')];
+        if (again) showNotice('erase', `Erase it all now? Plumbline cannot bring it back.${only} An open tab shows its model until you close it.`, [['Erase this browser’s data', () => enqueue(() => eraseData(seen))], cancel]);
+        else showNotice('erase', `This removes the models and the settings that Plumbline keeps in this browser.${only}`, [...found.map(([name, save]) => [`Save ${name}`, save]), ['Erase…', () => askToErase(true)], cancel]);
+    } catch (e) { notErased(e); }
+});
+/** Erases what the question was about, which had `seen` this. If that is no longer so, it asks again. */
+async function eraseData(seen) {
+    try {
+        if ((await onlyHere()).seen !== seen) {
+            setStatus('Nothing was erased yet, because the models have changed since the question.', true);
+            askToErase(true);
+            return;
+        }
+    } catch (e) { notErased(e); return; }
+    showNotice('erase', '');
+    erasing?.postMessage(null); // first, so that the other tabs stop
+    stopSaving();
+    try {
+        await emptyStorage();
+        setStatus('This browser’s data was erased. An open tab stores nothing until you choose to keep its model.');
+    } catch (e) { console.warn('Erasing failed.', e); setStatus('The browser did not erase everything. Its own settings can clear the data of this site.', true); }
+}
+/** Removes whatever this address keeps in the browser, known here or not. Where one kind fails, the others are removed all the same. */
+async function emptyStorage() {
+    const all = async (list, remove) => Promise.all((await list ?? []).map(remove)); // no list: the browser does not offer that kind here
+    const kinds = [
+        async () => localStorage.clear(),
+        async () => sessionStorage.clear(),
+        async () => {
+            await all(window.cookieStore?.getAll(), ({ name }) => cookieStore.delete(name));
+            if (document.cookie) throw new Error('Cookies are left.');
+        },
+        () => all(window.caches?.keys(), (name) => caches.delete(name)),
+        () => all(indexedDB.databases?.(), ({ name }) => new Promise((done, failed) => {
+            const request = indexedDB.deleteDatabase(name);
+            request.onsuccess = done;
+            request.onerror = () => failed(request.error);
+            request.onblocked = () => failed(new Error(`The database ${name} is in use.`));
+        })),
+    ];
+    const failures = (await Promise.allSettled(kinds.map((erase) => erase()))).flatMap((r) => r.status === 'rejected' ? [r.reason] : []);
+    if (failures.length) throw new AggregateError(failures);
 }
 
 /** Opens the stored model, if there is one. Returns what follows for saving, as `setSaving` takes it, and what to tell the user, as `setStatus` does. */
@@ -3359,6 +3451,7 @@ async function restore() {
         const { next, units, notes, refused } = await readDoc(stored.text, sayStored);
         if (refused) { known.mark = stored.mark; return { outcome: ['unreadable', 'unreadable'], said: [refused, true] }; }
         replaceNow(next); showUnits(units);
+        if (!isEmpty()) restored.add(doc.id);
         said = [['Restored your last model.', ...notes].join(' ')];
     }
     Object.assign(known, { mark: stored.mark, id: doc.id, empty: isEmpty() });
@@ -3383,6 +3476,7 @@ async function openText(source) {
 /** Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of `replaceDocument`. */
 async function openModel(label, /** @type {Awaited<ReturnType<typeof readDoc>>} */ { next, units, notes }, done, options = {}) {
     const r = await ops.replaceDocument(label, next, { units, notes: [done, ...notes], ...options });
+    if (r && options.by === 'restore' && !isEmpty()) restored.add(doc.id);
     if (r) { showUnits(units); zoomFit(); }
     return r;
 }

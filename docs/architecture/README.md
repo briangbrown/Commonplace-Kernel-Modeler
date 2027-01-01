@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 3,600 lines. |
+| `app.js` | The application: one module of about 3,750 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -37,7 +37,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/defects/` | Ways to break the application that the browser tests must notice, and their runner. |
-| `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
+| `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/privacy.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, of the promise on the privacy page, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | Tests of the smoke test, on a made-up site with one fault at a time, and of the release check and the move, on a made-up repository, and of what the release workflow and the rulesets must contain. Run in Node. |
 | `tests/workflows.test.mjs` | Tests of all workflows: which job may write, that an action has one version, pinned by its commit, and that no text from outside becomes a command. Also of what the workflow Pictures saves, on a made-up repository. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
@@ -68,8 +68,8 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `typeKey`, `applyTyped` |
-| 11 Interface | Toolbar, 25 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel` |
-| 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `restore`, `openText`, `exportText`, `exportPicture` |
+| 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel` |
+| 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `start` |
 
@@ -205,8 +205,9 @@ All state is global to the module, and whoever changes it must call the refresh 
 | Fields on tools | The gesture in progress; in Push/Pull, Move and Rotate the last edit, for typed values; in Follow Me the path | Each tool; `resetTools` |
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
-| `work`, `news` | The models with work that is in no saved file, and the text each was stored as; whether the notice bar still tells of the model restored at the start | Section 12; `commands.save`; `start` |
-| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `writeStored`, `removePrevious`; `savePrefs` |
+| `work`, `restored`, `news` | The models with work that is in no saved file, and the text each was stored as; the models that came from storage and were not saved as a file since; whether the notice bar still tells of the model restored at the start | Section 12; `commands.save`; `start` |
+| `erased` | Whether this browser's data was erased since this tab last stored its model or loaded another tab's | `stopSaving`; `nowStored`; `loadOther` |
+| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `writeStored`, `removePrevious`; `savePrefs`; `emptyStorage` |
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
 So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
@@ -278,7 +279,7 @@ Undo of New or Open copies nothing, because the previous copy may be all that ho
 | `saved` | The tab is attached. | Yes | After a restore: Restore the previous model, Close |
 | `detached` | `?sample` or `?empty` opened the tab. | Never | Save a file, Keep this model here |
 | `paused` | Another tab, or an earlier build, wrote the stored model, also beside one that this tab could not open. | Never | Save a file, Keep this copy, Load the other |
-| `paused` | The stored model was removed: by the user, or by another tab. | Never | Save a file, Keep this model here |
+| `paused` | The stored model was removed: by the user, or by another tab. Or this browser's data was erased. | Never | Save a file, Keep this model here |
 | `unreadable` | The stored model could not be opened. The tab starts with an empty model. | Never | Download it, Start a new model. Once something is drawn: Save a file, Keep this model here, Download it |
 | `failed` | Storage is full or off, or the write failed. | Tries again at the next change, unless `unstored` forbids it | Save a file. On full storage also Remove the previous copy, or Replace the stored model, keeping no copy, whichever makes room |
 
@@ -293,11 +294,28 @@ The entry holds the mark of the text when the model was stored, and is compared 
 The models that undo and redo lead back to count too: after New, the drawing before it is still in the tab.
 New, Open, a refused edit and a change of units make no entry.
 So a model that was only restored is no work, and a tab with nothing else closes without a question, even when the stored model was removed.
+[Erasing](#erasing) is the exception: it makes work of every model in `restored`, because an open tab can be all that holds them then.
 
 `showNotice` in section 11 makes the bar: it takes a key, a text and a list of buttons, and an empty text removes the notice.
 The bar shares its place with the bar of an edited group, at the top of the viewport, and only the notices themselves take the pointer.
 The keyboard handler of section 10 leaves Enter and Space to a button in a notice.
 Other buttons do not get those keys yet: that is D001-9 of [D001](../designs/D001-stabilization.md).
+
+## Erasing
+
+"Erase this browser's data" stands under the tools, apart from the commands of every day ([D008](../designs/D008-security-privacy.md#privacy)).
+`askToErase` names in the notice bar what may exist only here, as `onlyHere` finds it, with a button that saves each as a file, and then asks again.
+An open model that came from storage counts too, because other tabs can have replaced it there.
+If the stored model or the names change before the user agrees, `eraseData` erases nothing and asks again.
+Otherwise it tells the other tabs, stops saving in its own, and calls `emptyStorage`, which removes whatever it finds at this address: local and session storage, cookies, caches and databases.
+A kind that fails does not keep the others, and one that the browser does not offer here is passed over.
+
+No open tab writes anything back:
+
+- Every tab listens on a `BroadcastChannel`, because storage that is empty already sends no event when it is cleared. So a tab that never stored anything hears of it too. Where the browser refuses the channel, it refuses storage as well, and Plumbline starts without both.
+- `stopSaving` ends the timer, sets `erased` and makes the tab `paused`. A tab that a link opened stays `detached`.
+- A tab that stored something before it heard removes that again. It knows its own model by the mark, and leaves one that another tab was told to keep.
+- While `erased` is set, `savePrefs` stores nothing. `nowStored` ends that, once the user has chosen to keep a model in the tab, and so does Load the other, until it is undone.
 
 ## The test hook window.plumbline
 

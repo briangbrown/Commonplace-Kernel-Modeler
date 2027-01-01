@@ -1,6 +1,6 @@
 // The notice bar (D001): the state of saving is always in sight, each of its buttons keeps the work it touches, and leaving asks first.
 import { expect, test } from './app.mjs';
-import { fill, free, kept, KEY, line, openFile, storageOff, storeBox, storedText, warning } from './stored.mjs';
+import { asks, fill, free, kept, KEY, line, openFile, storageOff, storeBox, storedText, warning } from './stored.mjs';
 
 const MANY = Array.from({ length: 40 }, (_, i) => [i, 6 + (i % 2), 0]);
 const unreadable = (app) =>
@@ -624,22 +624,6 @@ test('“Replace the stored model, keeping no copy” saves a new model without 
     expect([(await kept(app)).stored, await warning(app)]).toEqual([box, '']);
 });
 
-/** Closes a tab as a user does, after a key press, without which a browser never asks. True when it asks whether to leave; the tab stays open then. */
-async function asks({ page }) {
-    await page.keyboard.press('t');
-    const asked = new Promise((done) =>
-        page.once('dialog', async (d) => {
-            await d.dismiss();
-            done(d.type() === 'beforeunload');
-        }),
-    );
-    const closed = page.waitForEvent('close').then(
-        () => false,
-        () => false,
-    );
-    await page.close({ runBeforeUnload: true });
-    return Promise.race([asked, closed]);
-}
 const TABS = {
     'opened by a link to the sample': (tab) => tab.open('?sample'),
     'opened by a link to an empty model': (tab) => tab.open('?empty'),

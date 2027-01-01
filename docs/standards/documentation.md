@@ -32,8 +32,9 @@ The [map](../README.md) says where each document is.
 | Runbook | How is this done, step by step, and how is it undone? | `docs/runbooks/` | Living |
 | Lesson | What went wrong once, and what stops it from happening again? | `docs/lessons/` | Frozen when merged |
 | Limitation | What can a user try today that does not do what they expect? | `docs/limitations/` | Live, then retired |
+| Explanation | What does a user need to understand, apart from any one task? | `docs/guide/explanation/` | Living |
 
-Further types are planned in [D027](../designs/D027-documentation-system.md): the user guide and generated reference.
+Further types are planned in [D027](../designs/D027-documentation-system.md): the other kinds of page in the user guide, and generated reference.
 A folder is created when its first document is written, not before.
 
 **Design, decision record or architecture?**
