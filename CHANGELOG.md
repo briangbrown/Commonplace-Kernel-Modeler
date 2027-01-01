@@ -10,7 +10,13 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
-This will be release 0.1.0, the first with a number.
+## 0.1.0 (2027-01-01)
+
+The first release with a number.
+It makes Plumbline safer to work with: New, Open, a second tab or full storage no longer cost you work without a word, a damaged file leaves your model alone, and undo always leads back to where you were.
+Lengths can be typed the way people write them.
+A tool that would make a wrong shape now makes the right one, refuses, or says so.
+[What does not work today](docs/limitations/README.md) lists the known limits, and [Browsers and devices](docs/limitations/browsers-and-devices.md) says where it was tested.
 
 ### Added
 
@@ -71,6 +77,8 @@ This will be release 0.1.0, the first with a number.
 - A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps, unless you choose "Keep this model here".
 - An edit that would reach more than 1,000,000 km from the origin is refused, because a model that large could not be opened again.
 - In a model that was opened or restored, and in most groups, 42 steps can be undone. A new model keeps 48.
+
+Rollback: safe
 
 ## The original modeler
 

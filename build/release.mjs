@@ -11,6 +11,7 @@ const FIRST = '0.1.0',
     MAIN = 'refs/remotes/origin/main',
     LIVE = 'refs/remotes/origin/release';
 const NUMBER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const REPOSITORY = 'https://github.com/briangbrown/Commonplace-Kernel-Modeler';
 
 // ---- Versions
 
@@ -72,6 +73,9 @@ export function readChangelog(text) {
     }
     return { unreleased, releases };
 }
+
+/** The notes of a release. They stand at another address than CHANGELOG.md, so its links lead to the documents of that release. */
+const notesOf = (section, version) => section?.text.replace(/\]\((?![a-z]+:|#)/g, `](${REPOSITORY}/blob/v${version}/`);
 
 // ---- Addresses of earlier versions
 
@@ -199,7 +203,8 @@ function checkRelease(repo, version, commit) {
                 `the branch ${branch}, which /${branch}/ opens, is at ${found}, and that is no release of ${minor}`,
             );
     }
-    return { faults, keep, notes: readChangelog(repo.show(commit, 'CHANGELOG.md')).releases.get(version)?.text };
+    const section = readChangelog(repo.show(commit, 'CHANGELOG.md')).releases.get(version);
+    return { faults, keep, notes: notesOf(section, version) };
 }
 
 /** What speaks against going back to the release `version`: a release on the way whose files or storage it could not open. */
