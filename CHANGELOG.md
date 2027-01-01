@@ -36,6 +36,10 @@ This will be release 0.1.0, the first with a number.
 - Undo while Scale shows its grips on a new group no longer stops the view from following the model.
 - A line, a measurement or a drag of the Eraser that was begun before an undo, New or Open is not continued after it.
 - After an undo, Follow Me asks for the path again. It used to keep a path that was gone, and then said that it was curved.
+- An edit asked for while a file opens or a picture is made can find that its group or face is gone by then. It is refused now, with a message. It used to add an empty undo step, or to bring deleted geometry back.
+- When a part of the model cannot be shown, the rest stays in the view, every edit is kept, and the bar over the view says so until all of it is shown again.
+- A group can no longer be made so flat, or named so long, that its file does not open again as it was.
+- After Delete, Scale no longer shows its grips around what is gone, and Follow Me asks for another path.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.

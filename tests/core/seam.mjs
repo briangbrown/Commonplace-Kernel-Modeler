@@ -4,8 +4,9 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { say } from '../../core/formats/messages.js';
-import { LIMITS, read } from '../../core/formats/read.js';
+import { LIMITS, read, shortened } from '../../core/formats/read.js';
 import { recordProblem } from '../../core/formats/records.js';
+import { ruleProblem } from '../../core/formats/version-1.js';
 import { K, KERNEL_FLOOR, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
 
 const APP = new URL('../../app.js', import.meta.url);
@@ -20,15 +21,17 @@ const WANTED = {
 const NAMES = [
     'Refusal',
     'state',
+    'Part',
     'parseLength',
     'formatLength',
     'doc',
     'defOf',
     'ctx',
-    'serializeDoc',
+    'savedText',
     'readDoc',
     'history',
     'transact',
+    'onDocument',
     'undoAction',
     'redoAction',
     'selection',
@@ -45,10 +48,13 @@ const PARAMETERS = [
     'z',
     'LIMITS',
     'read',
+    'shortened',
     'recordProblem',
+    'ruleProblem',
     'say',
     'BUILD',
     'console',
+    'reportError',
     'setStatus',
     'clearPreview',
     'syncView',
@@ -99,8 +105,11 @@ function load(page) {
  */
 export async function createCore({ kernel = K } = {}) {
     await K.loadKernel();
-    let message = '';
-    const errors = [];
+    let message = '',
+        broken = null,
+        whole = true;
+    const errors = [],
+        reported = [];
     const app = load({
         K: kernel,
         KERNEL_FLOOR,
@@ -109,7 +118,9 @@ export async function createCore({ kernel = K } = {}) {
         z,
         LIMITS,
         read,
+        shortened,
         recordProblem,
+        ruleProblem,
         say,
         BUILD: null,
         console: {
@@ -120,19 +131,29 @@ export async function createCore({ kernel = K } = {}) {
                 errors.push(e);
             },
         },
+        reportError: (e) => {
+            reported.push(e.message);
+        },
         setStatus: (text) => {
             message = text || '';
         },
         clearPreview() {},
-        syncView() {},
+        syncView() {
+            if (broken) throw new Error(broken);
+        },
     });
     const { doc, state, selection, ops, history } = app;
+    app.onDocument.shown = (all) => {
+        whole = all;
+    };
 
     const vec = (p) => new THREE.Vector3(...p),
         points = (list) => list.map(vec),
         matrix = (m) => new THREE.Matrix4().fromArray(m);
+    const known = new Map(); // an operation can also be asked for with an instance that is gone, as a tool or a script can
     const instance = (id) => {
-        const found = doc.insts.find((i) => i.id === id);
+        for (const i of doc.insts) known.set(i.id, i);
+        const found = known.get(id);
         if (!found) throw new Error(`No instance ${id}`);
         return found;
     };
@@ -178,11 +199,16 @@ export async function createCore({ kernel = K } = {}) {
         explode: (a) => ops.explode(instance(a.instance)),
         boolean: (a) => ops.boolean(a.kind, instance(a.instance), instance(a.other)),
         followMe: (a) => ops.followMe(a.path, a.profile),
-        // Not an operation of the application, which has none with so many steps: one edit with a kernel step for each line.
+        new: () => ops.replaceDocument('New', { root: new app.Part(), defs: new Map(), insts: [] }),
+        // Not an operation of the application, which has none with so many steps: one edit with a kernel step for each
+        // line. `between` runs after each, before the edit goes on.
         lines(a) {
             const { part: p } = app.ctx();
             return app.transact('Lines', async (tx) => {
-                for (const line of a.lines) await tx.k(p, (m) => K.draw.line(m, { points: line }));
+                for (const line of a.lines) {
+                    await tx.k(p, (m) => K.draw.line(m, { points: line }));
+                    await a.between?.();
+                }
             });
         },
     };
@@ -264,7 +290,25 @@ export async function createCore({ kernel = K } = {}) {
             });
         },
 
-        save: () => JSON.stringify(app.serializeDoc()),
+        /** The text that Save and autosave store, or null in the middle of an edit. */
+        save: () => app.savedText(),
+        /** From now on the view cannot be drawn, and fails with this message. Without one it can again. */
+        breakDisplay(text = null) {
+            broken = text;
+        },
+        /** The messages of the errors of the display, which `errors()` of the test hook holds in the page. */
+        reported: () => [...reported],
+        /** Whether the last drawing showed the whole model. If not, the page says so in its notice bar. */
+        shownWhole: () => whole,
+        /** The names of the operations of the application, to ask for a test of each. */
+        operations: () => Object.keys(ops),
+        /** What is selected: faces and edges by their ids, and instances by theirs. */
+        selected: () => ({
+            faces: [...selection.faces],
+            edges: [...selection.edges],
+            instances: [...selection.insts].map((i) => i.id),
+        }),
+
         /** Replace the document by a saved one, as one step. */
         async open(text) {
             const { next, refused } = await app.readDoc(text);
