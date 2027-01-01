@@ -52,7 +52,6 @@ const PARAMETERS = [
     'setStatus',
     'clearPreview',
     'syncView',
-    'activeTool',
 ];
 
 /** The wanted sections of app.js, with every other line left empty, so that a stack trace gives the real line. */
@@ -125,7 +124,6 @@ export async function createCore() {
         },
         clearPreview() {},
         syncView() {},
-        activeTool: () => null,
     });
     const { doc, state, selection, ops, history } = app;
 
@@ -144,19 +142,28 @@ export async function createCore() {
         return found;
     };
 
+    // What a tool does: it gives an edit an `id`, and a typed value names the edit it `replaces` or `follows`.
+    // `correct` replaces the newest step, whichever that is when the edit is asked for.
+    const names = ({ id, replaces, follows, correct }) => ({
+        id,
+        replaces: correct ? history.undo.at(-1)?.id : replaces,
+        follows: follows && [follows].flat(),
+    });
+
     const operations = {
         line: (a) => ops.line(points(a.points), a.closed),
         closeChainAsGroup: (a) => ops.closeChainAsGroup(points(a.points), a.edges),
         rectangle: (a) => ops.rectangle(points(a.corners)),
         circle: (a) => ops.circle(vec(a.center), a.radius, vec(a.normal), a.face),
         arc: (a) => ops.arc(vec(a.start), vec(a.end), vec(a.bulge)),
-        // with `correct`, in place of the newest step, as a typed distance is
-        push: (a) => ops.push(a.face, a.distance, { replaceLast: !!a.correct }),
+        push: (a) => ops.push(a.face, a.distance, names(a)),
         inset: (a) => ops.inset(a.face, a.distance),
         transform: (a) =>
             ops.transform('Transform', { ids: a.entities, insts: instances(a.instances) }, matrix(a.matrix), {
                 copy: !!a.copy,
+                ...names(a),
             }),
+        arrayCopies: (a) => ops.arrayCopies('Array', a.matrices.length, (k) => matrix(a.matrices[k - 1]), names(a)),
         erase: (a) => ops.erase(a.entities ?? [], instances(a.instances)),
         paint: (a) => ops.paint(a.faces ?? [], a.color, instances(a.instances)),
         makeGroup(a) {

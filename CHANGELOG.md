@@ -23,13 +23,19 @@ This will be release 0.1.0, the first with a number.
 - A damaged file could replace your model with a broken one. A file is now checked completely before it opens. One that is damaged, too large or from a newer Plumbline is refused, with the reason, and your model stays.
 - Undo and redo always lead back to a state the model was in. After a refused edit they could skip a step, or lead to a state that never existed.
 - A push of a face with many filled openings can be undone. With 48 or more, it used to empty the undo list.
-- After a refused height, the next typed height goes the same way as before.
+- After a refused height, distance or angle, the next typed value corrects the same edit and goes the same way as before.
+- A typed length, angle or count changes only the edit just made. After an undo, New, Open, or entering or leaving a group, it could change another object, or add copies of one that was gone. Now it is refused, with a message.
+- Values typed faster than the model changes all reach the edit they are for, in the order they were typed.
+- Undo while Scale shows its grips on a new group no longer stops the view from following the model.
+- A line, a measurement or a drag of the Eraser that was begun before an undo, New or Open is not continued after it.
+- After an undo, Follow Me asks for the path again. It used to keep a path that was gone, and then said that it was curved.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
 
 ### Changed
 
 - A saved file holds the model and not the steps that led to it, so it is smaller. The place of an erased face, and of an erased line that divided or closed a face, can still be in it. Saving a model that did not change gives the same file again, byte for byte.
+- A count such as `5x` or `/5` is for the copy just made. After another edit it is refused.
 - A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps.
 - A tab that is not autosaved says so at the bottom of the window, with the reason.
 - An edit that would reach more than 1,000,000 km from the origin is refused, because a model that large could not be opened again.
