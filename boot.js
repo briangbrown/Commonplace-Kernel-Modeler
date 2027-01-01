@@ -1,12 +1,34 @@
-// The first script of the page: it loads the application, and when that fails it says so (D006).
+// The first script of the page: it starts the application, and when that fails it says so (D006, D009).
 // It uses no other file, so it still runs when one is missing or does not fit the others.
+document.querySelector('#no-script')?.remove(); // a script runs
+
+/** What the page says for each way in which the start can fail. app.js names some of them in the `code` of its error. */
+const REASONS = {
+    'start.load-failed': 'A part of it did not load, or its parts do not fit together.',
+    'start.unsupported':
+        'It draws with WebGL 2, which this browser does not offer now. Turn on graphics or hardware acceleration in the settings of the browser and restart it, or open this page in a current Chrome or Edge on a desktop computer.',
+    'start.kernel-failed': 'The geometry kernel, which makes every shape, did not load.',
+    'start.failed': 'Something went wrong while it started.',
+};
 // The styles are loaded before any script runs. Without them the page is useless, so it shows the message alone.
 const styled = getComputedStyle(document.documentElement).getPropertyValue('--bg') !== '';
-if (styled) import('./app.js').catch(explain);
-else explain(new Error('app.css did not load'));
+boot();
+
+async function boot() {
+    let failed = 'start.load-failed';
+    try {
+        if (!styled) throw new Error('app.css did not load');
+        const { start } = await import('./app.js');
+        const ready = start(); // one that is not there does not fit this page
+        failed = 'start.failed';
+        await ready;
+    } catch (error) {
+        explain(error, REASONS[error?.code] ? error.code : failed);
+    }
+}
 
 /** Says that the application did not start, why, and what to do. */
-function explain(error) {
+function explain(error, code) {
     console.error(error);
     const make = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text });
     const screen = make('div'),
@@ -16,18 +38,17 @@ function explain(error) {
     details.id = 'start-details';
     details.append(
         'For a problem report: ',
-        make('code', `start.load-failed. ${document.querySelector('#build').textContent}. ${error?.message ?? error}`),
+        make('code', `${code}. ${document.querySelector('#build').textContent}. ${error?.message ?? error}`),
     );
     screen.setAttribute('role', 'alert');
     screen.append(
         make('h2', 'Plumbline could not start'),
-        make(
-            'p',
-            'A part of it did not load, or its parts do not fit together. The model kept in this browser is unchanged.',
-        ),
+        make('p', `${REASONS[code]} The model kept in this browser is unchanged.`),
         reload,
         details,
     );
+    // the other buttons have nothing to work on
+    for (const e of document.querySelectorAll('button, select, input')) e.toggleAttribute('disabled', true);
     document.querySelector(styled ? '#loading' : 'body').replaceChildren(screen);
     reload.focus();
 }

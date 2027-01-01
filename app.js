@@ -437,12 +437,14 @@ function refuseUnreadable(tx, had) {
  * Show what the document holds after an edit, undo or redo, or in another edit context. Nothing that goes wrong here
  * changes the outcome of the edit (API-20): every error is reported, and `onDocument.shown` hears whether there was none.
  * `left`: the tools' state is over, as `onDocument.left` says. So it is when the group being edited is gone.
+ * `built`: what is drawn for this document is there: `refuseUnshown` has just built it, or has refused another document
+ * and left this one. So it is not built again, which could fail too, for example when memory is short.
  */
-function show(left = false) {
+function show(left = false, built = false) {
     if (state.editInst && !doc.insts.includes(state.editInst)) { state.editInst = null; clearSelection(); left = true; }
     const failed = [];
-    for (const step of [clearPreview, syncView, ...(left ? [onDocument.left] : [])]) {
-        try { failed.push(...(/** @type {unknown[]} */ (step()) ?? [])); } catch (e) { failed.push(e); }
+    for (const step of [clearPreview, () => syncView({ built }), ...(left ? [onDocument.left] : [])]) {
+        try { failed.push(...(/** @type {any} */ (step()) ?? [])); } catch (e) { failed.push(e); }
     }
     for (const e of failed) reportError(e);
     onDocument.shown(!failed.length);
@@ -499,7 +501,7 @@ function transact(label, fn, { id = newId('t'), replaces = null, follows = null,
             return null;
         } finally {
             running = null;
-            show(tx.left);
+            show(tx.left, whole);
             const words = refusal ?? [...tx.notes], left = history.undo.length;
             if (left && left < held) words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
             setStatus(words.join(' '), !!refusal || tx.warned);
@@ -541,8 +543,13 @@ function redoAction() {
 
 const selection = { faces: new Set(), edges: new Set(), insts: new Set() };
 function clearSelection() { selection.faces.clear(); selection.edges.clear(); selection.insts.clear(); }
-/** Select faces and instances, and nothing else. An operation leaves that to its transaction, in `tx.selects`. */
-function select({ faces = [], insts = [] }) { clearSelection(); for (const f of faces) selection.faces.add(f); for (const i of insts) selection.insts.add(i); }
+/** Select faces, edges and instances, and nothing else. An operation leaves that to its transaction, in `tx.selects`. */
+function select({ faces = [], edges = [], insts = [] }) {
+    clearSelection();
+    for (const f of faces) selection.faces.add(f);
+    for (const e of edges) selection.edges.add(e);
+    for (const i of insts) selection.insts.add(i);
+}
 const selectionEmpty = () => !selection.faces.size && !selection.edges.size && !selection.insts.size;
 
 function addInstance(tx, defId, matrix) {
@@ -567,6 +574,21 @@ function uniqueName(base) {
         const end = ` ${i}`, name = shortened(base, LIMITS.nameLength - end.length) + end;
         if (!names.has(name)) return name;
     }
+}
+
+/** What the user is told of a document that the display fails on. `name` says which: it can be a file or a stored model. */
+const notShown = (name) => `${name} was not opened: it could not be shown.`;
+/**
+ * Draws a document in place of the open one and puts that back, before anything else knows of it. So one that the
+ * display fails on is refused like one that cannot be read: it has touched neither the model, the undo list, the
+ * units, the selection, the tools nor the browser's storage. Whoever calls this draws again afterwards.
+ */
+function refuseUnshown(next, name) {
+    const open = { ...doc }, was = { faces: [...selection.faces], edges: [...selection.edges], insts: [...selection.insts] };
+    Object.assign(doc, next);
+    try { clearPreview(); syncView({ strict: true }); }
+    catch (e) { console.error(e); throw new Refusal(notShown(name)); }
+    finally { Object.assign(doc, open); select(was); }
 }
 
 const must = (r, what) => { if (!r || !r.ok) throw new Refusal(r?.error?.message || `${what} was refused.`); return r; };
@@ -908,15 +930,19 @@ const ops = {
     },
     /**
      * Replace the whole document, as one undoable step ("New" and "Open"), set the units it was saved with, and say `notes`.
-     * `by` is what brings the model, for `doc.by`, and `also` adds steps to the transaction.
+     * `by` is what brings the model, for `doc.by`, and `also` adds steps to the transaction. `name` is what the user
+     * is told was not opened, if the document cannot be shown: then it is refused, and nothing has changed.
      */
-    replaceDocument(label, next, { units = null, notes = [], by = label.toLowerCase(), also = (/** @type {Tx} */ _tx) => {} } = {}) {
+    replaceDocument(label, next, { units = null, notes = [], by = label.toLowerCase(), name = 'The new model', also = (/** @type {Tx} */ _tx) => {} } = {}) {
         return transact(label, async (tx) => {
+            refuseUnshown(next, name);
             const old = { ...doc }, edit = state.editInst, now = { ...next, id: ++modelCount, by };
+            let unitsThere = units ?? state.units; // those of the model that is not open now
+            const swapUnits = () => { [state.units, unitsThere] = [unitsThere, state.units]; };
             tx.left = true; tx.documents = [old.id, now.id];
-            tx.app(() => { onDocument.replacing(); Object.assign(doc, now); state.editInst = null; clearSelection(); },
-                () => { Object.assign(doc, old); state.editInst = edit; clearSelection(); });
-            if (units) state.units = units; // only now: the model that goes was stored in its own
+            // the model that goes is stored first, in its own units
+            tx.app(() => { onDocument.replacing(); Object.assign(doc, now); swapUnits(); state.editInst = null; clearSelection(); },
+                () => { Object.assign(doc, old); swapUnits(); state.editInst = edit; clearSelection(); });
             for (const text of notes) tx.note(text);
             also(tx);
         }, { whole: true });
@@ -1160,13 +1186,23 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
 /* ───────────────────────────── 6. Display ───────────────────────────── */
 
 const viewEl = $('#view');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-viewEl.prepend(renderer.domElement);
-const canvas = renderer.domElement;
+const canvas = document.createElement('canvas');
 canvas.tabIndex = 0;
+viewEl.prepend(canvas);
+/** @type {THREE.WebGLRenderer} */
+let renderer = null;   // made when the application starts, where a failure can be told
+function makeRenderer() {
+    // three.js gives no reason when WebGL 2 is missing, so look first. It takes the same context, because these are its settings too.
+    if (!canvas.getContext('webgl2')) throw startFailure('start.unsupported', 'The browser gave no WebGL 2 context.');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // after the listeners of three.js, which ask the browser for the context back, and make everything on the graphics card anew
+    canvas.addEventListener('webglcontextlost', () => showNotice('view', 'The browser has stopped drawing the model. Nothing is lost, and the view comes back by itself. If it does not, save a file and reload the page.', [['Save a file', commands.save]]));
+    canvas.addEventListener('webglcontextrestored', () => { showNotice('view', ''); requestRender(); });
+    new ResizeObserver(resize).observe(viewEl);
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xe8ecef);
@@ -1433,23 +1469,8 @@ function dropGone() {
     for (const id of [...selection.edges]) if (q.kindOf(id) !== 'edge') selection.edges.delete(id);
     for (const i of [...selection.insts]) if (!doc.insts.includes(i) || c.inst) selection.insts.delete(i);
 }
-/**
- * Bring what is drawn in line with the document. `show` calls it after every commit, undo and redo.
- * What cannot be drawn is skipped, and its errors are the answer. With `strict`, the first error is thrown: for a
- * document that is only kept if it can be shown.
- */
-function syncView({ strict = false } = {}) {
-    const failed = [];
-    const attempt = (work) => { try { work(); } catch (e) { if (strict) throw e; failed.push(e); } };
-    const c = ctx();
-    const parts = new Set([doc.root, ...doc.insts.map((i) => defOf(i).part)]);
-    const old = [];
-    for (const p of parts) {
-        if (p.geo) old.push(p.geo);
-        p.geo = null;
-        attempt(() => { p.geo = buildGeo(p); });
-        p.geo ??= buildNothing(p);
-    }
+/** One placement for the model itself and for each instance, and none for those that are gone. */
+function placeParts(c) {
     const want = new Map([['root', null], ...doc.insts.map((i) => /** @type {const} */ ([i.id, i]))]);
     for (const [key, pl] of placements) if (!want.has(key)) { scene.remove(pl.g); placements.delete(key); }
     for (const [key, inst] of want) {
@@ -1461,8 +1482,33 @@ function syncView({ strict = false } = {}) {
         pl.g.matrix.copy(pl.matrix);
         setPlacementGeo(pl, pl.part.geo, !!c.inst && c.inst !== inst);
     }
+}
+/**
+ * Bring what is drawn in line with the document. `show` calls it after every commit, undo and redo.
+ * What cannot be drawn is skipped, and its errors are the answer. With `strict`, a picture is drawn at once and the
+ * first error is thrown: for a document that is only kept if it can be shown. With `built`, a part keeps the buffers
+ * that it has.
+ */
+function syncView({ strict = false, built = false } = {}) {
+    const failed = [];
+    const attempt = (work) => { try { work(); } catch (e) { if (strict) throw e; failed.push(e); } };
+    const c = ctx();
+    const parts = new Set([doc.root, ...doc.insts.map((i) => defOf(i).part)]);
+    const old = [];
+    for (const p of parts) {
+        if (built && p.geo && !p.geo.undrawn) continue;
+        if (p.geo) old.push(p.geo);
+        p.geo = null;
+        attempt(() => { p.geo = buildGeo(p); });
+        p.geo ??= buildNothing(p);
+    }
+    placeParts(c);
     for (const g of old) g.dispose();
     for (const step of [dropGone, () => setHover(null), updateSelectionOverlay, fitShadow, updatePanel, () => activeTool()?.changed?.()]) attempt(step);
+    if (strict) {
+        // an error leaves three.js where it was, for example in the shadow map: every later picture would go there
+        try { renderer.render(scene, camera); } catch (e) { renderer.resetState(); throw e; }
+    }
     requestRender();
     return failed;
 }
@@ -1508,7 +1554,6 @@ function resize() {
     for (const m of lineMats) m.resolution.set(w, h);
     requestRender();
 }
-new ResizeObserver(resize).observe(viewEl);
 
 /* ───────────────────────────── 7. Camera ───────────────────────────── */
 
@@ -3002,7 +3047,10 @@ function applyTyped() {
     if (refusal) setStatus(refusal, true);
     else if (pointer.touches.size) pointer.press = null;   // the finger that aimed the step has nothing more to place
 }
+/** Whether the message of the start is there: that it goes on, or why it failed. The keys belong to that page then, and there is no tool. */
+const starting = () => !!$('#loading');
 window.addEventListener('keydown', (e) => {
+    if (starting()) return;
     const t = /** @type {HTMLElement} */ (e.target);
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     const k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
@@ -3050,7 +3098,7 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
     if (e.key === 'Shift') state.shiftAxis = null;
-    if (COPY_KEYS.includes(e.key) && !(e.ctrlKey || e.metaKey || e.altKey)) activeTool().modifier?.(false);
+    if (COPY_KEYS.includes(e.key) && !(e.ctrlKey || e.metaKey || e.altKey) && !starting()) activeTool().modifier?.(false);
 });
 window.addEventListener('blur', () => { state.shiftAxis = null; activeTool()?.noTap?.(); activeTool()?.modifier?.(false); });   // the page does not see the key go up
 // On the canvas only a press that works the tool ends a value, not one that moves the camera.
@@ -3292,6 +3340,7 @@ function updatePanel() {
     }
     $('#ctxbar').style.display = c.inst ? 'flex' : 'none';
     if (c.inst) $('#ctxname').textContent = `Editing “${defOf(c.inst).name}”`;
+    $('#units').value = state.units;   // New and Open change them, and so does their undo
     $('#btn-undo').disabled = !history.undo.length; $('#btn-redo').disabled = !history.redo.length;
     $('#btn-undo').title = history.undo.length ? `Undo ${history.undo.at(-1).label} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
 }
@@ -3556,9 +3605,10 @@ async function restorePrevious() {
     const text = localStorage.getItem(PREVIOUS_KEY);
     closeNews();
     if (!text) { setStatus('The previous model was removed from this browser.', true); return; }
-    const got = await enqueue(() => readDoc(text, (e) => sayStored(e, 'The previous model')));
-    if (got.refused) { refusedCopy = { text, why: got.refused }; showRefusedCopy(); return; }
-    openModel('Restore the previous model', got, 'Restored the previous model. Undo brings the last one back.', { by: 'restore' });
+    const name = 'The previous model', got = await enqueue(() => readDoc(text, (e) => sayStored(e, name)));
+    if (!got.refused && await openModel('Restore the previous model', got, 'Restored the previous model. Undo brings the last one back.', { by: 'restore', name })) return;
+    refusedCopy = { text, why: got.refused ?? notShown(name) };
+    showRefusedCopy();
 }
 /**
  * Opens the model that another tab stored, as one step, and attaches this tab to it. Nothing is written: that would
@@ -3568,10 +3618,11 @@ async function restorePrevious() {
 async function loadOther() {
     const stored = readStored();
     if (!stored.text) { setSaving('paused', 'cleared'); return; }
-    const got = await enqueue(() => readDoc(stored.text, (e) => sayStored(e, 'The other model')));
+    const name = 'The other model', got = await enqueue(() => readDoc(stored.text, (e) => sayStored(e, name)));
     if (saving.state !== 'paused') return; // the user chose something else meanwhile
-    if (got.refused) { known.mark = stored.mark; setStatus(got.refused, true); setSaving('unreadable', 'unreadable'); return; }
-    openModel('Load the other model', got, 'Loaded the model of the other tab. Undo brings yours back.', { by: 'restore', also(tx) {
+    const unopened = () => { known.mark = stored.mark; setSaving('unreadable', 'unreadable'); };
+    if (got.refused) { setStatus(got.refused, true); unopened(); return; }
+    const opened = await openModel('Load the other model', got, 'Loaded the model of the other tab. Undo brings yours back.', { by: 'restore', name, also(tx) {
         let there = { state: 'saved', reason: null, savedAt: stored.savedAt, changed: false, unstored: Infinity,
             known: { mark: stored.mark, id: doc.id, by: doc.by, empty: isEmpty() } };
         let wasErased = false; // before this step attached the tab
@@ -3587,6 +3638,7 @@ async function loadOther() {
         tx.app(change, change);
         tx.loadsStored = true;
     } });
+    if (!opened && saving.state === 'paused') unopened();
 }
 
 /* Erasing (D008). No open tab writes anything back, until its user chooses there to keep a model. */
@@ -3671,16 +3723,26 @@ async function emptyStorage() {
     if (failures.length) throw new AggregateError(failures);
 }
 
-/** Opens the stored model, if there is one. Returns what follows for saving, as `setSaving` takes it, and what to tell the user, as `setStatus` does. */
+/**
+ * Opens the stored model, if there is one that can be read and shown. Returns what follows for saving, as `setSaving`
+ * takes it, and what to tell the user, as `setStatus` does. It never throws, because then no later visit could start.
+ */
 async function restore() {
     let stored, said = [''];
     try { stored = readStored(); } catch (e) { console.warn('Storage could not be read.', e); return { outcome: ['failed', whyFailed(e)] }; }
     if (stored.text) {
-        const { next, units, notes, refused } = await readDoc(stored.text, sayStored);
-        if (refused) { known.mark = stored.mark; return { outcome: ['unreadable', 'unreadable'], said: [refused, true] }; }
-        replaceNow(next); showUnits(units);
+        try {
+            const { next, units, notes, refused } = await readDoc(stored.text, sayStored);
+            if (refused) throw new Refusal(refused);
+            refuseUnshown(next, 'Your last model');
+            replaceNow(next); state.units = units;
+            said = [['Restored your last model.', ...notes].join(' ')];
+        } catch (e) {
+            if (!(e instanceof Refusal)) console.error(e);
+            known.mark = stored.mark;
+            return { outcome: ['unreadable', 'unreadable'], said: [e instanceof Refusal ? e.message : `Your last model was not opened: ${e.message}`, true] };
+        }
         if (!isEmpty()) restored.add(doc.id);
-        said = [['Restored your last model.', ...notes].join(' ')];
     }
     Object.assign(known, { mark: stored.mark, id: doc.id, empty: isEmpty() });
     saving.savedAt = stored.savedAt;
@@ -3694,18 +3756,20 @@ function download(name, data, type) {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     setStatus(`Saved ${name}.`);
 }
-function showUnits(units) { state.units = units; $('#units').value = units; }
-/** Open a document from a file or its text. A refused one changes nothing. */
+/** Open a document from a file or its text. One that cannot be read or shown changes nothing. */
 async function openText(source) {
     const got = await enqueue(() => readDoc(source));
     if (got.refused) { setStatus(got.refused, true); return null; }
-    return openModel('Open', got, 'Opened.');
+    return openModel('Open', got, 'Opened.', { name: 'This file' });
 }
-/** Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of `replaceDocument`. */
+/**
+ * Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of
+ * `replaceDocument`. Resolves to null when it cannot be shown: then the status line says so, and nothing has changed.
+ */
 async function openModel(label, /** @type {Awaited<ReturnType<typeof readDoc>>} */ { next, units, notes }, done, options = {}) {
     const r = await ops.replaceDocument(label, next, { units, notes: [done, ...notes], ...options });
     if (r && options.by === 'restore' && !isEmpty()) restored.add(doc.id);
-    if (r) { showUnits(units); zoomFit(); }
+    if (r) zoomFit();
     return r;
 }
 
@@ -3861,27 +3925,33 @@ function replaceNow(next) {
     history.undo.length = 0; history.redo.length = 0;
 }
 
-async function start() {
+/** What ended the start: `code` is the state of D009 that boot.js has the words for, and `message` is for a problem report. */
+const startFailure = (code, message, cause = null) => Object.assign(new Error(message, { cause }), { code });
+
+async function openApplication() {
     loadPrefs();
     buildInterface();
+    makeRenderer();
     resize();
-    await K.loadKernel();
+    try { await K.loadKernel(); } catch (e) { throw startFailure('start.kernel-failed', e?.message ?? String(e), e); }
     // A link must never replace the stored model, so a tab opened by one does not touch it.
     const { outcome, said = [''] } = openedByLink() ? { outcome: ['detached', 'link'] } : await restore();
     const loaded = doc.id > 0; // restore() opened the stored model
     if (!loaded && !new URLSearchParams(location.search).has('empty') && outcome[0] !== 'unreadable') {
         try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
     }
-    show();
+    show(false, true);
     setView('iso');
     setTool('select');
     changed = false;
     news = loaded;
     setSaving(...outcome);
     setInterval(() => { if (news) showSaving(); }, 60_000); // the age it gives grows
-    $('#loading').remove();
     setStatus(...said);
+    $('#loading').remove();   // last: whatever fails before it is told in its place
 }
+/** Called by boot.js, which shows why when this fails. It does not run by itself: a module that failed at its end would leave half an application. */
+export const start = () => { window.plumbline.ready = openApplication(); return window.plumbline.ready; };
 
 /** Resolves when the queue is empty and the view shows its result. */
 async function drawn() {
@@ -3982,4 +4052,3 @@ window.plumbline = {
     },
     ...testHook,
 };
-window.plumbline.ready = start().catch((e) => { console.error(e); $('#loading').textContent = `Could not start: ${e.message}`; throw e; });

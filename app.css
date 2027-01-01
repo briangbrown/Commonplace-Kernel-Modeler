@@ -34,6 +34,7 @@ button, select, input { font: inherit; color: inherit; }
 #top button.tb { padding-inline: 6px; }
 .tb:active { background: var(--active); }
 .tb:disabled { opacity: .4; cursor: default; background: none; }
+.tool:disabled, .sw:disabled, #about > :disabled { opacity: .4; cursor: default; text-decoration: none; }
 .lbl { color: var(--ink-2); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; margin: 0 2px 0 4px; }
 select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 4px; }
 .grow { flex: 1; }
@@ -80,6 +81,9 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
 .notice .tb { border-color: var(--line); background: var(--panel-2); padding: 3px 8px; }
 .notice .tb:hover { background: var(--hover); }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; background: #e8ecef; color: #4b5563; font-size: 14px; }
+/* shown when no script has run after 10 seconds (D009, start.no-script); boot.js takes it away */
+#no-script { position: absolute; inset: calc(50% + 1.5em) 2rem auto; margin: 0; text-align: center; visibility: hidden; animation: no-script 0s 10s forwards; }
+@keyframes no-script { to { visibility: visible; } }
 #loading [role=alert] { max-width: 34rem; padding: 2rem; color: #26221d; -webkit-user-select: text; user-select: text; }
 #loading h2 { margin: 0; font-size: 1.25rem; }
 #loading button { padding: 5px 14px; border: 1px solid #a5460f; border-radius: 5px; background: #a5460f; color: #fff; cursor: pointer; }

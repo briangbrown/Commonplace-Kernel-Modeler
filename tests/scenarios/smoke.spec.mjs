@@ -67,6 +67,11 @@ for (const [what, file, change, says] of /** @type {[string, string, (text: stri
     });
 
 test('the smoke test gives up on a page that never starts', async ({ browser, address, root }) => {
-    const faults = await faultsWith({ browser, address, root }, 'app.js', () => 'export {};', 2_000);
+    const faults = await faultsWith(
+        { browser, address, root },
+        'app.js',
+        () => 'export const start = () => new Promise(() => {});',
+        2_000,
+    );
     expect(faults.join('\n')).toMatch(/the page does not start: .*Timeout 2000ms/);
 });

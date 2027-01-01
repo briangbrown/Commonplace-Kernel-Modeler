@@ -20,7 +20,7 @@ test('the seam takes sections 1 to 5 and 13 of app.js, each on its own lines', (
         'async function buildSample(',
     ])
         assert.equal(kept[lineOf(text)], lines[lineOf(text)]);
-    for (const text of ['import { K', 'const renderer =', 'const AUTOSAVE_KEY =', 'async function start('])
+    for (const text of ['import { K', 'const canvas =', 'const AUTOSAVE_KEY =', 'async function openApplication('])
         assert.equal(kept[lineOf(text)], '', text);
 });
 
