@@ -40,6 +40,10 @@ This will be release 0.1.0, the first with a number.
 - When a part of the model cannot be shown, the rest stays in the view, every edit is kept, and the bar over the view says so until all of it is shown again.
 - A group can no longer be made so flat, or named so long, that its file does not open again as it was.
 - After Delete, Scale no longer shows its grips around what is gone, and Follow Me asks for another path.
+- Two fingers that turn the view no longer finish the shape, paint the face or move the object that you had begun. On touch, a tool now acts when the finger lifts.
+- Holding Ctrl or Option while moving or turning always copies, and holding an arrow key locks the axis. Both used to switch on and off for as long as the key was down.
+- Delete and Backspace no longer erase the selection while you type a value. Enter, Escape, the key of a tool or a click ends the typing. Turning the view does not.
+- A stray digit no longer stops the keys of the tools from working, and choosing a tool empties the measurements box. After you close Units or Theme without a choice, the keys go to the model again.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.

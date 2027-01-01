@@ -1,0 +1,17 @@
+{
+  "about": "A click on a face with the mouse, then 1, 2 and Delete.",
+  "made": "Written by hand, not recorded on a device: the positions lie on the model of the scenario, and the times are those of a quick hand.",
+  "view": [1032, 788],
+  "events": [
+    { "time": 0, "kind": "move", "x": 90, "y": 80 },
+    { "time": 16, "kind": "move", "x": 96, "y": 91 },
+    { "time": 120, "kind": "down" },
+    { "time": 190, "kind": "up" },
+    { "time": 700, "kind": "key down", "key": "1" },
+    { "time": 760, "kind": "key up", "key": "1" },
+    { "time": 850, "kind": "key down", "key": "2" },
+    { "time": 910, "kind": "key up", "key": "2" },
+    { "time": 1400, "kind": "key down", "key": "Delete" },
+    { "time": 1460, "kind": "key up", "key": "Delete" }
+  ]
+}

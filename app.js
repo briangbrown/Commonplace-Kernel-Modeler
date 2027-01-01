@@ -41,7 +41,7 @@ const state = {
     lockAxis: null,           // 0, 1, 2 or null (arrow keys)
     shiftAxis: null,          // axis held with Shift
     paint: '#c96f4a',
-    typing: '',               // the measurements box, while the user types
+    typing: /** @type {string | null} */ (null),   // the value being typed: '' once it is emptied again, null when none is
 };
 
 /* ───────────────────────────── 2. Units ───────────────────────────── */
@@ -1185,8 +1185,10 @@ function setHover(faceId) {
     requestRender();
 }
 
+setOverlay.list = null;   // the lines that are drawn
 /** Tool overlay: world line segments [{ a, b, color }], drawn over everything. */
 function setOverlay(list) {
+    setOverlay.list = list;
     if (!list || !list.length) { if (overlayObj.visible) { overlayObj.visible = false; requestRender(); } return; }
     const pos = [], col = [], c = new THREE.Color();
     for (const s of list) {
@@ -1580,12 +1582,20 @@ function showSnap(res, x, y) {
     else snapLabel.style.display = 'none';
 }
 const hideSnap = () => showSnap(null);
-function forgetPoints() { remembered.length = 0; clearTimeout(dwell.timer); dwell.timer = 0; dwell.key = ''; }
+function stopDwell() { clearTimeout(dwell.timer); dwell.timer = 0; dwell.key = ''; }
+function forgetPoints() { remembered.length = 0; stopDwell(); }
 /** The dotted reference a snap leans on: back to a remembered point. */
 const refLine = (res) => res?.ref ? [{ a: res.ref, b: res.p, color: res.axis != null ? AXIS_COLORS[res.axis] : 0x888888 }] : [];
 
 /* ───────────────────────────── 9. Tools ───────────────────────────── */
 
+/*
+ * A tool may have, beside its handlers `move`, `click`, `down`, `up` and the like:
+ *   value(text)  applies a typed value, or answers false
+ *   takes()      whether a typed value means something at this step
+ *   lengths      its values are lengths, so letters such as the m of 2.4m belong to them
+ *   grabs(ev)    whether a drag of one finger from here begins a step; without it, one always does
+ */
 const tools = {};
 const activeTool = () => tools[state.tool];
 const measure = { label: 'Measurements', value: '' };
@@ -1593,9 +1603,12 @@ function setMeasure(label, value) { measure.label = label; measure.value = value
 function drawMeasure() {
     $('#vcb-label').textContent = measure.label;
     const box = $('#vcb');
-    box.textContent = state.typing || measure.value;
-    box.classList.toggle('typing', !!state.typing);
+    box.textContent = state.typing ?? measure.value;
+    box.classList.toggle('typing', state.typing !== null);
 }
+/** @param {string | null} text */
+function setTyping(text) { state.typing = text; drawMeasure(); }
+function endValue() { if (state.typing !== null) setTyping(null); }
 function setStatus(text, err = false) {
     const el = $('#status');
     el.textContent = text || ''; el.title = text || '';
@@ -1614,7 +1627,7 @@ function setTool(id) {
     if (!tools[id]) return;
     activeTool()?.cancel?.();
     activeTool()?.deactivate?.();
-    state.tool = id; state.lockAxis = null; state.shiftAxis = null;
+    state.tool = id; state.lockAxis = null; state.shiftAxis = null; state.typing = null;
     forgetPoints(); hideSnap(); setOverlay(null); setHover(null); clearPreview();
     setMeasure(tools[id].measure || 'Measurements', '');
     for (const b of $$('.tool')) b.classList.toggle('on', b.dataset.tool === id);
@@ -1823,6 +1836,7 @@ tools.line = {
     hint: 'Click a start point, then each next point. Type a length and press Enter. Arrow keys lock an axis. The chain ends when a face forms or splits; Esc ends it.',
     from: null, dir: null, chain: [], ids: [],
     busy() { return !!this.from; },
+    lengths: true, takes() { return !!this.from; },
     move(ev) {
         const s = infer(ev.x, ev.y, { from: this.from });
         showSnap(s, ev.x, ev.y);
@@ -1865,6 +1879,7 @@ tools.rect = {
     hint: 'Click a corner, then the opposite corner. It draws on the face under the cursor, else on the ground. Type two sizes, such as 8,10, and press Enter.',
     p0: null, n: null, host: null, a: 0, b: 0,
     busy() { return !!this.p0; },
+    lengths: true, takes() { return !!this.p0; },
     corners(a = this.a, b = this.b) {
         const { u, v } = planeAxes(this.n), p = this.p0;
         const c = [p.clone(), p.clone().addScaledVector(u, a), p.clone().addScaledVector(u, a).addScaledVector(v, b), p.clone().addScaledVector(v, b)];
@@ -1920,6 +1935,7 @@ tools.circle = {
     hint: 'Click the center, then a point on the circle. It draws on the face under the cursor, else on the ground. Type a radius and press Enter.',
     p0: null, n: null, host: null, r: 0,
     busy() { return !!this.p0; },
+    lengths: true, takes() { return !!this.p0; },
     move(ev) {
         if (!this.p0) { const s = infer(ev.x, ev.y); showSnap(s, ev.x, ev.y); return; }
         const { p, snap } = loosePoint(this, ev);
@@ -1971,6 +1987,7 @@ tools.arc = {
     hint: 'Click the two ends of the arc, then pull out its bulge and click. Type a chord length, then a bulge, and press Enter.',
     a: null, b: null, m: null,
     busy() { return !!this.a; },
+    lengths: true, takes() { return !!this.a; },
     bulgeAt(p) {
         const mid = this.a.clone().add(this.b).multiplyScalar(0.5), ch = this.b.clone().sub(this.a).normalize();
         const w = p.clone().sub(mid); w.addScaledVector(ch, -w.dot(ch));
@@ -2021,6 +2038,7 @@ tools.push = {
     last: null,   // the last distance tried, which a double-click repeats
     made: null,   // the last distance that was not refused
     busy() { return !!this.s; },
+    lengths: true, takes() { return !!(this.s || this.done); },
     move(ev) {
         if (!this.s) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); hideSnap(); return; }
         const s = this.s, snap = infer(ev.x, ev.y, { noLock: true });
@@ -2104,6 +2122,7 @@ tools.offset = {
     hint: 'Click a face, move inward or outward, click again. Type a distance and press Enter.',
     s: null,
     busy() { return !!this.s; },
+    lengths: true, takes() { return !!this.s; },
     /** The cursor's signed distance from the face's edges: positive inside. */
     measureAt(ev) {
         const s = this.s, c = ctx(), g = c.part.geo;
@@ -2201,6 +2220,20 @@ function repeatable(tool, label, copyLabel, matrixFor) {
         return true;
     };
     tool.forget = function () { this.last = null; };
+    /**
+     * Ctrl or Option went down or up. Held, it copies. Pressed and let go, a tap, it turns copying on, and the next time
+     * off: only when it is let go, so that a held key always copies. A key that is down already, and repeats, changes nothing.
+     */
+    tool.modifier = function (down) {
+        const s = this.s;
+        if (!s || s.held === down) return;
+        s.held = down;
+        if (down) { s.copied = s.copy; s.copy = s.tap = true; }
+        else s.copy = s.tap ? !s.copied : !!s.copied;
+        setStatus(s.copy ? 'Copy.' : `${label}.`);
+    };
+    /** The key that is down belongs to a shortcut such as Ctrl+S, or the page lost it. So its end is as if it was never pressed. */
+    tool.noTap = function () { if (this.s) this.s.tap = false; };
 }
 
 tools.move = {
@@ -2208,6 +2241,7 @@ tools.move = {
     hint: 'Click what to move (or select first), then where to. Ctrl or Option copies. Arrow keys lock an axis. Type a distance; after a copy, 5x repeats it and /5 divides it.',
     s: null, last: null,
     busy() { return !!this.s; },
+    lengths: true, takes() { return !!(this.s || this.last); },
     wayOf: (delta) => (delta.length() > 0 ? delta.clone().normalize() : null),
     scaleAmount: (delta, k) => delta.clone().multiplyScalar(k),
     move(ev) {
@@ -2225,7 +2259,8 @@ tools.move = {
             const snap = infer(ev.x, ev.y);
             const target = currentTarget() || targetFromSnap(snap, ev.x, ev.y);
             if (!target) { setStatus('Click something to move, or select it first.'); return; }
-            this.s = { p0: snap.p.clone(), target, copy: ev.ctrl || ev.alt, delta: new V3() };
+            const held = ev.ctrl || ev.alt;
+            this.s = { p0: snap.p.clone(), target, copy: held, held, tap: held, delta: new V3() };
             if (this.s.copy) setStatus('Copy.');
             return;
         }
@@ -2234,7 +2269,6 @@ tools.move = {
         if (s.delta.length() < 1e-7) return;
         this.apply(s.target, s.delta.clone(), s.copy || ev.ctrl || ev.alt);
     },
-    modifier(down) { if (this.s && down) { this.s.copy = !this.s.copy; setStatus(this.s.copy ? 'Copy.' : 'Move.'); } },
     value(text) {
         if (this.repeat(text)) return true;
         const len = parseLength(text);
@@ -2259,6 +2293,7 @@ tools.rotate = {
     hint: 'Click the center (on a face to turn in its plane), click a start direction, then turn. Snaps every 15°. Ctrl or Option copies. Type degrees and press Enter.',
     s: null, last: null,
     busy() { return !!this.s; },
+    takes() { return this.s ? this.s.stage === 2 : !!this.last; },
     wayOf: (angle) => (angle < 0 ? -1 : 1),
     scaleAmount: (angle, k) => angle * k,
     frameOf() { return { c0: this.s.c0.clone(), axis: this.s.axis.clone() }; },
@@ -2300,7 +2335,8 @@ tools.rotate = {
             if (!target) { setStatus('Click something to rotate, or select it first.'); return; }
             const pl = planeAt(snap.p, snap.hit);
             const axis = state.lockAxis !== null ? AXES[state.lockAxis].clone() : pl ? pl.n : AXES[2].clone();
-            this.s = { c0: snap.p.clone(), axis, target, stage: 1, angle: 0, copy: ev.ctrl || ev.alt };
+            const held = ev.ctrl || ev.alt;
+            this.s = { c0: snap.p.clone(), axis, target, stage: 1, angle: 0, copy: held, held, tap: held };
             return;
         }
         const s = this.s;
@@ -2314,7 +2350,6 @@ tools.rotate = {
         if (Math.abs(s.angle) < 1e-9) return;
         this.apply(s.target, s.angle, s.copy || ev.ctrl || ev.alt);
     },
-    modifier(down) { if (this.s && down) { this.s.copy = !this.s.copy; setStatus(this.s.copy ? 'Copy.' : 'Rotate.'); } },
     value(text) {
         if (this.repeat(text)) return true;
         const deg = parseFloat(text);
@@ -2332,6 +2367,8 @@ tools.scale = {
     hint: 'Select something, then drag a grip: corner grips scale evenly, side grips stretch one axis. Type a factor and press Enter.',
     s: null, target: null, grips: [], els: [],
     busy() { return !!this.s; },
+    takes() { return !!this.s; },
+    grabs(ev) { return !!this.gripAt(ev); },
     activate() { this.refresh(); },
     deactivate() { this.s = null; this.grips = []; this.layout(); },
     refresh() {
@@ -2386,7 +2423,7 @@ tools.scale = {
     click(ev) {
         if (!this.s) {
             const g = this.gripAt(ev);
-            if (g) { this.s = { grip: g, f: 1 }; return; }
+            if (g) { this.s = { grip: g, f: 1 }; this.layout(); return; }
             if (!this.target) {
                 const e = pickEntity(ev.x, ev.y);
                 if (!e) return;
@@ -2519,82 +2556,168 @@ tools.pan = { name: 'Pan', key: 'H', camera: 'pan', cursor: 'move', hint: 'Drag 
 
 /* ───────────────────────────── 10. Input ───────────────────────────── */
 
-const pointer = { press: null, cam: null, last: { t: 0, x: 0, y: 0, n: 0 }, touches: new Map(), gesture: null, x: 0, y: 0 };
+const pointer = { press: null, cam: null, last: { t: 0, x: 0, y: 0, n: 0 }, touches: new Map(), steering: false, gesture: null, x: 0, y: 0 };
 function evOf(e, clicks = 1) {
     const r = viewEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, clicks, button: e.button };
+}
+/** The plain event of a press, with the number of presses made here in a row. */
+function pressOf(e) {
+    const now = performance.now(), L = pointer.last, ev = evOf(e);
+    const n = now - L.t < 380 && Math.hypot(ev.x - L.x, ev.y - L.y) < 6 ? L.n + 1 : 1;
+    pointer.last = { t: now, x: ev.x, y: ev.y, n };
+    return { ...ev, clicks: n };
 }
 function startCamera(e, mode) {
     const ev = evOf(e);
     pointer.cam = { mode, x: ev.x, y: ev.y, pivot: pointUnder(ev.x, ev.y) };
     if (activeTool()?.camera) canvas.style.cursor = 'grabbing';
 }
+function dragCamera(ev) {
+    const c = pointer.cam;
+    (c.mode === 'pan' ? panBy : orbitBy)(ev.x - c.x, ev.y - c.y, c.pivot);
+    c.x = ev.x; c.y = ev.y;
+}
+function endCamera() { pointer.cam = null; canvas.style.cursor = activeTool().cursor || 'crosshair'; }
+
+/** What `move` sets to aim a step, on the tool or on its step `s`. */
+const AIMED = ['dir', 'n', 'host', 'a', 'b', 'r', 'm', 'd', 'delta', 'angle', 'f'];
+/** Notes how a step is aimed, and returns what aims it that way again. The preview is not drawn again before the next move. */
+function aimOf(tool) {
+    const { label, value } = measure, lines = setOverlay.list, status = $('#status'), said = status.textContent, err = status.classList.contains('err');
+    const { x, y } = pointer, aims = [tool, tool.s].filter(Boolean).map((o) => /** @type {const} */ ([o, AIMED.filter((k) => k in o).map((k) => [k, o[k]])]));
+    return () => {
+        if (tool.busy?.()) {
+            for (const [o, aim] of aims) Object.assign(o, Object.fromEntries(aim));
+            setOverlay(lines);
+            pointer.x = x; pointer.y = y;
+        }
+        setMeasure(label, value);
+        requestPreview(async () => { clearPreview(); setStatus(said, err); });   // after the preview that may still run
+    };
+}
+
+/*
+ * Touch: one finger works the tool, and two or more move the camera. Nothing is taken, placed or aimed before the
+ * finger lifts, except by a drag, which begins after 6 px at the place where the finger landed. So a second finger
+ * withdraws the press: a step that this press began ends, and an earlier one is aimed as it was before. From then on
+ * the camera has all the fingers, until the last one lifts.
+ */
+function fingerDown(e) {
+    pointer.touches.set(e.pointerId, evOf(e));
+    if (pointer.touches.size > 1) { withdrawPress(); if (pointer.cam) endCamera(); steer(); return; }
+    const tool = activeTool();
+    if (tool.camera) { startCamera(e, tool.camera); return; }
+    const ev = pressOf(e), busy = !!tool.busy?.();
+    // begun: this press began a step of the tool, which `cancel` takes back. busy: an earlier press did.
+    pointer.press = { x: ev.x, y: ev.y, moved: false, ev, tool, begun: !!tool.down, busy, aimBack: aimOf(tool) };
+    if (busy) return;
+    pointer.x = ev.x; pointer.y = ev.y;
+    tool.move?.(ev);
+    tool.down?.(ev);
+}
+function fingerMove(e) {
+    if (!pointer.touches.has(e.pointerId)) return;
+    const ev = evOf(e), press = pointer.press;
+    pointer.touches.set(e.pointerId, ev);
+    if (pointer.gesture) { moveGesture(); return; }
+    if (pointer.cam) { dragCamera(ev); return; }
+    if (!press || press.tool !== activeTool()) return;
+    if (!press.moved && Math.hypot(ev.x - press.x, ev.y - press.y) > 6) beginDrag(press);
+    if (!press.moved && (press.busy || press.tool.down)) return;
+    pointer.x = ev.x; pointer.y = ev.y;
+    press.tool.move?.(ev);
+}
+/** A drag begins a step where the finger landed. In a step begun earlier it only aims, as it does for Paint, which has no steps. */
+function beginDrag(press) {
+    const tool = press.tool;
+    press.moved = true;
+    endValue();
+    if (tool.down || !tool.busy || tool.busy() || (tool.grabs && !tool.grabs(press.ev))) return;
+    tool.click(press.ev);
+    press.begun = tool.busy();
+}
+function fingerUp(e) {
+    if (!pointer.touches.delete(e.pointerId)) return;
+    if (pointer.steering) { steer(); return; }
+    if (pointer.cam) { endCamera(); return; }
+    const press = pointer.press; pointer.press = null;
+    if (!press || press.tool !== activeTool()) return;
+    const tool = press.tool, ev = evOf(e, press.ev.clicks);
+    endValue();
+    if (tool.up) tool.up(ev);
+    else if (!press.moved || !tool.busy || tool.busy()) tool.click(ev);   // a drag that aimed no step, or one that is over, ends in nothing
+}
+/** The system took a finger away, or the canvas lost it: it did not lift, so it places nothing. */
+function fingerLost(e) {
+    if (!pointer.touches.delete(e.pointerId)) return;
+    withdrawPress();
+    if (pointer.steering) steer(); else if (pointer.cam) endCamera();
+}
+/** Takes back what the finger that works the tool has done, and answers whether that was a step. */
+function withdrawPress() {
+    const press = pointer.press; pointer.press = null;
+    if (!press) return false;
+    pointer.last.n = 0;   // the next press is the first
+    hideSnap(); setHover(null); stopDwell();
+    if (press.tool !== activeTool()) return false;
+    if (press.begun) press.tool.cancel?.();
+    if (press.moved && (press.begun || press.tool.busy?.())) press.aimBack();
+    return press.begun;
+}
+/** The fingers on the glass changed: the camera goes on from where the first two are now. */
+function steer() {
+    const [a, b] = [...pointer.touches.values()];
+    pointer.steering = !!a;
+    if (!b) { pointer.gesture = null; return; }
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    pointer.gesture = { cx, cy, dist: Math.hypot(a.x - b.x, a.y - b.y), pivot: pointUnder(cx, cy) };
+}
+function moveGesture() {
+    const [a, b] = [...pointer.touches.values()], g = pointer.gesture;
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, dist = Math.hypot(a.x - b.x, a.y - b.y);
+    orbitBy(cx - g.cx, cy - g.cy, g.pivot);
+    if (g.dist > 1 && dist > 1) zoomAt(cx, cy, g.dist / dist);
+    g.cx = cx; g.cy = cy; g.dist = dist;
+}
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
     canvas.focus();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer */ }
-    if (e.pointerType === 'touch') {
-        pointer.touches.set(e.pointerId, evOf(e));
-        if (pointer.touches.size === 2) {
-            // two fingers orbit and zoom: whatever the first finger began is called off
-            activeTool()?.cancel?.(); pointer.press = null;
-            const [a, b] = [...pointer.touches.values()];
-            const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-            pointer.gesture = { cx, cy, dist: Math.hypot(a.x - b.x, a.y - b.y), pivot: pointUnder(cx, cy) };
-            return;
-        }
-        if (pointer.touches.size > 2) return;
-    }
+    if (e.pointerType === 'touch') { fingerDown(e); return; }
     const tool = activeTool();
     if (e.button === 1 || e.button === 2) { e.preventDefault(); startCamera(e, e.shiftKey ? 'pan' : 'orbit'); return; }
     if (e.button !== 0) return;
     if (tool.camera) { startCamera(e, tool.camera); return; }
-    const now = performance.now(), L = pointer.last, p = evOf(e);
-    const n = now - L.t < 380 && Math.hypot(p.x - L.x, p.y - L.y) < 6 ? L.n + 1 : 1;
-    pointer.last = { t: now, x: p.x, y: p.y, n };
-    const ev = evOf(e, n);
+    const ev = pressOf(e);
     pointer.press = { x: ev.x, y: ev.y, moved: false };
-    if (e.pointerType === 'touch') tool.move?.(ev);
+    endValue();
     if (tool.down) tool.down(ev); else tool.click?.(ev);
 });
 canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') { fingerMove(e); return; }
     const ev = evOf(e);
     pointer.x = ev.x; pointer.y = ev.y;
-    if (e.pointerType === 'touch' && pointer.touches.has(e.pointerId)) {
-        pointer.touches.set(e.pointerId, ev);
-        if (pointer.gesture && pointer.touches.size >= 2) {
-            const [a, b] = [...pointer.touches.values()], g = pointer.gesture;
-            const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, dist = Math.hypot(a.x - b.x, a.y - b.y);
-            orbitBy(cx - g.cx, cy - g.cy, g.pivot);
-            if (g.dist > 1 && dist > 1) zoomAt(cx, cy, g.dist / dist);
-            g.cx = cx; g.cy = cy; g.dist = dist;
-            return;
-        }
-    }
-    if (pointer.cam) {
-        const c = pointer.cam;
-        (c.mode === 'pan' ? panBy : orbitBy)(ev.x - c.x, ev.y - c.y, c.pivot);
-        c.x = ev.x; c.y = ev.y;
-        return;
-    }
+    if (pointer.cam) { dragCamera(ev); return; }
     if (pointer.press && Math.hypot(ev.x - pointer.press.x, ev.y - pointer.press.y) > 6) pointer.press.moved = true;
     activeTool().move?.(ev);
 });
-function pointerEnd(e) {
-    if (e.pointerType === 'touch') {
-        pointer.touches.delete(e.pointerId);
-        if (pointer.gesture) { if (pointer.touches.size < 2) pointer.gesture = null; if (!pointer.press) return; }
-    }
-    if (pointer.cam) { pointer.cam = null; canvas.style.cursor = activeTool().cursor || 'crosshair'; return; }
+canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'touch') { fingerUp(e); return; }
+    if (pointer.cam) { endCamera(); return; }
     const press = pointer.press; pointer.press = null;
     if (!press) return;
     const tool = activeTool(), ev = evOf(e, pointer.last.n);
+    endValue();
     if (tool.up) tool.up(ev);
     else if (press.moved && tool.busy?.()) tool.click?.(ev);   // press, drag, release
-}
-canvas.addEventListener('pointerup', pointerEnd);
-canvas.addEventListener('pointercancel', (e) => { pointer.touches.delete(e.pointerId); pointer.gesture = null; pointer.cam = null; pointer.press = null; activeTool()?.cancel?.(); });
+});
+canvas.addEventListener('pointercancel', (e) => {
+    if (e.pointerType === 'touch') { fingerLost(e); return; }
+    pointer.cam = null; pointer.press = null; activeTool()?.cancel?.();
+});
+canvas.addEventListener('lostpointercapture', (e) => { if (e.pointerType === 'touch') fingerLost(e); });   // after a lift it is gone already
 canvas.addEventListener('pointerleave', () => { if (!pointer.press) hideSnap(); });
 canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
@@ -2604,11 +2727,54 @@ canvas.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 const SHORTCUTS = { ' ': 'select', l: 'line', r: 'rect', c: 'circle', a: 'arc', p: 'push', m: 'move', q: 'rotate', s: 'scale', f: 'offset', w: 'follow', e: 'eraser', b: 'paint', t: 'tape', o: 'orbit', h: 'pan' };
+const COPY_KEYS = ['Control', 'Meta', 'Alt'];
+const isShortcut = (key) => Object.hasOwn(SHORTCUTS, key) || key === 'z' || key === 'g';
+/** The units whose first letters are shortcuts too: m, mm, cm and ft, right after a number. */
+const UNIT_BEGUN = /[\d.]\s*[mcf]$/i;
+/**
+ * Whether a key is a shortcut, and no part of the value being typed. After a first letter every other is part of it, so
+ * that Enter refuses a word such as the one in `45 deg` whole, and no letter of it chooses a tool.
+ */
+function endsValue(e) {
+    const tool = activeTool(), text = state.typing;
+    if (e.altKey || !isShortcut(e.key.toLowerCase())) return false;
+    if (!tool.takes?.()) return true;
+    return e.key !== ' ' && !/[a-z]/i.test(text) && !(tool.lengths && UNIT_BEGUN.test(text + e.key));
+}
+/** Starts a value, if the tool takes one at this step. */
+function startValue(k) {
+    const taken = !!activeTool().takes?.();
+    setTyping(taken ? k : '');
+    if (!taken) setStatus(`“${k}” is not a value this tool can use right now.`, true);
+}
+/** Delete and Backspace take back the last character. */
+function shortenValue() {
+    if (!state.typing && !selectionEmpty()) setStatus('Press Enter, then Delete, to erase the selection.');
+    setTyping(state.typing.slice(0, -1));
+}
+/**
+ * Takes a key for the measurements box, and answers whether it did. While a value lives, Delete and Backspace change it
+ * alone, even when nothing of it is left. That also holds after a digit that the tool did not take: whoever typed it
+ * means Delete as a correction. The architecture page says under "Input" what ends a value.
+ */
+function typeKey(e) {
+    const k = e.key, text = state.typing;
+    if (!text && /^[\d.'"\-/*]$/.test(k)) { startValue(k); return true; }
+    if (text === null) return false;
+    if (k === 'Escape') { setTyping(null); return true; }
+    if (k === 'Backspace' || k === 'Delete') { shortenValue(); return true; }
+    if (k.length !== 1) return false;
+    if (endsValue(e)) { setTyping(null); return false; }
+    if (!text) return false;
+    setTyping(text + k);
+    return true;
+}
 function applyTyped() {
-    const text = state.typing.trim();
-    state.typing = ''; drawMeasure();
+    const text = state.typing?.trim();
+    setTyping(null);
     if (!text) return;
     const ok = activeTool().value?.(text);
+    if (ok && pointer.touches.size) pointer.press = null;   // the finger that aimed the step has nothing more to place
     if (!ok) setStatus(`“${text}” is not a value this tool can use right now.`, true);
 }
 window.addEventListener('keydown', (e) => {
@@ -2616,25 +2782,24 @@ window.addEventListener('keydown', (e) => {
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
     const k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (e.ctrlKey || e.metaKey) {
+        if (k.length === 1) activeTool().noTap?.();
         if (lower === 'z') { e.preventDefault(); if (e.shiftKey) redoAction(); else undoAction(); }
         else if (lower === 'y') { e.preventDefault(); redoAction(); }
-        else if (lower === 's') { e.preventDefault(); commands.save(); }
+        else if (lower === 's') { e.preventDefault(); if (!e.repeat) commands.save(); }
         else if (lower === 'a') { e.preventDefault(); commands['select-all'](); }
-        else if (k === 'Control' || k === 'Meta') activeTool().modifier?.(true);
+        else if (COPY_KEYS.includes(k)) activeTool().modifier?.(true);
         return;
     }
     if (k === 'Alt') { e.preventDefault(); activeTool().modifier?.(true); return; }
-    if (k === 'Enter' && t?.tagName === 'A' && !state.typing) return; // opens the link that has the focus
-    if ((k === 'Enter' || k === ' ') && t?.closest?.('.notice') && !state.typing) return; // presses the button of a notice; D001-9 does it for every button
+    if (k === 'Enter' && t?.tagName === 'A' && state.typing === null) return; // opens the link that has the focus
+    if ((k === 'Enter' || k === ' ') && t?.closest?.('.notice') && state.typing === null) return; // presses the button of a notice; D001-9 does it for every button
     if (k === 'Enter') { e.preventDefault(); applyTyped(); return; }
-    if (state.typing) {
-        if (k === 'Backspace') { e.preventDefault(); state.typing = state.typing.slice(0, -1); drawMeasure(); return; }
-        if (k === 'Escape') { state.typing = ''; drawMeasure(); return; }
-        if (k.length === 1) { e.preventDefault(); state.typing += k; drawMeasure(); return; }
-    } else if (/^[\d.'"\-/*]$/.test(k)) { e.preventDefault(); state.typing = k; drawMeasure(); return; }
+    if (typeKey(e)) { e.preventDefault(); return; }
     if (k === 'Escape') {
+        if (e.repeat) return;   // held, it takes one step back, not all
         const tool = activeTool();
-        if (tool.busy?.() || tool.press || tool.drag) tool.cancel?.();
+        if (pointer.touches.size && withdrawPress()) hideSnap();
+        else if (tool.busy?.() || tool.press || tool.drag) tool.cancel?.();
         else if (!selectionEmpty()) { clearSelection(); updateSelectionOverlay(); updatePanel(); if (state.tool === 'scale') tool.refresh(); }
         else if (state.editInst) exitGroup();
         else if (state.tool !== 'select') setTool('select');
@@ -2643,6 +2808,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowUp' || k === 'ArrowDown') {
         e.preventDefault();
+        if (e.repeat) return;   // held, it would lock and unlock by turns
         const axis = { ArrowRight: 0, ArrowLeft: 1, ArrowUp: 2, ArrowDown: null }[k];
         state.lockAxis = state.lockAxis === axis ? null : axis;
         setStatus(state.lockAxis === null ? 'Axis lock off.' : `Locked to the ${['red', 'green', 'blue'][axis]} axis. Down arrow clears it.`);
@@ -2653,11 +2819,16 @@ window.addEventListener('keydown', (e) => {
     if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); commands.delete(); return; }
     if (e.altKey) return;
     if (lower === 'z') { zoomFit(); return; }
-    if (lower === 'g') { ops.makeGroup(); return; }
+    if (lower === 'g') { if (!e.repeat) ops.makeGroup(); return; }
     if (SHORTCUTS[lower]) { e.preventDefault(); setTool(SHORTCUTS[lower]); }
 });
-window.addEventListener('keyup', (e) => { if (e.key === 'Shift') state.shiftAxis = null; });
-window.addEventListener('blur', () => { state.shiftAxis = null; });
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'Shift') state.shiftAxis = null;
+    if (COPY_KEYS.includes(e.key) && !(e.ctrlKey || e.metaKey || e.altKey)) activeTool().modifier?.(false);
+});
+window.addEventListener('blur', () => { state.shiftAxis = null; activeTool()?.noTap?.(); activeTool()?.modifier?.(false); });   // the page does not see the key go up
+// On the canvas only a press that works the tool ends a value, not one that moves the camera.
+window.addEventListener('pointerdown', (e) => { if (e.target !== canvas) endValue(); }, true);
 
 /* ───────────────────────────── 11. Interface ───────────────────────────── */
 
@@ -2695,6 +2866,12 @@ function groupBoolean(kind) {
     return ops.boolean(kind, a, b);
 }
 
+/** Gives the focus back to the model as soon as a menu is closed: one closed without a choice sends no event. */
+function focusAfter(menu) {
+    if (document.activeElement !== menu) return;
+    if (menu.matches(':open')) requestAnimationFrame(() => focusAfter(menu)); else canvas.focus({ preventScroll: true });
+}
+
 function buildInterface() {
     const bar = $('#tools'), icons = $('#icons').content;
     const order = ['select', 'eraser', 'line', 'arc', 'rect', 'circle', '-', 'push', 'offset', 'move', 'rotate', 'scale', 'follow', '-', 'paint', 'tape', '-', 'orbit', 'pan'];
@@ -2719,7 +2896,11 @@ function buildInterface() {
         // keep the keyboard with the model: a focused button or link would take Space and Enter
         if (t.closest?.('button, a')) canvas.focus({ preventScroll: true });
     });
-    for (const sel of document.querySelectorAll('select')) sel.addEventListener('change', () => canvas.focus({ preventScroll: true }));
+    for (const menu of document.querySelectorAll('select')) {
+        menu.addEventListener('change', () => canvas.focus({ preventScroll: true }));
+        // a click of the keyboard has no count, and a menu reached with Tab keeps the focus, so that Tab goes on from there
+        if (CSS.supports('selector(:open)')) menu.addEventListener('click', (e) => { if (e.detail) focusAfter(menu); });
+    }
     $('#file').addEventListener('change', async (e) => {
         const f = e.target.files[0]; e.target.value = '';
         if (f) openText(f);

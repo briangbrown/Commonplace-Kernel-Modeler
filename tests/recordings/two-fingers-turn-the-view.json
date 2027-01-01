@@ -1,0 +1,20 @@
+{
+  "about": "A second finger lands right after the first, before it has moved. Both turn the view. Then one lifts, and the other slides on before it lifts.",
+  "made": "Written by hand, not recorded on a device: the positions lie on the model of the scenario, and the times are those of a quick hand.",
+  "view": [1032, 788],
+  "events": [
+    { "time": 0, "kind": "down", "device": "touch", "id": 0, "x": 96, "y": 91 },
+    { "time": 45, "kind": "down", "device": "touch", "id": 1, "x": 186, "y": 121 },
+    { "time": 76, "kind": "move", "device": "touch", "id": 0, "x": 77, "y": 86 },
+    { "time": 80, "kind": "move", "device": "touch", "id": 1, "x": 167, "y": 116 },
+    { "time": 92, "kind": "move", "device": "touch", "id": 0, "x": 59, "y": 81 },
+    { "time": 96, "kind": "move", "device": "touch", "id": 1, "x": 149, "y": 111 },
+    { "time": 108, "kind": "move", "device": "touch", "id": 0, "x": 40, "y": 76 },
+    { "time": 112, "kind": "move", "device": "touch", "id": 1, "x": 130, "y": 106 },
+    { "time": 190, "kind": "up", "device": "touch", "id": 0 },
+    { "time": 216, "kind": "move", "device": "touch", "id": 1, "x": 107, "y": 124 },
+    { "time": 232, "kind": "move", "device": "touch", "id": 1, "x": 83, "y": 142 },
+    { "time": 248, "kind": "move", "device": "touch", "id": 1, "x": 60, "y": 160 },
+    { "time": 310, "kind": "up", "device": "touch", "id": 1 }
+  ]
+}

@@ -19,7 +19,6 @@
     "tools.select > boxSelect",
     "tools.scale > refresh",
     "tools.scale > click",
-    "canvas.addEventListener pointerdown",
     "window.addEventListener keydown",
     "updatePanel",
     "exportText > enqueue"

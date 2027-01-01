@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 3,500 lines. |
+| `app.js` | The application: one module of about 3,600 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -67,7 +67,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
-| 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pointerEnd`, `applyTyped` |
+| 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `typeKey`, `applyTyped` |
 | 11 Interface | Toolbar, 25 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel` |
 | 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
@@ -77,7 +77,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 
 This is Push/Pull; the other modeling tools commit the same way.
 
-1. The `pointerdown` handler makes a plain event with `evOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture.
+1. The `pointerdown` handler makes a plain event with `pressOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture. On touch it waits: see [Input](#input).
 2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs.
 3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `ops.push`.
 4. `ops.push` calls `transact` and names its targets: here one face.
@@ -142,6 +142,50 @@ An STL export is refused then, because it is made from what is drawn.
 
 The limits are 48 transactions and 48 kernel steps on one model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)).
 
+## Input
+
+Section 10 turns events of the page into calls of the active tool.
+
+**Mouse and pen.** A press calls the tool at once.
+After a drag of more than 6 px, the release ends the step that the press began.
+
+**Touch.** One finger works the tool, and two or more move the camera.
+
+- A tap calls the tool when the finger lifts.
+- A drag begins after 6 px. It begins a step where the finger landed, and the lift ends it. In a step that was begun before, the drag only aims, and until then the finger changes nothing.
+- A second finger withdraws the press. The step that this press began ends, and a step that was begun before is aimed as it was before the press (`aimOf`). From then on the camera has all fingers, until the last one lifts.
+- A typed value that ends the step leaves the finger on the glass nothing to place.
+- A finger that the system takes away, or that the canvas loses, withdraws the press too.
+
+Select and Eraser learn of a finger when it lands, because they change nothing before it lifts, and their `cancel` takes everything back.
+
+**Typed values.** `state.typing` is the text in the measurements box, and null when nothing is being typed.
+Each tool says with `takes()` whether its step takes a value, and a digit at any other moment is refused.
+After a refused digit the value is empty from the start, so that Delete cannot erase the selection under somebody who believes to be typing.
+
+A value, also an empty one, lives from its first character until one of these:
+
+- Enter or Escape.
+- A key that is a shortcut and no part of the value.
+- A press that works the tool, or any press outside the drawing area. On touch that is a tap or a drag of one finger.
+
+Turning, sliding or zooming the view never ends it, with any button, the wheel or any number of fingers.
+While a value lives, Delete and Backspace change only the value.
+
+The letter right after a number decides what it is: `4p` chooses Push/Pull, and the `m` of `4m` is a unit.
+After a first letter, each other letter belongs to the value, so Enter refuses `45 deg` whole.
+When the step takes no value, every shortcut acts.
+
+**Ctrl and Option** copy while they are held.
+Pressed and let go, they turn copying on, and the next time off.
+When the key was part of a shortcut such as Ctrl+S, or the window lost it, copying is as it was before the key went down.
+
+**Held keys.** An arrow key, Escape, G and Ctrl+S act once, however long they are held.
+Undo, redo and the keys of a value repeat.
+
+**Menus.** A menu that is opened with the pointer gives the focus back to the model when it closes, also without a choice.
+A menu that was reached with Tab keeps the focus until something is chosen.
+
 ## State
 
 All state is global to the module, and whoever changes it must call the refresh functions (ARCH-16).
@@ -157,7 +201,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `cam` | Eye position and direction | Section 7 |
 | `placements` | What is drawn, by instance id | `syncView` |
 | `remembered`, `dwell` | Points kept for alignment | Section 8 |
-| `pointer` | The press, camera drag and touches in progress | Section 10 |
+| `pointer` | The press, the camera drag, and the fingers on the glass | Section 10 |
 | Fields on tools | The gesture in progress; in Push/Pull, Move and Rotate the last edit, for typed values; in Follow Me the path | Each tool; `resetTools` |
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
@@ -343,7 +387,7 @@ It has no Web Bluetooth there, so the warning is harmless.
 
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted. `app.js` and `app.css` are not formatted before D002-1.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
-- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 24 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
+- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 23 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
 - **Types.** The TypeScript compiler checks `app.js`, `core/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 

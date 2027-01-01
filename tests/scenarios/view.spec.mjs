@@ -1,5 +1,6 @@
 // The picture and the camera: by mouse, wheel and touch.
 import { expect, test } from './app.mjs';
+import { touching } from './recording.mjs';
 
 const ROOF = [8, 2, 10.2]; // a point of the sample's roof that every start view shows
 /** Points so far off that they move on the screen only when the camera turns: along the green axis, and overhead. */
@@ -58,13 +59,6 @@ test('a Shift and right-drag slides it without turning', async ({ app }) => {
         80, 20,
     ]);
 });
-
-/** Touch events as a screen sends them: Chromium only. */
-async function touching(page) {
-    const cdp = await page.context().newCDPSession(page);
-    return (type, points) =>
-        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-}
 
 test('two fingers orbit and zoom the camera', async ({ app, page }) => {
     await app.open('?sample');

@@ -1,0 +1,11 @@
+{
+  "about": "Escape, which closes an open menu, then M for Move.",
+  "made": "Written by hand, not recorded on a device: the positions lie on the model of the scenario, and the times are those of a quick hand.",
+  "view": [1032, 788],
+  "events": [
+    { "time": 0, "kind": "key down", "key": "Escape" },
+    { "time": 60, "kind": "key up", "key": "Escape" },
+    { "time": 400, "kind": "key down", "key": "m" },
+    { "time": 460, "kind": "key up", "key": "m" }
+  ]
+}

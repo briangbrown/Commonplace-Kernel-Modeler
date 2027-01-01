@@ -9,6 +9,7 @@
     "history.spec.mjs": 4,
     "hook.spec.mjs": 2,
     "inference.spec.mjs": 2,
+    "input-slips.spec.mjs": 52,
     "interface.spec.mjs": 4,
     "licenses.spec.mjs": 3,
     "moving.spec.mjs": 2,

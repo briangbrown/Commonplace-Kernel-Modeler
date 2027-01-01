@@ -1,0 +1,24 @@
+{
+  "about": "A click with the mouse, then Ctrl held long enough to repeat, let go before the second click.",
+  "made": "Written by hand, not recorded on a device: the positions lie on the model of the scenario, and the times are those of a quick hand.",
+  "view": [1032, 788],
+  "events": [
+    { "time": 0, "kind": "move", "x": 90, "y": 80 },
+    { "time": 16, "kind": "move", "x": 96, "y": 91 },
+    { "time": 120, "kind": "down" },
+    { "time": 190, "kind": "up" },
+    { "time": 600, "kind": "key down", "key": "Control" },
+    { "time": 1100, "kind": "key down", "key": "Control" },
+    { "time": 1133, "kind": "key down", "key": "Control" },
+    { "time": 1166, "kind": "key down", "key": "Control" },
+    { "time": 1200, "kind": "key down", "key": "Control" },
+    { "time": 1233, "kind": "key down", "key": "Control" },
+    { "time": 1256, "kind": "move", "x": 126, "y": 86 },
+    { "time": 1272, "kind": "move", "x": 156, "y": 81 },
+    { "time": 1288, "kind": "move", "x": 186, "y": 76 },
+    { "time": 1304, "kind": "move", "x": 216, "y": 71 },
+    { "time": 1400, "kind": "key up", "key": "Control" },
+    { "time": 1600, "kind": "down" },
+    { "time": 1670, "kind": "up" }
+  ]
+}

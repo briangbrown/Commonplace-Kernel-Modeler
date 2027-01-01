@@ -51,7 +51,7 @@ These hold whatever a design says:
 | `app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
 | `core/formats/` | The strict reader. |
 | `index.html`, `app.css`, `boot.js` | The page, its styles, and what loads `app.js`. |
-| `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
+| `tests/scenarios/` | The browser tests: real or recorded (`tests/recordings/`) mouse, keyboard and touch. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when kernel packages differ in version, a name or refusal code changes, or an older kernel loses part of a file. Never edit its `stored-*.mjs` by hand. |
