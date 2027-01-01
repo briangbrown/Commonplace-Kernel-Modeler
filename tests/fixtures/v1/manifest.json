@@ -106,6 +106,20 @@
      {"id":"d-myc26v047yr","name":"Block","faces":6,"edges":12,"vertices":8,"solids":1,"open":0,"volume":0.9999999999999999,"paint":{"#4f7a8a":6}}
    ]
   },
+  "planter.json": {
+   "writtenBy": "The build of main at commit 0760f7c, from which release 0.1.1 was prepared, with kernel 0.2.1.",
+   "holds": "A planter that Follow Me drew around a star, its soil as a painted face in a group, a post, and a painted block that was a group and was exploded into the model.",
+   "sha256": "eecbe771504869de56fd9ba9a5335e96b3d04b6181821bffd515a5194e24f8eb",
+   "kernel": "0.2.1",
+   "units": "ftin",
+   "placed": 2,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":12,"edges":24,"vertices":16,"solids":2,"open":0,"volume":0.1946783203200001,"paint":{"#c96f4a":6}},
+     {"id":"d-mydd8v363c8","name":"Follow Me","faces":32,"edges":64,"vertices":32,"solids":1,"open":0,"volume":0.5665184770713619,"paint":{}},
+     {"id":"d-mydd8vfv6ox","name":"Group","faces":1,"edges":8,"vertices":8,"solids":0,"open":1,"volume":null,"paint":{"#7a8f5a":1}}
+   ]
+  },
   "reopened.json": {
    "holds": "A file that was opened again and edited, so that it holds the kernel's list of edits.",
    "sha256": "0fe3f5f53823a9a101565643c52f78f1ba62ee86557aa2e273a98f70924c6c6e",
