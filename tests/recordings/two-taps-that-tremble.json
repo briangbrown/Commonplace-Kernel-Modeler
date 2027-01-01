@@ -1,0 +1,19 @@
+{
+  "about": "Two taps, each of a finger that trembles by up to 5 px before it lifts.",
+  "made": "Written by hand, not recorded on a device: the positions lie on the ground of an empty model, and the times are those of a quick hand.",
+  "view": [1032, 788],
+  "events": [
+    { "time": 0, "kind": "down", "device": "touch", "id": 0, "x": -220, "y": 120 },
+    { "time": 24, "kind": "move", "device": "touch", "id": 0, "x": -218, "y": 121 },
+    { "time": 40, "kind": "move", "device": "touch", "id": 0, "x": -216, "y": 122 },
+    { "time": 56, "kind": "move", "device": "touch", "id": 0, "x": -217, "y": 124 },
+    { "time": 72, "kind": "move", "device": "touch", "id": 0, "x": -219, "y": 123 },
+    { "time": 95, "kind": "up", "device": "touch", "id": 0 },
+    { "time": 700, "kind": "down", "device": "touch", "id": 0, "x": 60, "y": 200 },
+    { "time": 724, "kind": "move", "device": "touch", "id": 0, "x": 62, "y": 201 },
+    { "time": 740, "kind": "move", "device": "touch", "id": 0, "x": 64, "y": 202 },
+    { "time": 756, "kind": "move", "device": "touch", "id": 0, "x": 63, "y": 204 },
+    { "time": 772, "kind": "move", "device": "touch", "id": 0, "x": 61, "y": 203 },
+    { "time": 795, "kind": "up", "device": "touch", "id": 0 }
+  ]
+}

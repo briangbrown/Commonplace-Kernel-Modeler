@@ -114,6 +114,39 @@ test('a window cuts through a wall', async ({ app }) => {
 - `app.notices()` gives the notices over the viewport with their buttons, and `app.choose('Close')` clicks one. They lie over the top of the view: point below them.
 - `app.parts()` reads the saved model with the kernel, in Node, for a question that `app.model()` does not answer.
 
+### Recorded input
+
+`tests/recordings/` holds input that depends on its timing or on its exact order, such as a second finger that lands 45 ms after the first.
+Each file is one recording, and `replay()` in `tests/scenarios/recording.mjs` plays it.
+
+```js
+test('a held Ctrl copies', async ({ app }) => {
+    await openForReplay(app);              // in place of app.open()
+    await app.box(6, 4, 3);
+    await app.press('Control+a', 'g', 'm');
+    await replay(app, 'control-held-between-clicks');
+    expect((await app.model()).groups).toHaveLength(2);
+});
+```
+
+| Member | Holds |
+| --- | --- |
+| `about` | What happens, in a sentence |
+| `made` | How the file was made: on which device, or by hand |
+| `view` | Width and height of the view it was made in, in pixels |
+| `events` | The events in order. Each has a `time` in milliseconds from the start, and a `kind`. |
+
+| `kind` | Its other members |
+| --- | --- |
+| `down`, `move`, `up` | `x`, `y` from the center of the view, in pixels. With `"device": "touch"`, an `id` for the finger. Without, it is the mouse, and `button` names another than the left one. |
+| `lost` | `"device": "touch"`: the system takes all fingers away |
+| `wheel` | `x`, `y`, `dx`, `dy` |
+| `key down`, `key up` | `key`, as the browser names it. A second `key down` without a `key up` is a repeat. |
+
+The player stops the clock of the page and moves it on by the recorded times.
+So the application sees the recorded times on any machine, and the test waits for none of them.
+A recording holds positions, times and keys, and nothing else.
+
 ### What fails a run
 
 | Rule | Where |

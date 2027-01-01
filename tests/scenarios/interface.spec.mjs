@@ -58,10 +58,13 @@ test('keyboard: a key for each tool, a box for typed text, and commands', { tag:
     await app.press('t', 'Escape');
     expect((await app.session()).tool, 'Escape returns to Select').toBe('select');
     const box = page.locator('#vcb');
+    await app.press('l');
+    await app.click([0, 0, 3]);
     await app.press('1', '2', 'Backspace');
     await expect(box, 'typed text shows, and Backspace takes back one letter').toHaveText('1');
     await app.press('Escape');
     await expect(box, 'Escape clears it').toHaveText('');
+    await app.press('Escape', 'Space');
     await app.press('Control+a');
     expect((await app.session()).selection.faces, 'Ctrl+A selects everything').toHaveLength(6);
     await app.press('Delete');

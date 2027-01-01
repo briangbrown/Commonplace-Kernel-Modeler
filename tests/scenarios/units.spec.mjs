@@ -34,6 +34,8 @@ test(`lengths parse: 12'6", 5' 3 1/2", bare numbers, 2.4m, 300mm`, async ({ app 
         ['8', 8 * IN],
         ['2.4m', 2.4 / FT],
         ['300mm', 0.3 / FT],
+        ['30 cm', 0.3 / FT], // the letters of a unit are keys of tools too
+        ['2ft', 2],
         ['8', 8 / FT, 'm'],
         ['8', 0.008 / FT, 'mm'],
         ['1/2"', 0.5 * IN],

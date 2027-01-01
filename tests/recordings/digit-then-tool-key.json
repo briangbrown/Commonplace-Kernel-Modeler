@@ -1,0 +1,11 @@
+{
+  "about": "A stray 4, then P for Push/Pull.",
+  "made": "Written by hand, not recorded on a device: the positions lie on the model of the scenario, and the times are those of a quick hand.",
+  "view": [1032, 788],
+  "events": [
+    { "time": 0, "kind": "key down", "key": "4" },
+    { "time": 60, "kind": "key up", "key": "4" },
+    { "time": 400, "kind": "key down", "key": "p" },
+    { "time": 460, "kind": "key up", "key": "p" }
+  ]
+}

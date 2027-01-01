@@ -123,9 +123,9 @@ An operation run again gives new entities new ids (measured), so its test compar
 
 | Defect | Fix |
 | --- | --- |
-| A two-finger orbit commits the edit in progress (BUG-8) | On touch, a tool commits only when the finger lifts; a drag starts after 6 px. A second finger moves the camera instead, and the tool keeps its step. |
-| Holding Ctrl flips copy on and off (BUG-11) | Repeated key-down events are ignored. |
-| Delete or Backspace while typing removes geometry (BUG-18) | Until the value is entered or canceled, both keys edit only the value, even an empty one. |
+| A two-finger orbit commits the edit in progress (BUG-8) | On touch, a tool commits only when the finger lifts; a drag starts after 6 px. A second finger moves the camera; the tool keeps its step. |
+| Holding Ctrl flips copy on and off (BUG-11) | Repeated key-downs are ignored, for arrows too. |
+| Delete or Backspace while typing removes geometry (BUG-18) | Both keys edit only the value, even an empty or refused one, until Enter, Escape, a shortcut, or a press that does not move the view. |
 | A stray digit swallows shortcuts (UX-13) | Digits start a value only in a tool that takes one. The box clears on a tool change. A closed menu returns focus to the model. |
 | No button works from the keyboard (A11Y-1) | Enter and Space reach a focused button, which then keeps the focus. |
 | Faded parts block clicks in an edited group (FEAT-20) | Picking and its visibility test use the edited group only; `pickWorld` already takes that filter. Faded parts still give snaps. |
@@ -191,7 +191,7 @@ For closed paths, volume also defined "right", so only the position test is inde
 | Until D015-1, Follow Me refuses most profiles that are not square: 148 of 168 measured. | The message says why. D015-1 is also in Phase 0. |
 | The previous copy is one generation and halves the room in storage. | The Failed notice can remove it. D012 adds history. |
 | Two tabs pass the stamp check at once. | D012 uses a lock. |
-| Not verified: touch screens, Firefox, Safari, leave confirmations on mobile, focus after a menu closes without a choice. | D005's browser coverage. |
+| Not verified: touch screens, Firefox, Safari, leave confirmations on mobile. | D005's browser coverage. |
 
 ## Work items
 
@@ -228,3 +228,4 @@ The owner accepted the recommendation on 31 December 2026.
 | 2026-12-31 | The transaction, not the tool, keeps the definition and the edit context. A correction keeps the id of the edit it replaces, so the next value finds it after a refusal. A count such as `5x` needs its copy to be the newest step. | Details settled while building D001-6. |
 | 2026-12-31 | `replacedBy` can also be `"restore"`, and the notice bar's action "Restore the previous model" changes the two kept models over, as its undo does. A stored model that was removed from the browser also pauses a tab. The notice bar shows an action only when it can change something, and offers the replacement without a copy, beside "Keep", in any state where a copy did not fit. Once something is drawn beside a model that could not be opened, "Save a file" and "Keep this model here" take the place of "Start a new model". Unsaved changes are those of this tab that are in no file and no longer in storage, in any model that undo leads back to. | Corrections found while building D001-3. |
 | 2027-01-01 | An operation whose group got another definition since runs on that one. Nothing is stored in the middle of an edit. | Details settled while building D001-7. |
+| 2027-01-01 | A refused digit also keeps Delete from the selection: BUG-18 types `12` in Select. The row names all that ends a value; turning, panning or zooming does not. Repeats of the arrow keys, which switched the axis lock, and of Escape, G and Ctrl+S are ignored too. Focus after a closed menu is now tested, in Chromium. | Details settled while building and reviewing D001-8. |
