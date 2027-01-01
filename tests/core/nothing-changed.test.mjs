@@ -111,11 +111,11 @@ test('after an undo, a line that changes nothing ends what could be redone, and 
 });
 
 /** What the Line tool does when its chain comes back to the first point and no face was made. */
-async function drawAround(core, points) {
+async function drawAround(core, points, inside) {
     const edges = [];
     for (const [i, p] of points.slice(1).entries())
-        edges.push(...(await ok(core.run('line', { points: [points[i], p] }))).edges);
-    return core.run('closeChainAsGroup', { points: points.slice(0, -1), edges });
+        edges.push(...(await ok(core.run('line', { points: [points[i], p], inside }))).edges);
+    return core.run('closeChainAsGroup', { points: points.slice(0, -1), edges, inside });
 }
 test('lines around a face that is there make no second face, also when they divide its edges', async () => {
     const core = await createCore();
@@ -139,6 +139,32 @@ test('lines around an opening still close it, in a group', async () => {
     await ok(drawAround(core, [...rim, rim[0]]));
     const { definition } = core.read().instances[0];
     assert.equal(core.faces(definition).length, 1);
+});
+
+test('an outline that only touches a box at a corner is drawn in a group of its own, and says so', async () => {
+    const core = await createCore();
+    await box(core, 0, 0, 4, 4, 4);
+    const outline = level(4, 4, 8, 8);
+    assert.deepEqual(await drawAround(core, [...outline, outline[0]]), {
+        ok: true,
+        message: 'The outline only touched the model at a corner, so it was drawn in its own group.',
+        value: { instance: core.read().instances[0].id },
+    });
+    const [root, shape] = core.read().definitions;
+    assert.deepEqual([root.counts.edgeCount, root.closed], [12, [true]], 'the box has none of the lines');
+    assert.deepEqual([shape.name, shape.counts.faceCount, shape.counts.edgeCount], ['Shape', 1, 4]);
+});
+
+test('such an outline, drawn while a moved group is edited, stays where it was drawn', async () => {
+    const core = await createCore();
+    const inside = await boxGroup(core, 0, 0, 4, 4, 4);
+    await ok(core.run('transform', { instances: [inside], matrix: moveBy(10, 0, 2) }));
+    const outline = level(14, 4, 18, 8, 2);
+    const { instance } = await ok(drawAround(core, [...outline, outline[0]], inside));
+    const { definition, matrix } = core.read().instances.find((i) => i.id === instance);
+    const [face] = core.faces(definition);
+    const drawn = face.outline.map((p) => p.map((c, k) => Number((c + matrix[12 + k]).toFixed(6)))).sort();
+    assert.deepEqual(drawn, outline.map((p) => p.map((c) => Number(c.toFixed(6)))).sort());
 });
 
 // kind, the second box beside the first one of 4 feet, and what the refusal says after "Nothing changed: "

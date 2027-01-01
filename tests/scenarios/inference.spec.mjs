@@ -52,3 +52,24 @@ test('a line finds the axes, and the level of a point it rested on', async ({ ap
     expect(top, wording).toHaveLength(2);
     expect(top[1], wording).toBeCloseTo(3, 9);
 });
+
+test('the second point of a rectangle turns it upright when it snaps to a point above the ground', async ({ app }) => {
+    await app.open();
+    await app.lines([
+        [
+            [6, 0, 0],
+            [6, 0, 3],
+        ],
+    ]);
+    await app.press('r');
+    await app.click([0, 0, 0]);
+    await app.hover([6, 0, 3]);
+    await app.click([5, -3, 0]); // far on the screen from each axis through the corner, which may be remembered by now
+    let { faces, box } = await app.model();
+    expect([faces, Math.round(box[1])], 'back on the ground, it lies there').toEqual([1, -3]);
+    await app.press('Control+z');
+    await app.click([0, 0, 0]);
+    await app.click([6, 0, 3]);
+    ({ faces, box } = await app.model());
+    expect([faces, box.map((c) => +c.toFixed(6) + 0)], 'it stands up').toEqual([1, [0, 0, 0, 6, 0, 3]]);
+});

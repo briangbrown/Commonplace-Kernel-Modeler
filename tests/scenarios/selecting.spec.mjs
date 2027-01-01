@@ -29,6 +29,29 @@ test('drag right selects what is inside; drag left what is crossed', async ({ ap
     expect(edges, 'drag left what is crossed').toBeLessThan(12);
 });
 
+test('a window takes the groups inside it, or to the left those that it touches', async ({ app }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    // moved, so that a window that looks for the group where it was drawn misses it
+    await app.press('Control+a', 'g', 'm');
+    await app.click([0, 0, 0]);
+    await app.press('ArrowRight');
+    await app.hover([3, 0, 0]);
+    await app.type(`6'`);
+    await app.press('Space');
+    await app.view('top');
+    const taken = async (from, to) => {
+        await app.drag(from, to);
+        const { instances } = (await app.session()).selection;
+        await app.press('Escape');
+        return instances.length;
+    };
+    expect(await taken([5, -1, 0], [13, 4.5, 3]), 'to the right, around all of it').toBe(1);
+    expect(await taken([5, -1, 0], [9, 4.5, 3]), 'to the right, around half of it').toBe(0);
+    expect(await taken([9.5, -1, 0], [8.5, 4.5, 3]), 'to the left, across it').toBe(1);
+    expect(await taken([13.5, -1, 0], [13, 4.5, 0]), 'to the left, beside it').toBe(0);
+});
+
 test('a painted face that is split keeps its paint on both halves', async ({ app }) => {
     await app.open();
     await app.box(6, 4, 3);

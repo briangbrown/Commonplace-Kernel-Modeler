@@ -84,3 +84,16 @@ test('a scenario fails when the kernel finds a problem in the model after an edi
         'no problem in the model after any edit',
     );
 });
+
+test('a promise that the page lets fail is among the errors of the hook, which fail the scenario', async ({
+    page,
+    address,
+}) => {
+    const app = new App(page, address); // not the fixture, because this one must not pass
+    await app.open();
+    await page.evaluate(() => {
+        Promise.reject(new Error('nobody waits for this'));
+    });
+    await expect.poll(() => page.evaluate(() => plumbline.errors())).toEqual(['nobody waits for this']);
+    await expect(app.finish()).rejects.toThrow('no error on the page');
+});

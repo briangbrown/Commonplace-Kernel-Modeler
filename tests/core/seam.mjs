@@ -3,11 +3,7 @@
 // and the tests stay, so everything it hands out is plain data: no model, no matrix object, no live document.
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { say } from '../../core/formats/messages.js';
-import { LIMITS, read, shortened } from '../../core/formats/read.js';
-import { recordProblem } from '../../core/formats/records.js';
-import { ruleProblem } from '../../core/formats/version-1.js';
-import { K, KERNEL_FLOOR, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
+import { K, THREE } from '../../vendor.js';
 
 const APP = new URL('../../app.js', import.meta.url),
     OWN = fs.readFileSync(APP, 'utf8');
@@ -24,9 +20,12 @@ const NAMES = [
     'state',
     'Part',
     'parseLength',
+    'parseSize',
     'parsePair',
     'parseNumber',
     'formatLength',
+    'formatArea',
+    'formatVolume',
     'doc',
     'defOf',
     'ctx',
@@ -42,26 +41,32 @@ const NAMES = [
     'ops',
     'buildSample',
 ];
-// What sections 1 to 5 and 13 take from the page and from the later sections.
-const PARAMETERS = [
-    'K',
-    'KERNEL_FLOOR',
-    'KERNEL_RELEASE',
-    'THREE',
-    'z',
-    'LIMITS',
-    'read',
-    'shortened',
-    'recordProblem',
-    'ruleProblem',
-    'say',
-    'BUILD',
-    'console',
-    'reportError',
-    'setStatus',
-    'clearPreview',
-    'syncView',
-];
+
+/**
+ * What app.js imports, by the names it gives them, so that a function keeps its name here when it moves to a module.
+ * @param {string} source
+ */
+export async function importsOf(source) {
+    const found = {},
+        statements = [
+            ...source.matchAll(/^import\s+(?:\*\s*as\s+(?<all>\w+)|\{(?<some>[^}]*)\})\s*from\s*'(?<from>[^']+)';/gm),
+        ];
+    if (statements.length !== (source.match(/^import\b/gm) ?? []).length)
+        throw new Error(
+            "app.js: the seam reads only imports like `import { a, b as c } from '…';` and `import * as d from '…';`",
+        );
+    for (const { groups } of statements) {
+        const { all, some = '', from } = groups,
+            module = await import(from.startsWith('.') ? new URL(from, APP).href : from);
+        if (all) found[all] = module;
+        for (const part of some.split(',').filter((text) => text.trim())) {
+            const [name, as = name] = part.trim().split(/\s+as\s+/);
+            if (!(name in module)) throw new Error(`app.js: ${from} has no ${name}`);
+            found[as] = module[name];
+        }
+    }
+    return found;
+}
 
 /** The wanted sections of app.js, with every other line left empty, so that a stack trace gives the real line. */
 export function wantedSections(source) {
@@ -114,7 +119,7 @@ function load(source, page) {
     // every place stays where it is in app.js, because the coverage report counts by places
     const body = `${lines.map((line, i) => line.padEnd(whole[i].length)).join('\n')}\nreturn { ${NAMES.join(', ')} };`;
     const filename = source === OWN ? APP.href : `${APP.href}?changed`; // the report leaves out what is not the application
-    return vm.compileFunction(body, PARAMETERS, { filename })(...PARAMETERS.map((name) => page[name]));
+    return vm.compileFunction(body, Object.keys(page), { filename })(...Object.values(page));
 }
 
 /**
@@ -132,17 +137,9 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
     const errors = [],
         reported = [];
     const app = load(source, {
+        ...(await importsOf(source)),
         K: kernel,
-        KERNEL_FLOOR,
-        KERNEL_RELEASE,
-        THREE,
-        z,
-        LIMITS,
-        read,
-        shortened,
-        recordProblem,
-        ruleProblem,
-        say,
+        // tests/core/seam.test.mjs holds the list of these names
         BUILD: null,
         console: {
             error: (e) => {
@@ -255,6 +252,16 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         };
     }
 
+    /** Does `work` while the unit setting is `units`, for a function that reads the setting. */
+    function inUnits(units, work) {
+        const was = state.units;
+        state.units = units;
+        try {
+            return work();
+        } finally {
+            state.units = was;
+        }
+    }
     function typed(read) {
         try {
             return { value: read() };
@@ -353,9 +360,13 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         /** What a typed text means: `{ value }`, or `{ refused }` with the message. A length and a pair are in meters. */
         typed: {
             length: (text, units) => typed(() => app.parseLength(text, units)),
+            /** A length that is not zero, and below zero only when it is `signed`. */
+            size: (text, units, signed = false) => inUnits(units, () => typed(() => app.parseSize(text, signed))),
             pair: (text, units, comma = false) => typed(() => app.parsePair(text, units, comma)),
             number: (text) => typed(() => app.parseNumber(text, 'an angle', '22.5')),
         },
         formatLength: app.formatLength,
+        formatArea: (area, units) => inUnits(units, () => app.formatArea(area)),
+        formatVolume: (volume, units) => inUnits(units, () => app.formatVolume(volume)),
     };
 }

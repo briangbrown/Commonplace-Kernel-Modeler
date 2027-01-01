@@ -1,6 +1,7 @@
 // An edit is for what the user saw when asking for it, and the tools let go of what an edit took away (D001-7).
 // tests/core/targets.test.mjs asks the same of every operation, without a page.
 import { App, expect, test } from './app.mjs';
+import { kept, storeBox } from './stored.mjs';
 
 const GROUP_GONE = 'That group no longer exists.';
 const NOT_SHOWN =
@@ -13,6 +14,19 @@ async function boxGroup(app, ...size) {
     await app.click([size[0] / 2, 0, size[2] / 2], { count: 3 });
     await app.press('g');
 }
+/** From now on the browser fails whenever the display copies a point with a coordinate of so many feet, until `repaired`. */
+const failsToDraw = (page, feet) =>
+    page.evaluate(
+        (coordinate) => {
+            const { set } = Float32Array.prototype;
+            Float32Array.prototype.set = function (from, at) {
+                if (Array.from(from).includes(coordinate)) throw new Error('no room to draw this');
+                set.call(this, from, at);
+            };
+            document.addEventListener('repaired', () => (Float32Array.prototype.set = set));
+        },
+        Math.fround(feet * 0.3048),
+    );
 /**
  * Does something while the edit queue is held up, as a long export or a large file holds it up: the picture of the view
  * is not ready before it is done. The actions of `app` wait for the queue, so `act` uses the page.
@@ -203,18 +217,7 @@ test('a part that cannot be drawn is left out and reported, the rest is drawn, a
     const [top, side, group, ground] = await app.colors([[2, 2, 4], SIDE, GROUP, GROUND]);
     expect(apart(group, ground), `the group ${group} is seen before the ground ${ground}`).toBeGreaterThan(20);
     expect(await app.notices()).not.toContain(NOT_SHOWN);
-    // the browser fails whenever the display copies a point 5' above the ground, which only the group has
-    await page.evaluate(
-        (height) => {
-            const { set } = Float32Array.prototype;
-            Float32Array.prototype.set = function (from, at) {
-                if (Array.from(from).includes(height)) throw new Error('no room to draw this');
-                set.call(this, from, at);
-            };
-            document.addEventListener('repaired', () => (Float32Array.prototype.set = set));
-        },
-        Math.fround(5 * 0.3048),
-    );
+    await failsToDraw(page, 5); // only the group is 5' high
 
     const { undo } = await app.session();
     await app.press('p');
@@ -249,6 +252,27 @@ test('a part that cannot be drawn is left out and reported, the rest is drawn, a
     expect(apart(back, group), `the group is back in the view: ${back}, was ${group}`).toBeLessThan(6);
     await app.click(GROUP);
     expect(await app.info()).toMatch(/^Group/);
+});
+
+test('an edit that cannot be drawn is stored like any other, and can be undone', async ({ page, address }) => {
+    const app = new App(page, address); // not the fixture, because this page must report errors
+    const box = await storeBox(app);
+    const { undo } = await app.session();
+    await app.press('p');
+    await app.click([3, 2, 3]);
+    await app.nudge(0, -40);
+    await failsToDraw(page, 5);
+    await app.type(`2'`);
+    await app.idle();
+    expect(await page.evaluate(() => plumbline.errors())).toEqual(['no room to draw this']);
+    const edited = await app.contents();
+    expect(edited).not.toEqual(box);
+    expect((await kept(app)).stored, 'stored').toEqual(edited);
+    expect((await app.session()).undo).toBe(undo + 1);
+    await app.press('Control+z');
+    await app.idle();
+    expect(await app.contents(), 'undone').toEqual(box);
+    expect((await kept(app)).stored, 'and stored again').toEqual(box);
 });
 
 test('a preview that cannot be drawn does not keep the edit from being made', async ({ page, address }) => {

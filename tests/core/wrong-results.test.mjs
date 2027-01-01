@@ -633,10 +633,16 @@ test('Follow Me refuses what the kernel cannot measure, or finds a problem in', 
 // ── A push that leaves an open shape ──
 
 test('a push goes on without a warning when the kernel cannot say whether the shape is closed', async () => {
-    const query = (model) => Object.assign(K.query(model), { bodyOf: () => null });
+    let asked = 0;
+    const bodyOf = () => {
+        asked++;
+        return null;
+    };
+    const query = (model) => Object.assign(K.query(model), { bodyOf });
     const core = await createCore({ kernel: { ...K, query } });
     const [face] = (await ok(core.run('rectangle', { corners: level(0, 0, 8, 6) }))).faces;
     const { ok: done, message } = await core.run('push', { face, distance: FT });
+    assert.ok(asked, 'the push asked the kernel of this test');
     assert.deepEqual([done, message], [true, '']);
 });
 
