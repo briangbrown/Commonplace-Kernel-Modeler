@@ -82,7 +82,7 @@ interface SectionState {
 - The side toward the viewer is cut away. **Reverse Section** swaps the sides.
 - A new plane is named "Section A", then "Section B", and becomes the only active one.
 - Its frame surrounds the visible model, and a handle on it slides the plane with the Select tool. Hiding the plane hides the frame, not the cut.
-- **Look at Section** faces the plane in parallel projection: a true section or plan. **Section Cuts** switches the active planes off and on.
+- **Look at Section** faces the plane: in parallel projection a true section or plan. **Section Cuts** switches the active planes off and on.
 
 ### Showing the cut
 
