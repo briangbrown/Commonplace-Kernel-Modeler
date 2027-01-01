@@ -72,9 +72,9 @@ test('no text from outside becomes a part of a command', () => {
     }
 });
 
-test('each action has one version in all workflows, pinned by its commit', () => {
+// tests/dependencies.test.mjs demands that it is pinned by its commit
+test('each action has one version in all workflows', () => {
     const uses = [...new Set(WORKFLOWS.flatMap((w) => [...read(w).matchAll(/uses: (.+)/g)].map(([, use]) => use)))];
-    for (const use of uses) assert.match(use, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
     const actions = uses.map((use) => use.split('@')[0]);
     assert.deepEqual(actions, [...new Set(actions)]);
 });

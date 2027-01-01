@@ -8,4 +8,5 @@ A change to a procedure changes its runbook in the same pull request.
 | --- | --- |
 | [Deploying](deploying.md) | How the site reaches the web, its settings, and a failed deployment |
 | [Releasing](releasing.md) | How a version goes live, the checks by hand, and the way back |
+| [Adding and updating dependencies](updating-dependencies.md) | The checks for a new package, and what to do with the update bot's pull requests |
 | [Upgrading the kernel](upgrading-the-kernel.md) | Taking a new version of the geometry kernel |
