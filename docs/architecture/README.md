@@ -67,12 +67,12 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
 | 5 Operations | The selection and the 19 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
-| 6 Display | Scene, buffers, overlays, redraw | `makeRenderer`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
-| 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
+| 6 Display | Scene, buffers, overlays, redraw | `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
+| 7 Camera | View, rays, picking | `camBasis`, `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `pressLost`, `typeKey`, `applyTyped` |
-| 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel`, `updateGroupList` |
+| 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel`, `fillSlowRows`, `updateGroupList` |
 | 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `openApplication`, `start` |
@@ -110,7 +110,7 @@ This is Push/Pull; the other modeling tools commit the same way.
 7. If all steps succeed, `refuseUnreadable` looks at the numbers of every model that the action made or changed, and of every placement. One that the strict reader would refuse, such as a corner more than 1,000,000 km away, refuses the action: what is made here must open again.
 8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
 9. If the action is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
-10. Either way, `show` runs `clearPreview` and `syncView` ([below](#an-error-of-the-display)). `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
+10. Either way, `show` runs `clearPreview` and `syncView` ([below](#an-error-of-the-display)). `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel. The volume in the panel comes [after the frame](#rows-that-take-long).
 11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `documentChanged`, which notes the work and starts an autosave 300 ms later.
 
 Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `show`, which also calls `onDocument.left`, and `onDocument.changed`.
@@ -225,6 +225,21 @@ So a document that the display fails on is refused like one that the reader refu
 
 Only when it was shown does the document take its place, and `show` then uses the buffers that are built already.
 
+### Rows that take long
+
+To measure a volume takes longer than the rest of the panel: 50 ms in a model of 1,000 boxes.
+So `updatePanel` leaves the volume, and the area of several faces, as "…", and notes in `slowRows` how to work them out.
+`requestRender` calls `fillSlowRows` once the browser has shown the next frame, so the edit is seen first.
+A newer panel takes the place of these notes.
+
+### The size and the density of the view
+
+`resize` is the one place that reads the size of the view from the page.
+It gives the size to the camera, to the canvas and to `viewSize`, which picking and snapping use.
+A `ResizeObserver` calls it when the size changes.
+`watchDensity` calls it when the window goes to a screen of another density, because that changes no size.
+The canvas has as many pixels as the screen, and at most 2 for each CSS pixel along a side.
+
 ### A lost view
 
 A browser can take the graphics context away, for example after the graphics driver restarts.
@@ -338,7 +353,9 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
 | `state`, `measure` | Units, tool, edited group, axis locks, paint, typed text; what the measurements box shows, and whether the text in it was refused | Sections 5, 6, 9 to 12 and 14 |
 | `selection` | Sets of face ids, edge ids and instances | Sections 5, 6, 9 to 11 and 14 |
-| `cam` | Eye position and direction | Section 7 |
+| `cam` | Eye position and direction. `camBasis.last` holds the three directions that follow from it, until it turns. | Section 7 |
+| `viewSize` | Width and height of the view, in CSS pixels | `resize` |
+| `slowRows` | The rows of the panel that are still to be worked out | `updatePanel`, `fillSlowRows` |
 | `placements` | What is drawn, by instance id | `syncView` |
 | `remembered`, `dwell` | Points kept for alignment | Section 8 |
 | `pointer` | The press, the camera drag, and the fingers on the glass | Section 10 |
@@ -420,12 +437,12 @@ Undo of New or Open copies nothing, because the previous copy may be all that ho
 | `detached` | `?sample` or `?empty` opened the tab. | Never | Save a file, Keep this model here |
 | `paused` | Another tab, or an earlier build, wrote the stored model, also beside one that this tab could not open. | Never | Save a file, Keep this copy, Load the other |
 | `paused` | The stored model was removed: by the user, or by another tab. Or this browser's data was erased. | Never | Save a file, Keep this model here |
-| `unreadable` | The stored model could not be read or shown. The tab starts with an empty model. | Never | Download it, Start a new model. Once something is drawn: Save a file, Keep this model here, Download it |
+| `unreadable` | The stored model could not be read or shown. The tab starts with an empty model. | Never | Download it, Restore the previous model if there is a copy, Start a new model. Once something is drawn: Save a file, Keep this model here, Download it |
 | `failed` | Storage is full or off, or the write failed. | Tries again at the next change, unless `unstored` forbids it | Save a file. On full storage also Remove the previous copy, or Replace the stored model, keeping no copy, whichever makes room |
 
 - **Keep this model here, Keep this copy and Start a new model** are one function, `keepHere`. This tab's model becomes the stored one, and the one that was stored becomes the previous copy, unless it is empty or the same model. The tab is attached from then on. If the copy does not fit, nothing is written, the button stays for another try, and Replace the stored model, keeping no copy, joins it.
 - **Load the other** (`loadOther`) opens the stored model as one step and attaches the tab. It writes nothing, because a write would pause the other tab. Undo brings back this tab's model together with its state of saving, so an older model is never written over the newer one.
-- **Restore the previous model** (`restorePrevious`) opens the previous copy as one step. The next write changes the two texts over, and so does the write after an undo. A copy that cannot be read or shown stays where it is, and a notice offers it as a file, also after another model has taken its place in storage.
+- **Restore the previous model** (`restorePrevious`) opens the previous copy as one step. The next write changes the two texts over, and so does the write after an undo. Beside a stored model that could not be opened, nothing is written until Keep this model here, which then changes the two over. A copy that cannot be read or shown stays where it is, and a notice offers it as a file, also after another model has taken its place in storage.
 - An action that writes runs on the edit queue, and only while the state it was offered for still holds.
 
 Leaving the page makes the browser ask first in every state except `saved`, if `losesWork` finds work that is saved nowhere.

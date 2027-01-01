@@ -3,11 +3,13 @@ import { expect, test } from './app.mjs';
 import { asks, kept, line, storageOff, storeBox, warning } from './stored.mjs';
 
 const ERASE = 'Erase this browser’s data';
-/** Erases as a user does, with both questions. */
+/** Erases as a user does, with both questions, and answers once more when another tab stored a change after the second. */
 async function erase(app) {
     await app.command('erase-data');
     await app.choose('Erase…');
     await app.choose(ERASE);
+    if ((await app.status()).startsWith('Nothing was erased yet, because the models have changed'))
+        await app.choose(ERASE);
     await expect.poll(() => app.status()).toMatch(/^This browser’s data was erased\./);
 }
 /** The names of all that the address keeps in the browser, as one tab finds them. */

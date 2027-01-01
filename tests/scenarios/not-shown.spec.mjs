@@ -182,7 +182,7 @@ for (const stage of ['geometry', 'panel', 'shadow', 'picture'])
             });
             expect(await app.model()).toMatchObject({ faces: 0, edges: 0, groups: [] });
             expect(await app.notices()).toEqual([
-                `This tab is not saved automatically: ${BAR.unread} [Download it] [Start a new model]`,
+                `This tab is not saved automatically: ${BAR.unread} [Download it] [Restore the previous model] [Start a new model]`,
             ]);
             await app.box(2, 2, 2);
             const seen = await picture(app);

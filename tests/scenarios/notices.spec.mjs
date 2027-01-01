@@ -262,6 +262,31 @@ test('a stored model that cannot be opened is offered as a file, and stays as th
     expect(await app.notices()).toEqual([]);
 });
 
+test('beside a stored model that cannot be opened, the previous one is offered before a new model takes its place', async ({
+    app,
+}) => {
+    const box = await storeBox(app);
+    await app.command('new');
+    await line(app);
+    await app.idle();
+    await unreadable(app);
+    const text = await storedText(app);
+    await app.open('');
+    expect(await warning(app)).toMatch(/\. \[Download it\] \[Restore the previous model\] \[Start a new model\]$/);
+    await app.choose('Restore the previous model');
+    await app.idle();
+    expect(await app.contents()).toEqual(box);
+    expect((await storedText(app)) === text, 'nothing is written yet').toBe(true);
+    expect(await warning(app)).toMatch(/\. \[Save a file\] \[Keep this model here\] \[Download it\]$/);
+    await app.choose('Keep this model here');
+    const [stored, previous] = await app.page.evaluate(
+        (key) => [key, `${key}.previous`].map((k) => localStorage.getItem(k)),
+        KEY,
+    );
+    expect(JSON.parse(stored), 'the two changed over').toEqual(box);
+    expect(previous === text, 'and the unreadable text is kept').toBe(true);
+});
+
 test('what was drawn beside a stored model that cannot be opened is kept, and not called a new model', async ({
     app,
 }) => {

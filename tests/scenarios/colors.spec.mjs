@@ -184,3 +184,29 @@ test('the axes run through the whole view at every step closer', { tag: '@core' 
         }
     }
 });
+
+test('a white box is lit from above: the sun is on two walls, the other two are alike, and no face is washed out', async ({
+    app,
+}) => {
+    await app.open();
+    await app.box(8, 6, 4);
+    const light = {};
+    for (const [view, face] of Object.entries({
+        front: [4, 0, 2],
+        right: [8, 3, 2],
+        back: [4, 6, 2],
+        left: [0, 3, 2],
+        top: [4, 3, 4],
+    })) {
+        await app.view(view);
+        const [color] = await app.colors([face]);
+        light[view] = range(color).high;
+    }
+    const seen = JSON.stringify(light);
+    // the sun stands in the south-west and nearer to the south, so it is on the front and, at a slant, on the left
+    expect(light.top, `the top is the lightest: ${seen}`).toBeGreaterThan(light.front + 10);
+    expect(light.top, `and not clipped to full white: ${seen}`).toBeLessThan(254);
+    expect(light.front, `the front is lighter than the left: ${seen}`).toBeGreaterThan(light.left + 2);
+    expect(light.left, `which is lighter than the walls in the shade: ${seen}`).toBeGreaterThan(light.right + 5);
+    expect(Math.abs(light.back - light.right), `and those are alike: ${seen}`).toBeLessThan(3);
+});

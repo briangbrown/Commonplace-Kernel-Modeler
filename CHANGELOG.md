@@ -13,6 +13,7 @@ Its last line says what happens to your work if the site has to go back to the r
 ### Added
 
 - Firefox and Safari are supported, beside Chrome and Edge. Each change is now tested in Firefox and in WebKit, the engine of Safari.
+- Beside a stored model that cannot be opened, the bar over the view offers the previous model, if the browser still keeps it.
 
 ### Fixed
 
@@ -31,6 +32,9 @@ Its last line says what happens to your work if the site has to go back to the r
 - A double-click counts by when you clicked. On a slow computer, the work on the first click could hold up the second, and then both counted as single clicks.
 - The red, green and blue axes are drawn in full. Parts of an axis, or all of it, were missing in many views, for example after zooming.
 - In Firefox, an export as a picture after the 3D view has stopped says so, in place of "Export failed" without a reason.
+- Walls in the sun are lighter than walls in the shade. It was the other way round, because part of the light came from the side and not from above.
+- The view stays sharp when you move the window to another screen or zoom the browser. It used to stay blurred until a reload.
+- In a large model, an edit shows before its volume is worked out, and the drawing tools follow the pointer faster.
 
 ## 0.1.0 (2027-01-01)
 
