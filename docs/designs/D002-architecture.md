@@ -146,7 +146,7 @@ function createCore(host: Host): Promise<Core>   // the members of Core: D004, D
 
 | Kind | Today (ARCH report, Appendix A) | Owner | Changed by |
 | --- | --- | --- | --- |
-| Document | `doc`, each part's model and colors, `state.units` | Core document model (D010) | Commands |
+| Document | `doc` with the units, each part's model and colors | Core document model (D010) | Commands |
 | History and queue | `history`, `chain`, `previewToken`, kernel history | Core (D004) | The executor |
 | Session | The rest of `state`, `selection`, `cam`, snap memory, `pointer`, tool fields | Session store; what only one module uses stays in it | Actions and tools |
 | Device preference | `plumbline.prefs`; the theme, read back from the page | Preference store | Settings |
@@ -243,7 +243,7 @@ The compiler arrives with D005-3.
 Until its last section moves, `app.js` is one layer that may import anything.
 
 - **Before the moves**, sections 4 and 5 stop calling the page: they emit two interim events and return results, and display, panel and autosave subscribe. This replaces D001-7's guard. D004 replaces the events with change records.
-- **Operations stop touching the session** (COLLAB-4): each takes its target as an argument and returns what it made, and the calling action updates the selection.
+- **Operations stop touching the session** (COLLAB-4): each takes its group and targets as arguments and returns what it made, and the session updates the selection.
 - **The action table**: today's 24 `commands` move to `client/shell` as `actions`, each with a title and a summary (full table: D022).
 - **`window.plumbline`** becomes a test hook: one module of the browser host that returns copies (ARCH-17, API-4). D005 names its members, and D029 replaces it.
 - **What remains** in the baseline after D002-11 is for D003, D004 and D029-1 to remove: kernel reads outside the adapter, operations that take live objects, and the client's calls to the adapter.
@@ -313,3 +313,4 @@ The owner accepted the recommendation on 1 January 2027.
 | 2027-01-01 | The structure check also refuses files that load themselves through others, a script whose name ends in anything but `.js` or `.ts`, and, as a module loads, a method of an imported schema: `z.optional(Id)` instead of `Id.optional()`. | A correction found while building D002-2. |
 | 2027-01-01 | The open question is marked as answered. "Language" says that the owner chose TypeScript, where it said what would follow from the other choice. | The owner answered "Yes, go straight on", which accepts the recommendation, and "Yes, TypeScript". |
 | 2027-01-01 | The row about the kernel says that it was also verified in a worker, in three browser engines. | Measured in the trial of D003-5. |
+| 2027-01-01 | The session, not the calling action, updates the selection. Until D004 replaces them, rule 5 is broken in two ways. This item adds two functions, `fits` of `replaceDocument`, because no listener can refuse a document, and `edited` of `removeIfEmpty`, which answers on the queue, to those that `push`, `transform` and `arrayCopies` already take. And the interim events carry the live transaction and live instances. The units are in `doc`. | Corrections found while building D002-3. |

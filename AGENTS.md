@@ -48,7 +48,7 @@ These hold whatever a design says:
 | Path | Holds |
 | --- | --- |
 | `src/app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
-| `src/core/formats/`, `src/hosts/browser/` | The strict reader; loader, worker that tries files, update check. |
+| `src/core/formats/`, `src/client/session/`, `src/hosts/browser/` | Strict reader; session; loader, worker that tries files, update check. |
 | `src/packages.ts` | What comes from npm; see `build/library-list.mjs`. |
 | `index.html`, `app.css` | The page, its styles. |
 | `tests/scenarios/` | The browser tests, with real or recorded (`tests/recordings/`) input. |

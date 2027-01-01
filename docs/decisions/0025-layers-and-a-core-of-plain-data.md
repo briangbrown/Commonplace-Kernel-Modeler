@@ -46,7 +46,8 @@ It rules the boundary between kernel and core, and this record that between core
 
 - `src/layers.json`, and its check `build/check-structure.mjs`.
 - `src/app.js` and `src/packages.ts` are free of the rules until D002-10.
-- Not yet built: the core without calls to the page (D002-3), `core/api` and the Node host (D002-5), the core without three.js (D002-6), the stores (D002-7), and the rest of the client and the browser host (D002-8 to D002-10).
-- No rule holds the order of sections in `src/app.js`: sections 1, 3 and 5 use three.js, and section 4 calls `setStatus` and `syncView`.
+- D7: session, view, status line and autosave follow the core by `onDocument` in `src/app.js`.
+- Not yet built: `core/api` and the Node host (D002-5), the core without three.js (D002-6), the stores (D002-7), and the rest of the client and the browser host (D002-8 to D002-10).
+- `tests/core/seam.test.mjs` holds that the sections of `src/app.js` that become the core call no later one. Three use three.js.
 - `src/core/formats/` imports no package, and `tests/reader.test.mjs` runs it in Node.
 - `tests/core/seam.mjs`: a `createCore()` for tests, which cuts its code out of `src/app.js`.

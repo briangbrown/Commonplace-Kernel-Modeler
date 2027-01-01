@@ -124,6 +124,15 @@ export const DEFECTS = [
         caughtBy: ['the view shows the model: roof, wall and ground in their own colors'],
     },
     {
+        id: 'edit-unseen',
+        title: 'The view does not hear that an edit is over',
+        finding: 'ARCH-5',
+        file: 'src/app.js',
+        find: 'if (drawn) show(left, built);',
+        replace: 'if (drawn && built) show(left, built);',
+        caughtBy: ['copy a group, 4x, then undo and redo every step'],
+    },
+    {
         id: 'back-faces-white',
         title: 'The back of a face has the color of a front',
         finding: 'D005-7',

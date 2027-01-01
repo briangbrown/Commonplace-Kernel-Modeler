@@ -252,6 +252,19 @@ test('a name is no longer than one that opens again, also when a number is added
     assert.deepEqual(names(), made);
 });
 
+test('a refusal leaves the selection, also when it comes after the operation said what to select', async () => {
+    const core = await createCore(),
+        far = 3.27e9;
+    const group = await boxGroup(core, far, 0, far + 4, 4, 4); // still near enough to be opened again
+    await ok(core.run('transform', { instances: [group], matrix: moveBy(3e7, 0, 0) }));
+    const selected = core.selected();
+    assert.deepEqual(selected.instances, [group]);
+    const refused = await core.run('explode', { instance: group });
+    assert.equal(refused.ok, false);
+    assert.match(refused.message, /^That reaches more than .* could not be opened again\.$/);
+    assert.deepEqual(core.selected(), selected);
+});
+
 test('an operation that ends after another group was entered leaves the selection there alone', async () => {
     const { core, b, loose } = await furnished();
     const [grouped] = await Promise.all([

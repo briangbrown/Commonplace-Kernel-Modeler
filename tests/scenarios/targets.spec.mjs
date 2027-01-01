@@ -275,6 +275,40 @@ test('an edit that cannot be drawn is stored like any other, and can be undone',
     expect((await kept(app)).stored, 'and stored again').toEqual(box);
 });
 
+test('an edit whose words cannot be shown is made and stored like any other, and can be undone', async ({
+    page,
+    address,
+}) => {
+    const app = new App(page, address); // not the fixture, because this page must report errors
+    const box = await storeBox(app);
+    const { undo } = await app.session();
+    await app.press('p');
+    await app.click([3, 2, 3]);
+    await app.nudge(0, -40);
+    const line = page.locator('#status');
+    await line.evaluate((el) =>
+        Object.defineProperty(el, 'textContent', {
+            configurable: true,
+            get: () => '',
+            set() {
+                throw new Error('no place for the words');
+            },
+        }),
+    );
+    await app.type(`2'`);
+    await app.idle();
+    expect(await page.evaluate(() => plumbline.errors())).toContain('no place for the words');
+    const edited = await app.contents();
+    expect(edited, 'made').not.toEqual(box);
+    expect((await app.session()).undo).toBe(undo + 1);
+    expect((await kept(app)).stored, 'stored').toEqual(edited);
+    await line.evaluate((el) => delete (/** @type {any} */ (el).textContent));
+    await app.press('Control+z');
+    await app.idle();
+    expect(await app.contents(), 'undone').toEqual(box);
+    expect((await kept(app)).stored, 'and stored again').toEqual(box);
+});
+
 test('a preview that cannot be drawn does not keep the edit from being made', async ({ page, address }) => {
     const app = new App(page, address); // not the fixture, because this page must report errors
     await app.open();

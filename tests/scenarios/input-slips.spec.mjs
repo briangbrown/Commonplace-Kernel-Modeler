@@ -423,6 +423,23 @@ test('a held Escape ends the line, and not the selection too', async ({ app }) =
     expect([tool, selection.faces.length]).toEqual(['line', 6]);
 });
 
+test('G with nothing selected says so, and the push in progress goes on', async ({ app, page }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('p');
+    await app.click([3, 2, 3]);
+    const picture = async () => app.screen(await page.locator('#view').boundingBox()),
+        before = await picture();
+    await app.nudge(0, -60);
+    const pushed = await picture();
+    expect(pushed.equals(before), 'the push is shown').toBe(false);
+    await app.press('g');
+    expect((await app.session()).status).toEqual({ text: 'Select faces or edges to group first.', error: true });
+    expect((await picture()).equals(pushed), 'and is shown still').toBe(true);
+    await app.type(`1'`);
+    expect((await app.model()).volume).toBeCloseTo(96, 6);
+});
+
 test('a held G makes one group, and a held Ctrl+S saves one file', async ({ app, page }) => {
     await app.open();
     await app.box(6, 4, 3);

@@ -16,6 +16,7 @@ import { LIMITS, read, records, shortened } from './core/formats/read.js';
 import { recordProblem } from './core/formats/records.js';
 import { ruleProblem } from './core/formats/version-1.js';
 import { say, sayStored } from './core/formats/messages.js';
+import { createSession } from './client/session/index.ts';
 import { PATIENCE, tryOut } from './hosts/browser/runner.js';
 import { PAUSE, servedCommit } from './hosts/browser/update.ts';
 
@@ -52,16 +53,6 @@ const newId = (p) =>
     `${p}-${Date.now().toString(36)}${(uidCounter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 
 class Refusal extends Error {}
-
-const state = {
-    units: 'ftin',
-    tool: null,
-    editInst: null, // the group instance being edited, or null for the model itself
-    lockAxis: null, // 0, 1, 2 or null (arrow keys)
-    shiftAxis: null, // axis held with Shift
-    paint: '#c96f4a',
-    typing: /** @type {string | null} */ (null), // the value being typed: '' once it is emptied again, null when none is
-};
 
 /* ───────────────────────────── 2. Units ───────────────────────────── */
 
@@ -174,13 +165,13 @@ const tooSmall = (text, like) =>
     new Refusal(`${quoted(text)} is too small: a size is at least 0.001 mm. Type, for example, ${like}.`);
 
 /** A typed length in meters. What has no meaning, or two, is refused. A bare number is inches, meters or millimeters by unit setting. */
-function parseLength(text, units = state.units) {
+function parseLength(text, units = doc.units) {
     return readLength(plain(text), units, SIZE_LIKE[units]).meters;
 }
 /** A typed length that is the size of something, so it is not zero. With `signed` it may be below zero, which turns the direction. */
 function parseSize(text, signed = false) {
     const len = parseLength(text);
-    if ((signed ? Math.abs(len) : len) < SMALLEST) throw tooSmall(plain(text), SIZE_LIKE[state.units]);
+    if ((signed ? Math.abs(len) : len) < SMALLEST) throw tooSmall(plain(text), SIZE_LIKE[doc.units]);
     return len;
 }
 /** Whether the browser's language writes a comma as its decimal mark. */
@@ -202,7 +193,7 @@ function asOneSize(s, units) {
  * One or two typed sizes in meters, with null for one that is left out, as in `,10`. A semicolon or an x always separates
  * them, and then a comma is a decimal mark. Otherwise the comma separates, unless that is ambiguous to the user (`comma`).
  */
-function parsePair(text, units = state.units, comma = decimalComma()) {
+function parsePair(text, units = doc.units, comma = decimalComma()) {
     const s = plain(text),
         like = PAIR_LIKE[units],
         marked = /[;x]/.test(s);
@@ -231,7 +222,7 @@ function parseNumber(text, what, like) {
     return (m[1] === '-' ? -1 : 1) * parseFloat(pointed(m[2]));
 }
 
-function formatLength(meters, units = state.units) {
+function formatLength(meters, units = doc.units) {
     if (!Number.isFinite(meters)) return '—';
     // what rounds to zero has no sign
     if (units === 'm') return `${(+meters.toFixed(3) || 0).toFixed(3)} m`;
@@ -252,8 +243,8 @@ function formatLength(meters, units = state.units) {
     if (!feet) return neg + (inPart || '0"');
     return `${neg}${feet}'${inPart ? ' ' + inPart : ''}`;
 }
-const formatArea = (m2) => (state.units === 'ftin' ? `${(m2 / FT / FT).toFixed(2)} ft²` : `${m2.toFixed(3)} m²`);
-const formatVolume = (m3) => (state.units === 'ftin' ? `${(m3 / FT ** 3).toFixed(2)} ft³` : `${m3.toFixed(3)} m³`);
+const formatArea = (m2) => (doc.units === 'ftin' ? `${(m2 / FT / FT).toFixed(2)} ft²` : `${m2.toFixed(3)} m²`);
+const formatVolume = (m3) => (doc.units === 'ftin' ? `${(m3 / FT ** 3).toFixed(2)} ft³` : `${m3.toFixed(3)} m³`);
 
 /* ───────────────────────────── 3. Document ───────────────────────────── */
 
@@ -280,18 +271,25 @@ class Part {
 /** @typedef {{ id: string, name: string, part: Part }} Def */
 /**
  * The document: a root part, group definitions, and instances that place a definition by a matrix.
+ * `units` is the unit setting, which is saved with it: 'ftin', 'm' or 'mm'.
  * New and Open put another model in its place: `id` counts the models up in the order they came, and `by` says
  * what brought this one: 'new', 'open', 'restore' when the user took it from the browser's storage in the notice bar, or
  * null for the model of the start. Neither is saved with the model.
  */
-const doc = { id: 0, by: null, root: new Part(), defs: /** @type {Map<string, Def>} */ (new Map()), insts: [] };
+const doc = {
+    id: 0,
+    by: null,
+    units: 'ftin',
+    root: new Part(),
+    defs: /** @type {Map<string, Def>} */ (new Map()),
+    insts: [],
+};
 let modelCount = 0;
 
 const defOf = (inst) => doc.defs.get(inst.defId);
 /** The edit context of a group instance, or of the model itself. */
 const contextIn = (inst) =>
     inst ? { part: defOf(inst).part, matrix: inst.matrix, inst } : { part: doc.root, matrix: IDENT, inst: null };
-const ctx = () => contextIn(doc.insts.includes(state.editInst) ? state.editInst : null);
 const ctxInv = (c) => new M4().copy(c.matrix).invert();
 const toLocal = (c, p) => arr(p.clone().applyMatrix4(ctxInv(c)));
 /** The length in the context's frame that a world length along a local direction is. */
@@ -336,7 +334,7 @@ function serializeDoc() {
     return {
         app: 'plumbline',
         version: 1,
-        units: state.units,
+        units: doc.units,
         ...(BUILD && { generator: BUILD }), // for a problem report: no reader depends on it
         requires: { kernel: KERNEL_FLOOR }, // an older kernel would drop records without a word, so the reader obeys this
         root: part(doc.root),
@@ -378,18 +376,44 @@ async function readDoc(source, words = say, runner = null) {
 /** @type {Promise<unknown>} */
 let chain = Promise.resolve();
 let previewToken = 0;
-let afterEdit = null; // called after every transaction, undo and redo once the test hook checks the document
 /**
- * What later sections do when a transaction changed the document, also by undo or redo, and when New or Open is about to put another model in its place.
- * `left`: undo, redo, New, Open or the end of the edited group took away the state that the tools worked on.
- * `shown`: the document was drawn, whole or with a part missing.
+ * What the core tells, until each edit has a change record (D004). It is the only way from here to the page.
+ * `replacing`, with { tx }: New or Open, or a redo of them, is about to put another model in place of this one.
+ * `ended`, with what follows: an edit, undo or redo is over, refused or not. Nothing that a listener does changes that.
+ * @typedef {object} Ended
+ * @property {string} label
+ * @property {Tx | null} tx null when there was nothing to undo or redo
+ * @property {any} enters the instance that the user is in again: the step that they left it with was taken back
+ * @property {boolean} changed the document may differ, also after a refusal: what it took back may not be as it was
+ * @property {boolean} drawn the view has to follow
+ * @property {boolean} left what the tools worked on is gone, because of an undo, a redo, New or Open
+ * @property {boolean} built what is drawn for this document is there, because `fits` of `replaceDocument` saw to it
+ * @property {{ faces?: string[], insts?: any[] } | null} selects what the edit wants selected, in the group of `tx.at`
+ * @property {string} words what the user is told
+ * @property {boolean} error the words are a refusal or a warning
  */
-const onDocument = {
-    changed(/** @type {Tx} */ _tx) {},
-    replacing() {},
-    left() {},
-    shown(/** @type {boolean} */ _whole) {},
+const listeners = {
+    replacing: /** @type {((e: { tx: Tx }) => void)[]} */ ([]),
+    ended: /** @type {((e: Ended) => void)[]} */ ([]),
 };
+/**
+ * The listeners of an event run in the order they came.
+ * @template {keyof typeof listeners} Event
+ * @param {Event} event
+ * @param {(typeof listeners)[Event][number]} listener
+ */
+function onDocument(event, listener) {
+    /** @type {any[]} */ (listeners[event]).push(listener);
+}
+/** One that throws is reported, and the others still run: a fault in the page costs no edit and no autosave. */
+function tell(event, data) {
+    for (const listener of listeners[event])
+        try {
+            listener(data);
+        } catch (e) {
+            reportError(e);
+        }
+}
 /**
  * Everything that touches a model runs here, one at a time.
  * @template T
@@ -429,17 +453,18 @@ const REDO_LOST = 'What you had undone can no longer be redone.';
 
 /** One user action: kernel steps and app changes that undo and redo together. `fn` makes them. */
 class Tx {
-    constructor(label, fn, id, at) {
+    constructor(label, fn, id) {
         this.label = label;
         this.fn = fn;
         this.steps = [];
         this.notes = [];
         this.id = id; // names the edit for the typed values after it: a correction keeps it, and undo ends it
-        this.at = at; // the edit context in which the edit was asked for, as `targetsOf` finds it
+        this.at = null; // the edit context in which the edit was asked for, as `targetsOf` finds it when its turn comes
         this.value = null; // what `fn` returned
         this.follows = null; // the step that this one adds to, if a typed count made it
         this.selects = null; // what is selected once it is done: { faces, insts }, either of which can be missing
         this.left = false; // it replaced the document
+        this.leadsInto = null; // the group that the user left with it, and is in again once it is taken back
         this.warned = false; // what it made is not what the user can expect, and one of its notes says so
         this.begun = false; // it changed something, so the document is between two states until it ends
         this.ran = false; // a kernel verb changed a model, which ends that model's redo even if the change is taken back
@@ -599,24 +624,25 @@ function forgetHistory() {
     return 'The undo list no longer matched the model, so it was cleared. The model stays as you see it.';
 }
 
-/** The newest step, if it is one that a typed value is for (`ids`) and was made in the edit context `at`, where the value was typed. */
-function newestFor(ids, at) {
+/** The newest step, if it is one that a typed value is for (`ids`) and was made in the group `inside`, where the value was typed. */
+function newestFor(ids, inside) {
     const newest = history.undo.at(-1);
-    if (ids.includes(newest?.id) && newest.at.inst === at.inst) return newest; // no edit came between them, so the group still has the same definition
+    if (ids.includes(newest?.id) && newest.at.inst === inside) return newest; // no edit came between them, so the group still has the same definition
     throw new Refusal('That value changed nothing: the edit it was for was refused, undone or followed by another.');
 }
 
 /**
- * The edit context that an action was asked for in, as it is now that the action runs: others ran since, and can have
- * given the group another definition. Refused when the model is another one (`model` is the `doc.id` from then), or when
- * the group, or a face, an entity or an instance that the action is for, is gone. Its tools found them in what was shown.
+ * The edit context of the group that an action was asked for in, as it is now that the action runs: others ran since,
+ * and can have given the group another definition. Refused when the model is another one (`model` is the `doc.id` from
+ * then), or when the group, or a face, an entity or an instance that the action is for, is gone. Its tools found them in
+ * what was shown.
  */
-function targetsOf(at, model, { faces, ids, insts }) {
+function targetsOf(inside, model, { faces, ids, insts }) {
     if (doc.id !== model) throw new Refusal('Another model was opened meanwhile, so that changed nothing.');
     const there = new Set(doc.insts);
-    if ([...insts, ...(at.inst ? [at.inst] : [])].some((i) => !there.has(i)))
+    if ([...insts, ...(inside ? [inside] : [])].some((i) => !there.has(i)))
         throw new Refusal('That group no longer exists.');
-    const c = contextIn(at.inst),
+    const c = contextIn(inside),
         q = c.part.q;
     if (faces.some((id) => q.kindOf(id) !== 'face')) throw new Refusal('That face is no longer there.');
     if (ids.some((id) => !q.kindOf(id))) throw new Refusal('What you chose is no longer there.');
@@ -650,48 +676,24 @@ function refuseUnreadable(tx, had) {
 }
 
 /**
- * Show what the document holds after an edit, undo or redo, or in another edit context. Nothing that goes wrong here
- * changes the outcome of the edit (API-20): every error is reported, and `onDocument.shown` hears whether there was none.
- * `left`: the tools' state is over, as `onDocument.left` says. So it is when the group being edited is gone.
- * `built`: what is drawn for this document is there: `refuseUnshown` has just built it, or has refused another document
- * and left this one. So it is not built again, which could fail too, for example when memory is short.
- */
-function show(left = false, built = false) {
-    if (state.editInst && !doc.insts.includes(state.editInst)) {
-        state.editInst = null;
-        clearSelection();
-        left = true;
-    }
-    const failed = [];
-    for (const step of [clearPreview, () => syncView({ built }), ...(left ? [onDocument.left] : [])]) {
-        try {
-            failed.push(.../** @type {any} */ (step() ?? []));
-        } catch (e) {
-            failed.push(e);
-        }
-    }
-    for (const e of failed) reportError(e);
-    onDocument.shown(!failed.length);
-}
-
-/**
  * Run one user action as a transaction on the queue. Resolves to what `fn` returns,
  * or to null when a step was refused (the steps before it are undone and the message shown).
  *
  * The action is for what was there when it was asked for, and others can run before it. So it names its targets, and is
- * refused when one is gone: `faces` and other entities, `ids`, of the edit context, and `insts`. `fn(tx, c)` takes the
- * context from `c`, and never from `ctx()`: the user can have entered another group since.
+ * refused when one is gone: the group `inside` which it works, or null for the model itself, `faces` and other entities,
+ * `ids`, of that group, and `insts`. `fn(tx, c)` gets the edit context of the group as `c`.
  *
  * A typed value names the edit it is for by its `id`. With `replaces`, this transaction takes the place of that edit
  * and its id, and the edit returns if this one is refused. With `follows`, a list of ids, it adds a step to one of those
- * edits, which `fn` finds in `tx.follows`. Both need that edit to be the newest step, made in the edit context this one
- * is asked for in. Only the queue can tell: at the key press that edit may still wait there, and others behind it.
+ * edits, which `fn` finds in `tx.follows`. Both need that edit to be the newest step, made in the same group. Only the
+ * queue can tell: at the key press that edit may still wait there, and others behind it.
  *
  * `whole`: the action puts another document in place, which came through the reader or is empty. It has no target.
  * `when`: for an action that the user did not ask for. It is asked when the turn comes, and after a no nothing happens or is said.
  */
 function transact(
     label,
+    inside,
     fn,
     {
         id = newId('t'),
@@ -705,23 +707,22 @@ function transact(
     } = {},
 ) {
     previewToken++;
-    const at = ctx(),
-        model = doc.id;
+    const model = doc.id;
     return enqueue(async () => {
         if (!when()) return null;
         const held = history.undo.length,
-            tx = new Tx(label, fn, replaces ?? id, at);
+            tx = new Tx(label, fn, replaces ?? id);
         let replaced = null,
             refusal = null;
         running = tx;
         try {
-            if (follows) tx.follows = newestFor(follows, at);
+            if (follows) tx.follows = newestFor(follows, inside);
             if (replaces) {
-                if (!newestFor([replaces], at).undo()) throw new Refusal(forgetHistory());
+                if (!newestFor([replaces], inside).undo()) throw new Refusal(forgetHistory());
                 replaced = history.undo.pop();
                 tx.begun = true;
             }
-            if (!whole) tx.at = targetsOf(at, model, { faces, ids, insts });
+            tx.at = whole ? contextIn(null) : targetsOf(inside, model, { faces, ids, insts });
             const had = new Set(models()),
                 out = await fn(tx, tx.at);
             tx.value = out;
@@ -735,7 +736,6 @@ function transact(
                 history.redo.length = 0;
                 tx.note(REDO_LOST);
             } // as after a refusal, below
-            if (tx.selects && ctx().inst === tx.at.inst) select(tx.selects);
             return out === undefined ? true : out;
         } catch (e) {
             if (!(e instanceof Refusal)) console.error(e);
@@ -751,34 +751,54 @@ function transact(
             return null;
         } finally {
             running = null;
-            show(tx.left, whole);
             const words = refusal ?? [...tx.notes],
                 left = history.undo.length;
             if (left && left < held)
                 words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
-            setStatus(words.join(' '), !!refusal || tx.warned);
-            if (tx.steps.length || replaced) onDocument.changed(tx); // refused or not: what was taken back may differ from what was there
-            afterEdit?.(label);
+            tell('ended', {
+                label,
+                tx,
+                enters: null,
+                changed: !!(tx.steps.length || replaced),
+                drawn: true,
+                left: tx.left,
+                built: whole,
+                selects: refusal ? null : tx.selects,
+                words: words.join(' '),
+                error: !!refusal || tx.warned,
+            });
         }
     });
 }
 
+/** Tells that an undo or a redo is over: of `tx`, or of nothing. `lost` is what to say when the kernel could not do it. */
+function tellWalked(/** @type {'Undo' | 'Redo'} */ way, /** @type {Tx | null} */ tx, lost = null) {
+    tell('ended', {
+        label: tx ? `${way} ${tx.label}` : way,
+        tx,
+        enters: (way === 'Undo' && !lost && tx?.leadsInto) || null,
+        changed: !!tx,
+        drawn: !!tx,
+        left: !!tx,
+        built: false,
+        selects: null,
+        words: tx ? (lost ?? `${way}: ${tx.label}`) : `Nothing to ${way.toLowerCase()}.`,
+        error: !!lost,
+    });
+}
 function undoAction() {
     previewToken++;
     return enqueue(() => {
         const tx = history.undo.pop();
         if (!tx) {
-            setStatus('Nothing to undo.');
+            tellWalked('Undo', null);
             return false;
         }
         const done = tx.undo(),
             lost = done ? null : forgetHistory();
         tx.id = newId('t'); // redo brings the step back, but not for the values typed after it
         if (done) history.redo.push(tx);
-        show(true);
-        onDocument.changed(tx);
-        setStatus(lost ?? `Undo: ${tx.label}`, !done);
-        afterEdit?.(`Undo ${tx.label}`);
+        tellWalked('Undo', tx, lost);
         return done;
     });
 }
@@ -787,36 +807,18 @@ function redoAction() {
     return enqueue(() => {
         const tx = history.redo.pop();
         if (!tx) {
-            setStatus('Nothing to redo.');
+            tellWalked('Redo', null);
             return false;
         }
         const done = tx.redo(),
             lost = done ? null : forgetHistory();
         if (done) history.undo.push(tx);
-        show(true);
-        onDocument.changed(tx);
-        setStatus(lost ?? `Redo: ${tx.label}`, !done);
-        afterEdit?.(`Redo ${tx.label}`);
+        tellWalked('Redo', tx, lost);
         return done;
     });
 }
 
 /* ───────────────────────────── 5. Operations ───────────────────────────── */
-
-const selection = { faces: new Set(), edges: new Set(), insts: new Set() };
-function clearSelection() {
-    selection.faces.clear();
-    selection.edges.clear();
-    selection.insts.clear();
-}
-/** Select faces, edges and instances, and nothing else. An operation leaves that to its transaction, in `tx.selects`. */
-function select({ faces = [], edges = [], insts = [] }) {
-    clearSelection();
-    for (const f of faces) selection.faces.add(f);
-    for (const e of edges) selection.edges.add(e);
-    for (const i of insts) selection.insts.add(i);
-}
-const selectionEmpty = () => !selection.faces.size && !selection.edges.size && !selection.insts.size;
 
 function addInstance(tx, defId, matrix) {
     const inst = { id: newId('i'), defId, matrix: matrix.clone() };
@@ -861,29 +863,6 @@ function uniqueName(base) {
         const end = ` ${i}`,
             name = shortened(base, LIMITS.nameLength - end.length) + end;
         if (!names.has(name)) return name;
-    }
-}
-
-/** What the user is told of a document that the display fails on. `name` says which: it can be a file or a stored model. */
-const notShown = (name) => `${name} was not opened: it could not be shown.`;
-/**
- * Draws a document in place of the open one and puts that back, before anything else knows of it. So one that the
- * display fails on is refused like one that cannot be read: it has touched neither the model, the undo list, the
- * units, the selection, the tools nor the browser's storage. Whoever calls this draws again afterwards.
- */
-function refuseUnshown(next, name) {
-    const open = { ...doc },
-        was = { faces: [...selection.faces], edges: [...selection.edges], insts: [...selection.insts] };
-    Object.assign(doc, next);
-    try {
-        clearPreview();
-        syncView({ strict: true });
-    } catch (e) {
-        console.error(e);
-        throw new Refusal(notShown(name));
-    } finally {
-        Object.assign(doc, open);
-        select(was);
     }
 }
 
@@ -1174,8 +1153,8 @@ const NOTHING_COMBINED = {
 
 const ops = {
     /** A line through world points. Resolves to { faces, halfEdgeIds }. */
-    line(points, closed = false) {
-        return transact('Line', async (tx, c) => {
+    line(inside, points, closed = false) {
+        return transact('Line', inside, async (tx, c) => {
             const r = await tx.draw(c.part, 'Line', (m) =>
                 K.draw.line(m, { points: points.map((p) => toLocal(c, p)), closed }),
             );
@@ -1183,9 +1162,10 @@ const ops = {
         });
     },
     /** A closed chain that made no face (corner contact): take its edges back and draw it as a group. One drawn around a face that was there is left. */
-    closeChainAsGroup(points, halfEdgeIds) {
+    closeChainAsGroup(inside, points, halfEdgeIds) {
         return transact(
             'Line',
+            inside,
             async (tx, c) => {
                 const q = c.part.q,
                     edges = [...new Set(halfEdgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean))];
@@ -1210,16 +1190,16 @@ const ops = {
         ); // the line that closed it: the ones before can have been split since
     },
     /** A rectangle through world points, meant to lie on a face if `hostFaceId` names one. */
-    rectangle(corners, hostFaceId = null) {
-        return transact('Rectangle', (tx, c) => {
+    rectangle(inside, corners, hostFaceId = null) {
+        return transact('Rectangle', inside, (tx, c) => {
             const local = corners.map((p) => toLocal(c, p));
             if (isStretched(c) && !liesOn(c.part.q, hostFaceId, local))
                 tx.warn(`${STRETCHED} this rectangle does not lie on the face. Undo, then draw it with Line.`);
             return drawShape(tx, c, 'Rectangle', (m) => K.draw.rectangle(m, { corners: local }));
         });
     },
-    circle(center, radius, normal, hostFaceId = null) {
-        return transact('Circle', (tx, c) => {
+    circle(inside, center, radius, normal, hostFaceId = null) {
+        return transact('Circle', inside, (tx, c) => {
             if (isStretched(c))
                 throw new Refusal(
                     `${STRETCHED} a circle in it would become an ellipse. Leave the group and draw it there.`,
@@ -1232,8 +1212,8 @@ const ops = {
             return drawShape(tx, c, 'Circle', (m) => K.draw.circle(m, m === c.part.model ? params : bare));
         });
     },
-    arc(start, end, bulge) {
-        return transact('Arc', async (tx, c) => {
+    arc(inside, start, end, bulge) {
+        return transact('Arc', inside, async (tx, c) => {
             if (isStretched(c))
                 throw new Refusal(`${STRETCHED} an arc in it would not be round. Leave the group and draw it there.`);
             const r = await tx.draw(c.part, 'Arc', (m) =>
@@ -1246,9 +1226,10 @@ const ops = {
      * Push or pull a face by a distance in the context's frame. That can be a function, called when the push runs:
      * a typed distance depends on the edits before it. It must answer the same when the push runs again.
      */
-    push(faceId, distance, opts = {}) {
+    push(inside, faceId, distance, opts = {}) {
         return transact(
             'Push/Pull',
+            inside,
             async (tx, c) => {
                 const q = c.part.q;
                 const f = q.face(faceId),
@@ -1271,9 +1252,10 @@ const ops = {
         );
     },
     /** Offset a face's outline inside it (negative: outside), leaving one ring, and select the face that it made. */
-    inset(faceId, distance, opts = {}) {
+    inset(inside, faceId, distance, opts = {}) {
         return transact(
             'Offset',
+            inside,
             async (tx, c) => {
                 warnUnevenInset(tx, c, c.part.q.face(faceId));
                 const r = await tx.k(c.part, (m) =>
@@ -1290,11 +1272,12 @@ const ops = {
      * Move, rotate or scale by a world matrix, or a function that gives it, as for `push`. `target` is { ids } (faces,
      * edges, vertices of the context) and/or { insts }. With `copy`, instances are copied and loose geometry becomes a group.
      */
-    transform(label, target, by, { copy = false, id = undefined, replaces = null } = {}) {
+    transform(inside, label, target, by, { copy = false, id = undefined, replaces = null } = {}) {
         const ids = target.ids || [],
             insts = target.insts || [];
         return transact(
             label,
+            inside,
             async (tx, c) => {
                 const world = typeof by === 'function' ? by() : by;
                 const made = [],
@@ -1342,9 +1325,10 @@ const ops = {
         );
     },
     /** Replace the copies that the step in `opts.follows` made with `count` copies, each placed by `matrixAt(k)`, k from 1. */
-    arrayCopies(label, count, matrixAt, opts) {
+    arrayCopies(inside, label, count, matrixAt, opts) {
         return transact(
             label,
+            inside,
             async (tx) => {
                 const { made: previous, bases } = tx.follows.value;
                 for (const inst of previous) removeInstance(tx, inst);
@@ -1356,9 +1340,10 @@ const ops = {
             opts,
         );
     },
-    erase(ids, insts = []) {
+    erase(inside, ids, insts = []) {
         return transact(
             'Erase',
+            inside,
             async (tx, c) => {
                 for (const inst of insts) removeInstance(tx, inst);
                 if (!ids.length) return;
@@ -1370,9 +1355,10 @@ const ops = {
         );
     },
     /** Paint faces and whole groups with a color, written #rrggbb, or with none. */
-    paint(faceIds, color, insts = []) {
+    paint(inside, faceIds, color, insts = []) {
         return transact(
             'Paint',
+            inside,
             async (tx, c) => {
                 if (color && !/^#[0-9a-f]{6}$/i.test(color))
                     throw new Refusal('Paint is a color written as #rrggbb, or nothing.');
@@ -1392,20 +1378,14 @@ const ops = {
             { faces: faceIds, insts },
         );
     },
-    makeGroup() {
-        if (ctx().inst) {
-            setStatus('Groups inside groups are not supported. Leave this group first.', true);
-            return Promise.resolve(null);
-        }
-        const faces = [...selection.faces],
-            edges = [...selection.edges];
-        if (!faces.length && !edges.length) {
-            setStatus('Select faces or edges to group first.', true);
-            return Promise.resolve(null);
-        }
+    /** Make a group of faces and edges, and select it. */
+    makeGroup(inside, faces = [], edges = []) {
         return transact(
             'Make group',
+            inside,
             async (tx, c) => {
+                const why = whyNoGroup(c.inst, faces, edges);
+                if (why) throw new Refusal(why);
                 const inst = await groupFrom(tx, c, faces, edges, 'Group');
                 tx.selects = { insts: [inst] };
                 return { inst };
@@ -1413,9 +1393,10 @@ const ops = {
             { faces, ids: edges },
         );
     },
-    makeUnique(inst) {
+    makeUnique(inside, inst) {
         return transact(
             'Make unique',
+            inside,
             async (tx) => {
                 const d = defOf(inst);
                 if (doc.insts.filter((i) => i.defId === d.id).length < 2) {
@@ -1436,9 +1417,10 @@ const ops = {
             { insts: [inst] },
         );
     },
-    rename(inst, name) {
+    rename(inside, inst, name) {
         return transact(
             'Rename group',
+            inside,
             async (tx) => {
                 const d = defOf(inst),
                     old = d.name;
@@ -1461,37 +1443,34 @@ const ops = {
     /**
      * The user left a group. When nothing is left in it, nobody can see it or click it, so it is removed with its copies
      * (BUG-22). Undo leads back into it, so that the next undo is seen: the one of the edit that emptied it.
+     * `edited` answers which group the user is in when the turn comes, because this one can have been entered again.
      */
-    removeIfEmpty(inst) {
+    removeIfEmpty(inside, inst, edited) {
         const empty = () => {
             const n = defOf(inst).part.q.counts();
             return !n.faceCount && !n.edgeCount;
         };
         return transact(
             'Remove empty group',
+            inside,
             async (tx) => {
                 const { name } = defOf(inst),
                     copies = doc.insts.filter((i) => i.defId === inst.defId);
-                tx.app(
-                    () => {},
-                    () => {
-                        state.editInst = inst;
-                        clearSelection();
-                    },
-                ); // `show` leaves a group that is gone
+                tx.leadsInto = inst;
                 for (const i of copies) removeInstance(tx, i);
                 tx.note(
                     `“${name}” was empty, so ${copies.length > 1 ? `its ${copies.length} copies were` : 'it was'} removed.`,
                 );
                 if (history.redo.some((t) => t.label !== tx.label)) tx.note(REDO_LOST);
             },
-            { when: () => doc.insts.includes(inst) && ctx().inst?.defId !== inst.defId && empty() },
-        ); // it can have been entered again
+            { when: () => doc.insts.includes(inst) && edited()?.defId !== inst.defId && empty() },
+        );
     },
     /** Explode: unite the group's solid into the model. Closed solids only. */
-    explode(inst) {
+    explode(inside, inst) {
         return transact(
             'Explode group',
+            inside,
             async (tx) => {
                 const d = defOf(inst),
                     other = d.part.model.clone(),
@@ -1528,10 +1507,11 @@ const ops = {
         );
     },
     /** unite | subtract | intersect: the second group acts on the first, which keeps the result. */
-    boolean(kind, a, b) {
+    boolean(inside, kind, a, b) {
         const label = { unite: 'Union', subtract: 'Subtract', intersect: 'Intersect' }[kind];
         return transact(
             label,
+            inside,
             async (tx) => {
                 const names = [a, b].map((i) => defOf(i).name);
                 if (a.defId === b.defId || doc.insts.some((i) => i !== a && i.defId === a.defId)) {
@@ -1559,9 +1539,10 @@ const ops = {
             { insts: [a, b] },
         );
     },
-    followMe(path, profileFaceId) {
+    followMe(inside, path, profileFaceId) {
         return transact(
             'Follow Me',
+            inside,
             async (tx, c) => {
                 const model = await followMeSolid(c.part, path, profileFaceId);
                 const def = addDef(tx, uniqueName('Follow Me'), new Part(model));
@@ -1577,49 +1558,38 @@ const ops = {
     },
     /**
      * Replace the whole document, as one undoable step ("New" and "Open"), set the units it was saved with, and say `notes`.
-     * `by` is what brings the model, for `doc.by`, and `also` adds steps to the transaction. `name` is what the user
-     * is told was not opened, if the document cannot be shown: then it is refused, and nothing has changed.
+     * `by` is what brings the model, for `doc.by`, and `also` adds steps to the transaction. `fits` is asked before anything
+     * changes, and throws a refusal when the model cannot take the place of the open one: the page cannot show it. Every
+     * caller has to give it, because nothing else notices such a model in time.
      */
     replaceDocument(
+        inside,
         label,
         next,
-        {
-            units = null,
-            notes = [],
-            by = label.toLowerCase(),
-            name = 'The new model',
-            also = (/** @type {Tx} */ _tx) => {},
-        } = {},
+        /**
+         * @type {{ fits: (next: { root: Part, defs: Map<string, Def>, insts: any[] }) => void, units?: any,
+         *     notes?: string[], by?: string, also?: (tx: Tx) => void }}
+         */
+        { fits, units = null, notes = [], by = label.toLowerCase(), also = () => {} },
     ) {
         return transact(
             label,
+            inside,
             async (tx) => {
-                refuseUnshown(next, name);
-                const old = { ...doc },
-                    edit = state.editInst,
-                    now = { ...next, id: ++modelCount, by };
-                let unitsThere = units ?? state.units; // those of the model that is not open now
-                const swapUnits = () => {
-                    [state.units, unitsThere] = [unitsThere, state.units];
+                fits(next);
+                let there = { ...next, id: ++modelCount, by, units: units ?? doc.units }; // the model that is not open now
+                const swap = () => {
+                    const here = { ...doc };
+                    Object.assign(doc, there);
+                    there = here;
                 };
                 tx.left = true;
-                tx.documents = [old.id, now.id];
+                tx.documents = [doc.id, there.id];
                 // the model that goes is stored first, in its own units
-                tx.app(
-                    () => {
-                        onDocument.replacing();
-                        Object.assign(doc, now);
-                        swapUnits();
-                        state.editInst = null;
-                        clearSelection();
-                    },
-                    () => {
-                        Object.assign(doc, old);
-                        swapUnits();
-                        state.editInst = edit;
-                        clearSelection();
-                    },
-                );
+                tx.app(() => {
+                    tell('replacing', { tx });
+                    swap();
+                }, swap);
                 for (const text of notes) tx.note(text);
                 also(tx);
             },
@@ -1627,6 +1597,12 @@ const ops = {
         );
     },
 };
+
+/** Why no group is made of these faces and edges, or null. */
+function whyNoGroup(inside, faces, edges) {
+    if (inside) return 'Groups inside groups are not supported. Leave this group first.';
+    return faces.length || edges.length ? null : 'Select faces or edges to group first.';
+}
 
 /* ── Follow Me: a profile swept along a flat, straight-edged path (workaround 2) ── */
 
@@ -1962,6 +1938,71 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
 }
 
 /* ───────────────────────────── 6. Display ───────────────────────────── */
+
+/* What the page does when the core tells that an edit is over, in this order: the session follows, the view is drawn, the
+   status line says the words, autosave (section 12) notes the change, and the test hook checks the document. */
+
+const { state, selection, clearSelection, select, selectionEmpty, ctx } = createSession({ doc, contextIn, onDocument });
+/**
+ * The operations, asked for in the group that is edited now.
+ * @type {{ [Name in keyof typeof ops]:
+ *     (typeof ops)[Name] extends (inside: any, ...rest: infer Rest) => infer Made ? (...rest: Rest) => Made : never }}
+ */
+const edit = /** @type {any} */ (
+    Object.fromEntries(Object.entries(ops).map(([name, run]) => [name, (...rest) => run(ctx().inst, ...rest)]))
+);
+/** `left`: the state that the tools worked on is gone. `shown`: the document was drawn, whole or with a part missing. */
+const onShow = { left() {}, shown(/** @type {boolean} */ _whole) {} };
+let shownIn = null; // the group that was edited at the last drawing
+/**
+ * Show what the document holds after an edit, undo or redo, or in another edit context. Nothing that goes wrong here
+ * changes the outcome of the edit (API-20): every error is reported, and `onShow.shown` hears whether there was none.
+ * `left`: the tools' state is over, as `onShow.left` says. So it is when the group that was shown last is no longer edited.
+ * `built`: what is drawn for this document is there: `refuseUnshown` has just built it, or has refused another document
+ * and left this one. So it is not built again, which could fail too, for example when memory is short.
+ */
+function show(left = false, built = false) {
+    left ||= state.editInst !== shownIn;
+    shownIn = state.editInst;
+    const failed = [];
+    for (const step of [clearPreview, () => syncView({ built }), ...(left ? [onShow.left] : [])]) {
+        try {
+            failed.push(.../** @type {any} */ (step() ?? []));
+        } catch (e) {
+            failed.push(e);
+        }
+    }
+    for (const e of failed) reportError(e);
+    onShow.shown(!failed.length);
+}
+
+/** What the user is told of a document that the display fails on. `name` says which: it can be a file or a stored model. */
+const notShown = (name) => `${name} was not opened: it could not be shown.`;
+/**
+ * Draws a document in place of the open one and puts that back, before anything else knows of it. So one that the
+ * display fails on is refused like one that cannot be read: it has touched neither the model, the undo list, the
+ * units, the selection, the tools nor the browser's storage. Whoever calls this draws again afterwards.
+ */
+function refuseUnshown(next, name) {
+    const open = { ...doc },
+        was = { faces: [...selection.faces], edges: [...selection.edges], insts: [...selection.insts] };
+    Object.assign(doc, next);
+    try {
+        clearPreview();
+        syncView({ strict: true });
+    } catch (e) {
+        console.error(e);
+        throw new Refusal(notShown(name));
+    } finally {
+        Object.assign(doc, open);
+        select(was);
+    }
+}
+
+onDocument('ended', ({ drawn, left, built }) => {
+    if (drawn) show(left, built);
+});
+onDocument('ended', ({ words, error }) => setStatus(words, error));
 
 const viewEl = $('#view');
 const canvas = document.createElement('canvas');
@@ -3095,7 +3136,7 @@ function resetTools() {
     for (const t of Object.values(tools)) t.forget?.();
     activeTool()?.reset?.();
 }
-onDocument.left = resetTools;
+onShow.left = resetTools;
 
 function enterGroup(inst) {
     activeTool()?.cancel?.();
@@ -3115,7 +3156,7 @@ function exitGroup() {
     if (doc.insts.includes(inst)) selection.insts.add(inst);
     show(true);
     setStatus('');
-    ops.removeIfEmpty(inst);
+    edit.removeIfEmpty(inst, () => ctx().inst);
 }
 
 /** What is under the cursor: an edge or face of the context, or (outside a group) a group instance. */
@@ -3462,7 +3503,7 @@ tools.line = {
             ids = this.ids;
         this.from = p.clone();
         chain.push(p.clone());
-        ops.line([a, p]).then((r) => {
+        edit.line([a, p]).then((r) => {
             if (this.chain !== chain) return;
             if (!r) {
                 this.reset();
@@ -3472,7 +3513,7 @@ tools.line = {
             if (r.faces.length) this.reset();
             else if (chain.length > 3 && p.distanceTo(chain[0]) < 1e-7) {
                 this.reset();
-                ops.closeChainAsGroup(chain.slice(0, -1), ids);
+                edit.closeChainAsGroup(chain.slice(0, -1), ids);
             }
         });
     },
@@ -3569,7 +3610,7 @@ tools.rect = {
         const corners = this.corners(),
             { host } = this;
         this.reset();
-        ops.rectangle(corners, host);
+        edit.rectangle(corners, host);
     },
     value(text) {
         const typed = parsePair(text);
@@ -3652,7 +3693,7 @@ tools.circle = {
         if (this.r < 1e-6) return;
         const { p0, n, host, r } = this;
         this.reset();
-        ops.circle(p0, r, n, host);
+        edit.circle(p0, r, n, host);
     },
     value(text) {
         const r = parseSize(text);
@@ -3750,7 +3791,7 @@ tools.arc = {
         if (!this.m || this.m.distanceTo(mid) < 1e-7) return;
         const { a, b, m } = this;
         this.reset();
-        ops.arc(a, b, m);
+        edit.arc(a, b, m);
     },
     value(text) {
         const len = parseSize(text);
@@ -3917,7 +3958,7 @@ tools.push = {
             tried = done.way * size;
         let d = null;
         this.last = tried;
-        ops.push(
+        edit.push(
             done.faceId,
             () => {
                 d ??= done.way * size;
@@ -4056,7 +4097,7 @@ tools.offset = {
             return;
         }
         this.last = d;
-        ops.inset(s.faceId, d / s.scale).then((r) => {
+        edit.inset(s.faceId, d / s.scale).then((r) => {
             if (r) this.made = d;
             if (this.last === d) this.last = this.made; // unless another distance was tried meanwhile
         });
@@ -4093,7 +4134,7 @@ function repeatable(tool, label, copyLabel, matrixFor) {
             frame: this.frameOf?.(),
         };
         this.last = last;
-        ops.transform(copy ? copyLabel : label, target, matrixFor(amount, last.frame), { copy, id: last.id }).then(
+        edit.transform(copy ? copyLabel : label, target, matrixFor(amount, last.frame), { copy, id: last.id }).then(
             (r) => {
                 if (!r && this.last === last) this.last = null;
             },
@@ -4111,7 +4152,7 @@ function repeatable(tool, label, copyLabel, matrixFor) {
             amount ??= this.scaleAmount(last.way, size);
             return matrixFor(amount, last.frame);
         };
-        ops.transform(last.copy ? copyLabel : label, last.target, world, { copy: last.copy, replaces: last.id }).then(
+        edit.transform(last.copy ? copyLabel : label, last.target, world, { copy: last.copy, replaces: last.id }).then(
             (r) => {
                 if (r) {
                     last.amount = amount;
@@ -4136,7 +4177,7 @@ function repeatable(tool, label, copyLabel, matrixFor) {
         const id = newId('t'),
             follows = [last.id, ...last.counts]; // a count typed before this one can still be refused
         last.counts.push(id);
-        ops.arrayCopies(
+        edit.arrayCopies(
             copyLabel + ' array',
             n,
             (k) => matrixFor(this.scaleAmount(last.amount, dv ? k / n : k), last.frame),
@@ -4509,7 +4550,7 @@ tools.scale = {
             this.layout();
             return;
         }
-        ops.transform('Scale', target, this.matrix(g, f));
+        edit.transform('Scale', target, this.matrix(g, f));
     },
     value(text) {
         const f = parseNumber(text, 'a factor', '1.5');
@@ -4584,7 +4625,7 @@ tools.follow = {
         const path = this.path;
         this.path = null;
         this.waiting = path;
-        ops.followMe(path, e.id).then((r) => {
+        edit.followMe(path, e.id).then((r) => {
             if (this.waiting !== path || this.path) return; // another was chosen meanwhile
             if (!r) this.path = path;
             else if (state.tool === 'follow') setTool('select');
@@ -4626,13 +4667,13 @@ tools.eraser = {
         setOverlay(null);
         if (!d) return;
         if (d.edges.size) {
-            ops.erase([...d.edges.keys()]);
+            edit.erase([...d.edges.keys()]);
             return;
         }
         if (d.moved) return;
         const e = pickEntity(ev.x, ev.y, { edges: false });
-        if (e?.kind === 'inst') ops.erase([], [e.inst]);
-        else if (e?.kind === 'face') ops.erase([e.id]);
+        if (e?.kind === 'inst') edit.erase([], [e.inst]);
+        else if (e?.kind === 'face') edit.erase([e.id]);
     },
     reset() {
         this.cancel();
@@ -4653,8 +4694,8 @@ tools.paint = {
     },
     click(ev) {
         const e = pickEntity(ev.x, ev.y, { edges: false });
-        if (e?.kind === 'face') ops.paint([e.id], state.paint);
-        else if (e?.kind === 'inst') ops.paint([], state.paint, [e.inst]);
+        if (e?.kind === 'face') edit.paint([e.id], state.paint);
+        else if (e?.kind === 'inst') edit.paint([], state.paint, [e.inst]);
     },
     cancel() {
         setHover(null);
@@ -5213,7 +5254,7 @@ window.addEventListener('keydown', (e) => {
         return;
     }
     if (lower === 'g') {
-        if (!e.repeat) ops.makeGroup();
+        if (!e.repeat) groupSelected();
         return;
     }
     if (SHORTCUTS[lower]) {
@@ -5270,10 +5311,13 @@ const PALETTE = [
 
 const commands = {
     'new': () =>
-        ops.replaceDocument(
+        edit.replaceDocument(
             'New',
             { root: new Part(), defs: new Map(), insts: [] },
-            { notes: ['New model. Undo brings the last one back.'] },
+            {
+                notes: ['New model. Undo brings the last one back.'],
+                fits: (next) => refuseUnshown(next, 'The new model'),
+            },
         ),
     open: () => $('#file').click(),
     save: () =>
@@ -5318,7 +5362,7 @@ const commands = {
         updatePanel();
     },
     delete: () => {
-        if (!selectionEmpty()) ops.erase([...selection.edges, ...selection.faces], [...selection.insts]);
+        if (!selectionEmpty()) edit.erase([...selection.edges, ...selection.faces], [...selection.insts]);
     },
     'g-edit': () => {
         const i = [...selection.insts][0];
@@ -5326,23 +5370,32 @@ const commands = {
     },
     'g-unique': () => {
         const i = [...selection.insts][0];
-        if (i) ops.makeUnique(i);
+        if (i) edit.makeUnique(i);
     },
     'g-explode': () => {
         const i = [...selection.insts][0];
-        if (i) ops.explode(i);
+        if (i) edit.explode(i);
     },
     'g-union': () => groupBoolean('unite'),
     'g-subtract': () => groupBoolean('subtract'),
     'g-intersect': () => groupBoolean('intersect'),
 };
+/** A refusal that is clear before the edit is told here, because every edit ends the preview of a step in progress. */
+function groupSelected() {
+    const faces = [...selection.faces],
+        edges = [...selection.edges],
+        why = whyNoGroup(ctx().inst, faces, edges);
+    if (!why) return edit.makeGroup(faces, edges);
+    setStatus(why, true);
+    return Promise.resolve(null);
+}
 function groupBoolean(kind) {
     const [a, b] = [...selection.insts];
     if (!a || !b || selection.insts.size !== 2) {
         setStatus('Select exactly two groups: the first keeps the result, the second acts on it.', true);
         return Promise.resolve(null);
     }
-    return ops.boolean(kind, a, b);
+    return edit.boolean(kind, a, b);
 }
 
 /** Gives the focus back to the model as soon as a menu is closed: one closed without a choice sends no event. */
@@ -5405,7 +5458,7 @@ function buildInterface() {
         button(id, tools[id].name, tools[id].key, () => setTool(id));
     }
     button('fit', 'Zoom to fit', 'Z', zoomFit);
-    button('group', 'Make group', 'G', () => ops.makeGroup());
+    button('group', 'Make group', 'G', groupSelected);
     bar.appendChild($('#about')); // the page holds it; its place is under the tools
     keepDoubleClicks($('#side'));
 
@@ -5443,7 +5496,7 @@ function buildInterface() {
         if (f) openText(f);
     });
     $('#units').addEventListener('change', (e) => {
-        state.units = e.target.value;
+        doc.units = e.target.value;
         savePrefs();
         updatePanel();
         setMeasure(measure.label, '');
@@ -5455,7 +5508,7 @@ function buildInterface() {
     });
     $('#group-name').addEventListener('change', (e) => {
         const i = [...selection.insts][0];
-        if (i) ops.rename(i, e.target.value.trim());
+        if (i) edit.rename(i, e.target.value.trim());
         e.target.blur();
     });
     $('#group-name').addEventListener('keydown', (e) => {
@@ -5473,7 +5526,7 @@ function buildInterface() {
             state.paint = c;
             drawSwatches();
             if (!selection.faces.size && !selection.insts.size) setTool('paint');
-            else ops.paint([...selection.faces], c, [...selection.insts]);
+            else edit.paint([...selection.faces], c, [...selection.insts]);
         });
         sw.appendChild(b);
     }
@@ -5513,7 +5566,7 @@ function showNotice(key, text, actions = [], { news = false, live = false } = {}
     }
 }
 /** Until the whole model is drawn again, the bar says that a part of it is missing from the view. */
-onDocument.shown = (whole) =>
+onShow.shown = (whole) =>
     showNotice(
         'undrawn',
         whole ? '' : 'Part of the model could not be shown. It is still there: save it, then reload the page.',
@@ -5530,7 +5583,7 @@ function setTheme(v) {
 function savePrefs() {
     if (!erased)
         try {
-            localStorage.setItem('plumbline.prefs', JSON.stringify({ units: state.units, theme: $('#theme').value }));
+            localStorage.setItem('plumbline.prefs', JSON.stringify({ units: doc.units, theme: $('#theme').value }));
         } catch {
             /* storage is off */
         }
@@ -5538,12 +5591,12 @@ function savePrefs() {
 function loadPrefs() {
     try {
         const p = JSON.parse(localStorage.getItem('plumbline.prefs') || '{}');
-        if (['ftin', 'm', 'mm'].includes(p.units)) state.units = p.units;
+        if (['ftin', 'm', 'mm'].includes(p.units)) doc.units = p.units;
         if (['auto', 'light', 'dark'].includes(p.theme)) setTheme(p.theme);
     } catch {
         /* storage is off */
     }
-    $('#units').value = state.units;
+    $('#units').value = doc.units;
 }
 
 /** The row of each group in the list. It stays while the group does, so it keeps the focus and takes both clicks of a double-click (BUG-22). */
@@ -5757,7 +5810,7 @@ function updatePanel() {
     updateGroupList();
     $('#ctxbar').style.display = c.inst ? 'flex' : 'none';
     if (c.inst) $('#ctxname').textContent = `Editing “${defOf(c.inst).name}”`;
-    $('#units').value = state.units; // New and Open change them, and so does their undo
+    $('#units').value = doc.units; // New and Open change them, and so does their undo
     $('#btn-undo').disabled = !history.undo.length;
     $('#btn-redo').disabled = !history.redo.length;
     $('#btn-undo').title = history.undo.length ? `Undo ${history.undo.at(-1).label} (Ctrl+Z)` : 'Undo (Ctrl+Z)';
@@ -6007,7 +6060,10 @@ function autosaveReplaced() {
     autosaveNow();
     if (changed && attached() && !isEmpty()) unstored = Math.min(unstored, doc.id);
 }
-Object.assign(onDocument, { changed: documentChanged, replacing: autosaveReplaced });
+onDocument('ended', ({ tx, changed: differs }) => {
+    if (differs) documentChanged(tx);
+});
+onDocument('replacing', autosaveReplaced);
 /**
  * The models with work of this tab that leaving would lose, by `id`: the open one, and those that undo or redo leads back to.
  * What was stored once may be gone by now, because another tab or the user replaced or removed it.
@@ -6485,7 +6541,7 @@ async function restore() {
             if (refused) throw new Refusal(refused);
             refuseUnshown(next, 'Your last model');
             replaceNow(next);
-            state.units = units;
+            doc.units = units;
             said = [['Restored your last model.', ...notes].join(' ')];
         } catch (e) {
             if (!(e instanceof Refusal)) console.error(e);
@@ -6642,16 +6698,22 @@ const openText = (source) =>
         return openModel('Open', got, 'Opened.', { name: 'This file' });
     });
 /**
- * Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of
- * `replaceDocument`. Resolves to null when it cannot be shown: then the status line says so, and nothing has changed.
+ * Puts a document that was read in place of the open one, shows the whole of it, and says `done`. `name` is what the user
+ * calls it, and the other options are those of `replaceDocument`. Resolves to null when it cannot be shown: then the
+ * status line says so, and nothing has changed.
  */
 async function openModel(
     label,
     /** @type {Awaited<ReturnType<typeof readDoc>>} */ { next, units, notes },
     done,
-    options = {},
+    { name, ...options },
 ) {
-    const r = await ops.replaceDocument(label, next, { units, notes: [done, ...notes], ...options });
+    const r = await edit.replaceDocument(label, next, {
+        units,
+        notes: [done, ...notes],
+        fits: (it) => refuseUnshown(it, name),
+        ...options,
+    });
     if (r && options.by === 'restore' && !isEmpty()) restored.add(doc.id);
     if (r) zoomFit();
     return r;
@@ -6986,6 +7048,7 @@ async function idle() {
 
 const uncaught = [],
     problems = [];
+let checking = false;
 const noteError = (e) => {
     if (uncaught.length < 100) uncaught.push(String(e?.message ?? e));
 };
@@ -7026,11 +7089,11 @@ async function resultOf(pending) {
 }
 /** The operations `run` names: plain data in and out, points in meters. */
 const RUNNABLE = {
-    line: ({ points, closed }) => ops.line(points.map(vec), closed),
-    arc: ({ start, end, bulge }) => ops.arc(vec(start), vec(end), vec(bulge)),
-    rectangle: ({ corners }) => ops.rectangle(corners.map(vec)).then((r) => r && { faces: r.faces }),
-    push: ({ face, distance }) => ops.push(face, distance),
-    paint: ({ faces, color }) => ops.paint(faces, color),
+    line: ({ points, closed }) => edit.line(points.map(vec), closed),
+    arc: ({ start, end, bulge }) => edit.arc(vec(start), vec(end), vec(bulge)),
+    rectangle: ({ corners }) => edit.rectangle(corners.map(vec)).then((r) => r && { faces: r.faces }),
+    push: ({ face, distance }) => edit.push(face, distance),
+    paint: ({ faces, color }) => edit.paint(faces, color),
 };
 const testHook = {
     ready: null,
@@ -7049,7 +7112,7 @@ const testHook = {
     session: () => ({
         tool: state.tool,
         editing: state.editInst?.id ?? null,
-        units: state.units,
+        units: doc.units,
         selection: {
             faces: [...selection.faces],
             edges: [...selection.edges],
@@ -7090,8 +7153,11 @@ const testHook = {
     },
     /** Everything found so far. The first call starts the checking, so nobody else pays for it. */
     problems() {
-        if (!afterEdit) {
-            afterEdit = checkDocument;
+        if (!checking) {
+            checking = true;
+            onDocument('ended', ({ label, drawn }) => {
+                if (drawn) checkDocument(label);
+            });
             checkDocument('At the first check');
         }
         return [...problems];
@@ -7105,7 +7171,7 @@ window.plumbline = {
     THREE,
     doc,
     state,
-    ops,
+    ops: edit,
     tools,
     selection,
     history,

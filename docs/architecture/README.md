@@ -19,6 +19,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `src/hosts/browser/boot.ts` | The first script of the page. It loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. It imports nothing else, so it still runs when a file is missing. |
 | `src/app.js` | The application: one module of about 7,000 lines. |
 | `src/core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
+| `src/client/session/` | The [session](#state): the active tool, the group being edited and what is selected. It follows the core by its [events](#the-two-events-of-the-core), and uses no page. |
 | `src/hosts/browser/runner.js`, `runner-worker.js` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
 | `src/hosts/browser/update.ts` | Asks the site which build it has now: [Updates](#updates). |
 | `src/packages.ts` | Everything that the application takes from npm, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
@@ -66,17 +67,19 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 References mostly point to earlier sections: in the December 2026 review, 35 of 969 pointed to later ones (ARCH, Appendix A).
 Importing the module builds the scene and attaches listeners, so it cannot load without a page.
-Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the three functions they call in later sections (`setStatus`, `clearPreview`, `syncView`) and for the browser's `reportError`.
-A section that is renamed, moved or given a new call to a later section needs a change in `tests/core/seam.mjs` too.
+Sections 1 to 5 and 13 can: they use no name of a later section and nothing of the session, and the Node tests find them by the numbered banners.
+What the page does after an edit, it does when it hears an [event](#the-two-events-of-the-core).
+A test fails when one of these sections calls a later one, or takes another name from the page than `tests/core/seam.test.mjs` lists.
+A section that is renamed or moved needs a change in `tests/core/seam.mjs` too.
 
 | Section | What it holds | Main functions |
 | --- | --- | --- |
-| 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
+| 1 Small helpers | Constants, vectors, ids | `newId`, `Refusal` |
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
-| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
-| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
-| 5 Operations | The selection and the 19 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
-| 6 Display | Scene, buffers, overlays, redraw | `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument`, `tell` |
+| 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
+| 6 Display | The session, the operations as the page asks for them, scene, buffers, overlays, redraw | `ctx`, `edit`, `show`, `refuseUnshown`, `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `camBasis`, `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
@@ -115,17 +118,18 @@ This is Push/Pull; the other modeling tools commit the same way.
 
 1. The `pointerdown` handler makes a plain event with `pressOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture. On touch it waits: see [Input](#input).
 2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs.
-3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `ops.push`.
-4. `ops.push` calls `transact` and names its targets: here one face.
-5. `transact` notes the edit context with `ctx()` and the number of the model, cancels waiting previews, and puts the work on the queue with `enqueue`.
+3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `edit.push`. `edit` holds every operation, and asks for it in the group that `ctx()` gives: the one being edited.
+4. `ops.push` gets that group as its first argument, `inside`, which is null for the model itself. It calls `transact` and names its targets: here one face.
+5. `transact` notes the group and the number of the model, cancels waiting previews, and puts the work on the queue with `enqueue`.
 6. On the queue, `targetsOf` finds the context and the targets again, or refuses the action ([below](#targets)). Then `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
 7. If all steps succeed, `refuseUnreadable` looks at the numbers of every model that the action made or changed, and of every placement. One that the strict reader would refuse, such as a corner more than 1,000,000 km away, refuses the action: what is made here must open again.
-8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
-9. If the action is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
-10. Either way, `show` runs `clearPreview` and `syncView` ([below](#an-error-of-the-display)). `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel. The volume in the panel comes [after the frame](#rows-that-take-long).
-11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `documentChanged`, which notes the work and starts an autosave 300 ms later.
+8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The message says so when the list got shorter.
+9. If the action is refused, `Tx.undo` takes back the earlier steps, the message goes to the status line, and the operation resolves to `null`.
+10. Either way, `transact` tells the event `ended`, and the page follows in the order [below](#the-two-events-of-the-core).
+11. First the session selects what the edit made, and then `show` runs `clearPreview` and `syncView` ([below](#an-error-of-the-display)). `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel. The volume in the panel comes [after the frame](#rows-that-take-long).
+12. The status line shows the message. If the document may have changed, `documentChanged` of section 12 notes the work and starts an autosave 300 ms later.
 
-Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `show`, which also calls `onDocument.left`, and `onDocument.changed`.
+Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, and then tell `ended` too.
 If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
 
 Every transaction has an `id` and the edit context it was made in.
@@ -153,10 +157,33 @@ It empties the redo list all the same, for the reason above.
 - Union, Subtract, Intersect and Explode are refused, because a group would be gone without a trace.
 - No other verb is asked. A push in an open shape that only moves corners names nothing either, and is an edit.
 
+### The two events of the core
+
+The document and the operations know nothing of the page.
+`onDocument(event, listener)` of section 4 adds a listener, and the listeners run in the order they were added.
+One that throws is reported with the browser's `reportError`, and the others still run.
+So a fault in the page costs no edit, no step of undo and no autosave.
+
+| Event | When | What it says |
+| --- | --- | --- |
+| `replacing` | New, Open or a redo of them is about to put another model in place of this one | The transaction, `tx` |
+| `ended` | An edit, undo or redo is over, refused or not, or there was nothing to undo or redo | `label`, `tx`, whether the document may have changed, what is to be selected, the words for the user and whether they are a refusal or a warning. The type `Ended` names every field. |
+
+| Order | Who hears `ended` | What it does |
+| --- | --- | --- |
+| 1 | The session | Ends the edit of a group that is gone, goes back into the group that New or an emptied group was left from, and selects |
+| 2 | Section 6 | `show` draws, unless nothing was undone or redone |
+| 3 | Section 6 | `setStatus` shows the words |
+| 4 | Section 12 | `documentChanged`, if the document may have changed |
+| 5 | The test hook | Checks the document, once a test has asked for its problems |
+
+`replacing` is heard by the session, which notes the edited group for the undo, and by `autosaveReplaced` of section 12.
+The change records of [D004](../designs/D004-command-model.md) will replace both events.
+
 ### An emptied group
 
 A group that holds nothing can be neither seen nor clicked.
-So each time the user leaves a group, `exitGroup` calls `ops.removeIfEmpty`.
+So each time the user leaves a group, `exitGroup` calls `edit.removeIfEmpty`.
 If no face and no edge is left in the group, one step removes it with its copies, and the status line says so.
 `when` asks for that on the queue, so an Erase that still waits counts, and after a no there is no step and no message.
 
@@ -180,8 +207,8 @@ So every operation hands its targets to `transact`: `faces`, other entities of t
 | The group was given a definition of its own | The edit goes to that one |
 | The user entered or left a group | Nothing: the edit belongs to the context in which it was asked for, and leaves the selection in the new one alone |
 
-The function gets the context as its second argument and never calls `ctx()` itself.
-What it wants selected it puts in `tx.selects`, and `transact` selects that after the edit is made, so a refusal leaves the selection as it was.
+The function gets the context as its second argument, and knows nothing of the session.
+What it wants selected it puts in `tx.selects`, and the session selects that after the edit is made, so a refusal leaves the selection as it was.
 A test in `tests/core/targets.test.mjs` fails when an operation has no case there.
 Placements are checked at the end, by the reader's own rules: `refuseUnreadable` calls `recordProblem` and `ruleProblem` of `src/core/formats/`.
 
@@ -217,14 +244,15 @@ Its geometry is edited in the shape from before the stretch, until [D010-9](../d
 
 An edit is finished before it is shown, so nothing that goes wrong in `show` changes its answer.
 `syncView` leaves out the definitions that it cannot draw, draws the others, and answers with the errors.
-`show` hands each one to the browser's `reportError`, so `errors()` of the test hook has it, and tells `onDocument.shown` whether everything was drawn.
+`show` hands each one to the browser's `reportError`, so `errors()` of the test hook has it, and tells `onShow.shown` whether everything was drawn.
 Section 11 sets that hook to show a notice in the [notice bar](#the-state-of-saving-and-what-the-user-can-do), with the button Save a file.
 The notice stays until `show` runs again without an error, after the next edit, undo or redo or when a group is entered or left.
 The status line keeps what the edit itself has to say.
 An STL export is refused then, because it is made from what is drawn.
 
 **A document that comes from outside is the exception.**
-`refuseUnshown` draws it in place of the open one, a whole picture included, with `syncView({ strict: true })`, which throws the first error.
+Nobody who hears an event can refuse an edit, so `replaceDocument` takes a function for it, `fits`, and asks it before anything changes.
+The page hands in `refuseUnshown`, which draws the document in place of the open one, a whole picture included, with `syncView({ strict: true })`, which throws the first error.
 Then it puts the open one back, before anything else knows of the new one.
 The parts of the open one keep their display buffers, so showing it again does not fail for the same reason, such as too little memory.
 So a document that the display fails on is refused like one that the reader refuses: the model, both lists, the units, the selection, the tools and the browser's storage are as they were.
@@ -391,20 +419,23 @@ What lies outside it is drawn faded. It gives snaps and never takes a click.
 
 ## State
 
-All state is global to the module, and whoever changes it must call the refresh functions (ARCH-16).
+The session is made by `createSession`, and all other state is global to the module.
+Outside an edit, whoever changes either must call the refresh functions (ARCH-16), until D002-7.
 
 | State | Holds | Changed by |
 | --- | --- | --- |
-| `doc` | The root part, a map of definitions, a flat list of instances, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `refuseUnshown`, for a moment; `replaceNow` at start |
+| `doc` | The root part, a map of definitions, a flat list of instances, the units, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `refuseUnshown`, for a moment; `replaceNow` at start; the units menu, `loadPrefs` and `restore`, for the units |
 | `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`; `syncView` for `geo` |
 | `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
-| `state`, `measure` | Units, tool, edited group, axis locks, paint, typed text; what the measurements box shows, and whether the text in it was refused | Sections 4, 5, 9 to 12 and 14 |
-| `selection` | Sets of face ids, edge ids and instances | Sections 4 to 6, 9 to 11 and 14 |
+| `listeners` | Who hears the events of the core | `onDocument` |
+| `state`, `measure` | In the session the tool, edited group, axis locks, paint and typed text; what the measurements box shows, and whether the text in it was refused | The session, when an edit is over; sections 9 to 11 and 14 |
+| `selection` | In the session, sets of face ids, edge ids and instances | The session, when an edit is over; sections 6, 9 to 11 and 14 |
 | `cam` | Eye position and direction. `camBasis.last` holds the three directions that follow from it, until it turns. | Section 7 |
 | `viewSize` | Width and height of the view, in CSS pixels | `resize` |
 | `slowRows` | The rows of the panel that are still to be worked out | `updatePanel`, `fillSlowRows` |
 | `placements` | What is drawn, by instance id | `syncView` |
+| `shownIn` | The group that was edited at the last drawing | `show` |
 | `remembered`, `dwell` | Points kept for alignment | Section 8 |
 | `pointer` | The press and the count of presses, the camera drag, and the fingers on the glass | Section 10; `beginsNothing` |
 | Fields on tools | The gesture in progress; in Push/Pull, Move and Rotate the last edit, for typed values; in Follow Me the path | Each tool; `resetTools` |
@@ -417,7 +448,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
 So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
-Section 9 also sets it as `onDocument.left`, which section 4 calls after undo, redo, New, Open, and an edit that removes the group being edited.
+Section 9 also sets it as `onShow.left`, which `show` calls after undo, redo, New, Open, and an edit that removes the group being edited.
 After any edit, `syncView` also calls `changed` of the active tool: Scale finds its grips again.
 Push/Pull and Offset keep their last distance, which is only a number, for a double-click to repeat.
 
@@ -468,7 +499,7 @@ A document whose text is stored already is not written again: the new mark would
 
 A write that puts a later model in the place of an earlier one copies the earlier one first, then writes the text, then the record.
 If the copy does not fit, nothing is written, and if the text does not, `writeStored` puts back the copy that was there.
-`onDocument.replacing` runs before New, Open and a redo of them replace the document, and stores the last change.
+`autosaveReplaced` hears the event `replacing`, before New, Open and a redo of them replace the document, and stores the last change.
 If that write fails, `unstored` keeps the number of the model, and no later model is written until undo returns to it, or to an earlier one, and that is stored.
 So no write takes the model that was last replaced out of storage, even if the page ends between two writes, unless the user chooses "Replace the stored model, keeping no copy".
 Undo of New or Open copies nothing, because the previous copy may be all that holds the model it goes back to.
@@ -551,7 +582,7 @@ No open tab writes anything back:
 
 Section 14 puts two sets of members on `window.plumbline`.
 The test hook has 13 members, which hand out copies only: [Testing](testing.md) lists them.
-Its `problems()` sets `afterEdit`, which section 4 then calls after every transaction, undo and redo.
+From its first `problems()` on, it checks the document after every transaction, undo and redo, when it hears `ended`.
 The older 26 are for the console, and no test uses them.
 They include the live document, `state`, `history`, `ops`, `tools`, `commands` and the whole kernel as `K`, so writing through them can bypass undo (ARCH-17).
 Neither set is a public interface, and neither has a version (API-4).
@@ -680,7 +711,7 @@ It has no Web Bluetooth there, so the warning is harmless.
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
 - **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, most of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit. An entry may move to another file with its function, and a test holds the number of entries, so the list only shrinks.
-- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts`, `boot.ts` and `update.ts`, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
+- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts`, `boot.ts`, `update.ts` and the session, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 
 ## Layers
