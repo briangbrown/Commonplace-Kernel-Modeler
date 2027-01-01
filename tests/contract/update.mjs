@@ -31,7 +31,7 @@ const store = (file, what, name, value) =>
     );
 store(
     './stored-names.mjs',
-    'Every name that the kernel packages of the vendor bundle have, by entry. An entry that cannot be loaded has null.',
+    'Every name that the kernel packages in src/packages.js have, by entry. An entry that cannot be loaded has null.',
     'names',
     currentNames,
 );

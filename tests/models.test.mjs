@@ -85,7 +85,7 @@ const BROKEN = [
         saved: true,
     },
 ];
-const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const app = fs.readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 const escaped = (/** @type {string} */ text) => text.replace(/[^\w\s]/g, '\\$&');
 /** The text of app.js with one of the defects above. It is found by its words, however the lines are broken. */
 function broken({ find, replace }) {

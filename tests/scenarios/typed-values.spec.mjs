@@ -367,13 +367,13 @@ test('walls that a negative height turned down stay down when a later height is 
 
 /** Opens Plumbline with a kernel that waits in one verb until `release` is called. The keys pressed meanwhile are faster than the edits. */
 async function openSlow(app, verb) {
-    await app.page.route('**/vendor.js', (route) =>
+    await app.page.route('**/kernel.js', (route) =>
         route.fulfill({
             contentType: 'text/javascript',
             body: `
-        export * from './vendor.js?whole';
-        import { K as kernel } from './vendor.js?whole';
-        export const K = { ...kernel, ${verb}: async (...given) => { if (!given[2]?.dryRun) await window.held; return kernel.${verb}(...given); } };`,
+        export * from './kernel.js?whole';
+        import * as kernel from './kernel.js?whole';
+        export const ${verb} = async (...given) => { if (!given[2]?.dryRun) await window.held; return kernel.${verb}(...given); };`,
         }),
     );
     await app.open();

@@ -283,14 +283,14 @@ test('direct: the faces inside a pushed ring share one group, which keeps their 
 
 /** Opens Plumbline with a kernel that answers `false` once to `undo` or `redo` when `forget` says so. */
 async function openForgetful(app) {
-    await app.page.route('**/vendor.js', (route) =>
+    await app.page.route('**/kernel.js', (route) =>
         route.fulfill({
             contentType: 'text/javascript',
             body: `
-        export * from './vendor.js?whole';
-        import { K as kernel } from './vendor.js?whole';
+        export * from './kernel.js?whole';
+        import * as kernel from './kernel.js?whole';
         const answer = (name) => (model) => { if (window.forgets !== name) return kernel[name](model); window.forgets = ''; return false; };
-        export const K = { ...kernel, undo: answer('undo'), redo: answer('redo') };`,
+        export const undo = answer('undo'), redo = answer('redo');`,
         }),
     );
     await app.open();

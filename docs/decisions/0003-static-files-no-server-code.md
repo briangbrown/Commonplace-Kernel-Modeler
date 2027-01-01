@@ -35,7 +35,7 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `index.html`, `app.css`, `boot.js`, `app.js`, `core/` and `vendor.js`: the whole application. `app.js` makes no network request.
-- `app.js`: `autosaveNow` writes to `localStorage`; `download` and `openText` handle files.
-- `build/site.mjs`: copies the deployed files into `dist/`.
+- `index.html`, `app.css` and `src/`: the whole application, with the packages that `build/library-list.mjs` names. `src/app.js` makes no network request.
+- `src/app.js`: `autosaveNow` writes to `localStorage`; `download` and `openText` handle files.
+- `build/site.mjs`: makes the deployed files, in `dist/`.
 - `tests/scenarios/app.mjs`: serves the files from a plain file server. No check asserts that no request is made.

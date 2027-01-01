@@ -8,7 +8,7 @@ language js
 // (`setAttribute('SRCDOC', text)`) and in an editing command (`execCommand('inserthtml')`).
 // It cannot see a name that the code puts together ('inner' + 'HTML'), writes with an escape or gets from outside, `write`
 // on a document that is reached in another way than by its name (`const d = document; d.write(text)`), nor what the
-// packages in vendor.js do.
+// packages from npm do.
 or {
   or {
     JsName(),

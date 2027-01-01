@@ -38,6 +38,6 @@ The rule excludes these, and the reasons are inferred.
 ## In the code
 
 - `package.json`: both kernel packages pinned to exactly 0.2.0.
-- `build/vendor-entry.js`: the only kernel imports.
-- `app.js`: `Tx.k` and `must` run verbs and turn refusals into messages; `ops` and `buildSample` hold the editing calls; `buildGeo` draws kernel frames.
+- `src/packages.js`: the only kernel imports, but for the worker `src/hosts/browser/runner-worker.js`, which loads a document to try it.
+- `src/app.js`: `Tx.k` and `must` run verbs and turn refusals into messages; `ops` and `buildSample` hold the editing calls; `buildGeo` draws kernel frames.
 - `tests/scenarios/`: the scenarios compare volumes, and the kernel's `validate` runs after every edit of each.

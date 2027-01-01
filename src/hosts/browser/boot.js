@@ -21,7 +21,7 @@ async function boot() {
         if (!styled() && document.readyState !== 'complete')
             await new Promise((done) => addEventListener('load', done, { once: true }));
         if (!styled()) throw new Error('app.css did not load');
-        const { start } = await import('./app.js');
+        const { start } = await import('../../app.js');
         const ready = start(); // one that is not there does not fit this page
         failed = 'start.failed';
         await ready;

@@ -40,12 +40,12 @@ Test here everything that needs no page, no pointer and no browser storage.
 
 | Files | What they test |
 | --- | --- |
-| `tests/core/` | The document, the units, undo and the operations of `app.js`. `seam.test.mjs` also lists the names that this code may take from the page and from the later sections. |
+| `tests/core/` | The document, the units, undo and the operations of `src/app.js`. `seam.test.mjs` also lists the names that this code may take from the page and from the later sections. |
 | `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
 | `tests/models.test.mjs` | The [model library](#the-model-library): no saved model got worse |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
-| `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
+| `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, that two builds are the same, what is in each library file, and the license rule |
 | `tests/privacy.test.mjs` | The words of the privacy page's promise, and the links to the page |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
@@ -59,7 +59,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
 The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
-It loads sections 1 to 5 and 13 of `app.js` without a page, with what `app.js` imports, and hands out plain data.
+It loads sections 1 to 5 and 13 of `src/app.js` without a page, with what `src/app.js` imports, and hands out plain data.
 D002-5 will make it return the real core, and these tests stay as they are.
 
 ```js
@@ -329,7 +329,7 @@ Points and lengths are in meters here, and every answer is a copy.
 | `errors()` | Uncaught errors since the page started |
 
 `run` and `open` answer `{ ok: true, value }` or `{ ok: false, error: { message } }`.
-To let a test set up something new, add a line to `RUNNABLE` in section 14 of `app.js` and a set-up function to `app.mjs`.
+To let a test set up something new, add a line to `RUNNABLE` in section 14 of `src/app.js` and a set-up function to `app.mjs`.
 
 ## Direct scenarios
 
@@ -374,7 +374,7 @@ To try the comparison there, set `CI=1` and put pictures of your own in the fold
 ## Coverage
 
 Each run on GitHub reports which code the tests ran: open the run, and see its summary.
-The report lists each file, and until D002 makes files of them, each numbered section of `app.js`.
+The report lists each file, and until D002 makes files of them, each numbered section of `src/app.js`.
 It gives the lines that ran in any test, in Node tests and in browser tests, and the functions that never ran.
 A line counts only when all of it ran.
 
@@ -395,7 +395,7 @@ node build/coverage.mjs coverage
 - What a page ran is taken at the end of a scenario, and before the test opens another address or reloads.
 - These stay uncounted, so a function that ran only there is listed as never run: a page that a test closes, a page in a context or browser of its own, a page that reloads itself, what a page does while it is left, such as the last autosave, and what a worker runs.
 - An error while the notes are written or handed on is told in the log, and fails no test. The report then lacks what that part ran.
-- A script with a source map beside it is reported as the sources that the map names. So the source files of D002-1 will appear by themselves, once the build bundles them.
+- A built script is reported as the sources in `src/` that its source map names.
 
 ## Seeded defects
 

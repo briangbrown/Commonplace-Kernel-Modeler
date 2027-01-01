@@ -21,7 +21,7 @@ const NO_NAME = /^(?:if|for|while|switch|case|try|do|return|await|default|async|
 /** In a comment, these hide a finding: on the next line, in a part of the file or in all of it. */
 const HIDES = /(?:biome|@ts)-(?:ignore|nocheck|expect-error)[\w-]*/;
 const CODE = '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,css,html,json,jsonc}';
-const NOT_CHECKED = ['node_modules', 'dist', 'test-results', 'vendor.js', 'docs/reviews'];
+const NOT_CHECKED = ['node_modules', 'dist', 'test-results', 'out', 'docs/reviews'];
 
 /** Runs a tool from node_modules in the folder `root`. Answers what it wrote, and whether it was content. */
 function run(root, tool, ...args) {

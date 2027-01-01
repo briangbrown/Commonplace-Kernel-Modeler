@@ -52,7 +52,8 @@ export function kind(s: Size): string {
     write('src/core/never-loaded.ts', 'export const nobody = 1;\n');
     write(
         'src/page.ts',
-        "import { area, kind, triangle } from './core/area.ts';\nkind({ x: area({ x: 1, y: 2 }), y: 2 });\nif (!globalThis.process) triangle({ x: 1, y: 1 });\n",
+        "import { area, kind, triangle } from './core/area.ts';\nkind({ x: area({ x: 1, y: 2 }), y: 2 });\nif (!globalThis.process) triangle({ x: 1, y: 1 });\n"
+            + "const greet = (name: string) => name + name;\nif (!globalThis.process) greet(greet('you'));\n",
     );
     write('node-test.ts', "import { triangle } from './src/core/area.ts';\ntriangle({ x: 1, y: 1 });\n");
     await build({
@@ -81,9 +82,11 @@ export function kind(s: Size): string {
         ['src/core/area.ts', '8', '87 %', '62 %', '62 %', '3', '0'],
         ['src/core/half.ts', '1', '100 %', '100 %', '0 %', '1', '0'],
         ['src/core/never-loaded.ts', '1', '0 %', '0 %', '0 %', '0', '0'],
-        ['src/page.ts', '3', '66 %', '0 %', '66 %', '0', '0'],
-        ['**All**', '13', '76 %', '46 %', '53 %', '4', '0'],
+        ['src/page.ts', '5', '40 %', '0 %', '40 %', '1', '1'],
+        ['**All**', '15', '66 %', '40 %', '46 %', '5', '1'],
     ]);
+    // the built script calls it by another name
+    assert.deepEqual(never(text), ['src/page.ts:4 `greet`']);
 });
 
 test('app.js is reported by its sections, and a file that changed since is no report', () => {
@@ -111,22 +114,25 @@ test('app.js is reported by its sections, and a file that changed since is no re
                 { functionName: 'never', ranges: [{ startOffset: from, endOffset: from + 7, count: 0 }] },
             ],
         },
-        'app.js',
+        'src/app.js',
         app,
     );
     noted.write(at('sections'));
-    const text = report(partsIn(at('sections')), { 'app.js': app });
+    const text = report(partsIn(at('sections')), { 'src/app.js': app });
     assert.deepEqual(rows(text), [
-        ['app.js, 1. Small helpers', '1', '100 %', '0 %', '100 %', '1', '0'],
-        ['app.js, 2. Units', '2', '50 %', '0 %', '50 %', '1', '1'],
+        ['src/app.js, 1. Small helpers', '1', '100 %', '0 %', '100 %', '1', '0'],
+        ['src/app.js, 2. Units', '2', '50 %', '0 %', '50 %', '1', '1'],
         ['**All**', '3', '66 %', '0 %', '66 %', '2', '1'],
     ]);
-    assert.deepEqual(never(text), ['app.js:4 `never`']);
-    assert.throws(() => report(partsIn(at('sections')), { 'app.js': `${app}\n` }), /app\.js is not the file that/);
+    assert.deepEqual(never(text), ['src/app.js:4 `never`']);
+    assert.throws(
+        () => report(partsIn(at('sections')), { 'src/app.js': `${app}\n` }),
+        /src\/app\.js is not the file that/,
+    );
 });
 
 test('what the seam runs is found at its place in app.js, and a changed copy is left out', async () => {
-    const app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'),
+    const app = fs.readFileSync(new URL('../src/app.js', import.meta.url), 'utf8'),
         held = placesHeld(app);
     assert.equal(held.length, app.length);
     for (const [text, kept] of /** @type {[string, number][]} */ ([
@@ -170,7 +176,7 @@ test('notes that fail are told, and fail no test', () => {
             recursive: true,
             filter: (from) => !/\.(?:spec|test)\.mjs$|\.png$/.test(from),
         });
-    for (const name of ['node_modules', 'app.js', 'core', 'vendor.js'])
+    for (const name of ['node_modules', 'src'])
         fs.symlinkSync(path.join(repository, name), at('copy', name), 'junction');
     write('copy/tests/quarantine.json', '[]');
     // as a process leaves it that is ended while it writes
@@ -186,7 +192,7 @@ test('steady', () => fs.writeFileSync(process.env.NODE_V8_COVERAGE + '/cut-off.j
         'copy/tests/scenarios/plain.spec.mjs',
         `import { test as full } from './app.mjs';
 const test = full.extend({ violations: [async ({}, use) => use([]), { auto: true }] });
-test('steady', ({ coverage }) => { coverage.add({ url: '', functions: [] }, 'app.js', ''); });
+test('steady', ({ coverage }) => { coverage.add({ url: '', functions: [] }, 'src/app.js', ''); });
 `,
     );
     const { NODE_TEST_CONTEXT, NODE_V8_COVERAGE, ...env } = process.env;

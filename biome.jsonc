@@ -5,10 +5,10 @@
     "includes": [
       "**",
       "!dist",
+      "!out",
       "!test-results",
       "!coverage",
       // Written by a program.
-      "!vendor.js",
       "!package-lock.json",
       "!tests/contract/stored-*.mjs",
       "!tests/models/*.json",

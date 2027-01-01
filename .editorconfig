@@ -14,11 +14,11 @@ indent_size = 2
 indent_size = 4
 max_line_length = 120
 
-[{build/vendor.mjs,tests/site.test.mjs}]
+[{build/libraries.mjs,tests/site.test.mjs}]
 indent_size = 2
 
 # Not written by hand.
-[{LICENSE,THIRD-PARTY-NOTICES.txt,vendor.js,vendor.js.LEGAL.txt}]
+[LICENSE]
 charset = unset
 end_of_line = unset
 insert_final_newline = unset

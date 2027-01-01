@@ -35,6 +35,6 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `app.js`: `SHORTCUTS` and the key handler; `tools`, with each tool's name, key and hint; `infer` for snapping; `buildInterface` for the toolbar. `index.html`: the template `#icons` for the drawn icons.
+- `src/app.js`: `SHORTCUTS` and the key handler; `tools`, with each tool's name, key and hint; `infer` for snapping; `buildInterface` for the toolbar. `index.html`: the template `#icons` for the drawn icons.
 - `index.html`: the name and the plumb-bob mark. `app.css`: the color tokens.
 - `tests/scenarios/`: `tools.spec.mjs` drives each tool with keys, clicks and typed sizes. No test covers the identity.

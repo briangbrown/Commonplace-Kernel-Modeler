@@ -127,7 +127,7 @@ The last column names the document that defines the term in full.
 | Runner | The worker, which can be stopped, in which files from outside are read and long jobs such as imports, exports and merges run. | [D008](designs/D008-security-privacy.md) |
 | Sealed frame | The hidden frame in which scripts run, cut off from the page and from the network. | [D008](designs/D008-security-privacy.md) |
 | Test hook | The few functions through which browser tests read and drive the page. | [D005](designs/D005-quality-engineering.md) |
-| Seam | The one function through which Node tests reach the core. Until the core is its own module, it loads the code from `app.js`. | [D005](designs/D005-quality-engineering.md) |
+| Seam | The one function through which Node tests reach the core. Until the core is its own module, it loads the code from `src/app.js`. | [D005](designs/D005-quality-engineering.md) |
 | Hosting service | The outside service that builds and serves the site's files. Never "the host". | [D006](designs/D006-release-delivery.md) |
 | Structure check | The project's own check that each layer imports only what the layer list allows. | [D002](designs/D002-architecture.md) |
 | Baseline | The list of rule violations still tolerated, each with the work item that removes it. | [D002](designs/D002-architecture.md) |

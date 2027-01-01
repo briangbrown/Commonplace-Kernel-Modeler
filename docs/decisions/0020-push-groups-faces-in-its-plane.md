@@ -34,6 +34,6 @@ Closing the base afterwards does not help, because the other half stays attached
 
 ## In the code
 
-- `app.js`: `facesBeside` finds the faces, and `clearBeside` moves them into one group and words the note, which `ops.push` adds (workaround 1). The loose lines that hang on those faces go along. One that hangs on the pushed face alone stays, keeps the solid open, and brings the warning. Of a body with faces in several planes, those that fill a hole of the pushed face still move, as they did before this record.
-- `app.js`: `openAfterPush` words the warning.
+- `src/app.js`: `facesBeside` finds the faces, and `clearBeside` moves them into one group and words the note, which `ops.push` adds (workaround 1). The loose lines that hang on those faces go along. One that hangs on the pushed face alone stays, keeps the solid open, and brings the warning. Of a body with faces in several planes, those that fill a hole of the pushed face still move, as they did before this record.
+- `src/app.js`: `openAfterPush` words the warning.
 - `tests/core/push-beside.test.mjs`: the six cases and the window cut. `tests/core/wrong-results.test.mjs`: the warning.

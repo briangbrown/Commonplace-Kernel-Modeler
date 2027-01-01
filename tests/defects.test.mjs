@@ -69,14 +69,24 @@ for (const name of ['build', 'tests', 'package.json', 'playwright.config.mjs'])
 fs.symlinkSync(path.join(root, 'node_modules'), path.join(copy, 'node_modules'), 'junction');
 const write = (name, text) => fs.writeFileSync(path.join(copy, name), text);
 
-write('app.js', 'door bell clock lamp garden gate stone paint brick brick\n');
-// stands in for the build, and what it puts into the site is all that the tests see
+fs.mkdirSync(path.join(copy, 'src'));
+write('src/app.js', 'door bell clock lamp garden gate stone paint brick brick\n');
+// these stand in for the two stages of the build, and what the second one puts into the site is all that the tests see
+write(
+    'build/libraries.mjs',
+    `import fs from 'node:fs';
+fs.appendFileSync('made', 'once ');
+fs.mkdirSync('out', { recursive: true });
+fs.writeFileSync('out/library', 'hinge lock');
+`,
+);
 write(
     'build/site.mjs',
     `import fs from 'node:fs';
-if (!fs.readFileSync('app.js', 'utf8').includes('stone')) throw new Error('nothing to build with');
+if (!fs.readFileSync('src/app.js', 'utf8').includes('stone')) throw new Error('nothing to build with');
+fs.writeFileSync('out/record', 'of this copy');
 fs.mkdirSync('dist');
-fs.copyFileSync('app.js', 'dist/app.js');
+fs.writeFileSync('dist/app.js', fs.readFileSync('src/app.js', 'utf8') + fs.readFileSync('out/library', 'utf8'));
 `,
 );
 write(
@@ -114,7 +124,7 @@ test('twins', () => { expect(has('door')).toBe(true); });
 test.describe('again', () => { test('twins', () => { expect(has('door')).toBe(true); }); });
 `,
 );
-const defect = (id, find, ...caughtBy) => ({ id, title: `no ${id}`, file: 'app.js', find, replace: '', caughtBy });
+const defect = (id, find, ...caughtBy) => ({ id, title: `no ${id}`, file: 'src/app.js', find, replace: '', caughtBy });
 write(
     'tests/defects/defects.mjs',
     `export const DEFECTS = ${JSON.stringify([
@@ -142,7 +152,7 @@ function run(...args) {
 function runIn(more, ...args) {
     const { NODE_TEST_CONTEXT, ...env } = process.env,
         outputs = path.join(copy, 'outputs');
-    fs.rmSync(outputs, { force: true });
+    for (const left of [outputs, path.join(copy, 'made')]) fs.rmSync(left, { force: true });
     const { status, stdout, stderr } = spawnSync(process.execPath, ['tests/defects/run.mjs', ...args], {
         cwd: copy,
         encoding: 'utf8',
@@ -166,8 +176,8 @@ test('a stale defect, one that no test notices, and one whose test is gone or br
     const { status, out } = run();
     assert.equal(status, 1, out);
     for (const line of [
-        'gone: no gone\n        stale: its text occurs 0 times in app.js',
-        'two-places: no two-places\n        stale: its text occurs 2 times in app.js',
+        'gone: no gone\n        stale: its text occurs 0 times in src/app.js',
+        'two-places: no two-places\n        stale: its text occurs 2 times in src/app.js',
         'no-file: no no-file\n        stale: its text occurs 0 times in moved.js',
         'unseen: no unseen\n        these tests did not fail as they should: “the door opens” (passed)',
         'renamed: no renamed\n        these tests did not fail as they should: “the gate opens” (not found)',
@@ -180,6 +190,8 @@ test('a stale defect, one that no test notices, and one whose test is gone or br
     assert.match(out, /Error: nothing to build with/);
     assert.match(out, /^caught {2}in-quarantine: /m);
     assert.match(out, /^4 of 14 seeded defects are caught/m);
+    assert.equal(fs.readFileSync(path.join(copy, 'made'), 'utf8'), 'once ', 'the libraries, for all copies');
+    assert.deepEqual(fs.readdirSync(path.join(copy, 'out')), ['library'], 'and no copy wrote beside them');
 });
 
 test('the nightly run plays every test on each copy, says which others notice the defect, and names one that hangs', () => {

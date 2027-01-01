@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs, { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import * as K from '@commonplace-technologies/kernel';
-import { say, sayStored } from '../core/formats/messages.js';
-import { LIMITS, read } from '../core/formats/read.js';
+import { say, sayStored } from '../src/core/formats/messages.js';
+import { LIMITS, read } from '../src/core/formats/read.js';
 import { described, options, sha256 } from './fixtures/describe.mjs';
 import { documentOf, frozen, oversized, refused, unlisted } from './fixtures/index.mjs';
 

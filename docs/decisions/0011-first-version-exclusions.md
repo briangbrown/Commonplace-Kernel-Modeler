@@ -41,6 +41,6 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `app.js`: `ops.makeGroup` refuses to group inside a group; `chainPath` refuses curved, branching and broken paths; `followMeSolid` refuses paths that are not flat. No tool or command exists for guides or sections.
+- `src/app.js`: `ops.makeGroup` refuses to group inside a group; `chainPath` refuses curved, branching and broken paths; `followMeSolid` refuses paths that are not flat. No tool or command exists for guides or sections.
 - `docs/limitations/README.md` names guides, section planes and nested groups as features to come, and has an entry for Follow Me.
 - `tests/core/limitations.test.mjs` checks the messages for a curved path and for one that is not flat.

@@ -12,7 +12,7 @@ import { checkQuarantine } from './quarantine.mjs';
 const root = path.join(import.meta.dirname, '..');
 const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'check-code-'));
 after(() => fs.rmSync(copy, { recursive: true, force: true }));
-const SKIP = ['.git', 'dist', 'docs', 'node_modules', 'test-results', 'vendor.js'];
+const SKIP = ['.git', 'dist', 'docs', 'node_modules', 'out', 'test-results'];
 for (const name of fs.readdirSync(root)) {
     if (!SKIP.includes(name)) fs.cpSync(path.join(root, name), path.join(copy, name), { recursive: true });
 }
@@ -67,7 +67,7 @@ const FAULTS = [
     ],
     [
         'a type error',
-        'app.js',
+        'src/app.js',
         (code) => code.replace('K.sweep(', 'K.sweepAlong('),
         /:\d+: TS\d+: Property 'sweepAlong' does not exist/,
     ],
@@ -115,7 +115,7 @@ const unused = 1;
 // The review renamed `massProperties`, and nothing noticed (OPS-9). It is called on parts from many places.
 test('a kernel query under a wrong name fails at every call', () => {
     let calls = 0;
-    put('app.js', (code) =>
+    put('src/app.js', (code) =>
         code.replace(/\.massProperties\(/g, () => {
             calls++;
             return '.massProperty(';
@@ -195,12 +195,12 @@ const MARKUP = [
 test('text that becomes markup fails in every file of the application', () => {
     const files = code.filter((f) => /^(?!tests\/|build\/).*\.m?js$/.test(f));
     assert.ok(
-        ['app.js', 'boot.js', 'core/formats/read.js'].every((f) => files.includes(f)),
+        ['src/app.js', 'src/hosts/browser/boot.js', 'src/core/formats/read.js'].every((f) => files.includes(f)),
         files.join(),
     );
     const seed = MARKUP.map((call) => `\n${call};`).join('');
     const first = new Map();
-    for (const file of [...files, 'core/new.js'])
+    for (const file of [...files, 'src/core/new.js'])
         put(file, (before) => {
             const start = `${before ?? ''}\nconst e = document.body,\n    t = '';`;
             first.set(file, start.split('\n').length + 1);
@@ -259,11 +259,11 @@ test('the list of functions over the limit has to be exact', () => {
     put('build/complexity.json', (list) => list.replace('"infer"', '"vec"'));
     const found = checkStyle(copy);
     const unlisted = found.filter(
-        (e) => e.file === 'app.js' && /noExcessiveCognitiveComplexity: infer: /.test(e.message),
+        (e) => e.file === 'src/app.js' && /noExcessiveCognitiveComplexity: infer: /.test(e.message),
     );
     assert.equal(unlisted.length, 1);
     const stale = found.filter((e) => e.file === 'build/complexity.json').map((e) => e.message);
-    assert.deepEqual(stale, ['app.js: vec is not over the limit, or is gone: take it off the list']);
+    assert.deepEqual(stale, ['src/app.js: vec is not over the limit, or is gone: take it off the list']);
 });
 
 test('a function in that list is named by the code around it', () => {

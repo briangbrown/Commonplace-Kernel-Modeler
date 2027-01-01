@@ -45,6 +45,6 @@ This record supersedes ADR-0009.
 
 ## In the code
 
-- Until these items are built, `app.js` follows ADR-0009: `Part.colors` maps face ids to colors. `Tx.followColors` gives a new face the color of its source, but reads only the map of the edited model.
+- Until these items are built, `src/app.js` follows ADR-0009: `Part.colors` maps face ids to colors. `Tx.followColors` gives a new face the color of its source, but reads only the map of the edited model.
 - `tests/core/undo.test.mjs` checks paint through a split, undo and redo, and `tests/core/limitations.test.mjs` the losses.
 - Not yet built: colors as the key `paint` (D010-1, Phase 1); objects and anchors (D010-7), the table of keys and the carry rule (D010-8), and, if D018 is accepted, `paint` on that rule (D018-1), all Phase 2.

@@ -36,6 +36,6 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `app.js`: `FT` and `IN` are in meters; `parseLength` returns meters; `formatLength`, `formatArea` and `formatVolume` convert for display.
-- `app.js`: `AXES`, `VIEWS` and `camBasis` set the frame; `exportText` multiplies STL points by 1,000.
+- `src/app.js`: `FT` and `IN` are in meters; `parseLength` returns meters; `formatLength`, `formatArea` and `formatVolume` convert for display.
+- `src/app.js`: `AXES`, `VIEWS` and `camBasis` set the frame; `exportText` multiplies STL points by 1,000.
 - `tests/scenarios/`: `units.spec.mjs` checks typed and shown lengths, and `solids.spec.mjs` checks volumes.

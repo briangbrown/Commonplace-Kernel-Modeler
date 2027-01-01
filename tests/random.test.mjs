@@ -128,7 +128,7 @@ const BROKEN = {
 };
 for (const [name, [find, replace, check]] of Object.entries(BROKEN))
     test(`the stored seeds notice when ${name}`, async () => {
-        const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+        const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
         assert.equal(app.split(find).length, 2, `app.js should have "${find}" once: correct it here`);
         const source = app.replace(find, () => replace);
         // the last seeds were chosen for these
