@@ -16,8 +16,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | --- | --- |
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
-| `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 3,850 lines. |
+| `boot.js` | Loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
+| `app.js` | The application: one module of about 3,950 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -56,7 +56,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 ## The fourteen sections of app.js
 
 References mostly point to earlier sections; 35 of 969 point to later ones (ARCH, Appendix A).
-Importing the module builds the renderer and attaches listeners, so it cannot load without a page.
+Importing the module builds the scene and attaches listeners, so it cannot load without a page.
 Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the three functions they call in later sections (`setStatus`, `clearPreview`, `syncView`) and for the browser's `reportError`.
 A section that is renamed, moved or given a new call to a later section needs a change in `tests/core/seam.mjs` too.
 
@@ -66,8 +66,8 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
-| 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `openAfterPush`, `followMeSolid` |
-| 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
+| 5 Operations | The selection and the 18 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `openAfterPush`, `followMeSolid` |
+| 6 Display | Scene, buffers, overlays, redraw | `makeRenderer`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
@@ -75,7 +75,27 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel` |
 | 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
-| 14 Start | Start-up and the test hook | `replaceNow`, `start` |
+| 14 Start | Start-up and the test hook | `replaceNow`, `openApplication`, `start` |
+
+## The start
+
+`boot.js` runs first and calls `start`, which `app.js` exports.
+The module does not start by itself, so one that fails at its end opens nothing, rather than half an application.
+`openApplication` then reads the preferences, builds the interface, makes the renderer, loads the kernel, and opens and shows a model.
+It takes away the loading text as its last step, so whatever fails before is told in the place of that text.
+
+| State | When | How it is found |
+| --- | --- | --- |
+| `start.no-script` | No script runs | A hint in the loading text, which `app.css` shows after 10 seconds and `boot.js` removes |
+| `start.load-failed` | A file does not load, or the files do not fit together | The import fails |
+| `start.unsupported` | The browser gives no WebGL 2 context | `makeRenderer` looks for one before three.js does |
+| `start.kernel-failed` | `loadKernel` fails | `openApplication` |
+| `start.failed` | Anything else | `boot.js` |
+
+The names are those of [D009](../designs/D009-errors-recovery.md#start-up-states-and-safe-start), which adds more states later.
+`boot.js` holds the words, and the last line of its message gives the state, the build and the error for a problem report.
+It turns off every other button of the page, and section 10 handles no key while the loading text or the message is there.
+Nothing is written to storage before the start is done.
 
 ## An edit, end to end
 
@@ -164,7 +184,28 @@ Section 11 sets that hook to show a notice in the [notice bar](#the-state-of-sav
 The notice stays until `show` runs again without an error, after the next edit, undo or redo or when a group is entered or left.
 The status line keeps what the edit itself has to say.
 An STL export is refused then, because it is made from what is drawn.
-`syncView({ strict: true })` throws the first error instead, for a document that is only kept if it can be shown.
+
+**A document that comes from outside is the exception.**
+`refuseUnshown` draws it in place of the open one, a whole picture included, with `syncView({ strict: true })`, which throws the first error.
+Then it puts the open one back, before anything else knows of the new one.
+The parts of the open one keep their display buffers, so showing it again does not fail for the same reason, such as too little memory.
+So a document that the display fails on is refused like one that the reader refuses: the model, both lists, the units, the selection, the tools and the browser's storage are as they were.
+
+| Where it comes from | What follows when it cannot be shown |
+| --- | --- |
+| Open | The status line says so. |
+| The stored model, at the start | The tab starts empty, in the state `unreadable`. So does every later visit, until the model can be shown or the user replaces it. |
+| Restore the previous model | The copy stays, and a notice offers it as a file. |
+| Load the other | This tab keeps its model, in the state `unreadable`. |
+
+Only when it was shown does the document take its place, and `show` then uses the buffers that are built already.
+
+### A lost view
+
+A browser can take the graphics context away, for example after the graphics driver restarts.
+Three.js asks for it back, and then makes everything on the graphics card again from the buffers that the page holds.
+`makeRenderer` shows a notice in the meantime, and asks for a new picture when the context is back.
+Edits go on, because they need no graphics card.
 
 ### The limits of the undo list
 
@@ -237,7 +278,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 
 | State | Holds | Changed by |
 | --- | --- | --- |
-| `doc` | The root part, a map of definitions, a flat list of instances, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `replaceNow` at start |
+| `doc` | The root part, a map of definitions, a flat list of instances, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `refuseUnshown`, for a moment; `replaceNow` at start |
 | `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`, `ops.explode`; `syncView` for `geo` |
 | `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
@@ -325,12 +366,12 @@ Undo of New or Open copies nothing, because the previous copy may be all that ho
 | `detached` | `?sample` or `?empty` opened the tab. | Never | Save a file, Keep this model here |
 | `paused` | Another tab, or an earlier build, wrote the stored model, also beside one that this tab could not open. | Never | Save a file, Keep this copy, Load the other |
 | `paused` | The stored model was removed: by the user, or by another tab. Or this browser's data was erased. | Never | Save a file, Keep this model here |
-| `unreadable` | The stored model could not be opened. The tab starts with an empty model. | Never | Download it, Start a new model. Once something is drawn: Save a file, Keep this model here, Download it |
+| `unreadable` | The stored model could not be read or shown. The tab starts with an empty model. | Never | Download it, Start a new model. Once something is drawn: Save a file, Keep this model here, Download it |
 | `failed` | Storage is full or off, or the write failed. | Tries again at the next change, unless `unstored` forbids it | Save a file. On full storage also Remove the previous copy, or Replace the stored model, keeping no copy, whichever makes room |
 
 - **Keep this model here, Keep this copy and Start a new model** are one function, `keepHere`. This tab's model becomes the stored one, and the one that was stored becomes the previous copy, unless it is empty or the same model. The tab is attached from then on. If the copy does not fit, nothing is written, the button stays for another try, and Replace the stored model, keeping no copy, joins it.
 - **Load the other** (`loadOther`) opens the stored model as one step and attaches the tab. It writes nothing, because a write would pause the other tab. Undo brings back this tab's model together with its state of saving, so an older model is never written over the newer one.
-- **Restore the previous model** (`restorePrevious`) opens the previous copy as one step. The next write changes the two texts over, and so does the write after an undo. A copy that the reader refuses stays where it is, and a notice offers it as a file, also after another model has taken its place in storage.
+- **Restore the previous model** (`restorePrevious`) opens the previous copy as one step. The next write changes the two texts over, and so does the write after an undo. A copy that cannot be read or shown stays where it is, and a notice offers it as a file, also after another model has taken its place in storage.
 - An action that writes runs on the edit queue, and only while the state it was offered for still holds.
 
 Leaving the page makes the browser ask first in every state except `saved`, if `losesWork` finds work that is saved nowhere.
@@ -374,7 +415,7 @@ Neither set is a public interface, and neither has a version (API-4).
 `?empty` starts with a blank model and `?sample` with the sample.
 Neither tab is autosaved, until the user chooses to keep its model.
 Otherwise `start` restores the stored model, or builds the sample when there is none.
-A stored model that the reader refuses is left as it is: the page starts with an empty model, says why, and does not autosave in that tab.
+A stored model that cannot be read or [shown](#an-error-of-the-display) is left as it is: the page starts with an empty model, says why, and does not autosave in that tab.
 The notice bar offers that model as a file, and a way to [store new work](#the-state-of-saving-and-what-the-user-can-do) again.
 
 ## Build and deployment

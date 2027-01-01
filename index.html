@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Plumbline — direct 3D modeler</title>
 <link rel="stylesheet" href="./app.css">
+<link rel="modulepreload" href="./boot.js">
 <link rel="modulepreload" href="./app.js">
 <link rel="modulepreload" href="./vendor.js">
 </head>
@@ -65,7 +66,7 @@
       <div id="ctxbar"><span id="ctxname"></span><button data-cmd="exit-group">Done (Esc)</button></div>
       <div id="notices"></div>
     </div>
-    <div id="loading">Loading the kernel…</div>
+    <div id="loading">Loading the kernel…<p id="no-script">If nothing happens, JavaScript is off, or a part of Plumbline did not load. Allow JavaScript for this page, and reload it.</p></div>
   </div>
   <div id="side">
     <h3>Entity info</h3>

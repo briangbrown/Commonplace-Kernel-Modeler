@@ -1,5 +1,6 @@
 // Lengths as they are typed and shown, and the unit setting.
 import { expect, FT, test } from './app.mjs';
+import { kept, openFile } from './stored.mjs';
 
 const IN = 1 / 12;
 /** Draws lines end to end along the red axis with typed lengths, and answers how far each took the model, in feet. */
@@ -182,4 +183,33 @@ test('units and theme are remembered after a reload', async ({ app, page }) => {
         ]),
     ).toEqual(['mm', 'dark', 'dark']);
     expect((await app.session()).units).toBe('mm');
+});
+
+test('undo of Open and of New brings back the units of the model it goes back to, and redo those of the other', async ({
+    app,
+    page,
+}) => {
+    await app.open('');
+    await app.command('new');
+    await app.box(10, 10, 10);
+    const shown = async () => [
+        (await app.session()).units,
+        await page.locator('#units').inputValue(),
+        await app.info(),
+    ];
+    await openFile(app, { ...(await app.contents()), units: 'mm' });
+    const opened = await shown();
+    expect(opened).toEqual(['mm', 'mm', expect.stringContaining('3048 mm')]);
+    await app.press('Control+z');
+    expect(await shown()).toEqual(['ftin', 'ftin', expect.stringContaining(`10' × 10' × 10'`)]);
+    await app.idle();
+    expect((await kept(app)).stored, 'the browser keeps it in its own units').toMatchObject({ units: 'ftin' });
+    await app.press('Control+y');
+    expect(await shown()).toEqual(opened);
+    await app.command('new');
+    await page.selectOption('#units', 'm');
+    await app.press('Control+z');
+    expect(await shown()).toEqual(opened);
+    await app.press('Control+y');
+    expect((await shown()).slice(0, 2)).toEqual(['m', 'm']);
 });

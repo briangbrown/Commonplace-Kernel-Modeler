@@ -15,8 +15,10 @@
     "interface.spec.mjs": 4,
     "licenses.spec.mjs": 3,
     "moving.spec.mjs": 2,
+    "not-shown.spec.mjs": 12,
     "notices.spec.mjs": 44,
     "paint.spec.mjs": 3,
+    "picture.spec.mjs": 5,
     "reader.spec.mjs": 24,
     "reference.spec.mjs": 8,
     "saving.spec.mjs": 27,
@@ -24,13 +26,12 @@
     "selecting.spec.mjs": 3,
     "smoke.spec.mjs": 9,
     "solids.spec.mjs": 4,
-    "start.spec.mjs": 1,
+    "start.spec.mjs": 7,
     "targets.spec.mjs": 9,
     "tools.spec.mjs": 16,
     "typed-values.spec.mjs": 25,
     "undo-integrity.spec.mjs": 12,
-    "units.spec.mjs": 11,
-    "picture.spec.mjs": 5,
-    "view.spec.mjs": 6
+    "units.spec.mjs": 12,
+    "view.spec.mjs": 7
   }
 }

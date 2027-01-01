@@ -97,3 +97,50 @@ test('one finger uses the tool (tap selects the roof)', async ({ app, page }) =>
         { selection } = await app.session();
     expect(selection.instances.map((id) => groups.find((g) => g.id === id).name)).toEqual(['Roof']);
 });
+
+test('a view that the browser takes away says so, every edit counts, and it comes back by itself as it would have been', async ({
+    app,
+    page,
+}) => {
+    /** A building with shadows and edges, a selection and a label, and a line drawn on the ground. */
+    const scene = async (between) => {
+        await app.open('?sample');
+        await app.view('iso');
+        await between();
+        await app.lines([
+            [
+                [18, 0, 0],
+                [18, 9, 0],
+            ],
+        ]);
+        await app.click([16, 1.5, 3]);
+        await app.press('l');
+        await app.hover([16, 0, 8]);
+        await expect(page.locator('#snaplabel')).toBeVisible();
+    };
+    const lost = page.locator('#notices').getByText('The browser has stopped drawing the model.');
+    await scene(async () => {});
+    const save = page.locator('#notice-view').getByRole('button', { name: 'Save a file' });
+    const undisturbed = await page.locator('#view').screenshot();
+    const exported = (await app.download('png')).bytes;
+
+    await scene(async () => {
+        await page.evaluate(() => {
+            const loss = document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+            loss.loseContext();
+            document.addEventListener('returned', () => loss.restoreContext());
+        });
+        const file = JSON.parse((await app.download(() => save.click())).bytes);
+        expect(file, 'the model can be saved meanwhile').toEqual(await app.contents());
+    });
+    await expect(lost).toBeVisible();
+    expect((await app.session()).undo, 'the line is drawn').toBe(1);
+    await page.evaluate(() => document.dispatchEvent(new Event('returned')));
+    await expect(lost).toHaveCount(0);
+    await app.drawn();
+    expect((await page.locator('#view').screenshot()).equals(undisturbed), 'the same view').toBe(true);
+    expect((await app.download('png')).bytes.equals(exported), 'the same exported picture').toBe(true);
+    await app.press('Escape');
+    await app.command('undo');
+    expect((await app.session()).undo).toBe(0);
+});

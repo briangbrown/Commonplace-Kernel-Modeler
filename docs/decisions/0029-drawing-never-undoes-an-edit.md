@@ -39,6 +39,6 @@ An error handler cannot catch a start that hangs or crashes the tab.
 
 - D1: `show` and `syncView` in `app.js` leave out what cannot be drawn and report the error. `tests/core/targets.test.mjs` and `tests/scenarios/targets.spec.mjs` hold this.
 - D2: not yet built (D009-7, Phase 1). Until then the first failure shows a notice that offers "Save a file" and advises a reload. It goes when a later drawing succeeds.
-- D3: not yet built (D001-4, Phase 0). Until then `ops.replaceDocument` follows D1: the new document replaces the open one, and a notice says that a part is missing.
-- D4: `boot.js` shows `start.load-failed` when `app.js` does not load or run, and `tests/scenarios/build.spec.mjs` checks that the stored model survives. Any other error in `start` shows "Could not start" with its message. The other states: not yet built (D009-6).
-- D5: not yet built (D009-6). Until then every visit to the plain address tries the stored model again. The address with `?empty` starts without it and leaves it in place.
+- D3: `refuseUnshown` in `app.js` displays a document before it replaces the open one, also one that the browser keeps. `tests/scenarios/not-shown.spec.mjs` holds this.
+- D4: `boot.js` shows `start.load-failed`, `start.unsupported`, `start.kernel-failed` and `start.failed`, and the page itself has the hint of `start.no-script`. `tests/scenarios/start.spec.mjs` and `build.spec.mjs` check them. `start.interrupted`: not yet built (D009-6).
+- D5: not yet built (D009-6). Until then every visit to the plain address tries the stored model again, and starts empty beside one that cannot be shown. The address with `?empty` starts without it and leaves it in place.

@@ -48,7 +48,10 @@ This will be release 0.1.0, the first with a number.
 - Delete and Backspace no longer erase the selection while you type a value. Enter, Escape, the key of a tool or a click ends the typing. Turning the view does not.
 - A double-click with Push/Pull repeats the last distance, or does nothing if there is none, also when the hand moves a little between the clicks. It used to push the face by a fraction of an inch.
 - A stray digit no longer stops the keys of the tools from working, and choosing a tool empties the measurements box. After you close Units or Theme without a choice, the keys go to the model again.
-- When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
+- When Plumbline cannot start, the page says why and what to do: the browser draws no 3D because WebGL 2 is off or missing, a part did not load, or JavaScript is off. It used to stay on "Loading the kernel…" without a word.
+- A model that cannot be shown no longer replaces yours when you open it, and no longer stops Plumbline at every later visit. The model in the browser stays as it is, and you can download it.
+- When the browser takes the 3D view away, for example after the graphics driver restarts, a message says so and the view comes back by itself. It used to stay blank until you moved it.
+- Undo of Open brings back the units of the model as well.
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
 - A typed text with two possible meanings no longer draws a wrong size. In Rectangle, `2,4;3,5` drew 2 by 4, `1,5m` drew 1 by 5 and `3,5,2` ignored the last number. Text that cannot be read, or has two meanings, now stays in the box, marked, and the message says why, with an example.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
