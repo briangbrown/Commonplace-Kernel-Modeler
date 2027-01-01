@@ -30,6 +30,7 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Sweep along an upright arc](#sweep-along-an-upright-arc) | Ready to file | None known | None | [`sweep-upright-arc`](../../tests/kernel-requests/sweep-upright-arc.mjs) |
 | [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Released | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
 | [Extract a face without the corners of other lines](#extract-a-face-without-the-corners-of-other-lines) | Ready to file | None known | 6 | [`extract-keeps-corner`](../../tests/kernel-requests/extract-keeps-corner.mjs) |
+| [Erase faces that cross without leaving a point](#erase-faces-that-cross-without-leaving-a-point) | Ready to file | None known | 11 | [`erase-leaves-point`](../../tests/kernel-requests/erase-leaves-point.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
 | [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
 | [Release old display records](#release-old-display-records) | Ready to file | None known | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
@@ -44,7 +45,7 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Ready to file | None known | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Ready to file | None known | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 
-Eighteen of the 20 cases were run on 0.2.1: the six marked Released are closed, and the other 12 are open.
+Nineteen of the 21 cases were run on 0.2.1: the six marked Released are closed, and the other 13 are open.
 The two of the MCP server were last run on 0.2.0 and on the kernel's `main` branch at `b2b1c86` of 31 December 2026, and were open on both.
 
 The issue numbers come from upstream commit messages.
@@ -96,6 +97,13 @@ Grouping, repeated openings and paste all need it (FEAT-6).
 A face that leaves a model with `extract` keeps a corner where another line ended on its side.
 Pushed, it gets two walls where one belongs.
 Plumbline still clones the model and erases the rest, which leaves no such corner ([register row 6](kernel-workarounds.md#workaround-6-extract-keeps-a-corner-where-a-line-ended-that-stays-behind)).
+
+### Erase faces that cross without leaving a point
+
+Erasing two faces that go through each other must leave nothing.
+Today one point stays, where a side of one met the inside of the other.
+Nobody sees it, but it counts as a body that is not closed, so a closed box beside it was no solid to Plumbline, and Explode refused it.
+Erasing the lines one after another leaves no such point.
 
 ### Set the color of a face
 

@@ -13,6 +13,8 @@ export default defineConfig({
     workers: 4,
     // GitHub's machines differ in speed by a factor of two, and the longest tests take 35 to 65 s there.
     timeout: process.env.CI ? 120_000 : 60_000,
+    // What an expectation waits for, as long as a click does (`actionTimeout`). Five seconds are too short on a slow machine.
+    expect: { timeout: 20_000 },
     // A retry hides a race, and a forgotten `.only` hides every other test (D005).
     retries: 0,
     forbidOnly: true,

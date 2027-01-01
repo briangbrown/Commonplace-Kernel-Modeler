@@ -893,19 +893,28 @@ const must = (r, what) => {
 };
 
 /**
+ * Workaround 11: erase the points that no line reaches, with one call of `erase`. The kernel leaves one where an erased line went
+ * through an erased face. Nobody sees it, but it counts as a shape that is not closed.
+ */
+async function erasePoints(/** @type {Part['q']} */ q, erase) {
+    const ids = q.bodies().flatMap((b) => (b.edgeIds.length ? [] : b.vertexIds));
+    if (ids.length) await erase(ids);
+}
+
+/**
  * Erase faces and edges with one call of `erase`, which throws a refusal. A line that outlives the faces beside it makes
  * the kernel fill the hole again when it goes. Some drawings are refused that way: then the faces go first.
  */
 async function eraseTogether(/** @type {Part['q']} */ q, faces, edges, erase) {
-    if (!faces.length && !edges.length) return;
     try {
-        await erase([...faces, ...edges]);
+        if (faces.length || edges.length) await erase([...faces, ...edges]);
     } catch (e) {
         if (!(e instanceof Refusal) || !faces.length || !edges.length) throw e;
         await erase(faces);
         const wires = edges.filter((id) => q.kindOf(id) === 'edge' && q.edge(id)?.wire);
         if (wires.length) await erase(wires);
     }
+    await erasePoints(q, erase);
 }
 
 /** Workaround 6: `extract` keeps a corner where a line ended that stays behind, so clone and erase everything else. */
@@ -921,12 +930,6 @@ async function isolate(model, faceIds, edgeIds = []) {
         async (ids) => must(await K.erase(model, { entityIds: ids }), 'Erase'),
     );
     return model;
-}
-
-/** Erase the points that no line reaches, with one call of `erase`. Nobody sees one, and each counts as a shape that is not closed. */
-async function erasePoints(/** @type {Part['q']} */ q, erase) {
-    const ids = q.bodies().flatMap((b) => (b.edgeIds.length ? [] : b.vertexIds));
-    if (ids.length) await erase(ids);
 }
 
 /**
@@ -1356,7 +1359,10 @@ const ops = {
             'Erase',
             async (tx, c) => {
                 for (const inst of insts) removeInstance(tx, inst);
-                if (ids.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: ids }));
+                if (!ids.length) return;
+                const erase = (them) => tx.k(c.part, (m) => K.erase(m, { entityIds: them }));
+                await erase(ids);
+                await erasePoints(c.part.q, erase);
             },
             { ids, insts },
         );
@@ -1486,18 +1492,20 @@ const ops = {
             'Explode group',
             async (tx) => {
                 const d = defOf(inst),
-                    q = d.part.q;
+                    other = d.part.model.clone(),
+                    q = K.query(other);
+                // a file of a version before 0.1.1 can hold points that nobody sees, in the group and in the model
+                await erasePoints(q, async (ids) => must(await K.erase(other, { entityIds: ids }), 'Erase'));
                 const bodies = q.bodies();
                 if (!bodies.length || !bodies.every((b) => b.closed))
                     throw new Refusal('Only groups that are closed solids can be exploded.');
-                const other = await bake(d.part.model.clone(), inst.matrix);
+                await bake(other, inst.matrix);
                 const root = doc.root,
                     there = new Set(root.q.faceIds());
+                await erasePoints(root.q, (ids) => tx.k(root, (m) => K.erase(m, { entityIds: ids })));
                 let r;
-                if (!root.q.counts().faceCount && !root.q.counts().edgeCount) {
-                    // `unite` refuses an empty model, and `insert` would keep a point that an erased line has left in it
-                    await erasePoints(root.q, (ids) => tx.k(root, (m) => K.erase(m, { entityIds: ids })));
-                    r = await tx.k(root, (m) => K.insert(m, { other }));
+                if (!root.q.bodies().length) {
+                    r = await tx.k(root, (m) => K.insert(m, { other })); // `unite` refuses an empty model
                 } else {
                     if (!root.q.bodies().every((b) => b.closed))
                         throw new Refusal(
@@ -1859,8 +1867,6 @@ async function squareEnd(/** @type {K.Model} */ model, run) {
  * to it.
  */
 async function sweptAlong(/** @type {K.Model} */ model, profileFaceId, mean, path, run, turn, aside) {
-    // `isolate` leaves a point where the floor of a closed path ended inside the profile, and the solid would keep it
-    await erasePoints(K.query(model), async (ids) => must(await K.erase(model, { entityIds: ids }), 'Follow Me'));
     const closed = run !== null,
         start = closed ? path[run].clone().lerp(path[(run + 1) % path.length], 0.5) : path[0];
     const back = new M4().makeTranslation(mean.clone().negate()),
@@ -5586,11 +5592,13 @@ function keepDoubleClicks(/** @type {HTMLElement} */ side) {
     side.addEventListener('dblclick', keep, true);
 }
 
+/** The shapes of a model. Workaround 11: a file of a version before 0.1.1 can hold points that nobody sees, which are none. */
+const shapesOf = (/** @type {Part['q']} */ q) => q.bodies().filter((b) => b.edgeIds.length);
 /** @param {Part} part */
 const volumeOf = (part) => {
     const q = part.q,
-        b = q.bodies();
-    return b.length && b.every((x) => x.closed) ? (q.massProperties()?.volume ?? null) : null;
+        shapes = shapesOf(q);
+    return shapes.length && shapes.every((s) => s.closed) ? (q.massProperties()?.volume ?? null) : null;
 };
 /** @param {Part['q']} q */
 function unrollsFlat(q, id) {
@@ -5715,7 +5723,7 @@ function updatePanel() {
         if (!box.isEmpty()) sized('Size', sizeOf(box));
     } else {
         const n = q.counts(),
-            bodies = q.bodies(),
+            bodies = shapesOf(q),
             solids = bodies.filter((b) => b.closed).length;
         title = c.inst ? `Inside “${defOf(c.inst).name}”` : 'Model';
         row('Faces', n.faceCount);

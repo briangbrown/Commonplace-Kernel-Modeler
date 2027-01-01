@@ -1,7 +1,9 @@
-// Explode: the solid of a group goes into the model, with its paint.
+// Explode: the solid of a group goes into the model, with its paint. And what could stop it: points that nobody sees.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { boxGroup, ft, level, moveBy, ok } from './helpers.mjs';
+import { frozen } from '../fixtures/index.mjs';
+import { box, boxGroup, ft, level, moveBy, ok } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
 const RED = '#ff0000',
@@ -64,22 +66,66 @@ test('each copy of a group keeps the paint of the group when all are exploded, a
     }
 });
 
-test('a point that erased lines left behind does not stop Explode', async () => {
-    const core = await createCore();
-    const groups = [await boxGroup(core, 10, 10, 12, 13, 1), await boxGroup(core, 20, 10, 22, 13, 1)];
-    // an upright face that crosses the side of a floor leaves a point when both are erased
+/** Draws a floor and an upright face that goes through its side, and answers the ids of their faces and lines. */
+async function crossing(core) {
+    const before = new Set([...core.faces(), ...core.edges()].map((e) => e.id));
     await ok(core.run('line', { points: level(-8, -5, 0, 5), closed: true }));
     await ok(core.run('line', { points: [ft(-1, 0, -1), ft(1, 0, -1), ft(1, 0, 1), ft(-1, 0, 1)], closed: true }));
-    await ok(core.run('erase', { entities: [...core.faces(), ...core.edges()].map((e) => e.id) }));
-    const { counts } = core.read().definitions.find((d) => d.id === 'root');
-    assert.deepEqual(
-        [counts.faceCount, counts.edgeCount, counts.vertexCount],
-        [0, 0, 1],
-        'nothing is seen, but a point is there',
-    );
-    const before = core.save();
+    return [...core.faces(), ...core.edges()].map((e) => e.id).filter((id) => !before.has(id));
+}
+/** How many corners each definition has, and how many points that no line reaches. */
+const points = (core) => core.read().definitions.map((d) => [d.counts.vertexCount, d.loosePoints]);
+
+test('erasing faces that go through each other leaves no point that nobody sees, and a group beside them gets none', async () => {
+    const core = await createCore();
+    await box(core, 10, 10, 12, 13, 1);
+    const faces = core.faces().map((f) => f.id),
+        entities = await crossing(core),
+        drawn = core.save();
+    const { instance } = await ok(core.run('makeGroup', { faces }));
+    assert.deepEqual(points(core)[1], [8, 0], 'the box in its group');
+    const grouped = core.save();
+    await ok(core.run('erase', { entities }));
+    assert.deepEqual(points(core), [
+        [0, 0],
+        [8, 0],
+    ]);
+    const erased = core.save();
+    await ok(core.run('explode', { instance }));
+    assert.deepEqual(closed(core), [true]);
+    for (const text of [erased, grouped, drawn]) {
+        await ok(core.undo());
+        assert.equal(core.save(), text);
+    }
+    for (const text of [grouped, erased]) {
+        await ok(core.redo());
+        assert.equal(core.save(), text);
+    }
+});
+
+test('a group made of faces that go through each other leaves no point in the model', async () => {
+    const core = await createCore();
+    const edges = new Set((await crossing(core)).filter((id) => core.edges().some((e) => e.id === id)));
+    await ok(core.run('makeGroup', { faces: core.faces().map((f) => f.id), edges: [...edges] }));
+    assert.deepEqual(points(core), [
+        [0, 0],
+        [10, 0],
+    ]);
+});
+
+test('a group of release 0.1.0 that holds a point that nobody sees can be exploded, into a model that holds one', async () => {
+    const core = await createCore(),
+        file = frozen.find((f) => f.name === 'unseen-points.json');
+    await ok(core.open(readFileSync(file.path, 'utf8')));
+    assert.deepEqual(points(core), [
+        [1, 1],
+        [9, 1],
+    ]);
+    const opened = core.save(),
+        groups = core.read().instances.map((i) => i.id);
     for (const instance of groups) await ok(core.run('explode', { instance }));
     assert.deepEqual(closed(core), [true, true]);
+    assert.deepEqual(points(core)[0], [16, 0]);
     for (const _ of groups) await ok(core.undo());
-    assert.equal(core.save(), before);
+    assert.equal(core.save(), opened);
 });
