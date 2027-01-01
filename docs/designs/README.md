@@ -32,7 +32,7 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D017](D017-sections.md) | Section planes and working inside | 4 | Proposed | A section plane cuts the building open: one side disappears, and what the plane cuts through is filled. |
 | [D018](D018-materials.md) | Materials and appearance | 2 to 4 | Proposed | Paint survives every edit, Booleans, Explode and Follow Me included. |
 | [D019](D019-annotations-quantities.md) | Dimensions, text and quantities | 3 to 4 | Proposed | Dimensions, labels and named areas become part of the document, attached to corners, edges and faces, and follow edits. |
-| [D020](D020-views-scenes.md) | Views: projection, scenes and sun | 2 to 4 | Proposed | In parallel projection, one click away, Front, Top and the other straight-on views are true elevations and plans. |
+| [D020](D020-views-scenes.md) | Views: projection, scenes and sun | 3 to 4 | Proposed | In parallel projection, one click away, Front, Top and the other straight-on views are true elevations and plans. |
 | [D021](D021-drawings-output.md) | Drawings and presentation output | 0 to 4 | Proposed | Plumbline will turn a model into what an architect hands over: a picture, a scaled plan or elevation, and later a set of sheets. |
 | | **Experience** | | | |
 | [D022](D022-interface-shell.md) | Interface shell: actions, layout, panels, menus and settings | 3 | Proposed | Everything a user can do becomes a declared action, run by keys, menus, buttons and fields. |

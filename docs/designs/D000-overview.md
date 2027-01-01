@@ -198,7 +198,7 @@ D030 and D033 are *direction designs*, detailed only when their trigger is met.
 | [D017](D017-sections.md) | Section planes | 4 | Cut the model to work inside. Filled cuts. Level plans. |
 | [D018](D018-materials.md) | Materials | 2 to 4 | Named materials that survive edits and travel in exports. |
 | [D019](D019-annotations-quantities.md) | Dimensions, text and quantities | 3 to 4 | Annotations anchored to geometry. Schedules. |
-| [D020](D020-views-scenes.md) | Views, scenes and sun | 2 to 4 | Parallel views, true elevations, walking inside, scenes, sun. |
+| [D020](D020-views-scenes.md) | Views, scenes and sun | 3 to 4 | Parallel views, true elevations, walking inside, scenes, sun. |
 | [D021](D021-drawings-output.md) | Drawings and output | 0 to 4 | Pictures and scaled views, then sheets as PDF, SVG and DXF. |
 | | **Experience** | | |
 | [D022](D022-interface-shell.md) | Interface shell | 3 | Actions, layout, panels, menus, command palette, settings. |
@@ -239,7 +239,7 @@ flowchart LR
 | 5 Open platform | Programs drive Plumbline through a stable API. | Public API 1.0, a command-line tool and an agent server, each with tests. |
 | 6 Working together | People share, comment and keep versions. | A reviewer opens a shared link and comments. Two versions are compared and merged. Live editing is built only after its full design is accepted. |
 
-- **Early items.** Fixes that need no foundation come in Phase 0, most in D001. A few open a later design: length notation (D013), picture export (D021), a tighter security policy and an isolated reader (D008), two tool repairs (D015). Phase 1 changes structure, messages, safe start and model health (D009), and undo (D004, D013).
+- **Early items.** Fixes that need no foundation come in Phase 0, most in D001. A few open a later design: everyday length notation (D013), picture export (D021), a tighter security policy and a first isolated reader (D008), two tool repairs (D015). Phase 1 changes structure, messages, safe start and model health (D009), and undo (D004, D013).
 - **Experimental before stable.** The headless command interface is experimental from Phase 1, because tests drive it. Phase 5 declares it stable.
 - **Later phases stay coarse.** Work items in Phases 4 to 6 are split when their design is accepted for building. One that waits for the owner or a kernel release (D015-12, D023-6, D023-7) does not hold its phase open.
 
@@ -285,7 +285,7 @@ Each sub-design lists its own narrower questions.
 | --- | --- |
 | The kernel is experimental until 2027-Q2 and has one maintainer (KC-2, KC-7). | Adapter, contract tests, exact pins, a mirror of the kernel source at the pinned tag, stored file fixtures and a STEP copy inside archive files (D003, D011). |
 | The plan is years of work for a small team. | Phases with exit tests. Designs accepted phase by phase. |
-| Foundations starve visible progress. | Early items in Phase 0, pictures among them. Phase 2 opens with parallel projection, Phase 3 with tracing. |
+| Foundations starve visible progress. | Early items in Phase 0, pictures among them. Phase 3 opens with tracing; scaled views follow. |
 | Restructuring breaks working behavior. | The suite is hardened before the first fix (D005). Each step ships on its own. |
 | The read model or a worker proves too costly. | A Phase 1 spike ([D003](D003-kernel-boundary.md)) decides before tools depend on it. The asynchronous interface holds either way. |
 | The review ran only in headless Chromium. | Browser and device coverage in D005. Affected findings say "Not verified". |
@@ -295,4 +295,3 @@ Each sub-design lists its own narrower questions.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | The owner's answers to questions 3, 7, 8 and 14 are filled in. Questions 1, 10, 11, 12 and 13 stay open: they shape only designs that are still proposed. This is a cautious reading and not the owner's words, which can also be read as accepting those recommendations. The owner is asked to confirm. Two sentences that the glossary and the designs index repeat are gone or shorter, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts this overview with its recommendations, and "Yes, TypeScript". |
-| 2027-01-01 | Parallel projection and the standard views (D020-1 and D020-2) move from Phase 3 to the start of Phase 2, and follow SketchUp. D020 stays Proposed. Two phrases are shorter, to stay within the word limit. | The owner, asked whether Iso should go into the plan with the projection switch right after Phase 1: "update the plan to emulate the sketchup behavior". |
