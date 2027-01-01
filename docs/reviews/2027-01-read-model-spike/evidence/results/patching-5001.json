@@ -1,0 +1,59 @@
+{
+ "seeds": "5001 to 5060",
+ "failures": [],
+ "total": {
+  "edits": 1456,
+  "undos": 1326,
+  "redos": 1241,
+  "patches": 9626,
+  "emptyPatches": 6242,
+  "recordsInPatches": 79036,
+  "recordsThatDidNotChange": 0,
+  "recordsInModels": 504551
+ },
+ "wrong": {
+  "listed": {
+   "patches": 495,
+   "fields": {
+    "edges.faces": 2177,
+    "bodies.closed": 229,
+    "faces.body": 123,
+    "edges.wire": 59
+   },
+   "recordsRead": 220172
+  },
+  "near": {
+   "patches": 0,
+   "fields": {},
+   "recordsRead": 225995
+  },
+  "drawn": {
+   "patches": 3,
+   "fields": {
+    "faces.surface": 3
+   },
+   "recordsRead": 225995
+  },
+  "all": {
+   "patches": 0,
+   "fields": {},
+   "recordsRead": 489924
+  }
+ },
+ "page": {
+  "copiesThatDiffer": 0
+ },
+ "clones": {
+  "thatDiffer": 0,
+  "recordsWithOtherLastDigits": 44
+ },
+ "closed": {
+  "bodies": 14627,
+  "onlyByTheKernel": 0,
+  "onlyByTheReadModel": 75
+ },
+ "undone": {
+  "definitionsTheSame": 6270,
+  "definitionsThatDiffer": 0
+ }
+}

@@ -269,7 +269,7 @@ Until its last section moves, `app.js` is one layer that may import anything.
 | Accessibility | None. |
 | Help and documentation | `AGENTS.md` gains the rules, and D027 generates the architecture page from the layer list. |
 | Tests | The structure check and the tests named under Rules join D005's required checks. |
-| Kernel | `loadKernel` outside a page: experimental, stable by 2027-Q2; verified to 2,460 faces in Node (D003), not in a worker (D003-5); without it the core stays in the page. Type declarations: mostly experimental (kernel decision 306); without them the adapter declares its own. `KERNEL_TOLERANCES`: experimental, same date; without it the named values stand alone. Its zod dependency: if it ends, Plumbline ships its own copy. |
+| Kernel | `loadKernel` outside a page: experimental, stable by 2027-Q2; verified to 2,460 faces in Node (D003), and to 2,400 in a worker of three browser engines (D003-5); without it the core stays in the page. Type declarations: mostly experimental (kernel decision 306); without them the adapter declares its own. `KERNEL_TOLERANCES`: experimental, same date; without it the named values stand alone. Its zod dependency: if it ends, Plumbline ships its own copy. |
 
 ## Risks
 
@@ -312,3 +312,4 @@ The owner accepted the recommendation on 1 January 2027.
 | 2027-01-01 | The entry of a layer may also have `starts` and `free`, and one of the baseline has a `count`. The page's first script and the runner's worker have to act as they load, so they are named and nothing may import them, and rule 3 holds for every module that is imported. | A correction found while building D002-2. |
 | 2027-01-01 | The structure check also refuses files that load themselves through others, a script whose name ends in anything but `.js` or `.ts`, and, as a module loads, a method of an imported schema: `z.optional(Id)` instead of `Id.optional()`. | A correction found while building D002-2. |
 | 2027-01-01 | The open question is marked as answered. "Language" says that the owner chose TypeScript, where it said what would follow from the other choice. | The owner answered "Yes, go straight on", which accepts the recommendation, and "Yes, TypeScript". |
+| 2027-01-01 | The row about the kernel says that it was also verified in a worker, in three browser engines. | Measured in the trial of D003-5. |

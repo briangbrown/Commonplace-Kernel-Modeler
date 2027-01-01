@@ -1,0 +1,41 @@
+firefox 155.0, policy of the page: "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+firefox 155.0, edits asked for one by one: {"said":["rectangle","push","undo","redo","inset","makeGroup","erase","undo","undo","undo","undo","undo","redo","redo","redo","redo","redo"],"preview":{"changedNothing":true,"asCommitted":true},"definitions":2}
+firefox 155.0, sample: {"faces":64,"arrays":22896,"rest":62428}
+firefox 155.0, random edits, seeds 2000 to 2019: {"steps":430,"failures":[]}
+firefox 155.0, page: {"changes":1233,"patches":2705,"compared":2918,"different":[],"preview":6,"refusals":[],"copies":151}
+firefox 155.0, complaints in the console: ["[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked the loading of a resource (img-src) at http://127.0.0.1:45535/favicon.ico because it violates the following directive: “default-src 'none'”\" {file: \"resource:///modules/FaviconLoader.sys.mjs\" line: 229}]"]
+firefox 155.0, two forbidden things in the worker, refused: [true,true]
+firefox 155.0, refusals that the page was told of then: ["in the worker, script-src: eval","in the worker, connect-src: http://127.0.0.1:1/"]
+firefox 155.0, complaints in the console then: ["[JavaScript Error: \"Content-Security-Policy: The page’s settings blocked the loading of a resource (img-src) at http://127.0.0.1:45535/favicon.ico because it violates the following directive: “default-src 'none'”\" {file: \"resource:///modules/FaviconLoader.sys.mjs\" line: 229}]"]
+firefox 155.0, empty message there and back, ms: 0
+firefox 155.0, sample: records: {"faces":64,"arrays":22896,"rest":62322}
+firefox 155.0, flat-600: first read model: {"frame":80,"records":84,"faceCount":600,"edgeCount":1200,"vertexCount":800,"arrays":144000,"rest":475984,"arrival":12,"all":270}
+firefox 155.0, flat-600: push: {"kernel":121,"frame":4,"bodies":1,"compare":5,"arrival":1,"apply":0,"listed":5,"named":17}
+firefox 155.0, flat-600: undo of the push: {"kernel":4,"frame":1,"bodies":1,"compare":3,"arrival":1,"apply":0,"listed":5,"named":17}
+firefox 155.0, flat-600: redo of the push: {"kernel":2,"frame":1,"bodies":2,"compare":4,"arrival":1,"apply":0,"listed":5,"named":17}
+firefox 155.0, flat-600: line: {"kernel":71,"frame":2,"bodies":2,"compare":3,"arrival":1,"apply":0,"listed":0,"named":4}
+firefox 155.0, flat-600: undo of the line: {"kernel":27,"frame":41,"bodies":1,"compare":41,"arrival":1,"apply":0,"listed":600,"named":4}
+firefox 155.0, flat-600: preview: {"kernel":138,"frame":24,"compare":0,"arrival":1,"faces":5}
+firefox 155.0, flat-600: picks, ms each: {"off":0,"page":0.13,"kernel":0.39,"sameFace":200,"rays":200}
+firefox 155.0, flat-2400: first read model: {"frame":147,"records":178,"faceCount":2400,"edgeCount":4800,"vertexCount":3200,"arrays":576000,"rest":1913525,"arrival":70,"all":725}
+firefox 155.0, flat-2400: push: {"kernel":355,"frame":8,"bodies":6,"compare":13,"arrival":0,"apply":0,"listed":5,"named":17}
+firefox 155.0, flat-2400: undo of the push: {"kernel":12,"frame":3,"bodies":7,"compare":14,"arrival":0,"apply":0,"listed":5,"named":17}
+firefox 155.0, flat-2400: redo of the push: {"kernel":3,"frame":2,"bodies":7,"compare":13,"arrival":0,"apply":0,"listed":5,"named":17}
+firefox 155.0, flat-2400: line: {"kernel":180,"frame":5,"bodies":6,"compare":13,"arrival":0,"apply":0,"listed":0,"named":4}
+firefox 155.0, flat-2400: undo of the line: {"kernel":112,"frame":116,"bodies":9,"compare":157,"arrival":0,"apply":0,"listed":2400,"named":4}
+firefox 155.0, flat-2400: preview: {"kernel":343,"frame":75,"compare":1,"arrival":0,"faces":5}
+firefox 155.0, flat-2400: picks, ms each: {"off":0,"page":0.29,"kernel":2.27,"sameFace":200,"rays":200}
+firefox 155.0, curved-900: first read model: {"frame":599,"records":397,"faceCount":900,"edgeCount":900,"vertexCount":600,"arrays":7099200,"rest":487736,"arrival":19,"all":1487}
+firefox 155.0, curved-900: push: {"kernel":530,"frame":112,"bodies":2,"compare":7,"arrival":0,"apply":0,"listed":2,"named":5}
+firefox 155.0, curved-900: undo of the push: {"kernel":28,"frame":92,"bodies":1,"compare":6,"arrival":0,"apply":0,"listed":2,"named":5}
+firefox 155.0, curved-900: redo of the push: {"kernel":13,"frame":73,"bodies":1,"compare":5,"arrival":0,"apply":0,"listed":2,"named":5}
+firefox 155.0, curved-900: line: {"kernel":186,"frame":82,"bodies":1,"compare":2,"arrival":0,"apply":0,"listed":0,"named":4}
+firefox 155.0, curved-900: undo of the line: {"kernel":90,"frame":550,"bodies":1,"compare":333,"arrival":0,"apply":0,"listed":900,"named":4}
+firefox 155.0, curved-900: preview: {"kernel":499,"frame":579,"compare":8,"arrival":0,"faces":2}
+firefox 155.0, curved-900: picks, ms each: {"off":0,"page":0.14,"kernel":3.11,"sameFace":200,"rays":200}
+firefox 155.0, pages that Playwright did not see open, and that were tried again: 1
+firefox 155.0, core on: page, ms from the address: {"kernelLoaded":{"median":493,"fastest":471},"sampleOnThePage":{"median":1059,"fastest":1000}}
+firefox 155.0, core on: worker, ms from the address: {"kernelLoaded":{"median":500,"fastest":483},"sampleOnThePage":{"median":1075,"fastest":1015}}
+firefox 155.0, core on: worker&vendor, ms from the address: {"kernelLoaded":{"median":570,"fastest":534},"sampleOnThePage":{"median":1143,"fastest":1056}}
+firefox 155.0, starts that began on a busy processor: 4
+firefox 155.0, pages that Playwright did not see open, and that were tried again: 8
