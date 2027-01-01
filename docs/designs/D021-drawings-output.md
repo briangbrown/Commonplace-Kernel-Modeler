@@ -128,7 +128,7 @@ Glass is drawn opaque, and the loss report says so.
 To export a scene, the user shows it first.
 The dialog previews the page and sets format, scale, paper, style and weight.
 Below the drawing stand its name, scale, a scale bar and the document's name.
-A perspective view has no scale and goes out as a picture.
+A perspective view has no scale: switch to parallel, or export a picture.
 
 ### Files
 
