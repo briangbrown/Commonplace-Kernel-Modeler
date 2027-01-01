@@ -6,7 +6,8 @@ import { updateTables } from '../build/doc-tables.mjs';
 const INDEX = 'docs/designs/README.md',
     RECORDS = 'docs/decisions/README.md',
     ROADMAP = 'docs/roadmap.md',
-    COVERAGE = 'docs/designs/coverage.md';
+    COVERAGE = 'docs/designs/coverage.md',
+    LIMITS = 'docs/limitations/README.md';
 
 const facts = (rows) => `| | |\n| --- | --- |\n${rows.map(([k, v]) => `| ${k} | ${v} |`).join('\n')}\n`;
 const table = (header, ...rows) =>
@@ -36,7 +37,7 @@ const report = (...findings) =>
 const phase = (name, ...rows) =>
     `## ${name}\n\nWhat the phase is for.\n\n${table(['Order', 'Work item', 'Deliverable', 'Size', 'After', 'Issue'], ...rows)}`;
 
-/** The four pages with empty tables, two designs with an overview, one record and one report. */
+/** The five pages with empty tables, two designs with an overview, one record, one report and two limitations. */
 const documents = () =>
     new Map([
         [INDEX, `# Designs\n\n${table(['ID', 'Design', 'Phase', 'Status', 'Proposes'])}\nThe end.\n`],
@@ -91,6 +92,9 @@ const documents = () =>
             'docs/reviews/2026-12/reports/OPS.md',
             report(['OPS-1', 'High', 'No gate'], ['OPS-2', 'Low', 'A | in a title']),
         ],
+        [LIMITS, `# Limits\n\n${table(['What does not work', 'What to do instead'])}`],
+        ['docs/limitations/live/walls.md', `# Walls lean\n\n${facts([['What to do instead', 'Prop them up.']])}`],
+        ['docs/limitations/retired/roof.md', `# The roof leaks\n\n${facts([['What to do instead', 'Nothing.']])}`],
     ]);
 /** Writes the pages into the documents, and returns what a person has to settle. */
 const update = (docs) => {
@@ -158,6 +162,7 @@ The end.
         docs.get(COVERAGE),
         /\| Addressed by a design \| 2 \|\n\| No action needed \| 0 \|\n\| Not planned \| 0 \|/,
     );
+    assert.deepEqual(rows(docs.get(LIMITS), 'What does not work'), ['| [Walls lean](live/walls.md) | Prop them up. |']);
 });
 
 test('changes nothing when it runs again', () => {

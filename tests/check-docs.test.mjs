@@ -50,6 +50,9 @@ const STANDARD = 'docs/standards/documentation.md';
 const RUNBOOK = 'docs/runbooks/deploying.md',
     LESSON = 'docs/lessons/0001-a-setting-named-a-missing-script.md';
 const REGISTER = 'docs/architecture/kernel-workarounds.md';
+const LIMITED = 'docs/limitations/live/explode-needs-closed-solids.md',
+    LIMITS = 'docs/limitations/README.md',
+    LIMIT_TESTS = 'tests/core/limitations.test.mjs';
 const ARCHITECTURE = 'docs/architecture/README.md'; // it describes the present, and has no limit that a sentence more could break
 const fromTemplate = (folder, number, status) =>
     fs
@@ -367,9 +370,9 @@ const FAULTS = [
     [
         'a workaround in the code that the register lacks',
         REGISTER,
-        (t) => t.replace(/^## Workaround 5:[\s\S]*?(?=^## )/m, ''),
+        (t) => t.replace(/^## Workaround 9:[\s\S]*?(?=^## )/m, ''),
         'app.js',
-        /Workaround 5 has no live entry/,
+        /Workaround 9 has no live entry/,
     ],
     [
         'a workaround whose mark left the code',
@@ -412,6 +415,95 @@ const FAULTS = [
         (t) => t.replace(/(^## Workaround 5:[\s\S]*?)\| Retire when .*\n/m, '$1'),
         REGISTER,
         /the entry has no row "Retire when"/,
+    ],
+    [
+        'a limitation over its limit',
+        LIMITED,
+        append(over('Limitation')),
+        LIMITED,
+        `words, over the limit of ${limit('Limitation')}`,
+    ],
+    [
+        'a limitation without what to do instead',
+        LIMITED,
+        (t) => t.replace(/^\| What to do instead \|.*\n/m, ''),
+        LIMITED,
+        /the entry has no row "What to do instead"/,
+        LIMITS,
+    ],
+    [
+        'a limitation whose cause is neither the kernel nor Plumbline',
+        LIMITED,
+        (t) => t.replace('| Cause | Plumbline. ', '| Cause | Bad luck. '),
+        LIMITED,
+        /the cause must begin with "Kernel\." or "Plumbline\."/,
+    ],
+    [
+        'a limitation that names no test',
+        LIMITED,
+        (t) => t.replace(/^\| Test \|.*$/m, '| Test | To be written |'),
+        LIMITED,
+        /the entry must name its test/,
+        LIMIT_TESTS,
+    ],
+    [
+        'a limitation whose test was renamed',
+        LIMIT_TESTS,
+        (t) => t.replace("test('Explode refuses", "test('Explode declines"),
+        LIMITED,
+        /limitations\.test\.mjs has no test "Explode refuses/,
+        LIMIT_TESTS,
+    ],
+    [
+        'a limitation whose test is skipped',
+        LIMIT_TESTS,
+        (t) => t.replace("test('Explode refuses", "test.skip('Explode refuses"),
+        LIMITED,
+        /limitations\.test\.mjs has no test "Explode refuses/,
+        LIMIT_TESTS,
+    ],
+    [
+        'a limitation whose test is skipped by an option',
+        LIMIT_TESTS,
+        (t) => t.replace(/^(test\('Explode refuses.+?'), /m, '$1, { skip: true }, '),
+        LIMITED,
+        /limitations\.test\.mjs turns off the test "Explode refuses/,
+    ],
+    [
+        'a limitation whose test skips itself',
+        LIMIT_TESTS,
+        (t) => t.replace(/^test\('Explode refuses.+\n/m, '$&    test.skip();\n'),
+        LIMITED,
+        /limitations\.test\.mjs turns off the test "Explode refuses/,
+    ],
+    [
+        'a limitation whose test stands in a group',
+        LIMIT_TESTS,
+        (t) => t.replace(/^test\('Explode refuses/m, '    $&'),
+        LIMITED,
+        /limitations\.test\.mjs has no test "Explode refuses/,
+        LIMIT_TESTS,
+    ],
+    [
+        'a limitation whose test does not name it',
+        LIMIT_TESTS,
+        (t) => t.replace('// Limitation: explode-needs-closed-solids\n', ''),
+        LIMITED,
+        /below a comment "Limitation: explode-needs-closed-solids"/,
+    ],
+    [
+        'a browser test that names a limitation which is gone',
+        'tests/scenarios/solids.spec.mjs',
+        (t) => t.replace(/^test\(/m, '// Limitation: long-gone\n$&'),
+        'tests/scenarios/solids.spec.mjs',
+        /no entry long-gone in docs\/limitations/,
+    ],
+    [
+        'a limitation that the list shows as it was',
+        LIMITED,
+        (t) => t.replace(/^# .*/, '# Explode is choosy'),
+        LIMITS,
+        /the table is out of date: run npm run update:docs/,
     ],
     ['the marks of a merge', ARCHITECTURE, append('<<<<<<< HEAD'), ARCHITECTURE, /a merge left its marks here/],
     [

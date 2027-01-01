@@ -17,6 +17,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Report a security weakness | [`SECURITY.md`](../SECURITY.md) |
 | See what changed between releases | [`CHANGELOG.md`](../CHANGELOG.md) |
 | Know how the code works today | [Architecture as built](architecture/README.md) |
+| Know what does not work today, and in which browsers Plumbline was tested | [What does not work today](limitations/README.md) |
 | Run the tests, or add one | [Testing](architecture/testing.md) |
 | Deploy the site, or take a new kernel | [Runbooks](runbooks/README.md) |
 | Know why a rule exists | [Decision records](decisions/README.md) |
@@ -33,6 +34,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | [`architecture/`](architecture/README.md) | How the code works today, how it is tested, the kernel workaround register, and the [requests to the kernel's project](architecture/kernel-requests.md) | Living |
 | [`runbooks/`](runbooks/README.md) | Procedures, step by step | Living |
 | [`lessons/`](lessons/README.md) | What went wrong once, and the rule that came of it | Frozen when merged |
+| [`limitations/`](limitations/README.md) | What does not work today, a page for each limit with its test, and what was tested where | Live, then retired |
 | [`standards/`](standards/documentation.md) | How documents are written and kept | Living |
 | `images/` | Pictures that a document shows | Living |
 | [`roadmap.md`](roadmap.md) | The order of work, by phase | Living |

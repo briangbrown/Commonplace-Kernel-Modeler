@@ -1,16 +1,17 @@
-// Rewrites the tables that repeat what designs, decision records and review reports say.
+// Rewrites the tables that repeat what designs, decision records, review reports and limitations say.
 //   npm run update:docs
 // The sentences of those pages stay as they are, and so does what only the page holds: the order of work,
 // the issue numbers, and which design owns a finding or why none does.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cells, DESIGN, facts, RECORD, REPORT, sections, tables, withoutComments } from './docs-lib.mjs';
+import { cells, DESIGN, facts, LIMITATION, RECORD, REPORT, sections, tables, withoutComments } from './docs-lib.mjs';
 
 const INDEX = 'docs/designs/README.md',
     RECORDS = 'docs/decisions/README.md',
     ROADMAP = 'docs/roadmap.md',
-    COVERAGE = 'docs/designs/coverage.md';
+    COVERAGE = 'docs/designs/coverage.md',
+    LIMITS = 'docs/limitations/README.md';
 const SIZES = ['S', 'M', 'L', 'XL'];
 
 const row = (...values) => `| ${values.join(' | ')} |`.replace(/ {2}(?=\|)/g, ' ');
@@ -98,6 +99,19 @@ export function updateTables(docs) {
                   const { Status: status, Date: date } = facts(text);
                   return row(`[ADR-${file.match(RECORD)[1]}](${path.posix.basename(file)})`, title(text), status, date);
               }),
+    );
+
+    page(LIMITS, (header) =>
+        header !== 'What does not work,What to do instead'
+            ? null
+            : matching(LIMITATION)
+                  .filter(([file]) => file.match(LIMITATION)[1] === 'live')
+                  .map(([file, text]) =>
+                      row(
+                          `[${text.match(/^# (.+)$/m)?.[1]}](live/${path.posix.basename(file)})`,
+                          facts(text)['What to do instead'],
+                      ),
+                  ),
     );
 
     // The page gives the order. An item that is new to a phase goes below the last item of its design or that it waits for.

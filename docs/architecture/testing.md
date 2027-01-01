@@ -61,6 +61,13 @@ test('a box pushed up by a foot holds a foot more', async () => {
 `core.run()` answers `{ ok: true, value }` or `{ ok: false, message }`, and `core.read()`, `core.faces()` and `core.edges()` describe the model.
 Lengths are in meters.
 
+### Tests of limitations
+
+A comment such as `// Limitation: explode-needs-closed-solids` above a test, here or in a scenario, names an entry of the [list of limitations](../limitations/README.md).
+Such a test asserts what a user would rather have otherwise.
+When it fails, the limit moved: correct the entry, or retire it, in the same pull request.
+`npm run check:docs` compares the comments with the entries.
+
 ## The browser tests
 
 They run on Playwright's test runner, in headless Chromium with software drawing.

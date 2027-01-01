@@ -38,7 +38,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
-| `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
+| `tests/core/` | Node tests of the document, the units, undo and the operations, and of the [limits](../limitations/README.md) that users meet. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 | `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
 | `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release, and never change one. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. |
 
@@ -199,7 +199,7 @@ There is no way yet to download that model or to store new work again: D001-3 of
 | `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity and types |
 | `npm run format` | Formats the code, except `app.js` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
-| `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap and the coverage page |
+| `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
 | `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the strict reader, the document and the operations), then the browser tests in headless Chromium |
 | `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |

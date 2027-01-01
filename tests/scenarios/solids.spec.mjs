@@ -101,6 +101,7 @@ test('box, ridge moved up, circle pushed through', async ({ app }) => {
     expect(m, 'closed, no problems').toMatchObject({ solids: 1, open: 0 });
 });
 
+// Limitation: shape-at-a-corner-becomes-a-group
 test('rectangle touching a box at one corner', async ({ app }) => {
     await app.open();
     await app.box(4, 4, 4);

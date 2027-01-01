@@ -31,8 +31,9 @@ The [map](../README.md) says where each document is.
 | Architecture | How does the system work today? | `docs/architecture/` | Living |
 | Runbook | How is this done, step by step, and how is it undone? | `docs/runbooks/` | Living |
 | Lesson | What went wrong once, and what stops it from happening again? | `docs/lessons/` | Frozen when merged |
+| Limitation | What can a user try today that does not do what they expect? | `docs/limitations/` | Live, then retired |
 
-Further types are planned in [D027](../designs/D027-documentation-system.md): the user guide, generated reference and a limitations register.
+Further types are planned in [D027](../designs/D027-documentation-system.md): the user guide and generated reference.
 A folder is created when its first document is written, not before.
 
 **Design, decision record or architecture?**
@@ -167,6 +168,7 @@ Every finding of medium severity or above is addressed by a design or listed the
   | `AGENTS.md` | 500 | 800 |
   | Runbook | 500 | 700 |
   | Lesson | 200 | 300 |
+  | Limitation | 150 | 300 |
 
 - **One sentence per source line.** A diff then shows the sentences that changed.
 - **Short paragraphs.** Four sentences at most, one idea each.
@@ -193,11 +195,12 @@ It is required on every pull request, and it fails when:
 - a table that repeats other documents is out of date;
 - a merge left its marks in a document;
 - the [register of kernel workarounds](../architecture/kernel-workarounds.md), the code that it names and the probes disagree;
+- the [list of limitations](../limitations/README.md) and the tests that show them disagree;
 - a word on its list of British spellings appears outside a review, or a file under `docs/` names a temporary folder;
 - a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands.
 
-The tables of the designs index, the records index, the roadmap and the [coverage page](../designs/coverage.md) repeat what designs, records and reviews say.
-Run `npm run update:docs` after changing a header, a summary or a work item, and it rewrites them.
+The tables of the designs index, the records index, the roadmap, the [coverage page](../designs/coverage.md) and the list of limitations repeat what designs, records, reviews and limitations say.
+Run `npm run update:docs` after changing a header, a summary, a work item or a limitation, and it rewrites them.
 Three things in them are yours, and it keeps them: the order of work and the issue numbers in the roadmap, which design owns a finding, and the reason why a finding needs no design.
 
 Mark a code block with its language, or with `text`: a block without one is read as shell commands.

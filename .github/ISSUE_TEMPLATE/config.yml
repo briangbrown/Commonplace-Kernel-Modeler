@@ -6,4 +6,4 @@ contact_links:
     about: Report it in private. The security policy says how.
   - name: Question about using Plumbline
     url: https://github.com/briangbrown/Commonplace-Kernel-Modeler#readme
-    about: The README lists the tools, the keys and the known limits. If it does not answer you, open a blank issue.
+    about: The README lists the tools and the keys, and links to what does not work today. If it does not answer you, open a blank issue.
