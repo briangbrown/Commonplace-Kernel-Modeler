@@ -7,7 +7,7 @@ Read this file before changing anything.
 
 1. Find the work item in the issue title, for example `D004-2`, and read its design in [`docs/designs/`](docs/designs/README.md). The design is the source of truth. The issue only points to it.
 2. Read [D000](docs/designs/D000-overview.md) for the rules every change follows.
-3. Check the design's Status line. Build only from a design marked **Accepted**, unless the owner tells you otherwise in words.
+3. Build only from a design whose Status line says **Accepted**, unless the owner tells you otherwise in words.
 4. If the design is wrong or unclear, say so and change the design in the same pull request. Never work around it silently.
 
 ## Rules in force
@@ -64,9 +64,10 @@ These hold whatever a design says:
 | `src/layers.json` | What each [layer](docs/architecture/README.md#layers) may import. |
 | `biome.jsonc`, `tsconfig.json`, `src/tsconfig.json` | The rules of `npm run check:code`, strict for `.ts`. An exception in `build/complexity.json` moves with its function. Never add one. |
 | `.github/` | The workflows with the required check `gate`, rules of branches and tags, templates. |
+| `.devcontainer/` | The [container](docs/runbooks/working-in-a-container.md) to work in. |
 | `CONTRIBUTING.md`, `SECURITY.md` | Outside contributions, private reports of weaknesses. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting. |
-| `docs/` | All documentation, from [`docs/README.md`](docs/README.md). |
+| `docs/` | All [documentation](docs/README.md). |
 
 ## Documents
 

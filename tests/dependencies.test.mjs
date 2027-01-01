@@ -69,6 +69,11 @@ test('package.json names one exact version of each package, and .node-version on
 test('each action is pinned by its commit, with its version beside it, and each container image by tag or digest', () => {
     assert.ok(WORKFLOWS.length > 4);
     none(WORKFLOWS.flatMap((file) => unpinnedIn(file, read(file))));
+    // The container to work in is described in JSON, where a comma can follow the image.
+    const file = '.devcontainer/devcontainer.json',
+        text = read(file).replace(/,$/gm, '');
+    assert.equal([...named(text)].length, 1);
+    none(unpinnedIn(file, text));
 });
 
 test('a range is found in every field of package.json', () => {

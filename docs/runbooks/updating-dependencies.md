@@ -63,6 +63,7 @@ The bot does not watch these:
 
 - Node: change `.node-version`, which GitHub and the host read.
 - `kernel-floor`, the older kernel that only a test loads.
+- The [container](working-in-a-container.md#when-something-in-it-changes) to work in.
 
 ## Check
 

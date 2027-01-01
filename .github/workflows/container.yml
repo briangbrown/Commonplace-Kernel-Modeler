@@ -1,0 +1,39 @@
+# Makes the container of .devcontainer/, and plays the core tests in it, on both kinds of processor: that of Intel and AMD,
+# and ARM, which newer Macs have. Nothing that is deployed comes from it, so `gate` does not need it.
+name: Container
+
+on:
+  pull_request:
+    paths: [".devcontainer/**", ".github/workflows/container.yml", ".node-version", "package-lock.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  make:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - run: npm install --global --ignore-scripts @devcontainers/cli@0.93.0
+      # As VS Code makes it, but it also fails when devcontainer-lock.json is out of date.
+      - run: devcontainer up --workspace-folder . --frozen-lockfile
+      - run: devcontainer exec --workspace-folder . npm run check:code
+      - run: devcontainer exec --workspace-folder . npm run test:node
+      - run: devcontainer exec --workspace-folder . npm run test:browser -- --project=small
+      # With a screen, as in ci.yml.
+      - run: devcontainer exec --workspace-folder . xvfb-run --auto-servernum --server-args="-screen 0 4000x3000x24" npm run test:engines -- --project=firefox-core --project=webkit-core

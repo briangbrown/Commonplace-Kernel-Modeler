@@ -79,6 +79,19 @@ test('each action has one version in all workflows', () => {
     assert.deepEqual(actions, [...new Set(actions)]);
 });
 
+test('the container for development has the version of Node that every workflow takes', () => {
+    const inProject = (file) => fs.readFileSync(path.join(FOLDER, '../..', file), 'utf8'),
+        versions = [...inProject('.devcontainer/devcontainer.json').matchAll(/"version": "(.+?)"/g)];
+    assert.deepEqual(
+        versions.map(([, version]) => version),
+        [inProject('.node-version').trim()],
+    );
+    for (const { id, text } of JOBS) {
+        const set = [...text.matchAll(/ node-version.*$/gm)].map(([line]) => line.trim());
+        assert.deepEqual(set, text.includes('setup-node') ? ['node-version-file: .node-version'] : [], id);
+    }
+});
+
 test('a job that is shared runs every part, and each part of the same number', () => {
     for (const { id, text } of JOBS.filter((job) => job.text.includes('matrix.part'))) {
         const parts = /^ {8}part: \[(.*)\]$/m.exec(text)[1].split(', ').map(Number),

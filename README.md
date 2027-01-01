@@ -6,7 +6,7 @@ Draw on faces, push and pull them into solids, snap to what is there, and type e
 ![Plumbline with its sample building, a gabled studio with a door, windows and a porch on four posts. The tools are at the left, and information about the model, the paint colors and the groups at the right.](docs/images/plumbline.png)
 
 **Try it: <https://cpk-model.pages.dev/>.**
-There is nothing to install and no account.
+Nothing to install, and no account.
 Your work stays on your device unless you choose to send it: see [Privacy](docs/guide/explanation/privacy.md).
 
 Every solid is made by the [Commonplace geometry kernel](https://github.com/commonplace-technologies/kernel), and three.js only draws it.
@@ -47,7 +47,7 @@ Plumbline saves the model in this browser after each change, and the next visit 
 ## Supported browsers
 
 Plumbline supports the current Chrome, Edge, Firefox and Safari on a desktop computer.
-Its tests run in Chromium, which Chrome and Edge are built on, in Firefox, and in WebKit, which Safari is built on.
+Its tests run in Chromium, the base of Chrome and Edge, in Firefox, and in WebKit, the base of Safari.
 [Browsers and devices](docs/limitations/browsers-and-devices.md) says exactly what was tested, and what never was.
 
 ## Versions
@@ -78,7 +78,9 @@ npm test                          # the Node tests, then the browser tests
 npm run check:code                # format, lint and types; `npm run format` repairs the format
 ```
 
-The application is static files without server code, so any web server can serve `dist/`, the folder that `npm run build:site` makes.
+Or [work in a container](docs/runbooks/working-in-a-container.md) that has all of this.
+
+Any web server can serve `dist/`, which `npm run build:site` makes: there is no server code.
 
 ## Change it
 
