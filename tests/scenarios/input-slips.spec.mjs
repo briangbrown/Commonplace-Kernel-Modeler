@@ -520,17 +520,15 @@ test('a word after a number is refused whole at Enter: no letter of it chooses a
     await app.click([5, 2, 3]);
     await app.hover([3.5, 3.5, 3]);
     const before = await kept(app);
-    for (const [tool, text] of [
-        ...[
-            ['rotate', '45deg'],
-            ['rotate', '45 deg'],
-            ['rotate', '90 degrees'],
-        ],
-        ...[
-            ['rect', '4 feet'],
-            ['rect', '10 inch'],
-            ['rect', '2 meters'],
-        ],
+    const angle = 'cannot be read as an angle in degrees. Type, for example, 22.5.',
+        length = `cannot be read as a length. Type, for example, 8'x10'.`;
+    for (const [tool, text, why] of [
+        ['rotate', '45deg', angle],
+        ['rotate', '45 deg', angle],
+        ['rotate', '90 degrees', angle],
+        ['rect', '4 foots', length],
+        ['rect', '10 inchs', length],
+        ['rect', '2 meters', length],
     ]) {
         if (tool === 'rect' && (await app.session()).tool !== 'rect') {
             await app.press('r');
@@ -540,9 +538,14 @@ test('a word after a number is refused whole at Enter: no letter of it chooses a
         await page.keyboard.type(text);
         await expect(box(page)).toHaveText(text);
         await app.press('Enter');
-        expect(await app.status()).toBe(`“${text}” is not a value this tool can use right now.`);
+        expect(await app.status()).toBe(`“${text}” ${why}`);
         expect((await app.session()).tool, text).toBe(tool);
         expect(await kept(app), text).toEqual(before);
+        await expect(box(page), 'it stays, and is marked').toHaveClass('typing refused');
+        await expect(box(page)).toHaveText(text);
+        await app.press('Escape');
+        await expect(box(page), 'Escape takes it away').not.toHaveClass(/typing|refused/);
+        expect((await app.session()).tool, 'and nothing else').toBe(tool);
     }
 });
 
@@ -611,6 +614,142 @@ test('a digit starts a value only at a step that takes one, and choosing a tool 
     await expect(box(page), 'and after').toHaveText('4');
     await page.click('[data-tool="rect"]');
     await expect(box(page)).toHaveText('');
+});
+
+/** Presses a key that the keyboard of this computer may not have, such as the curly quote of another layout. */
+const pressAny = (page, key, held = {}) =>
+    page.evaluate(
+        (init) => {
+            document.activeElement.dispatchEvent(
+                new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }),
+            );
+        },
+        { key, ...held },
+    );
+
+test('separators, typographic marks and unit letters reach the box in every tool that takes a value', async ({
+    app,
+    page,
+}) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    const marks = [',', ';', '+', '−', '–', '’', '”', '′', '″', '½', 'x', '×'];
+    for (const [key, ...points] of /** @type {[string, ...number[][]][]} */ ([
+        ['l', [0, 0, 3]],
+        ['r', [1, 1, 3]],
+        ['c', [3, 2, 3]],
+        ['a', [1, 1, 3]],
+        ['p', [3, 2, 3]],
+        ['f', [3, 2, 3]],
+        ['m', [6, 0, 3]],
+        ['q', [3, 2, 3], [5, 2, 3]],
+        ['s', [6, 0, 3]],
+    ])) {
+        await app.press('Control+a', key);
+        for (const p of points) await app.click(p);
+        await app.nudge(9, 9);
+        const { tool } = await app.session(),
+            begun = [];
+        for (const mark of marks) {
+            await pressAny(page, mark);
+            await pressAny(page, mark);
+            begun.push(await box(page).textContent());
+            await app.press('Escape');
+        }
+        expect(begun, `${tool}: as the first character and after it`).toEqual(marks.map((mark) => mark + mark));
+        expect((await app.session()).tool).toBe(tool);
+        if (key !== 'q' && key !== 's') {
+            for (const k of ['½', 'm']) await pressAny(page, k);
+            await expect(box(page), `${tool}: the m after ½ is a unit`).toHaveText('½m');
+            await app.press('Escape');
+        }
+        await app.press('Escape');
+    }
+});
+
+test('a mark that Option types on a Mac does not turn copying on, and leaves it on after a tap', async ({
+    app,
+    page,
+}) => {
+    await groupedBox(app);
+    for (const taps of [0, 1]) {
+        await app.click([6, 0, 3]);
+        await app.hover([6, 0, 1]);
+        for (let i = 0; i < taps; i++) await app.press('Alt');
+        await page.keyboard.type('5');
+        await page.keyboard.down('Alt');
+        await pressAny(page, '’', { altKey: true });
+        await page.keyboard.up('Alt');
+        await expect(box(page)).toHaveText('5’');
+        await app.press('Enter');
+        expect(await groups(app), `after ${taps} taps of Option`).toBe(1 + taps);
+        await app.press('Control+z', 'Control+a');
+    }
+});
+
+test('the reason of a refusal stays while the pointer moves, and goes when the text is corrected', async ({
+    app,
+    page,
+}) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    const why = `“12-6” cannot be read as a length. Type, for example, 12'-6".`;
+    for (const key of ['p', 'f']) {
+        await app.press(key);
+        await app.click([3, 2, 3]);
+        await app.nudge(9, 9);
+        await app.type('12-6');
+        await app.nudge(5, 5);
+        expect((await app.session()).status, key).toEqual({ text: why, error: true });
+        await expect(box(page)).toHaveClass('typing refused');
+        await app.press('Backspace');
+        await app.nudge(5, 5);
+        expect(await app.status(), `${key}: the text is another`).toBe('');
+        await app.press('Escape', 'Escape');
+    }
+    await app.press('p');
+    await app.click([3, 2, 3]);
+    await app.type('12-6');
+    await app.press('f');
+    await app.click([3, 2, 3]);
+    await app.type('12-6');
+    await app.press('p');
+    await app.click([3, 2, 3]);
+    await app.nudge(9, 9);
+    expect(await app.status(), 'another tool has nothing that was refused').toBe('');
+});
+
+test('undo and redo take a refused text away, so the next size is read alone', async ({ app, page }) => {
+    await app.open();
+    await app.press('l');
+    await app.click([0, 0, 0]);
+    await app.press('ArrowRight');
+    await app.hover([2, 0, 0]);
+    await app.type(`3'`);
+    for (const key of ['Control+z', 'Control+y']) {
+        await app.press('l');
+        await app.click([0, 2, 0]);
+        await app.hover([2, 2, 0]);
+        await app.type('12-6');
+        await expect(box(page)).toHaveClass('typing refused');
+        await app.press(key);
+        await expect(box(page), key).not.toHaveClass(/typing|refused/);
+    }
+});
+
+test('a decimal comma is read in Rotate and in Scale', async ({ app }) => {
+    await app.open();
+    await app.box(4, 4, 4);
+    await app.press('Control+a', 'g', 's');
+    await app.click([4, 0, 4]);
+    await app.type('1,5');
+    expect((await app.model()).groups[0].volume).toBeCloseTo(216, 4);
+    await app.press('Control+z', 'Control+a', 'q');
+    await app.click([2, 2, 4]);
+    await app.click([3.5, 2, 4]);
+    await app.hover([3, 3, 4]);
+    await app.type('22,5');
+    expect((await app.model()).groups[0].matrix[0], 'the cosine of 22.5°').toBeCloseTo(Math.cos(Math.PI / 8), 9);
 });
 
 // ── Menus ──

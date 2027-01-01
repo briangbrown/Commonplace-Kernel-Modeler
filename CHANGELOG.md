@@ -25,6 +25,7 @@ This will be release 0.1.0, the first with a number.
 - The original modeler stays at [/v0/](https://cpk-model.pages.dev/v0/). It never changes.
 - A link to the licenses of the software that Plumbline includes, below the tools.
 - An unknown address says so. It used to open a copy of the application that did not work.
+- Lengths can be typed as people write them: `12'-6"`, `12 ft 6 in`, `3m 20cm`, `2,4m`, `6½"`, with curly quotes too. Two sizes can be separated by `x` or `;`, as in `8'x10'` and `2,4;3,5`.
 
 ### Fixed
 
@@ -49,6 +50,7 @@ This will be release 0.1.0, the first with a number.
 - A stray digit no longer stops the keys of the tools from working, and choosing a tool empties the measurements box. After you close Units or Theme without a choice, the keys go to the model again.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
+- A typed text with two possible meanings no longer draws a wrong size. In Rectangle, `2,4;3,5` drew 2 by 4, `1,5m` drew 1 by 5 and `3,5,2` ignored the last number. Text that cannot be read, or has two meanings, now stays in the box, marked, and the message says why, with an example.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
 - Follow Me no longer makes a wrong solid without a word. It used to turn, mirror or move most profiles that are not square, to spoil a corner of some closed paths, and to change the size of a slanted profile. Now it refuses these, and says what to do instead.
 - A square profile centered on its path stays where it was drawn. Follow Me used to put it a little too low.
@@ -58,6 +60,9 @@ This will be release 0.1.0, the first with a number.
 ### Changed
 
 - A double-click with Offset repeats the last distance too.
+- In a browser whose language writes a decimal comma, `8,10` is refused in Rectangle. Type `8;10` for two sizes, or `8.10` for one.
+- In meters and millimeters, a fraction needs its unit, as in `1/2"`. Without one it was read as inches.
+- A typed length is at most 10 km.
 - A saved file holds the model and not the steps that led to it, so it is smaller. The place of an erased face, and of an erased line that divided or closed a face, can still be in it. Saving a model that did not change gives the same file again, byte for byte.
 - A count such as `5x` or `/5` is for the copy just made. After another edit it is refused.
 - A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps, unless you choose "Keep this model here".

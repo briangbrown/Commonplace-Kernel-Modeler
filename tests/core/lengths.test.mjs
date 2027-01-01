@@ -1,14 +1,16 @@
-// Typed lengths, generated from a seed: what the parser reads today and must go on reading.
-// The everyday forms it still refuses or misreads (BUG-13, UX-5) are not here: they come with D013-1.
+// Typed lengths, generated from a seed: the forms that the parser reads, and that what is printed reads back.
+// typed-text.test.mjs holds the forms by name, pairs of sizes, and what is refused with which words.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FT, generator, IN } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
-const { parseLength, formatLength } = await createCore();
+const { typed: reads, formatLength } = await createCore();
+const parseLength = (text, units) => reads.length(text, units).value ?? null;
 const SEED = 20261231,
     EACH = 400;
 const UNITS = ['ftin', 'm', 'mm'];
+const LONGEST = 10000; // meters
 
 /** A decimal number as typed, with its value made from whole numbers: `12`, `12.5`, `.5`. */
 function decimal({ whole, pick }) {
@@ -75,7 +77,7 @@ const FORMS = {
         const p = fraction(g);
         return [`${p.text}"`, p.value * IN];
     },
-    // without the inch mark a fraction is read as inches in every setting, which is right in this one only (BUG-13)
+    // without the inch mark a fraction is inches in this setting only, and refused in the others (BUG-13)
     'a fraction without a mark': (g) => {
         const i = g.whole(0, 90),
             p = fraction(g);
@@ -83,6 +85,18 @@ const FORMS = {
     },
 };
 
+/** Demands that `typed` is read as that many meters, or refused when that is longer than 10 km. */
+function means(typed, units, meters, label) {
+    if (Math.abs(meters) > LONGEST) {
+        assert.match(reads.length(typed, units).refused ?? '', /longer than 10 km/, `${label}: "${typed}"`);
+        return;
+    }
+    const read = parseLength(typed, units);
+    assert.ok(
+        read !== null && Math.abs(read - meters) <= 1e-12 * Math.max(1, Math.abs(meters)),
+        `${label}: "${typed}" in ${units} gave ${read}, not ${meters}`,
+    );
+}
 for (const [form, make] of Object.entries(FORMS)) {
     test(`reads ${EACH} generated lengths written as ${form}`, () => {
         const g = generator(SEED);
@@ -90,13 +104,8 @@ for (const [form, make] of Object.entries(FORMS)) {
             const [text, meters, only] = make(g),
                 sign = g.pick(['', '', '-', '- ']),
                 typed = `${g.pick(['', ' '])}${sign}${text}${g.pick(['', ' '])}`;
-            for (const units of only ? [only] : UNITS) {
-                const read = parseLength(typed, units);
-                assert.ok(
-                    read !== null && Math.abs(read - (sign ? -meters : meters)) <= 1e-12 * Math.max(1, meters),
-                    `seed ${SEED}, no. ${k}: "${typed}" in ${units} gave ${read}, not ${sign ? -meters : meters}`,
-                );
-            }
+            for (const units of only ? [only] : UNITS)
+                means(typed, units, sign ? -meters : meters, `seed ${SEED}, no. ${k}`);
         }
     });
 }
@@ -105,11 +114,10 @@ test('generated lengths are printed and read back within half of the last digit 
     const g = generator(SEED),
         step = { ftin: IN / 16, m: 0.001, mm: 0.0001 };
     for (let k = 0; k < 4 * EACH; k++) {
-        const size = 10 ** (g.next() * 7 - 3),
-            sign = g.pick([1, -1]); // 1 mm to 10 km
+        const size = 10 ** (g.next() * 9 - 5),
+            sign = g.pick([1, -1]); // 0.01 mm, which prints as zero, to 10 km
         for (const units of UNITS) {
-            // a negative length in millimeters is left out: its decimal is lost today (D013-1)
-            const meters = units === 'mm' ? size : sign * size;
+            const meters = sign * size;
             const text = formatLength(meters, units),
                 read = parseLength(text, units);
             assert.ok(

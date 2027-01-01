@@ -1,8 +1,9 @@
 // A typed value changes only the edit it was typed for, and the tools forget an edit with the state it was made in (D001-6).
 // tests/core/typed-values.test.mjs tests the rule itself, without a page.
-import { expect, test } from './app.mjs';
+import { expect, FT, test } from './app.mjs';
 
 const NOT_NOW = /^“.+” is not a value this tool can use right now\.$/;
+const ZERO = /^“0” is too small: a size is at least 0\.001 mm\. Type, for example, 12'-6"\.$/;
 const NOT_NEWEST = /^That value changed nothing: the edit it was for was refused, undone or followed by another\.$/;
 
 /** Types a value that must be refused, and expects the model and both step lists as they were. */
@@ -258,7 +259,7 @@ test('a copy takes a distance, then counts, and after a count no distance', asyn
     const { undo } = await app.session();
     await app.type(`5'`);
     expect([await along(app), (await app.session()).undo], 'the copy, corrected').toEqual([[5], undo]);
-    await app.type('3x');
+    await app.type('x3');
     expect([await along(app), (await app.session()).undo], 'three copies, one step more').toEqual([
         [5, 10, 15],
         undo + 1,
@@ -272,14 +273,57 @@ test('a copy takes a distance, then counts, and after a count no distance', asyn
     await refuses(app, '4x', NOT_NEWEST);
 });
 
+test('a count is refused with its reason: nothing was copied, or it is out of range', async ({ app }) => {
+    const copyFirst = /^Copy first \(hold Ctrl or Option\), then type a count such as 5x\.$/;
+    await app.open();
+    await app.box(4, 4, 4);
+    for (const key of ['m', 'q']) {
+        await app.press('Control+a', key);
+        await app.click([2, 0, 4]);
+        if (key === 'q') await app.click([4, 0, 4]);
+        for (const count of ['5x', 'x5', '/5']) {
+            await refuses(app, count, copyFirst);
+            await app.press('Escape');
+        }
+        await app.press('Escape');
+    }
+    await copyCube(app);
+    for (const count of ['501x', '0x', '/0']) {
+        await refuses(app, count, /^“.+” is no count: one goes from 1 to 500\. Type, for example, 5x or \/5\.$/);
+        await app.press('Escape');
+    }
+    await app.type('2x');
+    expect(await along(app)).toEqual([10, 20]);
+});
+
+test('a factor of zero is refused with an example', async ({ app }) => {
+    await app.open();
+    await app.box(4, 4, 4);
+    await app.press('Control+a', 'g', 's');
+    await app.click([4, 0, 4]);
+    for (const factor of ['0', '-2']) {
+        await refuses(app, factor, /^A factor is above zero\. Type, for example, 1\.5\.$/);
+        await app.press('Escape');
+    }
+});
+
 test('after a count that reaches too far, a smaller one still follows the copy', async ({ app }) => {
-    await cubeAndCopy(app);
-    await app.type('900000000m');
+    const far = 999_985_000,
+        x = far / FT;
+    await app.open();
+    await app.box(4, 4, 4);
+    await app.press('Control+a', 'g');
+    await app.openFar(far);
+    await app.press('Control+a', 'm');
+    await app.click([x, 0, 0], { hold: 'Control' });
+    await app.press('ArrowRight');
+    await app.hover([x + 3, 0, 0]);
+    await app.type('10000m');
     const { undo } = await app.session();
     await refuses(app, '2x', /^That reaches more than 1,000,000 km/);
     await app.type('/2');
     expect([(await app.model()).groups.length, (await app.session()).undo], 'two copies, one step more').toEqual([
-        2,
+        3,
         undo + 1,
     ]);
 });
@@ -290,9 +334,11 @@ test('a height of zero is refused, and the push stays to be corrected', async ({
     await app.press('p');
     await app.click([2, 2, 4]);
     await app.nudge(0, -60);
-    await refuses(app, '0');
+    await refuses(app, '0', ZERO);
+    await app.press('Escape'); // empties the box: a refused text stays in it
     await app.type(`1'`);
-    await refuses(app, '0');
+    await refuses(app, '0', ZERO);
+    await app.press('Escape');
     await app.type(`2'`);
     expect(await volumes(app)).toEqual([96]);
 });

@@ -46,31 +46,122 @@ const state = {
 
 /* ───────────────────────────── 2. Units ───────────────────────────── */
 
-/** A typed length in meters, or null. A bare number is inches, meters or millimeters by unit setting. */
-function parseLength(text, units = state.units) {
-    let s = String(text).trim().toLowerCase();
-    if (!s) return null;
-    let sign = 1;
-    if (s[0] === '-') { sign = -1; s = s.slice(1).trim(); }
-    let m = s.match(/^(\d+(?:\.\d+)?|\.\d+)\s*(mm|cm|m|ft|in)$/);
-    if (m) return sign * parseFloat(m[1]) * { mm: 0.001, cm: 0.01, m: 1, ft: FT, in: IN }[m[2]];
-    m = s.match(/^(\d+(?:\.\d+)?|\.\d+)$/);
-    if (m) return sign * parseFloat(m[1]) * { ftin: IN, m: 1, mm: 0.001 }[units];
-    m = s.match(/^(?:(\d+(?:\.\d+)?|\.\d+)\s*')?\s*(?:(\d+(?:\.\d+)?|\.\d+)(?![\d.]*\s*\/))?\s*(?:(\d+)\s*\/\s*(\d+))?\s*"?$/);
-    if (m && (m[1] || m[2] || m[3])) {
-        const frac = m[3] ? parseInt(m[3], 10) / parseInt(m[4], 10) : 0;
-        if (!Number.isFinite(frac)) return null;
-        return sign * ((m[1] ? parseFloat(m[1]) * FT : 0) + ((m[2] ? parseFloat(m[2]) : 0) + frac) * IN);
+/** What a bare number counts, by the unit setting. */
+const BARE = { ftin: IN, m: 1, mm: 0.001 };
+const METERS = { mm: 0.001, cm: 0.01, m: 1, ft: FT, foot: FT, feet: FT, '\'': FT, in: IN, inch: IN, inches: IN, '"': IN };
+const METRIC = [METERS.m, METERS.cm, METERS.mm];
+/** What a refusal shows as an example. */
+const SIZE_LIKE = { ftin: '12\'-6"', m: '2.4', mm: '2400' }, PAIR_LIKE = { ftin: '8\'x10\'', m: '2.4x3.5', mm: '2400x3500' };
+/** The smallest size of a shape and the longest length, in meters. Beyond 10 km the numbers of the display are about 1 mm apart. */
+const SMALLEST = 1e-6, LONGEST = 10000;
+const quoted = (text) => `“${text.length > 24 ? `${text.slice(0, 24)}…` : text}”`;
+
+/** A typed text with plain marks in place of typographic ones: curly quotes, primes, ½, × and long dashes. */
+const plain = (text) => String(text)
+    .replace(/(\d?)([¼-¾⅐-⅞])(?=(\d?))/g, (_, before, c, after) => `${before && `${before} `}${c.normalize('NFKC').replace('\u2044', '/')}${after && ' '}`)
+    .replace(/[‘’′]/g, '\'').replace(/[“”″]|''/g, '"').replace(/[\u2010-\u2015\u2212]/g, '-').replace(/×/g, 'x').toLowerCase().trim();
+
+/** A number whose commas could group its thousands, and the same text without those commas. */
+const GROUPED = /(^|[^\d.,])([1-9]\d{0,2}(?:,\d{3})+)(?![\d,])/g;
+const ungrouped = (text) => text.replace(GROUPED, (_, before, number) => before + number.replaceAll(',', ''));
+const pointed = (text) => text.replaceAll(',', '.');
+const twoMeanings = (text) => new Refusal(`${quoted(text)} has two meanings. Type ${ungrouped(text)} or ${pointed(text)}.`);
+/** A sign, then a fraction that a whole number can precede, or a number; then a unit. */
+const TERM = /\s*([-+]?)\s*(?:(?:(\d+)(?:\s+|-))?(\d+)\s*\/\s*(\d+)|(\d+(?:\.\d*|,\d+)?|[.,]\d+))\s*(mm|cm|m|feet|foot|ft|inches|inch|in|['"])?\s*/y;
+/** The terms of a length, such as the two of `12'-6"`, or null if the text is no row of terms. */
+function termsOf(text) {
+    const terms = [];
+    TERM.lastIndex = 0;
+    while (TERM.lastIndex < text.length) {
+        const m = TERM.exec(text);
+        if (!m) return null;
+        const [, sign, whole = 0, over, under, number, unit] = m;
+        // only inches follow a dash or a plus, after their feet, and in `20',6"` the comma is no decimal mark
+        if (terms.length && ((sign && terms.at(-1).unit !== FT) || number?.startsWith(','))) return null;
+        terms.push({ sign, value: over ? Number(whole) + Number(over) / Number(under) : parseFloat(pointed(number)), fraction: !!over, unit: unit ? METERS[unit] : null });
     }
-    return null;
+    return terms;
+}
+/** The size of the terms together: one alone, feet and inches, or metric units from large to small. Anything else has none, NaN. */
+function sumOf(terms, units) {
+    const [first, second] = terms;
+    if (terms.length === 1) return first.value * (first.unit ?? BARE[units]);
+    if (first.unit === FT) return terms.length === 2 && (second.unit ?? IN) === IN ? first.value * FT + second.value * IN : NaN;
+    const falls = terms.every((t, i) => METRIC.includes(t.unit) && !t.fraction && (!i || t.unit < terms[i - 1].unit));
+    return falls ? terms.reduce((sum, t) => sum + t.value * t.unit, 0) : NaN;
+}
+/** The terms of a length and its size in meters, which is NaN when the text is no length. */
+function measured(text, units) {
+    const terms = (text.length <= 64 && termsOf(text)) || [];
+    return { terms, size: terms.length ? sumOf(terms, units) : NaN };
+}
+const isLength = (text, units) => Number.isFinite(measured(text, units).size);
+/**
+ * One length in plain marks, in meters, and whether it is `bare`, without a unit. A comma is a decimal mark, and refused
+ * where it could also group thousands. Text that is a length only without such commas, as 1,000,000, is refused too.
+ */
+function readLength(text, units, like) {
+    const whole = ungrouped(text), decimal = isLength(text, units);
+    if (decimal && whole !== text) throw twoMeanings(text);
+    const { terms, size } = measured(whole, units), bare = terms.every((t) => t.unit === null);
+    if (!Number.isFinite(size)) throw new Refusal(`${quoted(text)} cannot be read as a length. Type, for example, ${like}.`);
+    if (bare && terms[0].fraction && units !== 'ftin') throw new Refusal(`The fraction ${quoted(text)} needs a unit. Type ${whole}" for inches, or a decimal such as ${SIZE_LIKE[units]}.`);
+    if (size > LONGEST) throw new Refusal(`${quoted(text)} is longer than 10 km, the most that can be typed. Type, for example, ${like}.`);
+    if (!decimal) throw new Refusal(`${quoted(text)} groups its digits with commas. Type ${whole}.`);
+    return { meters: terms[0].sign === '-' ? -size : size, bare };
+}
+const tooSmall = (text, like) => new Refusal(`${quoted(text)} is too small: a size is at least 0.001 mm. Type, for example, ${like}.`);
+
+/** A typed length in meters. What has no meaning, or two, is refused. A bare number is inches, meters or millimeters by unit setting. */
+function parseLength(text, units = state.units) { return readLength(plain(text), units, SIZE_LIKE[units]).meters; }
+/** A typed length that is the size of something, so it is not zero. With `signed` it may be below zero, which turns the direction. */
+function parseSize(text, signed = false) {
+    const len = parseLength(text);
+    if ((signed ? Math.abs(len) : len) < SMALLEST) throw tooSmall(plain(text), SIZE_LIKE[state.units]);
+    return len;
+}
+/** Whether the browser's language writes a comma as its decimal mark. */
+function decimalComma() {
+    try { return new Intl.NumberFormat(navigator.language).format(1.5).includes(','); } catch { return false; }   // a language that Intl does not know
+}
+/** Two numbers with a comma between them, or one with a decimal comma: 8,10 and ,10, also with points that group, 1.200,50. */
+const COMMA_ALONE = /^[-+]?(?:\d*|\d{1,3}(?:\.\d{3})+),\d+$/;
+/** The text `s`, in which only one of two sizes has a unit, as the one size that it may be instead: `1.5m` for `1,5m`. */
+function asOneSize(s, units) {
+    const offers = /\d,\d/.test(s) ? [ungrouped(s), pointed(s)].filter((t) => t !== s && isLength(t, units)) : [];
+    return offers.length ? `${offers.join(' or ')} for one size, or ` : '';
+}
+/**
+ * One or two typed sizes in meters, with null for one that is left out, as in `,10`. A semicolon or an x always separates
+ * them, and then a comma is a decimal mark. Otherwise the comma separates, unless that is ambiguous to the user (`comma`).
+ */
+function parsePair(text, units = state.units, comma = decimalComma()) {
+    const s = plain(text), like = PAIR_LIKE[units], marked = /[;x]/.test(s);
+    if (comma && COMMA_ALONE.test(s)) throw new Refusal(`${quoted(s)} has two meanings. Type ${s.replace(',', ';')} for two sizes, or ${pointed(s.replaceAll('.', ''))} for one.`);
+    const parts = s.split(marked ? /[;x]/ : ',').map((t) => t.trim());
+    if (parts.length > 2) throw new Refusal(`${quoted(s)} has more than two sizes. Type, for example, ${like}.`);
+    if (!parts.some(Boolean)) throw new Refusal(`${quoted(s)} holds no size. Type, for example, ${like}.`);
+    const sizes = parts.map((t) => t ? readLength(t, units, like) : null);
+    if (sizes.length === 2 && sizes[0] && sizes[1] && sizes[0].bare !== sizes[1].bare) throw new Refusal(`In ${quoted(s)} only one of two sizes has a unit. Type ${marked ? '' : asOneSize(s, units)}${like} for two.`);
+    const small = sizes.findIndex((z) => z && z.meters < SMALLEST);
+    if (small >= 0) throw tooSmall(parts[small], like);
+    return sizes.map((z) => z && z.meters);
+}
+/** A typed number that has no unit, such as an angle in degrees: `what` and an example name it in a refusal. */
+function parseNumber(text, what, like) {
+    const s = plain(text), m = s.length <= 64 && s.match(/^([-+]?)\s*(\d+(?:\.\d*|,\d+)?|[.,]\d+)$/);
+    if (!m) throw new Refusal(`${quoted(s)} cannot be read as ${what}. Type, for example, ${like}.`);
+    if (ungrouped(s) !== s) throw twoMeanings(s);
+    return (m[1] === '-' ? -1 : 1) * parseFloat(pointed(m[2]));
 }
 
 function formatLength(meters, units = state.units) {
     if (!Number.isFinite(meters)) return '—';
-    if (units === 'm') return `${meters.toFixed(3)} m`;
-    if (units === 'mm') return `${(meters * 1000).toFixed(meters * 1000 % 1 < 0.05 || meters * 1000 % 1 > 0.95 ? 0 : 1)} mm`;
-    const neg = meters < 0 ? '-' : '';
+    // what rounds to zero has no sign
+    if (units === 'm') return `${(+meters.toFixed(3) || 0).toFixed(3)} m`;
+    if (units === 'mm') return `${+(meters * 1000).toFixed(1) || 0} mm`;
     let n = Math.round(Math.abs(meters) / IN * 16);
+    const neg = meters < 0 && n ? '-' : '';
     const feet = Math.floor(n / 192); n -= feet * 192;
     const inch = Math.floor(n / 16); let num = n - inch * 16, den = 16;
     while (num && num % 2 === 0) { num /= 2; den /= 2; }
@@ -1693,23 +1784,25 @@ const refLine = (res) => res?.ref ? [{ a: res.ref, b: res.p, color: res.axis != 
 
 /*
  * A tool may have, beside its handlers `move`, `click`, `down`, `up` and the like:
- *   value(text)  applies a typed value, or answers false
+ *   value(text)  applies a typed value, or answers false when the step has no use for one. Text that it cannot read it
+ *                refuses with a Refusal that says why and shows an example
  *   takes()      whether a typed value means something at this step
  *   lengths      its values are lengths, so letters such as the m of 2.4m belong to them
  *   grabs(ev)    whether a drag of one finger from here begins a step; without it, one always does
  */
 const tools = {};
 const activeTool = () => tools[state.tool];
-const measure = { label: 'Measurements', value: '' };
+const measure = { label: 'Measurements', value: '', refused: false };   // refused: the typed text, which stays to be corrected
 function setMeasure(label, value) { measure.label = label; measure.value = value; drawMeasure(); }
 function drawMeasure() {
     $('#vcb-label').textContent = measure.label;
     const box = $('#vcb');
     box.textContent = state.typing ?? measure.value;
     box.classList.toggle('typing', state.typing !== null);
+    box.classList.toggle('refused', state.typing !== null && measure.refused);
 }
 /** @param {string | null} text */
-function setTyping(text) { state.typing = text; drawMeasure(); }
+function setTyping(text, refused = false) { state.typing = text; measure.refused = refused; drawMeasure(); }
 function endValue() { if (state.typing !== null) setTyping(null); }
 function setStatus(text, err = false) {
     const el = $('#status');
@@ -1724,12 +1817,14 @@ function placeStatus() {
     el.classList.toggle('long', !!el.textContent && el.scrollWidth > el.clientWidth);
 }
 window.addEventListener('resize', placeStatus);
+/** Says how a preview went, unless the line still says why the text in the box was refused. */
+function previewSays(r) { if (!measure.refused) setStatus(r.ok ? '' : r.error?.message, !r.ok); }
 
 function setTool(id) {
     if (!tools[id]) return;
     activeTool()?.cancel?.();
     activeTool()?.deactivate?.();
-    state.tool = id; state.lockAxis = null; state.shiftAxis = null; state.typing = null;
+    state.tool = id; state.lockAxis = null; state.shiftAxis = null; setTyping(null);
     forgetPoints(); hideSnap(); setOverlay(null); setHover(null); clearPreview();
     setMeasure(tools[id].measure || 'Measurements', '');
     for (const b of $$('.tool')) b.classList.toggle('on', b.dataset.tool === id);
@@ -1962,8 +2057,8 @@ tools.line = {
         });
     },
     value(text) {
-        const len = parseLength(text);
-        if (len === null || !this.from) return false;
+        const len = parseSize(text, true);
+        if (!this.from) return false;
         const axis = state.lockAxis;
         let d = this.dir && this.dir.length() > 1e-9 ? this.dir.clone().normalize() : null;
         if (axis !== null) d = AXES[axis].clone().multiplyScalar(d && d.dot(AXES[axis]) < 0 ? -1 : 1);
@@ -1978,7 +2073,7 @@ tools.line = {
 
 tools.rect = {
     name: 'Rectangle', key: 'R', measure: 'Dimensions',
-    hint: 'Click a corner, then the opposite corner. It draws on the face under the cursor, else on the ground. Type two sizes, such as 8,10, and press Enter.',
+    hint: 'Click a corner, then the opposite corner. It draws on the face under the cursor, else on the ground. Type two sizes, such as 8x10, and press Enter.',
     p0: null, n: null, host: null, a: 0, b: 0,
     busy() { return !!this.p0; },
     lengths: true, takes() { return !!this.p0; },
@@ -2015,10 +2110,10 @@ tools.rect = {
         ops.rectangle(corners, host);
     },
     value(text) {
+        const typed = parsePair(text);
         if (!this.p0) return false;
-        const parts = text.split(/[,;]/).map((t) => t.trim());
-        const a = parts[0] ? parseLength(parts[0]) : Math.abs(this.a), b = parts.length > 1 && parts[1] ? parseLength(parts[1]) : Math.abs(this.b);
-        if (a === null || b === null || !(a > 0) || !(b > 0)) return false;
+        const a = typed[0] ?? Math.abs(this.a), b = typed[1] ?? Math.abs(this.b);   // one left out is the pointer's
+        if (!(a > 0) || !(b > 0)) return false;
         this.a = (this.a < 0 ? -1 : 1) * a; this.b = (this.b < 0 ? -1 : 1) * b;
         this.commit();
         return true;
@@ -2061,8 +2156,8 @@ tools.circle = {
         ops.circle(p0, r, n, host);
     },
     value(text) {
-        const r = parseLength(text);
-        if (!this.p0 || r === null || !(r > 0)) return false;
+        const r = parseSize(text);
+        if (!this.p0) return false;
         this.r = r; this.commit();
         return true;
     },
@@ -2119,8 +2214,8 @@ tools.arc = {
         ops.arc(a, b, m);
     },
     value(text) {
-        const len = parseLength(text);
-        if (len === null || !(len > 0) || !this.a) return false;
+        const len = parseSize(text);
+        if (!this.a) return false;
         if (!this.b) { if (!this.dir || this.dir.length() < 1e-9) return false; this.b = this.a.clone().addScaledVector(this.dir.clone().normalize(), len); setMeasure('Bulge', ''); return true; }
         const mid = this.a.clone().add(this.b).multiplyScalar(0.5);
         if (!this.m || this.m.distanceTo(mid) < 1e-9) return false;
@@ -2180,7 +2275,8 @@ tools.push = {
             if (Math.abs(s.d) < 1e-7) { clearPreview(); return; }
             const r = await K.offset(c.part.model, { mode: 'push', faceIds: [s.faceId], distance: s.d / s.scale }, { dryRun: true });
             if (this.s !== s) return;
-            if (r.ok) { showPreviewFrame(r.value.frame, c); setStatus(''); } else setStatus(r.error?.message, true);
+            if (r.ok) showPreviewFrame(r.value.frame, c);
+            previewSays(r);
         });
     },
     click(ev) {
@@ -2219,8 +2315,7 @@ tools.push = {
         });
     },
     value(text) {
-        const len = parseLength(text);
-        if (len === null || Math.abs(len) < 1e-7) return false;
+        const len = parseSize(text, true);
         if (this.s) { this.commit((this.s.d < 0 ? -1 : 1) * len); return true; }
         if (!this.done) return false;
         this.run(len, { replaces: this.done.id });
@@ -2264,11 +2359,11 @@ tools.offset = {
             if (Math.abs(s.d) < 1e-6) { clearPreview(); return; }
             const r = await K.offset(c.part.model, { mode: 'inset', faceIds: [s.faceId], distance: s.d / s.scale }, { dryRun: true });
             if (this.s !== s) return;
-            if (!r.ok) { setStatus(r.error?.message, true); return; }
+            previewSays(r);
+            if (!r.ok) return;
             // Draw the ring only: hide the corner edges the commit will erase (workaround 4).
             const fresh = new Set(r.created?.vertices || []);
             showPreviewFrame(r.value.frame, c, (e) => fresh.has(e.startId) === fresh.has(e.endId));
-            setStatus('');
         });
     },
     click(ev) {
@@ -2295,8 +2390,8 @@ tools.offset = {
         });
     },
     value(text) {
-        const len = parseLength(text);
-        if (len === null || !this.s) return false;
+        const len = parseSize(text, true);
+        if (!this.s) return false;
         this.commit((this.s.d < 0 ? -1 : 1) * len);
         return true;
     },
@@ -2328,13 +2423,11 @@ function repeatable(tool, label, copyLabel, matrixFor) {
         return true;
     };
     tool.repeat = function (text) {
-        const last = this.last;
-        if (!last) return false;
-        const m = text.trim().match(/^(?:(\d+)\s*[x*]|[x*]\s*(\d+))$/i), dv = text.trim().match(/^(?:\/\s*(\d+)|(\d+)\s*\/)$/);
+        const last = this.last, s = plain(text), m = s.match(/^(?:(\d+)\s*[x*]|[x*]\s*(\d+))$/), dv = s.match(/^(?:\/\s*(\d+)|(\d+)\s*\/)$/);
         const n = parseInt(m?.[1] || m?.[2] || dv?.[1] || dv?.[2] || '0', 10);
         if (!m && !dv) return false;
-        if (!last.copy) { setStatus('Copy first (hold Ctrl or Option), then type a count.', true); return true; }
-        if (!(n >= 1) || n > 500) return false;
+        if (!last?.copy) throw new Refusal('Copy first (hold Ctrl or Option), then type a count such as 5x.');
+        if (!(n >= 1) || n > 500) throw new Refusal(`${quoted(s)} is no count: one goes from 1 to 500. Type, for example, 5x or /5.`);
         const id = newId('t'), follows = [last.id, ...last.counts];   // a count typed before this one can still be refused
         last.counts.push(id);
         ops.arrayCopies(copyLabel + ' array', n, (k) => matrixFor(this.scaleAmount(last.amount, dv ? k / n : k), last.frame), { id, follows });
@@ -2393,7 +2486,6 @@ tools.move = {
     value(text) {
         if (this.repeat(text)) return true;
         const len = parseLength(text);
-        if (len === null) return false;
         const dirOf = (d) => state.lockAxis !== null ? AXES[state.lockAxis].clone().multiplyScalar(d.dot(AXES[state.lockAxis]) < 0 ? -1 : 1) : d.clone().normalize();
         if (this.s) {
             if (this.s.delta.length() < 1e-9 && state.lockAxis === null) return false;
@@ -2473,8 +2565,7 @@ tools.rotate = {
     },
     value(text) {
         if (this.repeat(text)) return true;
-        const deg = parseFloat(text);
-        if (!Number.isFinite(deg) || !/^-?[\d.]+\s*°?$/.test(text.trim())) return false;
+        const deg = parseNumber(text.replace(/\s*°\s*$/, ''), 'an angle in degrees', '22.5');
         if (this.s?.stage === 2) { this.apply(this.s.target, (this.s.angle < 0 ? -1 : 1) * deg * Math.PI / 180, this.s.copy); return true; }
         return !this.s && this.correct(deg * Math.PI / 180);
     },
@@ -2563,8 +2654,9 @@ tools.scale = {
         ops.transform('Scale', target, this.matrix(g, f));
     },
     value(text) {
-        const f = parseFloat(text);
-        if (!this.s || !Number.isFinite(f) || !(f > 0) || !/^[\d.]+$/.test(text.trim())) return false;
+        const f = parseNumber(text, 'a factor', '1.5');
+        if (!(f > 0)) throw new Refusal('A factor is above zero. Type, for example, 1.5.');
+        if (!this.s) return false;
         this.commit(f);
         return true;
     },
@@ -2853,8 +2945,10 @@ canvas.addEventListener('wheel', (e) => {
 const SHORTCUTS = { ' ': 'select', l: 'line', r: 'rect', c: 'circle', a: 'arc', p: 'push', m: 'move', q: 'rotate', s: 'scale', f: 'offset', w: 'follow', e: 'eraser', b: 'paint', t: 'tape', o: 'orbit', h: 'pan' };
 const COPY_KEYS = ['Control', 'Meta', 'Alt'];
 const isShortcut = (key) => Object.hasOwn(SHORTCUTS, key) || key === 'z' || key === 'g';
+/** What can begin a value, typographic marks included, and the x of `x5` and of `x10`, where the pointer gives the first size. */
+const VALUE_BEGUN = /^[\d.,;x×+\-*/'"‘’′“”″\u2010-\u2015\u2212¼-¾⅐-⅞]$/i;
 /** The units whose first letters are shortcuts too: m, mm, cm and ft, right after a number. */
-const UNIT_BEGUN = /[\d.]\s*[mcf]$/i;
+const UNIT_BEGUN = /[\d.¼-¾⅐-⅞]\s*[mcf]$/i;
 /**
  * Whether a key is a shortcut, and no part of the value being typed. After a first letter every other is part of it, so
  * that Enter refuses a word such as the one in `45 deg` whole, and no letter of it chooses a tool.
@@ -2883,7 +2977,8 @@ function shortenValue() {
  */
 function typeKey(e) {
     const k = e.key, text = state.typing;
-    if (!text && /^[\d.'"\-/*]$/.test(k)) { startValue(k); return true; }
+    if (e.altKey && k.length === 1) activeTool().noTap?.();   // on a Mac, Option types curly quotes and long dashes
+    if (!text && VALUE_BEGUN.test(k)) { startValue(k); return true; }
     if (text === null) return false;
     if (k === 'Escape') { setTyping(null); return true; }
     if (k === 'Backspace' || k === 'Delete') { shortenValue(); return true; }
@@ -2893,13 +2988,19 @@ function typeKey(e) {
     setTyping(text + k);
     return true;
 }
+/** Hands a typed value to the tool, and answers why it was refused, or null. */
+function giveValue(text) {
+    try { return activeTool().value?.(text) ? null : `“${text}” is not a value this tool can use right now.`; }
+    catch (e) { if (!(e instanceof Refusal)) throw e; return e.message; }
+}
+/** Enter: a text that is refused stays in the box, to be corrected, until Escape or whatever else ends a value. */
 function applyTyped() {
     const text = state.typing?.trim();
-    setTyping(null);
-    if (!text) return;
-    const ok = activeTool().value?.(text);
-    if (ok && pointer.touches.size) pointer.press = null;   // the finger that aimed the step has nothing more to place
-    if (!ok) setStatus(`“${text}” is not a value this tool can use right now.`, true);
+    if (!text) { setTyping(null); return; }
+    const refusal = giveValue(text);
+    setTyping(refusal ? text : null, !!refusal);
+    if (refusal) setStatus(refusal, true);
+    else if (pointer.touches.size) pointer.press = null;   // the finger that aimed the step has nothing more to place
 }
 window.addEventListener('keydown', (e) => {
     const t = /** @type {HTMLElement} */ (e.target);
@@ -2907,6 +3008,7 @@ window.addEventListener('keydown', (e) => {
     const k = e.key, lower = k.length === 1 ? k.toLowerCase() : k;
     if (e.ctrlKey || e.metaKey) {
         if (k.length === 1) activeTool().noTap?.();
+        if (measure.refused && (lower === 'z' || lower === 'y')) endValue();
         if (lower === 'z') { e.preventDefault(); if (e.shiftKey) redoAction(); else undoAction(); }
         else if (lower === 'y') { e.preventDefault(); redoAction(); }
         else if (lower === 's') { e.preventDefault(); if (!e.repeat) commands.save(); }

@@ -215,6 +215,16 @@ export class App {
         );
         await this.drawn();
     }
+    /** Opens the model again with its first group so many meters out along the red axis, farther than a size can be typed. */
+    async openFar(x) {
+        const file = await this.contents();
+        file.insts[0].matrix[12] = x;
+        await this.openFile({
+            name: 'far.json',
+            mimeType: 'application/json',
+            buffer: Buffer.from(JSON.stringify(file)),
+        });
+    }
 
     // ── Reading ──
 

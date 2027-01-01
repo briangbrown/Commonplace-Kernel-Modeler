@@ -2,7 +2,7 @@
 // tests/reader.test.mjs tests the reader itself.
 import { readFileSync } from 'node:fs';
 import { documentOf, frozen, oversized, refused } from '../fixtures/index.mjs';
-import { expect, test } from './app.mjs';
+import { expect, FT, test } from './app.mjs';
 
 const KEY = 'plumbline.autosave.v1';
 const stored = (app) => app.page.evaluate((key) => localStorage.getItem(key), KEY);
@@ -101,12 +101,13 @@ test('an edit and two files that start at once are done in that order, and undo 
     ]);
 });
 
-/** A group of a box, with Move ready to take a length along the red axis. */
-async function groupToMove(app) {
+/** A box in a group, `x` meters out along the red axis, and there a tool that is ready to take a length along it. */
+async function farGroup(app, x, tool) {
     await app.box(4, 4, 3);
-    await app.click([2, 0, 1], { count: 3 });
-    await app.press('g', 'm');
-    await app.click([0, 0, 0]);
+    await app.press('Control+a', 'g');
+    await app.openFar(x);
+    await app.press('Control+a', tool);
+    await app.click([x / FT, 0, 0]);
     await app.press('ArrowRight');
 }
 const TOO_FAR = {
@@ -117,25 +118,23 @@ const TOO_FAR = {
 test('a length that no saved model can hold is refused, and changes nothing', async ({ app }) => {
     await app.open('');
     await app.command('new');
-    await app.press('l');
-    await app.click([0, 0, 0]);
-    await app.press('ArrowRight');
-    await app.type('1000000001m');
-    expect((await app.session()).status).toEqual(TOO_FAR);
-    expect((await app.model()).edges).toBe(0);
-    await app.press('Escape');
-    await groupToMove(app);
+    await farGroup(app, 999_995_000, 'l');
     const before = await app.contents();
-    await app.type('2000000000m');
-    expect((await app.session()).status).toEqual(TOO_FAR);
-    expect(await app.contents()).toEqual(before);
+    for (const tool of ['l', 'm']) {
+        await app.press(tool);
+        await app.click([999_995_000 / FT, 0, 0]);
+        await app.press('ArrowRight');
+        await app.type('10000m');
+        expect((await app.session()).status, tool).toEqual(TOO_FAR);
+        expect(await app.contents(), tool).toEqual(before);
+    }
 });
 
 test('a model made at the very limit of a saved model comes back', async ({ app }) => {
     await app.open('');
     await app.command('new');
-    await groupToMove(app);
-    await app.type('999999999m');
+    await farGroup(app, 999_989_999, 'm');
+    await app.type('10000m');
     const before = await app.contents();
     expect(before.insts[0].matrix[12]).toBe(999_999_999);
     await app.command('g-explode'); // its far side would pass the limit

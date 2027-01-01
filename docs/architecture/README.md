@@ -63,7 +63,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | Section | What it holds | Main functions |
 | --- | --- | --- |
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
-| 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
+| 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
 | 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `openAfterPush`, `followMeSolid` |
@@ -202,9 +202,10 @@ After a refused digit the value is empty from the start, so that Delete cannot e
 
 A value, also an empty one, lives from its first character until one of these:
 
-- Enter or Escape.
+- Enter, unless the value is refused, or Escape.
 - A key that is a shortcut and no part of the value.
 - A press that works the tool, or any press outside the drawing area. On touch that is a tap or a drag of one finger.
+- Undo or redo, if the value was refused.
 
 Turning, sliding or zooming the view never ends it, with any button, the wheel or any number of fingers.
 While a value lives, Delete and Backspace change only the value.
@@ -213,9 +214,16 @@ The letter right after a number decides what it is: `4p` chooses Push/Pull, and 
 After a first letter, each other letter belongs to the value, so Enter refuses `45 deg` whole.
 When the step takes no value, every shortcut acts.
 
+**What a text means.** Section 2 reads it: `parseLength` a length, `parsePair` the sizes of a rectangle, `parseNumber` an angle or a factor.
+The rules are those of [D013](../designs/D013-units-typed-input.md#the-grammar), in the format with a decimal point for everybody.
+Text with no meaning, or with two, throws a `Refusal` with the reason and an example, and the tool passes it on.
+`applyTyped` shows the message and leaves the text in the box, marked, so that it can be corrected or cleared with Escape.
+While it is marked, a preview does not replace the message.
+A text that only the edit itself refuses, such as a push that the kernel cannot make, is gone from the box by then.
+
 **Ctrl and Option** copy while they are held.
 Pressed and let go, they turn copying on, and the next time off.
-When the key was part of a shortcut such as Ctrl+S, or the window lost it, copying is as it was before the key went down.
+When the key was part of a shortcut such as Ctrl+S or typed a mark, as Option does on a Mac, or the window lost it, copying is as it was before the key went down.
 
 **Held keys.** An arrow key, Escape, G and Ctrl+S act once, however long they are held.
 Undo, redo and the keys of a value repeat.
@@ -233,7 +241,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`, `ops.explode`; `syncView` for `geo` |
 | `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
-| `state` | Units, tool, edited group, axis locks, paint, typed text | Sections 5, 6, 9 to 12 and 14 |
+| `state`, `measure` | Units, tool, edited group, axis locks, paint, typed text; what the measurements box shows, and whether the text in it was refused | Sections 5, 6, 9 to 12 and 14 |
 | `selection` | Sets of face ids, edge ids and instances | Sections 5, 6, 9 to 11 and 14 |
 | `cam` | Eye position and direction | Section 7 |
 | `placements` | What is drawn, by instance id | `syncView` |

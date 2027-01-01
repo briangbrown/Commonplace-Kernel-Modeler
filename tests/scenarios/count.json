@@ -11,7 +11,7 @@
     "history.spec.mjs": 4,
     "hook.spec.mjs": 2,
     "inference.spec.mjs": 2,
-    "input-slips.spec.mjs": 52,
+    "input-slips.spec.mjs": 57,
     "interface.spec.mjs": 4,
     "licenses.spec.mjs": 3,
     "moving.spec.mjs": 2,
@@ -27,9 +27,9 @@
     "start.spec.mjs": 1,
     "targets.spec.mjs": 9,
     "tools.spec.mjs": 16,
-    "typed-values.spec.mjs": 23,
+    "typed-values.spec.mjs": 25,
     "undo-integrity.spec.mjs": 12,
-    "units.spec.mjs": 6,
+    "units.spec.mjs": 11,
     "picture.spec.mjs": 5,
     "view.spec.mjs": 6
   }

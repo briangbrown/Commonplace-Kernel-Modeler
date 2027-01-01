@@ -92,8 +92,8 @@ export const DEFECTS = [
         title: 'A negative length becomes positive',
         finding: 'OPS-2',
         file: 'app.js',
-        find: 'sign = -1; s = s.slice(1)',
-        replace: 'sign = 1; s = s.slice(1)',
+        find: "meters: terms[0].sign === '-' ? -size : size",
+        replace: 'meters: size',
         caughtBy: ["a negative length goes the other way: −1' takes the 3' box to 2'"],
     },
     {

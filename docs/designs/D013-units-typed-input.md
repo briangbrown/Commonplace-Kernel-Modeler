@@ -88,8 +88,8 @@ Measured ([measurements](../reviews/2026-12/measurements.md)): none of the 40,38
 The new one refuses 8,405 that today's accepts.
 No text counted as two kinds for one tool, and all 168,000 printed lengths read back.
 
-**In Phase 0** (D013-1) only lengths and pairs follow these rules, in the point format for everyone.
-But if the browser's language writes a decimal comma, a bare `8,10` in Rectangle is refused: "Type 8;10 for two sizes, or 8.10 for one."
+**In Phase 0** (D013-1) lengths, pairs, angles and factors follow these rules, in the point format for everyone.
+But if the browser language writes decimal commas, `8,10`, `,10` or `1.200,50` in Rectangle is refused: "Type 8;10 for two sizes, or 8.10 for one."
 
 ### Refusals
 
