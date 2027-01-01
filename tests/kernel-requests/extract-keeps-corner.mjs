@@ -1,16 +1,6 @@
 // `extract` leaves a corner on a straight edge, where a line ended that was not extracted.
 // Workaround register row 6: isolate clones the model and erases the rest, which leaves no such corner.
-//
-// Bug report: extract keeps a corner that belongs to a line outside the selection
-//
-// What you expected:
-//   A line ends in the middle of a side of a rectangle, and the face of the rectangle is extracted without the line.
-//   The copy has four corners, as the rectangle has when the line is erased. Pushed, it is a box with six faces.
-// What happened:
-//   The copy has five corners, and the fifth lies on a straight side. Pushed, it has seven faces: two in one plane
-//   where the side was.
-// Anything else:
-//   Erasing the corner from the copy is no general way out. On the outline of a hole, `erase` also fills the hole.
+// Upstream issue 1797 holds this request, filed on 1 January 2027.
 import { draw, erase, extract, loadKernel, Model, offset, query } from '@commonplace-technologies/kernel';
 
 await loadKernel();

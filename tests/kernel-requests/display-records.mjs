@@ -1,17 +1,6 @@
 // Every frame of a changed model keeps the display records of all frames before it.
 // No register row: no public call releases them.
-//
-// Bug report: memory grows with every frame, because each display fill keeps the one before it
-//
-// What you expected:
-//   After an undo and a redo the model is as it was, so taking a frame after each step keeps no more memory.
-// What happened:
-//   The heap in use after a collection grows by about 6 KB a step for a single box, and it does not level off.
-//   Without the calls of `frame` it grows by less than 2 KB. With 100 boxes, an edit and its frame keep about 35 KB.
-//   A new `tessellate(model)` does not release the memory.
-// Anything else:
-//   In core/half-edge/HostPatch, a fill stores the fill before it in `changed.from`, and that link is never cleared,
-//   so the newest fill holds all earlier ones. Clearing it in a scratch copy cut the growth from 72 to 10 KB an edit.
+// Upstream issue 1792 holds this request, filed on 1 January 2027.
 import v8 from 'node:v8';
 import vm from 'node:vm';
 import { draw, loadKernel, Model, offset, query, redo, tessellate, undo } from '@commonplace-technologies/kernel';

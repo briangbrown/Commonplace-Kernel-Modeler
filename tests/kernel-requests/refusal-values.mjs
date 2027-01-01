@@ -1,16 +1,6 @@
 // A refused inset states the largest distance only in its sentence.
 // No register row: the application shows the sentence as it is.
-//
-// Feature request: the largest inset as a number on the refusal, as `stops` has it for a push
-//
-// What you are trying to do:
-//   Show a refusal in feet and inches, or in another language, and offer the largest distance that works.
-//   A push that is too far has `stops: [-2]`. An inset that is too far has the number only in the sentence:
-//   "The most this face allows is about 1.5." The sentence is rounded, and it is in the model's units.
-// What you would like:
-//   `stops` on the refusal of an inset too, unrounded, and the same for every refusal whose sentence states a number.
-// What you have tried instead:
-//   Reading the number out of the sentence. That breaks when the sentence changes.
+// Upstream issue 1799 holds this request, filed on 1 January 2027.
 import { draw, loadKernel, Model, offset } from '@commonplace-technologies/kernel';
 
 await loadKernel();

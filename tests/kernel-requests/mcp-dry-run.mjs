@@ -1,16 +1,6 @@
 // The kernel's MCP server makes the edit when `dryRun: true` is given to a tool that does not list it.
 // No register row: the application does not use the server.
-//
-// Bug report: transform_model, delete_model and set_units ignore dryRun and make the edit
-//
-// What you expected:
-//   The server's instructions tell an agent "Every edit takes dryRun: true to ask whether it would run without making it."
-//   So transform_model with dryRun: true leaves the model where it is, or the call is refused because the field is unknown.
-// What happened:
-//   The model moves. delete_model deletes the model and set_units changes the unit in the same way.
-//   The three tools do not list the field, and unknown fields are dropped in silence, so a misspelled field passes too.
-// Anything else:
-//   Refusing unknown fields on every tool would also catch the misspelled ones.
+// Upstream issue 1793 holds this request, filed on 1 January 2027.
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
