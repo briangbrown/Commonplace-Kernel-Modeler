@@ -45,6 +45,7 @@ This will be release 0.1.0, the first with a number.
 - Two fingers that turn the view no longer finish the shape, paint the face or move the object that you had begun. On touch, a tool now acts when the finger lifts.
 - Holding Ctrl or Option while moving or turning always copies, and holding an arrow key locks the axis. Both used to switch on and off for as long as the key was down.
 - Delete and Backspace no longer erase the selection while you type a value. Enter, Escape, the key of a tool or a click ends the typing. Turning the view does not.
+- A double-click with Push/Pull repeats the last distance, or does nothing if there is none, also when the hand moves a little between the clicks. It used to push the face by a fraction of an inch.
 - A stray digit no longer stops the keys of the tools from working, and choosing a tool empties the measurements box. After you close Units or Theme without a choice, the keys go to the model again.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
@@ -52,6 +53,7 @@ This will be release 0.1.0, the first with a number.
 
 ### Changed
 
+- A double-click with Offset repeats the last distance too.
 - A saved file holds the model and not the steps that led to it, so it is smaller. The place of an erased face, and of an erased line that divided or closed a face, can still be in it. Saving a model that did not change gives the same file again, byte for byte.
 - A count such as `5x` or `/5` is for the copy just made. After another edit it is refused.
 - A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps, unless you choose "Keep this model here".

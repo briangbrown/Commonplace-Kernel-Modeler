@@ -100,7 +100,7 @@ Buttons, shortcuts, tooltips, hints and the reference page come from the rows (D
 | Event | The tool runner |
 | --- | --- |
 | Press, drag, release | Sends two clicks, as click-move-click does |
-| Second click within the double-click time and radius | Sends `repeat`, whatever the travel. Push/Pull and Offset repeat the last distance, or do nothing without one (BUG-10) |
+| Second click within the double-click time and radius | Sends `repeat`, whatever the travel. Push/Pull and Offset repeat the last distance, if any (BUG-10), unless the first click ended a step |
 | `run` | Commits. Later clicks wait. A refusal returns the tool to before the click |
 | `would` | Asks for D007's exact preview, or for `Core.check` when the pointer rests 100 ms. A refusal shows before the click, as advice (KA-7) |
 | Undo during a step | Goes back one step, such as one segment of a line, and takes back what it committed (UX-23) |

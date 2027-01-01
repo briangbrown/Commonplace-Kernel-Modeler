@@ -2030,6 +2030,20 @@ tools.arc = {
     cancel() { this.reset(); },
 };
 
+/**
+ * The second click of a double-click, in Push/Pull and Offset. It ends the step that the first click began with the last
+ * distance, outward or inward as that was, and without one it ends it with nothing. How far the pointer moved between the
+ * two clicks does not matter. When the first click ended a step instead, this one begins no other.
+ */
+function repeatDistance(tool) {
+    if (!tool.s) return;
+    const d = tool.last ?? 0;
+    setMeasure('Distance', formatLength(Math.abs(d))); setStatus('');   // not what the small move measured, or why it was refused
+    tool.commit(d);
+}
+/** The first click found nothing to begin a step on. So it is not the first of a double-click, and a quick one after it begins the step. */
+function beginsNothing(text, error = false) { pointer.last.n = 0; setStatus(text, error); }
+
 tools.push = {
     name: 'Push/Pull', key: 'P', measure: 'Distance',
     hint: 'Click a face, move, click again (or drag). It snaps level with other points and flush with parallel faces. Type a distance; double-click a face to repeat the last one.',
@@ -2068,9 +2082,10 @@ tools.push = {
         });
     },
     click(ev) {
+        if (ev.clicks > 1) { repeatDistance(this); return; }
         if (!this.s) {
             const e = pickEntity(ev.x, ev.y, { edges: false });
-            if (e?.kind !== 'face') { setStatus('Click a face to push or pull.'); return; }
+            if (e?.kind !== 'face') { beginsNothing('Click a face to push or pull.'); return; }
             const c = ctx(), n = hitNormal(e.hit, true);
             const f = c.part.q.face(e.id);
             const scale = f?.normal ? vec(f.normal).applyMatrix4(new M4().copy(c.matrix).setPosition(0, 0, 0)).length() : 1;
@@ -2078,10 +2093,7 @@ tools.push = {
             setHover(null);
             return;
         }
-        const s = this.s;
-        if (ev.clicks === 2 && Math.abs(s.d) < 1e-6 && this.last !== null) { this.commit(this.last); return; }
-        if (ev.clicks === 1) this.move(ev);
-        this.commit(this.s.d);
+        this.move(ev); this.commit(this.s.d);
     },
     commit(d) {
         const s = this.s;
@@ -2119,8 +2131,10 @@ tools.push = {
 
 tools.offset = {
     name: 'Offset', key: 'F', measure: 'Distance',
-    hint: 'Click a face, move inward or outward, click again. Type a distance and press Enter.',
+    hint: 'Click a face, move inward or outward, click again. Type a distance and press Enter; double-click a face to repeat the last one.',
     s: null,
+    last: null,   // the last distance tried, as in Push/Pull: in meters, and positive inside the face
+    made: null,   // the last distance that was not refused
     busy() { return !!this.s; },
     lengths: true, takes() { return !!this.s; },
     /** The cursor's signed distance from the face's edges: positive inside. */
@@ -2156,11 +2170,12 @@ tools.offset = {
         });
     },
     click(ev) {
+        if (ev.clicks > 1) { repeatDistance(this); return; }
         if (!this.s) {
             const e = pickEntity(ev.x, ev.y, { edges: false });
-            if (e?.kind !== 'face') { setStatus('Click a face to offset.'); return; }
+            if (e?.kind !== 'face') { beginsNothing('Click a face to offset.'); return; }
             const c = ctx(), q = c.part.q, f = q.face(e.id);
-            if (!f?.flat) { setStatus('Offset works on flat faces.', true); return; }
+            if (!f?.flat) { beginsNothing('Offset works on flat faces.', true); return; }
             this.s = { faceId: e.id, p0: e.hit.point.clone(), n: hitNormal(e.hit, true), d: 0, edgeIds: f.edgeIds.map((id) => q.edgeIdOf(id)), scale: localLength(c, 1, null) ? 1 / localLength(c, 1, null) : 1 };
             setHover(null);
             return;
@@ -2171,7 +2186,11 @@ tools.offset = {
         const s = this.s;
         this.s = null;
         if (!s || Math.abs(d) < 1e-6) { clearPreview(); return; }
-        ops.inset(s.faceId, d / s.scale);
+        this.last = d;
+        ops.inset(s.faceId, d / s.scale).then((r) => {
+            if (r) this.made = d;
+            if (this.last === d) this.last = this.made;   // unless another distance was tried meanwhile
+        });
     },
     value(text) {
         const len = parseLength(text);
@@ -2556,16 +2575,16 @@ tools.pan = { name: 'Pan', key: 'H', camera: 'pan', cursor: 'move', hint: 'Drag 
 
 /* ───────────────────────────── 10. Input ───────────────────────────── */
 
-const pointer = { press: null, cam: null, last: { t: 0, x: 0, y: 0, n: 0 }, touches: new Map(), steering: false, gesture: null, x: 0, y: 0 };
+const pointer = { press: null, cam: null, last: { t: 0, x: 0, y: 0, n: 0, tool: '' }, touches: new Map(), steering: false, gesture: null, x: 0, y: 0 };
 function evOf(e, clicks = 1) {
     const r = viewEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top, shift: e.shiftKey, ctrl: e.ctrlKey || e.metaKey, alt: e.altKey, clicks, button: e.button };
 }
-/** The plain event of a press, with the number of presses made here in a row. */
+/** The plain event of a press, with the number of presses that this tool got here in a row. */
 function pressOf(e) {
     const now = performance.now(), L = pointer.last, ev = evOf(e);
-    const n = now - L.t < 380 && Math.hypot(ev.x - L.x, ev.y - L.y) < 6 ? L.n + 1 : 1;
-    pointer.last = { t: now, x: ev.x, y: ev.y, n };
+    const n = now - L.t < 380 && Math.hypot(ev.x - L.x, ev.y - L.y) < 6 && L.tool === state.tool ? L.n + 1 : 1;
+    pointer.last = { t: now, x: ev.x, y: ev.y, n, tool: state.tool };
     return { ...ev, clicks: n };
 }
 function startCamera(e, mode) {
@@ -2628,13 +2647,15 @@ function fingerMove(e) {
     pointer.x = ev.x; pointer.y = ev.y;
     press.tool.move?.(ev);
 }
+/** Ends a step where a drag was let go. That was no click: it is never the second of a double-click, and the next press is a first one. */
+function endDrag(tool, ev) { pointer.last.n = 0; tool.click({ ...ev, clicks: 1 }); }
 /** A drag begins a step where the finger landed. In a step begun earlier it only aims, as it does for Paint, which has no steps. */
 function beginDrag(press) {
     const tool = press.tool;
     press.moved = true;
     endValue();
     if (tool.down || !tool.busy || tool.busy() || (tool.grabs && !tool.grabs(press.ev))) return;
-    tool.click(press.ev);
+    tool.click({ ...press.ev, clicks: 1 });
     press.begun = tool.busy();
 }
 function fingerUp(e) {
@@ -2646,7 +2667,8 @@ function fingerUp(e) {
     const tool = press.tool, ev = evOf(e, press.ev.clicks);
     endValue();
     if (tool.up) tool.up(ev);
-    else if (!press.moved || !tool.busy || tool.busy()) tool.click(ev);   // a drag that aimed no step, or one that is over, ends in nothing
+    else if (!press.moved) tool.click(ev);
+    else if (!tool.busy || tool.busy()) endDrag(tool, ev);   // a drag that aimed no step, or one that is over, ends in nothing
 }
 /** The system took a finger away, or the canvas lost it: it did not lift, so it places nothing. */
 function fingerLost(e) {
@@ -2711,7 +2733,7 @@ canvas.addEventListener('pointerup', (e) => {
     const tool = activeTool(), ev = evOf(e, pointer.last.n);
     endValue();
     if (tool.up) tool.up(ev);
-    else if (press.moved && tool.busy?.()) tool.click?.(ev);   // press, drag, release
+    else if (press.moved && tool.busy?.()) endDrag(tool, ev);
 });
 canvas.addEventListener('pointercancel', (e) => {
     if (e.pointerType === 'touch') { fingerLost(e); return; }
