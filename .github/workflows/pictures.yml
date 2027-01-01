@@ -1,0 +1,70 @@
+# Draws the reference pictures on a branch, and saves those that changed there (D005). It is started by hand.
+# docs/architecture/testing.md says when, and what to do with the result.
+name: Pictures
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pictures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs the packages and the code of the branch, so it may only read.
+  draw:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Pictures change on a branch, together with the look
+        if: github.ref_type != 'branch' || github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::Start it again, and choose the branch that changes the look."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test reference --update-snapshots=changed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: tests/pictures/*.png
+          if-no-files-found: error
+
+  # The one job here that may write. It runs nothing of the branch, and takes nothing but pictures from the first job.
+  save:
+    needs: draw
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: true
+      - name: Commit the pictures that changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name pictures --dir "$RUNNER_TEMP/pictures"
+          mkdir -p tests/pictures
+          cp "$RUNNER_TEMP"/pictures/*.png tests/pictures/
+          git add tests/pictures
+          if git diff --cached --quiet; then
+            echo "::notice::Every picture is as it was. Nothing was saved."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "Renew the reference pictures" --message "Drawn by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+          echo "::notice::Look at each picture of this commit, give the reason for the new look in it, and push: that push starts the checks."

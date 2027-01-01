@@ -39,6 +39,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/defects/` | Ways to break the application that the browser tests must notice, and their runner. |
 | `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | Tests of the smoke test, on a made-up site with one fault at a time, and of the release check and the move, on a made-up repository, and of what the release workflow and the rulesets must contain. Run in Node. |
+| `tests/workflows.test.mjs` | Tests of all workflows: which job may write, that an action has one version, pinned by its commit, and that no text from outside becomes a command. Also of what the workflow Pictures saves, on a made-up repository. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
@@ -251,6 +252,8 @@ The host builds each push with `npm run build:site` and serves `dist/` ([ADR-001
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 `.github/workflows/ci.yml` runs the build, the checks of code and documents and the tests on every pull request and on `main`.
 Its last job, `gate`, passes only if all the others did.
+Only two jobs of all workflows may write, and neither runs a package or a test: `move` of the release, and `save` of `.github/workflows/pictures.yml`.
+That workflow is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares four things:
 
 - **Versions.** `package.json`, `package-lock.json`, the installed packages and `THIRD-PARTY-NOTICES.txt` name one exact version for all kernel packages. The notices stand for `vendor.js`, which the same build writes and which names no version. `kernel-floor`, described under "Saved files", is outside this comparison.
@@ -275,7 +278,7 @@ A changed file changes nothing by itself: the owner imports it under Settings, R
 | The same | By hand, with the tag of an earlier release | `rollback` checks the way back, then `move` and `smoke` as above. The newest tag leads forward again. |
 
 - **The release check** reads the tag's commit: it is on `main`, comes after what is live, and has the version in `package.json`, its section in `CHANGELOG.md` and the addresses of all earlier minor releases in `_redirects`. The version is one step after the newest release. An old tag counts as a release only if it passes the same rules, so one that was refused uses up its number and nothing else. A way back must not pass a release that `CHANGELOG.md` on `main` marks `barrier`.
-- **The move** first creates a branch such as `v0.1` for a minor release that is replaced, at the commit that was live. A branch that is already there must be at a release of that version. Each push names the commit that it expects to replace, so it fails when something else has moved the branch. This is the only job that may write, and it installs no package.
+- **The move** first creates a branch such as `v0.1` for a minor release that is replaced, at the commit that was live. A branch that is already there must be at a release of that version. Each push names the commit that it expects to replace, so it fails when something else has moved the branch. It installs no package.
 - **The smoke test** waits up to ten minutes until the address serves the expected commit. Then it compares the list of files, each file's hash, the headers and the redirects with what was built, asks for an unknown address, and starts the page: no error, no failed request, nothing against the security policy, and the right build stamp. It names every difference.
 
 ## Content security policy

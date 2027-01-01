@@ -507,30 +507,3 @@ test('the live site is still proven when its notes cannot be published', () => {
     assert.equal(status, 0, 'a step that fails would skip the smoke test');
     assert.match(stdout, /^::warning::The notes of v0\.1\.0 are not published/);
 });
-
-test('only the job that moves the live site may write, and it runs no package', () => {
-    for (const workflow of ['ci', 'preview', 'release']) {
-        const text = read(`.github/workflows/${workflow}.yml`);
-        assert.match(text, /^permissions:\n {2}contents: read$/m, workflow);
-        assert.doesNotMatch(text, /secrets\./, workflow);
-        for (const [name, job] of Object.entries(jobsOf(workflow))) {
-            const isMove = workflow === 'release' && name === 'move';
-            assert.equal(/: write/.test(job), isMove, `${workflow}, ${name}`);
-            assert.equal(/persist-credentials: true/.test(job), isMove, `${workflow}, ${name}`);
-            if (job.includes('actions/checkout')) assert.match(job, /persist-credentials: /, `${workflow}, ${name}`);
-            if (isMove) assert.doesNotMatch(job, /\bnpm |\bnpx /);
-        }
-    }
-});
-
-test('no text from outside becomes a part of a command, and every action has the pin that CI has', () => {
-    const pins = (text) => new Set([...text.matchAll(/uses: (.+)/g)].map(([, use]) => use));
-    const known = pins(read('.github/workflows/ci.yml'));
-    for (const workflow of ['preview', 'release']) {
-        const text = read(`.github/workflows/${workflow}.yml`),
-            commands = [...text.matchAll(/^( *)(?:- )?run: (?:\|\n((?:\1 {2,}.*\n)+)|(.*))/gm)];
-        assert.equal(commands.length, text.match(/\brun: /g).length, workflow);
-        for (const [command] of commands) assert.doesNotMatch(command, /\$\{\{/, command);
-        for (const pin of pins(text)) assert.ok(known.has(pin), pin);
-    }
-});

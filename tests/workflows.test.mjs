@@ -1,0 +1,191 @@
+// What every workflow must keep to (D005, D006): which job may write, which version of an action runs, and that no text
+// from outside becomes a command. And what the workflow Pictures saves, on a made-up repository.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { after, test } from 'node:test';
+
+// Git must not read the settings of whoever runs the tests.
+const GIT = { ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' };
+
+const FOLDER = path.join(import.meta.dirname, '../.github/workflows'),
+    WORKFLOWS = fs.readdirSync(FOLDER).map((file) => path.basename(file, '.yml')),
+    read = (workflow) => fs.readFileSync(path.join(FOLDER, `${workflow}.yml`), 'utf8');
+
+// Every other job may only read. A job that may write runs no package and no test of the repository.
+const WRITERS = {
+    'release/move': 'contents', // moves the branch of the live site
+    'pictures/save': 'contents', // saves reference pictures on the branch it was started on
+};
+
+/** The jobs of a workflow, each as its text. */
+const jobsOf = (workflow) =>
+    Object.fromEntries(
+        read(workflow)
+            .split(/^jobs:\n/m)[1]
+            .split(/^(?= {2}[\w-]+:\n)/m)
+            .filter((job) => /^ {2}\w/.test(job))
+            .map((job) => [/^ {2}([\w-]+):/.exec(job)[1], job]),
+    );
+
+/** Every job, with the workflow it belongs to, and what it may write. */
+const JOBS = WORKFLOWS.flatMap((workflow) =>
+    Object.entries(jobsOf(workflow)).map(([name, text]) => ({
+        id: `${workflow}/${name}`,
+        text,
+        writes: [...text.matchAll(/^ {6}([\w-]+): write$/gm)].map(([, right]) => right),
+    })),
+);
+
+test('only the jobs named here may write, and they run no package', () => {
+    const writing = JOBS.filter((job) => job.writes.length);
+    assert.deepEqual(Object.fromEntries(writing.map((job) => [job.id, job.writes.join(', ')])), WRITERS);
+    for (const { id, text } of writing) assert.doesNotMatch(text, /\b(npm|npx|playwright)\b/, id);
+});
+
+test('every other job may only read, and no workflow uses a secret', () => {
+    for (const workflow of WORKFLOWS) {
+        assert.match(read(workflow), /^permissions:\n {2}contents: read$/m, workflow);
+        assert.doesNotMatch(read(workflow), /secrets\./, workflow);
+    }
+    for (const { id, text, writes } of JOBS) {
+        assert.equal(text.split(/: write/).length - 1, writes.length, `${id} has a right that this test cannot read`);
+        if (text.includes('actions/checkout')) assert.match(text, /persist-credentials: (true|false)$/m, id);
+        // the token stays on the machine only where it is needed to push
+        if (/persist-credentials: true/.test(text)) assert.ok(writes.includes('contents'), id);
+    }
+});
+
+test('no text from outside becomes a part of a command', () => {
+    for (const workflow of WORKFLOWS) {
+        const text = read(workflow),
+            commands = [...text.matchAll(/^( *)(?:- )?run: (?:\|\n((?:(?:\1 {2,}.*)?\n)+)|(.*))/gm)].map(([c]) => c);
+        assert.equal(commands.length, text.match(/\brun: /g).length, workflow);
+        const values = commands.flatMap((command) =>
+            [...command.matchAll(/\$\{\{(.*?)\}\}/g)].map(([, v]) => v.trim()),
+        );
+        // the number of a part, which the workflow itself lists
+        for (const value of values) assert.equal(value, 'matrix.part', workflow);
+    }
+});
+
+test('each action has one version in all workflows, pinned by its commit', () => {
+    const uses = [...new Set(WORKFLOWS.flatMap((w) => [...read(w).matchAll(/uses: (.+)/g)].map(([, use]) => use)))];
+    for (const use of uses) assert.match(use, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+    const actions = uses.map((use) => use.split('@')[0]);
+    assert.deepEqual(actions, [...new Set(actions)]);
+});
+
+// ---- The workflow Pictures
+
+const folders = [];
+after(() => {
+    for (const folder of folders) fs.rmSync(folder, { recursive: true, force: true });
+});
+
+const picture = (text) => Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.from(text)]);
+
+/** A repository with the branch `look`, and a copy of it as the job checks it out. `drawn` is what the first job hands over. */
+function project(drawn) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-')),
+        at = (...names) => path.join(root, ...names),
+        git = (cwd, ...args) => execFileSync('git', args, { cwd: at(cwd), encoding: 'utf8', env: GIT }).trim();
+    folders.push(root);
+    for (const folder of ['origin.git', 'author/tests/pictures', 'drawn', 'bin'])
+        fs.mkdirSync(at(folder), { recursive: true });
+    git('origin.git', 'init', '--quiet', '--bare', '--initial-branch=main');
+    git('author', 'init', '--quiet', '--initial-branch=look');
+    git('author', 'config', 'user.name', 'Author');
+    git('author', 'config', 'user.email', 'author@example.invalid');
+    fs.writeFileSync(at('author/tests/pictures/front.png'), picture('old front'));
+    fs.writeFileSync(at('author/tests/pictures/behind.png'), picture('old behind'));
+    git('author', 'add', '.');
+    git('author', 'commit', '--quiet', '--message', 'The look');
+    git('author', 'remote', 'add', 'origin', at('origin.git'));
+    git('author', 'push', '--quiet', 'origin', 'look');
+    git('.', 'clone', '--quiet', '--branch', 'look', at('origin.git'), 'copy');
+    for (const [name, content] of Object.entries(drawn)) fs.writeFileSync(at('drawn', name), content);
+    // stands in for the download, and answers only to the call that the job makes
+    fs.writeFileSync(
+        at('bin/gh'),
+        '#!/bin/sh\n[ "$1 $2 $3 $4 $5 $6" = "run download 77 --name pictures --dir" ] || exit 9\nmkdir -p "$7" && cp "$DRAWN"/* "$7"\n',
+        { mode: 0o755 },
+    );
+    const script = jobsOf('pictures')
+        .save.split('run: |\n')[1]
+        .replace(/^ {10}/gm, '');
+    return {
+        git,
+        at,
+        head: () => git('origin.git', 'rev-parse', 'look'),
+        save: () =>
+            spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+                cwd: at('copy'),
+                encoding: 'utf8',
+                env: {
+                    ...GIT,
+                    PATH: `${at('bin')}:${process.env.PATH}`,
+                    DRAWN: at('drawn'),
+                    RUNNER_TEMP: at('temp'),
+                    GITHUB_RUN_ID: '77',
+                    GITHUB_REF_NAME: 'look',
+                    GITHUB_SERVER_URL: 'https://example.invalid',
+                    GITHUB_REPOSITORY: 'a/b',
+                },
+            }),
+    };
+}
+
+test('the pictures that changed are saved in one commit on the branch, and nothing else is', () => {
+    const { git, head, save } = project({
+            'front.png': picture('new front'),
+            'behind.png': picture('old behind'),
+            'selection.png': picture('first selection'),
+            'evil.yml': 'not a picture',
+        }),
+        before = head(),
+        { status, stderr } = save();
+    assert.equal(status, 0, stderr);
+    assert.equal(git('origin.git', 'rev-parse', 'look^'), before);
+    assert.deepEqual(git('origin.git', 'diff', '--name-status', before, 'look').split('\n'), [
+        'M\ttests/pictures/front.png',
+        'A\ttests/pictures/selection.png',
+    ]);
+    assert.match(
+        git('origin.git', 'log', '-1', '--format=%an %B', 'look'),
+        /^github-actions\[bot\] Renew the reference pictures\n\nDrawn by https:\/\/example\.invalid\/a\/b\/actions\/runs\/77$/,
+    );
+});
+
+test('when no picture changed, nothing is committed', () => {
+    const { head, save } = project({ 'front.png': picture('old front'), 'behind.png': picture('old behind') }),
+        before = head(),
+        { status, stdout } = save();
+    assert.equal(status, 0);
+    assert.match(stdout, /^::notice::Every picture is as it was/m);
+    assert.equal(head(), before);
+});
+
+test('pictures of a branch that moved on meanwhile are not saved', () => {
+    const { git, at, head, save } = project({ 'front.png': picture('new front') });
+    fs.writeFileSync(at('author/later.txt'), 'later');
+    git('author', 'add', '.');
+    git('author', 'commit', '--quiet', '--message', 'A later change');
+    git('author', 'push', '--quiet', 'origin', 'look');
+    const before = head();
+    assert.notEqual(save().status, 0);
+    assert.equal(head(), before);
+});
+
+test('the pictures are drawn by a job that may only read, and never for main or a tag', () => {
+    const { draw, save } = jobsOf('pictures');
+    assert.match(
+        draw,
+        /if: github\.ref_type != 'branch' \|\| github\.ref == 'refs\/heads\/main'\n {8}run: \|\n.*::error::.*\n +exit 1\n/,
+    );
+    assert.ok(draw.indexOf('exit 1') < draw.indexOf('uses: '), 'before anything else');
+    assert.match(draw, /run: npx playwright test reference --update-snapshots=changed$/m);
+    assert.match(save, /^ {4}needs: draw$/m);
+});
