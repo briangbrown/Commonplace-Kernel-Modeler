@@ -7,6 +7,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 import { librariesApart, OPTIONS, OUT } from './bundle.mjs';
 import { LIBRARIES } from './library-list.mjs';
+import { ASSETS, blank } from './names.mjs';
 
 // The licenses D006 allows in shipped code. Any other needs a decision record first.
 const ALLOWED = ['Apache-2.0', 'MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', '0BSD'];
@@ -61,7 +62,7 @@ const buildLibrary = ([library, { packages, entry }]) =>
       resolveDir: '.',
       sourcefile: `${library}.js`,
     },
-    outfile: `${OUT}/${library}.js`,
+    outfile: `${OUT}/${blank(`${library}.js`)}`,
     plugins: [librariesApart({ own: library })],
     sourcemap: 'external', // it stays in `out/`, and the file does not name it: the kernel's has 14 MB (D006)
     legalComments: 'eof',
@@ -80,9 +81,7 @@ if (problems.length) {
 const rule = '='.repeat(78);
 const notices = [
   'Third-party notices\n\nPlumbline includes the packages below, '
-    + `bundled into ${Object.keys(LIBRARIES)
-      .map((library) => `${library}.js`)
-      .join(', ')}.\n`
+    + `bundled into the files of ${ASSETS}/ whose names begin with ${Object.keys(LIBRARIES).join(', ')}.\n`
     + "Each entry gives the package's license and, if it has one, its own notices file.\n"
     + 'The build writes this file.\n',
   ...packages.map(

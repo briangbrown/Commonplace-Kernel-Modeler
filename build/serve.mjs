@@ -1,8 +1,10 @@
 // Serves a folder on this computer alone, in the way the host serves the site (D006): with the headers of `_headers`,
-// the redirects of `_redirects`, and `404.html` for an unknown address. The browser tests use it too.
+// the redirects of `_redirects`, and `404.html` for an unknown address, which no browser may keep. A browser that holds a
+// file already is told when it is the same. The browser tests use it too.
 //   npm run serve                  builds the site and serves it. An edit shows after a reload, which builds it again
 //   npm run serve -- <folder>      serves a folder as it is, such as the site of another build
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -45,7 +47,8 @@ function headerRules(lines) {
             where = pattern(line.trim());
             continue;
         }
-        const [, name, value] = /^\s+([^:]+):\s*(.*)$/.exec(line);
+        // `! Name` takes away what the rules before gave
+        const [, name, value] = /^\s+! ([^:]+)$/.exec(line) ?? /^\s+([^:]+):\s*(.*)$/.exec(line);
         rules.push({ where, name: name.trim().toLowerCase(), value });
     }
     return rules;
@@ -64,8 +67,11 @@ export function rulesOf(folder) {
         /** The headers of an address. Like the host, which gives both values when two rules name one header. */
         headersAt(address) {
             const all = {};
-            for (const { where, name, value } of headers)
-                if (where.test(address)) all[name] = all[name] ? `${all[name]}, ${value}` : value;
+            for (const { where, name, value } of headers) {
+                if (!where.test(address)) continue;
+                if (value === undefined) delete all[name];
+                else all[name] = all[name] ? `${all[name]}, ${value}` : value;
+            }
             return all;
         },
         /** Where an address leads, and with which status, or null when no rule names it. */
@@ -113,6 +119,17 @@ export async function serve(folder, port = 0, without = [], renew = () => '') {
         else ({ headersAt, redirectAt } = rulesOf(root));
         return !wrong;
     };
+    /** Answers with a file, or with the page for an address that has none. */
+    const show = (file, headers, request, response) => {
+        const shown = file ?? fileAt('/404.html'),
+            body = shown && fs.readFileSync(shown);
+        if (shown) headers['content-type'] = TYPES[path.extname(shown)] ?? 'application/octet-stream';
+        // whatever the rules say: under such an address there may be a file tomorrow
+        if (!file) headers['cache-control'] = 'no-store';
+        else headers.etag = `"${createHash('sha256').update(body).digest('hex')}"`;
+        const same = file && request.headers['if-none-match'] === headers.etag;
+        response.writeHead(same ? 304 : file ? 200 : 404, headers).end(same || request.method === 'HEAD' ? null : body);
+    };
     const answer = (request, response) => {
         const found = find(request.url);
         if (!found) {
@@ -120,17 +137,10 @@ export async function serve(folder, port = 0, without = [], renew = () => '') {
             return;
         }
         const { url, address, file } = found,
-            headers = headersFor(address);
-        const redirect = redirectAt(address);
-        if (redirect) {
-            response.writeHead(redirect.status, { ...headers, location: redirect.to + url.search }).end();
-            return;
-        }
-        const body = file ?? fileAt('/404.html');
-        if (body) headers['content-type'] = TYPES[path.extname(body)] ?? 'application/octet-stream';
-        response.writeHead(file ? 200 : 404, headers);
-        if (body && request.method !== 'HEAD') fs.createReadStream(body).pipe(response);
-        else response.end();
+            headers = headersFor(address),
+            redirect = redirectAt(address);
+        if (redirect) response.writeHead(redirect.status, { ...headers, location: redirect.to + url.search }).end();
+        else show(file, headers, request, response);
     };
     const server = http.createServer((request, response) => {
         if (renewed(request.url, response)) answer(request, response);

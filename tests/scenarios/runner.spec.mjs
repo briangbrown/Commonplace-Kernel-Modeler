@@ -2,11 +2,12 @@
 // click and not the tab. No file does that here: a stand-in takes the place of the worker's script.
 // Time is never waited for: the clock of the page is moved on. drawn() of the test hook waits for the document too, so
 // these scenarios use the pointer and the keyboard of the page themselves while one is tried.
+import { fileNamed } from '../../build/names.mjs';
 import { frozen } from '../fixtures/index.mjs';
-import { App, expect, started, test } from './app.mjs';
+import { addressOf, App, expect, started, test } from './app.mjs';
 import { kept, line, storeBox, warning } from './stored.mjs';
 
-const SCRIPT = '**/hosts/browser/runner-worker.js';
+const script = () => addressOf('runner-worker.js');
 /** Stands in for the worker: it begins, says so many definitions are right, and goes on for ever. */
 const endless = (passed = 0) => `onmessage = () => {
     console.log('tried');
@@ -17,14 +18,14 @@ postMessage('ready');`;
 /** Stands in for the worker: it begins, and then does nothing by itself. */
 const idle = `onmessage = () => console.log('tried'); postMessage('ready');`;
 const standIn = (page, body) =>
-    page.context().route(SCRIPT, (route) => route.fulfill({ contentType: 'text/javascript', body }));
+    page.context().route(script(), (route) => route.fulfill({ contentType: 'text/javascript', body }));
 /** Stands in for the worker: it begins, and is then brought down by what it was given. */
 const broken = `onmessage = () => {
     postMessage({ problems: 0 });
     throw new Error('Out of memory');
 };
 postMessage('ready');`;
-const withoutStandIn = (page) => page.context().unroute(SCRIPT);
+const withoutStandIn = (page) => page.context().unroute(script());
 
 const GROUPS = frozen.find((f) => f.name === 'groups.json'),
     PARTS = GROUPS.definitions.length;
@@ -50,7 +51,7 @@ async function holdWorker(page) {
     const held = new Promise((done) => {
         release = done;
     });
-    await page.context().route(SCRIPT, async (route) => {
+    await page.context().route(script(), async (route) => {
         await held;
         await route.continue();
     });
@@ -152,7 +153,7 @@ test('edits made while a file is checked are kept: the file opens after them as 
 }) => {
     await storeBox(app);
     const release = await holdWorker(page),
-        asked = page.waitForRequest(SCRIPT);
+        asked = page.waitForRequest(script());
     await choose(app);
     await asked;
     await page.evaluate(
@@ -220,7 +221,7 @@ test('where no worker can begin, the user is asked before the page reads a file 
     const app = new App(page, address); // not the fixture, because the browser reports the script that is not there
     const box = await storeBox(app),
         before = await held(app);
-    await page.context().route(SCRIPT, (route) => route.fulfill({ status: 404, body: 'Not here' }));
+    await page.context().route(script(), (route) => route.fulfill({ status: 404, body: 'Not here' }));
     await choose(app);
     await expect(notice(app)).toContainText('This file could not be checked first.');
     expect(await held(app)).toEqual(before);
@@ -279,7 +280,7 @@ test('a file chosen while another is checked does not wait behind a question abo
 test('a file chosen while a question about another is open does not wait for the answer', async ({ page, address }) => {
     const app = new App(page, address); // as above
     await app.open();
-    await page.context().route(SCRIPT, (route) => route.fulfill({ status: 404, body: 'Not here' }));
+    await page.context().route(script(), (route) => route.fulfill({ status: 404, body: 'Not here' }));
     await choose(app);
     await expect(notice(app)).toBeVisible();
     await withoutStandIn(page);
@@ -399,7 +400,7 @@ test('a tab says so at once when another stored a newer model while it checked t
     await storeBox(app);
     const other = await app.another(),
         release = await holdWorker(app.page),
-        asked = other.page.waitForRequest(SCRIPT),
+        asked = other.page.waitForRequest(script()),
         opened = other.open('');
     await asked;
     await line(app);
@@ -416,14 +417,15 @@ test('a tab says so at once when another stored a newer model while it checked t
 test('the worker that tries a file may fetch nothing, not even from this site, where the page may', async ({
     page,
     address,
+    root,
     violations,
 }) => {
     await page.goto(address);
     await started(page);
     const begun = page.waitForEvent('worker');
-    await page.evaluate(() => {
-        new Worker('./hosts/browser/runner-worker.js', { type: 'module' });
-    });
+    await page.evaluate((url) => {
+        new Worker(url, { type: 'module' });
+    }, address + fileNamed(root, 'runner-worker.js'));
     const reach = () =>
         fetch('/build.json').then(
             () => 'reached',

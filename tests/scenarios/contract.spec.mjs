@@ -1,9 +1,10 @@
 // The cases of the kernel contract (D003) in the browser itself. tests/contract.test.mjs runs the same in Node.
+import { fileNamed } from '../../build/names.mjs';
 import { cases } from '../contract/index.mjs';
 import { expect, test } from './app.mjs';
 import path from 'node:path';
 
-test('the kernel does in this browser all that Plumbline relies on', async ({ page, address }) => {
+test('the kernel does in this browser all that Plumbline relies on', async ({ page, address, root }) => {
     await page.route('**/contract/*.mjs', (route) =>
         route.fulfill({
             path: path.join(import.meta.dirname, '..', new URL(route.request().url()).pathname),
@@ -30,7 +31,7 @@ test('the kernel does in this browser all that Plumbline relies on', async ({ pa
                 ]);
             return results;
         },
-        ['contract/index.mjs', 'kernel.js'].map((name) => address + name),
+        [`${address}contract/index.mjs`, address + fileNamed(root, 'kernel.js')],
     );
     expect(results.filter(([, result]) => result !== 'held')).toEqual([]);
     expect(results.map(([name]) => name)).toEqual(cases.map(({ name }) => name));

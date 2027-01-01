@@ -54,6 +54,10 @@ Where that matters, use a browser profile of your own, or a private window, whos
 ## What others can see
 
 The hosting service gets what every website gets: your network address, the kind of browser and the files it asks for.
+One of these files says which version is the newest.
+The application asks for it when it starts, and when you come back to an open tab, at most once in ten minutes.
+It also asks when you choose to reload for an update, and when a file cannot be checked before it opens.
+It sends nothing of yours with the request.
 A link to another site, such as the one that brought you to this page, tells that site nothing about your model or about the page you came from.
 
 ## What stands behind the promise

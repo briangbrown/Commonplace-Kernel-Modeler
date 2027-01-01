@@ -17,6 +17,7 @@ import { recordProblem } from './core/formats/records.js';
 import { ruleProblem } from './core/formats/version-1.js';
 import { say, sayStored } from './core/formats/messages.js';
 import { PATIENCE, tryOut } from './hosts/browser/runner.js';
+import { PAUSE, servedCommit } from './hosts/browser/update.ts';
 
 /** The build of this page, which the site build writes into it (D006), or null in a development copy. */
 const BUILD = (({ release, commit, kernel } = {}) =>
@@ -5317,6 +5318,7 @@ const commands = {
             download('model.plumbline.json', savedText(), 'application/json');
             work.delete(doc.id);
             restored.delete(doc.id);
+            showUpdate(); // a reload may lose nothing now
         }),
     step: () => exportText('step').then((t) => t && download('model.step', t, 'model/step')),
     stl: () => exportText('stl').then((t) => t && download('model.stl', t, 'model/stl')),
@@ -5531,11 +5533,11 @@ function showNotice(key, text, actions = [], { news = false, live = false } = {}
         el.id = `notice-${key}`;
         el.append(document.createElement('p'), document.createElement('div'));
         if (live) el.firstElementChild.setAttribute('role', 'status');
-        $('#notices').append(el);
+        $('#notices').insertBefore(el, document.getElementById('notice-update')); // an update can wait: it comes last
     }
     const [words, buttons] = el.children;
     el.className = news ? 'notice news' : 'notice';
-    words.textContent = text;
+    if (words.textContent !== text) words.textContent = text; // the same again would be read out again
     // the same buttons stay, with the focus that one of them may have
     if ([...buttons.children].map((b) => b.textContent).join('|') !== actions.map(([label]) => label).join('|')) {
         buttons.replaceChildren(...actions.map(([label]) => textElement('button', label, 'tb')));
@@ -5882,6 +5884,7 @@ function showSaving() {
                     : []),
         ],
     };
+    if (offered?.chosen) showUpdate(); // what a reload would lose may be another thing now
     if (state === 'saved' && !news) {
         showNotice('saving', '');
         return;
@@ -6043,25 +6046,28 @@ function autosaveReplaced() {
 }
 Object.assign(onDocument, { changed: documentChanged, replacing: autosaveReplaced });
 /**
- * Whether leaving would lose work of this tab: in the document, or in a model that undo or redo leads back to. What was
- * stored once may be gone by now, because another tab or the user replaced or removed it.
+ * The models with work of this tab that leaving would lose, by `id`: the open one, and those that undo or redo leads back to.
+ * What was stored once may be gone by now, because another tab or the user replaced or removed it.
  */
-function losesWork() {
-    const within = [doc.id, ...[...history.undo, ...history.redo].flatMap((tx) => tx.documents ?? [])];
-    const unfiled = within.filter((id) => work.has(id)).map((id) => work.get(id));
-    if (!unfiled.length) return false;
+function unkept() {
+    const within = [doc.id, ...[...history.undo, ...history.redo].flatMap((tx) => tx.documents ?? [])],
+        unfiled = [...new Set(within)].filter((id) => work.has(id));
+    if (!unfiled.length) return [];
     let stored = [];
     try {
         stored = [AUTOSAVE_KEY, PREVIOUS_KEY].map((key) => markOf(localStorage.getItem(key) ?? ''));
     } catch {
         /* storage is off: it holds nothing */
     }
-    return unfiled.some((mark) => !stored.includes(mark));
+    return unfiled.filter((id) => !stored.includes(work.get(id)));
 }
+let agreed = false; // the user just chose to reload, and was told what that loses
 window.addEventListener('pagehide', autosaveNow);
 window.addEventListener('beforeunload', (e) => {
     autosaveNow();
-    if (saving.state !== 'saved' && losesWork()) e.preventDefault(); // the browser asks whether to leave
+    const asked = agreed;
+    agreed = false; // for one reload
+    if (!asked && saving.state !== 'saved' && unkept().length) e.preventDefault(); // the browser asks whether to leave
 });
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) autosaveNow();
@@ -6087,6 +6093,7 @@ const PATIENT = 300; // seconds without progress that the user can choose to wai
 let documentQueue = Promise.resolve(); // the end of the queue of documents that are being opened. It runs beside the edit queue.
 let noAnswer = null; // takes away the question about a document, as if the user said no
 let waiting = 0; // the documents in the queue whose turn has not come
+let opening = 0; // those, and the one whose turn it is
 /**
  * Opens documents one after another, in the order they were asked for. None waits behind a question: the answer is no then.
  * @template T
@@ -6095,16 +6102,18 @@ let waiting = 0; // the documents in the queue whose turn has not come
 function inTurn(fn) {
     noAnswer?.();
     waiting++;
+    opening++;
     const p = documentQueue.then(() => {
         waiting--;
         return fn();
     });
-    documentQueue = p.then(
-        () => {},
-        (e) => {
+    documentQueue = p
+        .catch((e) => {
             console.error(e);
-        },
-    );
+        })
+        .then(() => {
+            opening--;
+        });
     return p;
 }
 /** Asks about a document in the notice bar, and resolves to whether the user chose `yes`. */
@@ -6142,6 +6151,7 @@ const trial =
                 { news: true, live: true },
             );
         const tried = await tryOut(definitions, { signal: stop.signal, patience, onDefinition, onSecond });
+        if (tried.error?.code === 'runner.unavailable') lookForUpdate(true); // after an update the worker of this build may be gone
         showNotice('opening', '');
         return tried;
     };
@@ -6231,27 +6241,38 @@ function downloadPrevious() {
     if (text) download('previous-model.plumbline.json', text, 'application/json');
     else setStatus('The previous model was removed from this browser.', true);
 }
-/** The previous copy that could not be opened, as the notice bar offers it: its text, and the sentence that says why. */
+/** The previous copy that could not be opened, as the notice bar offers it: its text, the sentence that says why, and whether it was downloaded. */
 let refusedCopy = null;
+/** Whether the browser still keeps that copy. */
+function keepsRefusedCopy() {
+    try {
+        return localStorage.getItem(PREVIOUS_KEY) === refusedCopy.text;
+    } catch {
+        return false; // storage is off
+    }
+}
 /** Offers that copy as a file, also when the browser no longer keeps it: then nothing else holds it. */
 function showRefusedCopy() {
-    const { text, why } = refusedCopy;
-    let kept = false;
-    try {
-        kept = localStorage.getItem(PREVIOUS_KEY) === text;
-    } catch {
-        /* storage is off */
-    }
+    const copy = refusedCopy,
+        { text, why } = copy;
     showNotice(
         'previous',
-        `${why} ${kept ? 'It was left as it is.' : 'This browser no longer keeps it, so this is the last chance to download it.'}`,
+        `${why} ${keepsRefusedCopy() ? 'It was left as it is.' : 'This browser no longer keeps it, so this is the last chance to download it.'}`,
         [
-            ['Download it', () => download('previous-model.plumbline.json', text, 'application/json')],
+            [
+                'Download it',
+                () => {
+                    download('previous-model.plumbline.json', text, 'application/json');
+                    copy.downloaded = true;
+                    showUpdate(); // a reload may lose nothing now
+                },
+            ],
             [
                 'Close',
                 () => {
                     refusedCopy = null;
                     showNotice('previous', '');
+                    showUpdate(); // nor does it lose what was given up
                 },
             ],
         ],
@@ -6516,6 +6537,124 @@ async function restore() {
     Object.assign(known, { mark: stored.mark, id: doc.id, empty: isEmpty() });
     saving.savedAt = stored.savedAt;
     return { outcome: ['saved'], said };
+}
+
+/* Updates (D006). When the site has another build than this page, newer or older, the notice bar offers it. Nothing else
+   happens: the page goes on with its own files, and only the user reloads it. */
+
+const declined = new Set(); // the builds whose notice the user closed in this tab
+/** The build that is offered: its commit, and whether the user chose it while a reload would lose something. */
+let offered = null;
+let lookedAt = Number.NEGATIVE_INFINITY; // when this tab last asked for the build
+const ASKING = 'Asking the site for the update…';
+
+/**
+ * Asks the site for its build: after the start, when the tab gets the focus again, and when a part that is loaded late does
+ * not come. Such a part is `needed`, and a reload brings it, so then a build is offered even if its notice was closed.
+ */
+async function lookForUpdate(needed = false) {
+    if (!BUILD || BUILD.commit === 'unknown') return; // nothing to compare with
+    lookedAt = Date.now();
+    const commit = await servedCommit();
+    if (!commit || commit === offered?.commit) return;
+    const wanted = commit !== BUILD.commit && (needed || !declined.has(commit));
+    offered = wanted ? { commit, chosen: false } : null;
+    showUpdate();
+}
+/** What a reload would lose: each model by its `id`, and a previous copy by its text, with the sentence that says so. */
+function lostByReload() {
+    const ids = unkept(),
+        lost = new Map();
+    // a change that is about to be stored is not lost: a reload stores it first
+    if (ids.includes(doc.id) && !(autosaveTimer && saving.state === 'saved'))
+        lost.set(doc.id, 'A reload would lose this model, because it is saved nowhere.');
+    for (const id of ids)
+        if (id !== doc.id)
+            lost.set(id, 'A reload would lose a model that only Undo or Redo brings back, and that is saved nowhere.');
+    if (refusedCopy && !refusedCopy.downloaded && !keepsRefusedCopy())
+        lost.set(refusedCopy.text, 'A reload would lose the previous model, which only this tab still has.');
+    return lost;
+}
+/** Shows the offer, if there is one. Once the user chose it, it says first what a reload would lose, as long as that is so. */
+function showUpdate() {
+    if (!offered) {
+        showNotice('update', '');
+        return;
+    }
+    const lost = offered.chosen ? lostByReload() : new Map(),
+        close = ['Close', closeUpdate];
+    offered.chosen = lost.size > 0;
+    if (lost.size)
+        showNotice(
+            'update',
+            `Update available. ${[...new Set(lost.values())].join(' ')}`,
+            [
+                ...(lost.has(doc.id) ? [['Save a file', commands.save]] : []),
+                ['Reload all the same', () => takeUpdate(lost)],
+                close,
+            ],
+            { live: true },
+        );
+    else
+        showNotice(
+            'update',
+            'Update available. Reload the page to use it. Undo cannot go back past a reload.',
+            [['Reload', () => takeUpdate(lost)], close],
+            { news: true, live: true },
+        );
+}
+/** Ends the offer. A reload that the user chose, and that still waits, does not come then. */
+function closeUpdate() {
+    declined.add(offered.commit);
+    offered = null;
+    showUpdate();
+    endAsking();
+}
+/** A name that is being typed counts. WebKit leaves the focus in its box when a button is clicked. */
+function takeTyped() {
+    const box = document.activeElement;
+    if (box instanceof HTMLInputElement) box.blur();
+}
+/** Takes away that the site is being asked, unless another message has taken its place. */
+function endAsking() {
+    if ($('#status').textContent === ASKING) setStatus('');
+}
+/**
+ * Reloads the page after every edit that was asked for, if the offer still stands then. `told` is what the notice said that
+ * a reload loses when the user chose it. Without an answer of the site a reload would leave nothing but a message of the browser.
+ */
+async function takeUpdate(told) {
+    const taken = offered;
+    takeTyped();
+    if (noAnswer) {
+        noAnswer(); // as when another document is opened
+        await documentQueue;
+    }
+    setStatus(ASKING);
+    const commit = await servedCommit();
+    if (offered === taken && !commit)
+        setStatus('The update cannot be reached now, so nothing was reloaded. Try again later.', true);
+    else if (offered === taken) {
+        takeTyped(); // also what was typed while the site was asked
+        await enqueue(() => offered === taken && reload(told));
+    }
+    endAsking();
+}
+/** Stores the model and reloads the page, unless that would lose more than what the user was told: then the notice says so first. */
+function reload(told) {
+    autosaveNow();
+    if (opening) {
+        setStatus('A file is being opened. Reload when that is done, or cancel it first.', true);
+        return;
+    }
+    const lost = lostByReload();
+    if ([...lost].some(([what, words]) => told.get(what) !== words)) {
+        offered.chosen = true;
+        showUpdate();
+        return;
+    }
+    agreed = lost.size > 0;
+    location.reload();
 }
 
 function download(name, data, type) {
@@ -6862,6 +7001,11 @@ async function openApplication() {
     }, 60_000); // the age it gives grows
     setStatus(...said);
     $('#loading').remove(); // last: whatever fails before it is told in its place
+    lookForUpdate();
+    for (const event of ['focus', 'pageshow']) // the second when Back shows this page as it was left
+        window.addEventListener(event, () => {
+            if (Date.now() - lookedAt >= PAUSE) lookForUpdate();
+        });
 }
 /** Called by boot.ts, which shows why when this fails. It does not run by itself: a module that failed at its end would leave half an application. */
 export const start = () => {

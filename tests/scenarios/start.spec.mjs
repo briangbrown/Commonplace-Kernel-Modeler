@@ -1,5 +1,5 @@
 // Start-up and the sample building.
-import { App, expect, started, test } from './app.mjs';
+import { addressOf, App, expect, started, test } from './app.mjs';
 import { storeBox, storedText } from './stored.mjs';
 
 test('the sample building opens whole', async ({ app }) => {
@@ -24,11 +24,11 @@ test('the sample building opens whole', async ({ app }) => {
 /** The message in place of the drawing area. */
 const failure = (page) =>
     page.getByRole('alert').filter({ has: page.getByRole('heading', { name: 'Plumbline could not start' }) });
-/** Stands in for a file of the site. `change` gives the new text from the old one. */
+/** Stands in for a file of the site, or for its page, which is `index.html`. `change` gives the new text from the old one. */
 const replaceFile = (page, name, change) =>
-    page.route(`**/${name}`, async (route) => {
+    page.route(addressOf(name), async (route) => {
         const response = await route.fetch();
-        await route.fulfill({ response, body: change(await response.text()) });
+        await route.fulfill({ response, body: change(await response.text(), response.url()) });
     });
 
 test('without WebGL 2 the page names the cause and what to do, and the stored model is there when it is back', async ({
@@ -60,12 +60,17 @@ test('without WebGL 2 the page names the cause and what to do, and the stored mo
     expect(await app.contents()).toEqual(box);
 });
 
-for (const [what, file, change, words] of /** @type {[string, string, (text: string) => string, RegExp][]} */ ([
+for (const [
+    what,
+    file,
+    change,
+    words,
+] of /** @type {[string, string, (text: string, address: string) => string, RegExp][]} */ ([
     [
         'when the kernel does not load, the page says so',
         'kernel.js',
-        () =>
-            `export * from './whole.js';
+        (_, address) =>
+            `export * from '${address}?whole';
              export const loadKernel = async () => { throw new Error('a part is missing'); };`,
         /The geometry kernel, which makes every shape, did not load\..*start\.kernel-failed\. .*a part is missing/,
     ],
@@ -83,9 +88,6 @@ for (const [what, file, change, words] of /** @type {[string, string, (text: str
     ],
 ]))
     test(what, async ({ page, address }) => {
-        await page.route('**/whole.js', async (route) =>
-            route.fulfill({ response: await route.fetch({ url: `${address}kernel.js` }) }),
-        );
         await replaceFile(page, file, change);
         await page.goto(file === 'index.html' ? `${address}index.html` : address);
         await expect(failure(page)).toHaveText(words);
@@ -105,9 +107,11 @@ test('a page on which no script runs gives a hint after 10 seconds, and a slow s
     address,
 }) => {
     const hint = page.getByText('If nothing happens, JavaScript is off, or a part of Plumbline did not load.');
-    await page.route('**/boot.js', (route) => route.abort());
-    await page.goto(address);
+    await page.route(addressOf('kernel.js'), () => {}); // never arrives, and so the page is never loaded in full
+    await page.route(addressOf('boot.js'), (route) => route.abort());
+    await page.goto(address, { waitUntil: 'commit' });
     await expect(page.getByText('Loading the kernel…')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length), 'the styles are there').toBe(1);
     await expect(hint).toBeHidden();
     // moves the clock of the page's one animation, which waits
     const wait = await page.evaluate(() => {
@@ -119,8 +123,7 @@ test('a page on which no script runs gives a hint after 10 seconds, and a slow s
     expect(wait).toBe(10_000);
     await expect(hint).toBeVisible();
 
-    await page.unroute('**/boot.js');
-    await page.route('**/kernel.js', () => {}); // never arrives
+    await page.unroute(addressOf('boot.js'));
     await page.goto(address, { waitUntil: 'commit' });
     await expect(hint).toHaveCount(0);
     await expect(page.getByText('Loading the kernel…')).toBeVisible();

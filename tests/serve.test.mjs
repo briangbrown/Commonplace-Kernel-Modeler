@@ -17,7 +17,7 @@ before(async () => {
         'site/404.html': 'No page here',
         'site/assets/a.js': 'export {};',
         'site/_headers':
-            '# A comment\n/*\n  X-Everywhere: yes\n  Cache-Control: no-cache\n\n/assets/*\n  Cache-Control: immutable\n',
+            '# A comment\n/*\n  X-Everywhere: yes\n  X-Twice: one\n  Cache-Control: no-cache\n\n/assets/*\n  X-Twice: two\n  ! Cache-Control\n  Cache-Control: immutable\n',
         'site/_redirects': '# A comment\n/old https://other.example/ 302\n/old/* https://other.example/:splat 302\n',
     })) {
         fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
@@ -32,9 +32,9 @@ after(() => {
 });
 
 /** The answer to an address that is sent as it is written. */
-const get = (address, method = 'GET', from = server) =>
+const get = (address, method = 'GET', from = server, headers = {}) =>
     new Promise((done, failed) => {
-        http.request({ host: '127.0.0.1', port: from.address().port, path: address, method }, (response) => {
+        http.request({ host: '127.0.0.1', port: from.address().port, path: address, method, headers }, (response) => {
             let body = '';
             response
                 .on('data', (d) => {
@@ -60,11 +60,23 @@ test('a file comes with its type, and with the headers of every rule that matche
         [200, 'The start page', 'text/html', 'yes', 'no-cache'],
     );
     assert.deepEqual(
-        [script.status, script.headers['content-type'], script.headers['cache-control']],
-        [200, 'text/javascript', 'no-cache, immutable'],
+        [script.status, script.headers['content-type'], script.headers['x-twice'], script.headers['cache-control']],
+        [200, 'text/javascript', 'one, two', 'immutable'],
+        'two rules give both values, and a line with ! takes the first one away',
     );
     const { status, body, headers } = await get('/', 'HEAD');
     assert.deepEqual([status, body, headers['x-everywhere']], [200, '', 'yes']);
+});
+
+test('a browser that holds a file is told when it is the same, and gets another one', async (t) => {
+    const ask = (etag) => get('/assets/a.js', 'GET', server, { 'if-none-match': etag }),
+        { etag } = (await get('/assets/a.js')).headers,
+        same = await ask(etag);
+    assert.deepEqual([same.status, same.body, same.headers['cache-control']], [304, '', 'immutable']);
+    t.after(() => fs.writeFileSync(path.join(site, 'assets/a.js'), 'export {};'));
+    fs.writeFileSync(path.join(site, 'assets/a.js'), 'export { };');
+    const other = await ask(etag);
+    assert.deepEqual([other.status, other.body], [200, 'export { };']);
 });
 
 test('a redirect keeps the rest of the address', async () => {
@@ -78,12 +90,12 @@ test('a redirect keeps the rest of the address', async () => {
     assert.equal((await get('/older')).status, 404);
 });
 
-test('an unknown address gets the page for it', async () => {
-    for (const address of ['/nothing.js', '/assets', '/assets/', '/deep/er/']) {
+test('an unknown address gets the page for it, which nobody keeps, whatever a rule says', async () => {
+    for (const address of ['/nothing.js', '/assets', '/assets/', '/assets/b.js', '/deep/er/']) {
         const { status, body, headers } = await get(address);
         assert.deepEqual(
-            [status, body, headers['content-type'], headers['x-everywhere']],
-            [404, 'No page here', 'text/html', 'yes'],
+            [status, body, headers['content-type'], headers['x-everywhere'], headers['cache-control']],
+            [404, 'No page here', 'text/html', 'yes', 'no-store'],
             address,
         );
     }

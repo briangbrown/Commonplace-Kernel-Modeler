@@ -14,7 +14,6 @@ The live site moves only when the owner has approved it, in words ([ADR-0013](..
 ## Steps
 
 1. **Prepare a pull request,** and merge it when its checks pass.
-   - Until D006-8 is merged, release nothing that holds `src/`, not even a repair ([D006](../designs/D006-release-delivery.md#changes-after-acceptance)).
    - `npm version 0.1.1 --no-git-tag-version`. A patch only repairs faults. What changes files or storage is a minor release ([D006](../designs/D006-release-delivery.md#release-identity)).
    - In `CHANGELOG.md`, move the text below Unreleased into a section for the release, as its first lines describe.
    - For a new minor release, add the pair of lines for the replaced one to `_redirects`, and its address to `tests/site.test.mjs`.

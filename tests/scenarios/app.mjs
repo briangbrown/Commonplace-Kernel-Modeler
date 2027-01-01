@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { Coverage, noting } from '../../build/coverage.mjs';
+import { fileNamed } from '../../build/names.mjs';
 import { serve } from '../../build/serve.mjs';
+import config from '../../playwright.config.mjs';
 import { skippedBrowserTest } from '../quarantine.mjs';
 import { countPages } from './counted.mjs';
 import { limitOf } from './engines.mjs';
@@ -18,6 +20,9 @@ const meters = (p) => p.map((c) => c * FT);
 const feet = (p) => p.map((c) => c / FT);
 /** What the fixtures note when the policy refuses a style sheet in the page itself. */
 const EMPTY_STYLE = /^style-src-elem: inline$|^Refused to apply a stylesheet because its hash/;
+
+/** The address of a file of the site, as a pattern for a route. `name` is the name without its hash, such as `kernel.js`. */
+export const addressOf = (name) => `**/${fileNamed(config.use.root, name)}`;
 
 /** Waits until the application has started. The page loads first: boot.js loads the application then, or says why it cannot. */
 export async function started(page) {

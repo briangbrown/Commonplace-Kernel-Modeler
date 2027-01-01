@@ -4,7 +4,7 @@
 // What section 14 of app.js puts on the page: the test hook, and the members for the console until D002-10.
 declare var plumbline;
 // What single scenarios put on the page.
-declare var moments, refused, forgets, broken, held, release;
+declare var moments, refused, forgets, broken, held, release, parts, said;
 // What tests/scenarios/app.mjs puts on every page.
 declare var reportViolation;
 // What build/smoke.mjs puts on the page that it starts.

@@ -14,16 +14,18 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 | File | Role |
 | --- | --- |
-| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and the built `dist/boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
+| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads the styles and the built `dist/assets/boot.*.js`, and has the other scripts of the start loaded beside it, which makes the [start](#the-start) shorter. |
 | `app.css` | All styles of the page. |
 | `src/hosts/browser/boot.ts` | The first script of the page. It loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. It imports nothing else, so it still runs when a file is missing. |
 | `src/app.js` | The application: one module of about 7,000 lines. |
 | `src/core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `src/hosts/browser/runner.js`, `runner-worker.js` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
+| `src/hosts/browser/update.ts` | Asks the site which build it has now: [Updates](#updates). |
 | `src/packages.ts` | Everything that the application takes from npm, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
 | `src/base/schema/library.ts` | The schema library zod, with its code generation turned off, which the content security policy forbids. |
 | `build/libraries.mjs`, `build/library-list.mjs` | The first stage of the [build](#from-the-sources-to-the-site): makes a file for each library, and the notices. The list says which packages are in which file. The build fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | The second stage: makes the scripts of the application and the folder `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
+| `build/names.mjs` | [Names](#names-and-caching) each script and style by its content, and finds a file by its name without the hash. |
 | `build/bundle.mjs` | What both stages share: how a script is made, and how it finds the libraries. |
 | `build/serve.mjs` | Serves a folder to this computer only, with the headers, redirects and page for unknown addresses that the host applies. For `npm run serve` it also builds the site, again after each edit. |
 | `build/smoke.mjs` | The [smoke test](#releases): compares what an address serves with `dist/`, and starts the page in Chromium. It reads the host's rules with `build/serve.mjs`. |
@@ -79,13 +81,15 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pressOf`, `fingerDown`, `fingerUp`, `aimOf`, `withdrawPress`, `pressLost`, `typeKey`, `applyTyped` |
 | 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel`, `fillSlowRows`, `updateGroupList` |
-| 12 Files | Autosave, erasing, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `readOutside`, `askToErase`, `restore`, `openText`, `exportText`, `exportPicture` |
+| 12 Files | Autosave, erasing, open, updates, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `readOutside`, `askToErase`, `restore`, `lookForUpdate`, `showUpdate`, `takeUpdate`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `openApplication`, `start` |
 
 ## The start
 
 `boot.ts` runs first, loads `app.js` and calls `start`, which it exports.
+`index.html` names `app.js` and the three files of libraries in `<link rel="modulepreload">`, because each would otherwise wait for the one that imports it.
+On a line of 10 Mbit/s with a delay of 100 ms that makes a first visit about 11 % shorter in each of the three engines: 1.8 s and not 2.0 s in Chromium.
 The module does not start by itself, so one that fails at its end opens nothing, rather than half an application.
 `openApplication` then reads the preferences, builds the interface, makes the renderer, loads the kernel, and opens and shows a model.
 It takes away the loading text as its last step, so whatever fails before is told in the place of that text.
@@ -488,7 +492,7 @@ Undo of New or Open copies nothing, because the previous copy may be all that ho
 - **Restore the previous model** (`restorePrevious`) opens the previous copy as one step. The next write changes the two texts over, and so does the write after an undo. Beside a stored model that could not be opened, nothing is written until Keep this model here, which then changes the two over. A copy that cannot be read or shown stays where it is, and a notice offers it as a file, also after another model has taken its place in storage.
 - An action that writes runs on the edit queue, and only while the state it was offered for still holds.
 
-Leaving the page makes the browser ask first in every state except `saved`, if `losesWork` finds work that is saved nowhere.
+Leaving the page makes the browser ask first in every state except `saved`, if `unkept` finds work that is saved nowhere.
 Firefox and WebKit do not wait for a page that is busy for long, and then [close it without asking](../limitations/live/busy-tab-closes-without-asking.md).
 `work` keeps one entry for each model that was changed in this tab since it was last saved as a file.
 The entry holds the mark of the text when the model was stored, and is compared with what storage holds at that moment, because another tab or the user can have replaced or removed it since.
@@ -499,6 +503,31 @@ So a model that was only restored is no work, and a tab with nothing else closes
 
 `showNotice` in section 11 makes the bar: it takes a key, a text and a list of buttons, and an empty text removes the notice.
 The bar shares its place with the bar of an edited group, at the top of the viewport, and only the notices themselves take the pointer.
+
+## Updates
+
+A page goes on with the files of its own build, whatever the site has by then.
+`lookForUpdate` in section 12 asks for `dist/build.json` and compares its commit with that of the page ([D006](../designs/D006-release-delivery.md#file-names-caching-and-updates)).
+It asks at the end of the start, when the tab gets the focus again or Back shows it again, and when the worker that checks a document does not come.
+For the focus, `PAUSE` in `update.ts` keeps at least 10 minutes between two requests.
+Another commit, newer or older, puts "Update available" into the notice bar, below all other notices.
+The notice takes no focus and ends no tool, and nothing but its button reloads the page.
+When the site cannot be reached or answers anything else, nothing is said.
+A page without a build stamp, or with the commit `unknown`, does not ask.
+
+"Reload" calls `takeUpdate`, and so does "Reload all the same", with what the notice named as lost when it was clicked:
+
+1. A name that is being typed is taken, and a question about a document is answered with no.
+2. The status line says that the site is being asked. If it does not answer within 10 seconds, the line says that, and the page stays.
+3. A name that was typed in that time is taken too. A shape that is begun, and a size typed for it, are dropped.
+4. On the edit queue, so after every edit that was asked for, `reload` stores the model.
+5. While a document is being opened, the status line asks to wait or to cancel it.
+6. `lostByReload` finds what a reload would lose: what `unkept` finds, by the rule by which the browser asks before a tab is left, and a refused previous copy that only this tab still has. If the notice did not name all of it, the notice names it now, offers to save a file, and has "Reload all the same". It changes back once nothing would be lost.
+7. Otherwise the page reloads.
+
+"Close" takes a reload back that has not come yet.
+It also ends the offer of that build in this tab, until the worker that checks a document does not come, because a reload repairs that.
+A third build is offered again.
 
 ## Erasing
 
@@ -576,7 +605,7 @@ esbuild makes the scripts in two stages ([ADR-0024](../decisions/0024-typescript
 | Stage | Makes | From |
 | --- | --- | --- |
 | `build/libraries.mjs` | `zod.js`, `kernel.js` and `three.js`, and the notices in `out/THIRD-PARTY-NOTICES.txt`, all in `out/` | The packages in `node_modules/`, by `build/library-list.mjs` |
-| `build/site.mjs` | `dist/boot.js`, `dist/app.js` and the worker `dist/hosts/browser/runner-worker.js`, beside copies of the files above and of the static files | `src/` |
+| `build/site.mjs` | The scripts `boot`, `app` and `runner-worker` in `dist/assets/`, beside copies of the files above and of the styles, and the files with a fixed name in `dist/` | `src/` |
 
 Nothing that is built is committed, and the Node tests need no build: they import the packages themselves, through `src/packages.ts`.
 Node and esbuild delete the types of a `.ts` file, and neither checks them: [`npm run check:code`](#format-lint-and-types) does.
@@ -585,10 +614,25 @@ Two builds of one commit are the same, byte for byte.
 - **A script imports a library by a relative address**, which the plugin `librariesApart` writes. The sources import the package by its name. An import map would be a script inside the page, which the [policy](#content-security-policy) forbids.
 - **A new package** goes into `build/library-list.mjs`. The build stops at one that is in no library file, because no notice would hold its license, and at a name that a library file lacks, the default export included. It also stops at `* as` and at `import()` of a package of which the list takes only some names. It does not notice a wrong name after `K.` or `THREE.`, but the type check does.
 - **Code generation is turned off inside `zod.js`.** The kernel makes its schemas as it loads, and it loads before the first line of `app.js` runs.
-- **The worker is built alone.** A file that it shared with the application would bring three.js along. Its address stays, because a tab that is already open asks for it at each Open.
+- **The worker is built alone.** A file that it shared with the application would bring three.js along.
 - **Each script of ours has a source map beside it**, which only developer tools load. Those of the libraries stay in `out/`: the kernel's has 14 MB.
 - **A type can change the short names** in a built script, and nothing else there: esbuild picks them by how often each letter occurs in the source, types included.
 - **The build records** `out/libraries.json` and `out/application.json` say what each script is made of, with how many bytes.
+
+### Names and caching
+
+Every script and style is in `dist/assets/`, with 12 digits of the hash of its content in its name, such as `dist/assets/app.7edc18013d37.js`.
+The host lets a browser keep such a file for a year without asking.
+Every other file has a fixed name, and the browser asks each time whether it changed.
+So a page, old or new, asks for the files of its own build and never gets those of another: not on a reload, not on Back, and not for a part that it loads later.
+
+- **A source names another file** with `content-hash` in the place of the hash, as `src/hosts/browser/runner.js` does with its worker, and so does the bundler. `withHashes` puts the hash there, which is as long, so nothing on the line moves and the source maps stay right.
+- **The hash covers** the text of the file, its source map and every file that it leads to. A file that changes renames those that lead to it, and no other. The commit stands in `index.html` alone, so a commit that changes no file renames none.
+- **A tool or a test finds a file** with `fileNamed`, which looks it up in `dist/build.json`.
+- **Exactly one `Cache-Control` for each address.** The host joins the values of two rules, so the rule for `/assets/*` in `_headers` first takes the general one away, with a line that begins with `!`.
+- **An answer that is no file is never kept.** The host sends its page for unknown addresses with `no-store`, and `build/serve.mjs` does the same. The smoke test asks for an unknown address below `/assets/` too.
+- **An open page can lose its files.** The host may keep those of the build before for up to a week, and promises nothing. A page loads all but the worker at its start. Without the worker it asks at each Open, and it offers the [update](#updates) then.
+- **While the host switches over,** it can answer with the new page where the files of that page are not there yet. Such a page says that it could not start, and Reload repairs it.
 
 ### Releases
 
@@ -602,7 +646,7 @@ Two builds of one commit are the same, byte for byte.
 
 - **The release check** reads the tag's commit: it is on `main`, comes after what is live, and has the version in `package.json`, its section in `CHANGELOG.md` and the addresses of all earlier minor releases in `_redirects`. The version is one step after the newest release. An old tag counts as a release only if it passes the same rules, so one that was refused uses up its number and nothing else. A way back must not pass a release that `CHANGELOG.md` on `main` marks `barrier`.
 - **The move** first creates a branch such as `v0.1` for a minor release that is replaced, at the commit that was live. A branch that is already there must be at a release of that version. Each push names the commit that it expects to replace, so it fails when something else has moved the branch. It installs no package.
-- **The smoke test** waits up to ten minutes until the address serves the expected commit. Then it compares the list of files, each file's hash, the headers and the redirects with what was built, asks for an unknown address, and starts the page: no error, no failed request, nothing against the security policy, and the right build stamp. The host does not switch over everywhere at once, so it compares again for up to three minutes. It names every difference that stays.
+- **The smoke test** waits up to ten minutes until the address serves the expected commit. Then it compares the list of files, each file's hash, the headers and the redirects with what was built, asks for two unknown addresses, and starts the page: no error, no failed request, nothing against the security policy, and the right build stamp. The host does not switch over everywhere at once, so it compares again for up to three minutes. It names every difference that stays.
 
 ## Content security policy
 
@@ -621,7 +665,7 @@ It also fails when there is server code for the host to run, because the host se
 An exception goes to the one address that needs it, and gets a decision record.
 
 A worker obeys the policy that comes with its script, and not the page's.
-So `_headers` has a second rule, for the address `/hosts/browser/runner-worker.js` alone: that worker may load scripts of the site, and fetch nothing.
+So `_headers` has a rule for the address of the worker that tries documents: that worker may load scripts of the site, and fetch nothing.
 The host joins the values when two rules name one header, and a browser then keeps to both policies.
 The page needs no rule for workers, because `script-src 'self'` covers them.
 Chromium on Linux warns that it does not know `bluetooth` in `Permissions-Policy`.
