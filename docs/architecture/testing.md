@@ -131,7 +131,7 @@ A step whose thing is gone counts as refused.
 
 | When | What is checked |
 | --- | --- |
-| After each step | `validate` finds nothing. The undo list holds every edit. A refused step changed neither this list nor the model. An accepted one changed the model, unless it is one that can find everything as it would make it, such as a line drawn twice. |
+| After each step | `validate` finds nothing, and no point is there that no line reaches. The undo list holds every edit. A refused step changed neither this list nor the model. An accepted one changed the model, unless it is one that can find everything as it would make it, such as a line drawn twice. |
 | At each undo and redo, also within the sequence | The model is as it was. |
 | At the end | Every step is undone and made again, and the saved model opens as the same model in another document. |
 
@@ -250,7 +250,7 @@ test('a window cuts through a wall', async ({ app }) => {
 - The title and the text given to `expect` say in plain words what must be true. The report shows them.
 - For the core set, add `{ tag: '@core' }` after the title, and raise `core` in `count.json` too.
 - Never wait a fixed time. Every action of `app` ends when the edit is made and drawn. `app.idle()` also waits for the autosave and for a point about to be remembered.
-- A click or a wait for the page fails after 20 seconds, and a notice button that `app.choose()` does not find after 5. So a broken application fails a test at once, and does not hang it.
+- A click, a wait for the page and an expectation that waits, such as `expect.poll`, fail after 20 seconds. So a broken application fails a test soon, and does not hang it, and a slow machine fails none.
 - Two clicks at one place within 0.38 s are a double-click. Use `{ count: 2 }` when you mean one, and two different points when you do not.
 - A typed size takes its direction from the pointer. Point where nothing else snaps, or lock an axis.
 - `app.notices()` gives the notices over the viewport with their buttons, and `app.choose('Close')` clicks one. They lie over the top of the view: point below them.

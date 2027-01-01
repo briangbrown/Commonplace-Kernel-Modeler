@@ -6,8 +6,9 @@ Living document, true for kernel 0.2.1.
 Each entry has a number, and a comment in the code marks the place with the same number.
 Its *probe* is the case of the kernel contract suite, in `tests/contract/probes.mjs`, that fails when the kernel no longer behaves this way.
 The review ran the first eight against 0.2.0 and found each needed there (KA-6; KA, Appendix D).
-The last two answer refusals that the review recorded (KA-18, KA-10), confirmed for this register ([measurements](../reviews/2026-12/measurements.md)).
-Kernel 0.2.1 ended three of the ten, and changed the reason for four.
+Entries 9 and 10 answer refusals that the review recorded (KA-18, KA-10), confirmed for this register ([measurements](../reviews/2026-12/measurements.md)).
+Kernel 0.2.1 ended three of these ten, and changed the reason for four.
+Entry 11 was found while Plumbline moved to that version.
 
 One known behavior has no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -153,6 +154,20 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Probe | `register row 10` |
 | Findings | BUG-21, IO-5: a mirrored group cannot be exported or combined. |
 | Retire when | A released verb applies any matrix to a whole model, a mirror among them. |
+| Status | Live |
+
+## Workaround 11: `erase` leaves a point where a line went through a face
+
+| | |
+| --- | --- |
+| Plumbline | Erases each point that no line reaches after every other erase. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.1, and 0.2.0. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. It counts as a body that is not closed. |
+| Upstream | [Erase faces that cross without leaving a point](kernel-requests.md#erase-faces-that-cross-without-leaving-a-point) |
+| Code | `erasePoints`, `eraseTogether`, `ops.erase`, `ops.explode`, `shapesOf` |
+| Probe | `register row 11` |
+| Findings | None: the review did not find it. |
+| Retire when | A released `erase` takes such a corner with its lines. What Explode and the panel do stays, for the files. |
 | Status | Live |
 
 ## Upstream changes to watch

@@ -301,4 +301,23 @@ export const probes = [
         accepted(await all([2, 1, 1]), 'a stretch with transformEntities');
         near(volume(K, model), 48, 'the volume after the stretch');
     }),
+
+    probe(11, 'erase leaves a point where an erased line went through an erased face', async ({ K }) => {
+        const model = await sheet(K, 0, 0, 6, 6),
+            q = K.query(model);
+        const points = [
+            [2, -1, -1],
+            [2, 3, -1],
+            [2, 3, 3],
+            [2, -1, 3],
+        ];
+        accepted(await K.draw.line(model, { points, closed: true }), 'an upright face through the side of the sheet');
+        accepted(await K.erase(model, { entityIds: [...q.faceIds(), ...q.edgeIds()] }), 'erasing everything');
+        const { faceCount, edgeCount, vertexCount } = q.counts();
+        equal([faceCount, edgeCount, vertexCount], [0, 0, 1], 'faces, edges and corners that are left');
+        equal([q.position(q.vertexIds()[0]), q.bodies().length], [[2, 3, 0], 1], 'where it is, and how many bodies');
+        // what the workaround does then
+        accepted(await K.erase(model, { entityIds: q.vertexIds() }), 'erasing the point');
+        equal([q.counts().vertexCount, q.bodies().length], [0, 0], 'corners and bodies that are left');
+    }),
 ];

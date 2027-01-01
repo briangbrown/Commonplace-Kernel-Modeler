@@ -1,0 +1,71 @@
+{
+  "seed": null,
+  "commit": "4cd88ec9dde6524c698d8deed4f218bff91737f5",
+  "failure": {
+    "check": "loose point",
+    "kind": "erase",
+    "step": 6,
+    "message": "root holds a point that no line reaches"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[10, 2, 0], [14, 2, 0], [14, 4, 0], [10, 4, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [12, 3, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 1.5
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [12, 3, 1.5],
+        "toward": [0, 0, 1]
+      }
+    },
+    {
+      "do": "line",
+      "points": [[-8, -5, 0], [0, -5, 0], [0, 5, 0], [-8, 5, 0]],
+      "closed": true
+    },
+    {
+      "do": "line",
+      "points": [[-1, 0, -1], [1, 0, -1], [1, 0, 1], [-1, 0, 1]],
+      "closed": true
+    },
+    {
+      "do": "erase",
+      "faces": [
+        {
+          "at": [-4, 2, 0],
+          "toward": [0, 0, 1]
+        },
+        {
+          "at": [0.5, 0, 0.5],
+          "toward": [0, 1, 0]
+        }
+      ],
+      "edges": [
+        [-4, -5, 0],
+        [0, -2.5, 0],
+        [0, 2.5, 0],
+        [-4, 5, 0],
+        [-8, 0, 0],
+        [0, 0, -1],
+        [1, 0, 0],
+        [0, 0, 1],
+        [-1, 0, 0.5],
+        [-1, 0, -0.5],
+        [-0.5, 0, 0]
+      ]
+    },
+    {
+      "do": "explode",
+      "group": [12, 3, 1.5]
+    }
+  ]
+}

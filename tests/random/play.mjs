@@ -144,9 +144,11 @@ class Watch {
         return new Failure(check, this.step, this.kind, this.atEnd ? `At the end: ${words}` : words);
     }
     valid() {
-        const bad = this.core.read().definitions.filter((d) => d.problems);
-        if (bad.length)
-            throw this.failure('validate', `The kernel finds ${bad[0].problems} problems in ${bad[0].name}`);
+        const { definitions } = this.core.read(),
+            bad = definitions.find((d) => d.problems),
+            pointed = definitions.find((d) => d.loosePoints);
+        if (bad) throw this.failure('validate', `The kernel finds ${bad.problems} problems in ${bad.name}`);
+        if (pointed) throw this.failure('loose point', `${pointed.name} holds a point that no line reaches`);
     }
     refused(before, message) {
         const { undo } = this.core.history();

@@ -1,4 +1,5 @@
 // Groups: shared definitions, and one group acting on another.
+import { frozen } from '../fixtures/index.mjs';
 import { expect, test } from './app.mjs';
 
 test('subtract one group from another', async ({ app }) => {
@@ -153,6 +154,19 @@ test('explode unites a solid group into the model', async ({ app }) => {
     expect(after.volume - before.volume).toBeCloseTo(9 * 5.5 * 0.4, 2);
     expect(after).toMatchObject({ solids: 1, open: 0 });
     expect(after.groups.map((g) => g.name)).toEqual(before.groups.map((g) => g.name).filter((n) => n !== 'Porch roof'));
+});
+
+test('a closed group from a file of release 0.1.0 is a solid, although that release left a point in it that nobody sees', async ({
+    app,
+}) => {
+    await app.open();
+    await app.openFile(frozen.find((f) => f.name === 'unseen-points.json').path);
+    await app.view('fit');
+    expect(await app.info()).toBe('Model|Faces0Edges0Solids0Groups2');
+    await app.click([12, 3, 1.5]);
+    expect(await app.info()).toMatch(/Size4' × 2' × 1' 6"Volume12\.00 ft³/);
+    await app.command('g-explode');
+    expect(await app.model()).toMatchObject({ solids: 1, open: 0 });
 });
 
 /** Groups everything, and stretches the group with the grip at a point of its side to `factor` times its size. */

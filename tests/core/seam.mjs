@@ -296,6 +296,7 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
                 bounds: p.q.bounds(),
                 volume: p.q.massProperties()?.volume ?? null,
                 closed: p.q.bodies().map((b) => b.closed),
+                loosePoints: p.q.bodies().filter((b) => !b.edgeIds.length).length, // nobody sees one (workaround 11)
                 problems: K.validate(p.model).problems.length,
             })),
             instances: doc.insts.map((i) => ({

@@ -159,6 +159,19 @@
      {"id":"d-myc2713guz1","name":"Plinth 2","faces":16,"edges":36,"vertices":24,"solids":1,"open":0,"volume":19.350000000000005,"paint":{}}
    ]
   },
+  "unseen-points.json": {
+   "writtenBy": "Release 0.1.0, which was live then, with kernel 0.2.0.",
+   "holds": "One closed box as a group, placed twice. Two faces that went through each other were erased, and that release left a point of them that nobody sees, in the group and in the model.",
+   "sha256": "c824fe056339596c681cfbf5ce8ddee67cfcb9f83f63055ca1aad08732386d63",
+   "kernel": "0.2.0",
+   "units": "ftin",
+   "placed": 2,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":0,"edges":0,"vertices":1,"solids":0,"open":1,"volume":null,"paint":{}},
+     {"id":"d-mydbqu5u5k5","name":"Group","faces":6,"edges":12,"vertices":9,"solids":1,"open":1,"volume":0.3398021591040002,"paint":{}}
+   ]
+  },
   "without-steps.json": {
    "writtenBy": "The build that first left out the kernel's stamp and list of edits, with kernel 0.2.0. It carries a build stamp and the kernel release that it needs. It was made on the branch of D011-2 before its merge, so the commit in its stamp is not on `main`.",
    "holds": "A group placed twice, a painted box and two loose lines, opened again. Then a line and a rectangle were drawn and erased: the line left nothing, and the rectangle its plane and the lines of its edges.",
