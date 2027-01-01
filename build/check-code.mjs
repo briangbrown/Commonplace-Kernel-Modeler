@@ -1,6 +1,7 @@
 // Checks the code (D005): format, lint, complexity and types.
 //   npm run check:code
-// Biome formats and lints by biome.jsonc, and the TypeScript compiler checks types by tsconfig.json.
+// Biome formats and lints by biome.jsonc, and the TypeScript compiler checks types by tsconfig.json, and
+// the TypeScript files in src/ strictly, by src/tsconfig.json (D002).
 // build/complexity.json lists the functions that are more complex than biome.jsonc allows. The list may
 // only shrink: a function over the limit that is not in it fails the check, and so does one in it that is not over.
 // A comment that would hide a finding fails it too: an editor offers one as the quick repair of every rule.
@@ -133,16 +134,9 @@ export function checkComments(root) {
     return found;
 }
 
-/** Types. */
-export function checkTypes(root) {
-    const { passed, stdout, stderr } = run(
-        root,
-        'typescript/bin/tsc',
-        '--project',
-        'tsconfig.json',
-        '--pretty',
-        'false',
-    );
+/** What the compiler finds by one configuration. */
+function checkProject(root, project) {
+    const { passed, stdout, stderr } = run(root, 'typescript/bin/tsc', '--project', project, '--pretty', 'false');
     const found = [];
     for (const text of stdout.trimEnd().split('\n')) {
         const [, file, line, message] = text.match(/^(\S.*?)\((\d+),\d+\): error (.*)/) ?? [];
@@ -150,8 +144,17 @@ export function checkTypes(root) {
         else if (found.length) found.at(-1).message += `\n${text}`;
     }
     if (!passed && !found.length)
-        return [{ file: 'tsconfig.json', line: 1, message: `The compiler did not run: ${stdout}${stderr}` }];
+        return [{ file: project, line: 1, message: `The compiler did not run: ${stdout}${stderr}` }];
     return found;
+}
+
+/**
+ * Types. The loose check reads the TypeScript files of src/ too, because app.js imports them. What it says about them does
+ * not count: without `strict` it refuses right code, such as `if (!r.ok) throw r.error` on a result that is a union.
+ */
+export function checkTypes(root) {
+    const loose = checkProject(root, 'tsconfig.json').filter((f) => !/^src\/.*\.ts$/.test(f.file));
+    return [...loose, ...checkProject(root, 'src/tsconfig.json')];
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

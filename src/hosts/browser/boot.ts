@@ -10,13 +10,16 @@ const REASONS = {
     'start.kernel-failed': 'The geometry kernel, which makes every shape, did not load.',
     'start.failed': 'Something went wrong while it started.',
 };
+type Code = keyof typeof REASONS;
+/** An error of app.js. Anything can be caught, so the code below reads `code` and `message` as if they might be missing. */
+type Failure = { code: Code; message: string };
 // Without the styles the page is useless, so it shows the message alone. WebKit, which Safari is built on, can run this
 // before the styles are there. Once the page is loaded, they are there or have failed.
 const styled = () => getComputedStyle(document.documentElement).getPropertyValue('--bg') !== '';
 boot();
 
 async function boot() {
-    let failed = 'start.load-failed';
+    let failed: Code = 'start.load-failed';
     try {
         if (!styled() && document.readyState !== 'complete')
             await new Promise((done) => addEventListener('load', done, { once: true }));
@@ -26,14 +29,14 @@ async function boot() {
         failed = 'start.failed';
         await ready;
     } catch (error) {
-        explain(error, REASONS[error?.code] ? error.code : failed);
+        explain(error, REASONS[(error as Failure)?.code] ? (error as Failure).code : failed);
     }
 }
 
 /** Says that the application did not start, why, and what to do. */
-function explain(error, code) {
+function explain(error: unknown, code: Code) {
     console.error(error);
-    const make = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text });
+    const make = (tag: string, text = '') => Object.assign(document.createElement(tag), { textContent: text });
     const screen = make('div'),
         reload = make('button', 'Reload'),
         details = make('p');
@@ -41,7 +44,10 @@ function explain(error, code) {
     details.id = 'start-details';
     details.append(
         'For a problem report: ',
-        make('code', `${code}. ${document.querySelector('#build').textContent}. ${error?.message ?? error}`),
+        make(
+            'code',
+            `${code}. ${(document.querySelector('#build') as Element).textContent}. ${(error as Failure)?.message ?? error}`,
+        ),
     );
     screen.setAttribute('role', 'alert');
     screen.append(
@@ -52,6 +58,6 @@ function explain(error, code) {
     );
     // the other buttons have nothing to work on
     for (const e of document.querySelectorAll('button, select, input')) e.toggleAttribute('disabled', true);
-    document.querySelector(styled() ? '#loading' : 'body').replaceChildren(screen);
+    (document.querySelector(styled() ? '#loading' : 'body') as Element).replaceChildren(screen);
     reload.focus();
 }

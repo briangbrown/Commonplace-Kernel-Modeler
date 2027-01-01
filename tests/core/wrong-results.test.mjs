@@ -3,7 +3,7 @@
 // The cases are those of the findings BUG-3, BUG-16, KA-1, BUG-9 and BUG-6, and of the table in D015.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { K, THREE } from '../../src/packages.js';
+import { K, THREE } from '../../src/packages.ts';
 import { box, boxGroup, FT, faceToward, ft, ft3, level, ok, UP, volumeOf } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 

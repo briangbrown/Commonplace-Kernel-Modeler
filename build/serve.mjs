@@ -143,7 +143,7 @@ export async function serve(folder, port = 0, without = [], renew = () => '') {
 
 /** What each stage of the build is made from, in order. The second one also uses what the first one makes. */
 const STAGES = [
-    ['libraries', ['build/**/*', 'package.json', 'package-lock.json', 'src/base/schema/library.js']],
+    ['libraries', ['build/**/*', 'package.json', 'package-lock.json', 'src/base/schema/library.ts']],
     ['site', ['src/**/*', '*.html', '*.css', 'LICENSE', 'NOTICE', '_headers', '_redirects']],
 ];
 

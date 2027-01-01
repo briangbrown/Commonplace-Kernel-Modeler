@@ -36,7 +36,7 @@ test('sections 1 to 5 and 13 take nothing from the page and the later sections b
         'from the page, in functions that only the page calls': ['document', 'navigator'],
     };
     // What the core may import. A name from any other file is a name of a later section, wherever that now stands.
-    const allowed = /^import\b[^;]*from\s*'\.\/(?:packages\.js|base\/[^']+|core\/[^']+)';/gm,
+    const allowed = /^import\b[^;]*from\s*'\.\/(?:packages\.ts|base\/[^']+|core\/[^']+)';/gm,
         imported = await importsOf(app.match(allowed).join('\n'));
     const core = wantedSections(app).join('\n'),
         why = 'this code is to become the core, which knows no page: hand the new name in, as `onDocument` does';

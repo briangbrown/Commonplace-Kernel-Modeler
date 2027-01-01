@@ -50,7 +50,7 @@ These hold whatever a design says:
 | --- | --- |
 | `src/app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
 | `src/core/formats/`, `src/hosts/browser/` | The strict reader; the loader and the worker that tries files. |
-| `src/packages.js` | What comes from npm, with `build/library-list.mjs`. |
+| `src/packages.ts` | What comes from npm; see `build/library-list.mjs`. |
 | `index.html`, `app.css` | The page, its styles. |
 | `tests/scenarios/` | The browser tests, with real or recorded (`tests/recordings/`) input. |
 | `tests/pictures/` | Reference pictures, drawn only by the workflow Pictures. |
@@ -62,9 +62,9 @@ These hold whatever a design says:
 | `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate compares the kernel with what is stored. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
 | `build/` | Builds, local server, coverage report, checks of code, documents, releases and deployments. |
-| `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |
-| `.github/` | The workflows with the required check `gate`, rules of branches and tags, and templates. |
-| `CONTRIBUTING.md`, `SECURITY.md` | Outside contributions, and private reports of weaknesses. |
+| `biome.jsonc`, `tsconfig.json`, `src/tsconfig.json` | The rules of `npm run check:code`, strict for `.ts`. Never add to its exceptions, `build/complexity.json`. |
+| `.github/` | The workflows with the required check `gate`, rules of branches and tags, templates. |
+| `CONTRIBUTING.md`, `SECURITY.md` | Outside contributions, private reports of weaknesses. |
 | `_headers`, `_redirects`, `wrangler.toml` | Response headers, addresses of earlier versions, and hosting. |
 | `docs/` | All documentation, from [`docs/README.md`](docs/README.md). |
 

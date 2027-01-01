@@ -11,7 +11,7 @@ import {
     LineSegmentsGeometry,
     LineMaterial,
     z,
-} from './packages.js';
+} from './packages.ts';
 import { LIMITS, read, records, shortened } from './core/formats/read.js';
 import { recordProblem } from './core/formats/records.js';
 import { ruleProblem } from './core/formats/version-1.js';
@@ -2366,7 +2366,7 @@ function facesGeometry(part, faceIds) {
 }
 
 function updateSelectionOverlay() {
-    for (const o of [...selGroup.children]) {
+    for (const o of /** @type {THREE.Mesh[]} */ ([...selGroup.children])) {
         selGroup.remove(o);
         o.geometry?.dispose();
     }
@@ -6813,7 +6813,7 @@ function replaceNow(next) {
     history.redo.length = 0;
 }
 
-/** What ended the start: `code` is the state of D009 that boot.js has the words for, and `message` is for a problem report. */
+/** What ended the start: `code` is the state of D009 that boot.ts has the words for, and `message` is for a problem report. */
 const startFailure = (code, message, cause = null) => Object.assign(new Error(message, { cause }), { code });
 
 /** Runs a part of the start that waits. The bars and panels have no model to work on yet. Only the notice bar answers, above the loading text. */
@@ -6863,7 +6863,7 @@ async function openApplication() {
     setStatus(...said);
     $('#loading').remove(); // last: whatever fails before it is told in its place
 }
-/** Called by boot.js, which shows why when this fails. It does not run by itself: a module that failed at its end would leave half an application. */
+/** Called by boot.ts, which shows why when this fails. It does not run by itself: a module that failed at its end would leave half an application. */
 export const start = () => {
     window.plumbline.ready = openApplication();
     return window.plumbline.ready;

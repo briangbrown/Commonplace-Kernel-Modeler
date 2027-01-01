@@ -14,14 +14,14 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 | File | Role |
 | --- | --- |
-| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and the built `boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
+| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and the built `dist/boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
 | `app.css` | All styles of the page. |
-| `src/hosts/browser/boot.js` | The first script of the page. It loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. It imports nothing else, so it still runs when a file is missing. |
+| `src/hosts/browser/boot.ts` | The first script of the page. It loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. It imports nothing else, so it still runs when a file is missing. |
 | `src/app.js` | The application: one module of about 7,000 lines. |
 | `src/core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `src/hosts/browser/runner.js`, `runner-worker.js` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
-| `src/packages.js` | Everything that the application takes from npm, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
-| `src/base/schema/library.js` | The schema library zod, with its code generation turned off, which the content security policy forbids. |
+| `src/packages.ts` | Everything that the application takes from npm, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
+| `src/base/schema/library.ts` | The schema library zod, with its code generation turned off, which the content security policy forbids. |
 | `build/libraries.mjs`, `build/library-list.mjs` | The first stage of the [build](#from-the-sources-to-the-site): makes a file for each library, and the notices. The list says which packages are in which file. The build fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | The second stage: makes the scripts of the application and the folder `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
 | `build/bundle.mjs` | What both stages share: how a script is made, and how it finds the libraries. |
@@ -29,7 +29,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/smoke.mjs` | The [smoke test](#releases): compares what an address serves with `dist/`, and starts the page in Chromium. It reads the host's rules with `build/serve.mjs`. |
 | `build/release.mjs` | The [release check](#releases), and the move of the branch `release`. |
 | `build/check-docs.mjs`, `build/doc-tables.mjs`, `build/docs-lib.mjs` | The documentation check, the generator of the tables that repeat other documents, and how both read Markdown. |
-| `build/check-code.mjs`, `biome.jsonc`, `tsconfig.json` | The check of the code and its rules: [Format, lint and types](#format-lint-and-types). |
+| `build/check-code.mjs`, `biome.jsonc`, `tsconfig.json`, `src/tsconfig.json` | The check of the code and its rules: [Format, lint and types](#format-lint-and-types). |
 | `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
 | `build/globals.d.ts` | Types for the check only: names that it cannot find by itself. |
 | `.git-blame-ignore-revs` | Commits that changed only the format of the code, which GitHub leaves out when it tells who wrote a line. |
@@ -82,7 +82,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 
 ## The start
 
-`boot.js` runs first, loads `app.js` and calls `start`, which it exports.
+`boot.ts` runs first, loads `app.js` and calls `start`, which it exports.
 The module does not start by itself, so one that fails at its end opens nothing, rather than half an application.
 `openApplication` then reads the preferences, builds the interface, makes the renderer, loads the kernel, and opens and shows a model.
 It takes away the loading text as its last step, so whatever fails before is told in the place of that text.
@@ -90,14 +90,14 @@ While the stored model is [tried](#documents-from-outside), the bars and panels 
 
 | State | When | How it is found |
 | --- | --- | --- |
-| `start.no-script` | No script runs | A hint in the loading text, which `app.css` shows after 10 seconds and `boot.js` removes |
+| `start.no-script` | No script runs | A hint in the loading text, which `app.css` shows after 10 seconds and `boot.ts` removes |
 | `start.load-failed` | A file does not load, or the files do not fit together | The import fails |
 | `start.unsupported` | The browser gives no WebGL 2 context | `makeRenderer` looks for one before three.js does |
 | `start.kernel-failed` | `loadKernel` fails | `openApplication` |
-| `start.failed` | Anything else | `boot.js` |
+| `start.failed` | Anything else | `boot.ts` |
 
 The names are those of [D009](../designs/D009-errors-recovery.md#start-up-states-and-safe-start), which adds more states later.
-`boot.js` holds the words, and the last line of its message gives the state, the build and the error for a problem report.
+`boot.ts` holds the words, and the last line of its message gives the state, the build and the error for a problem report.
 It turns off every other button of the page, and section 10 handles no key while the loading text or the message is there.
 Nothing is written to storage before the start is done.
 
@@ -572,16 +572,18 @@ esbuild makes the scripts in two stages ([ADR-0024](../decisions/0024-typescript
 | Stage | Makes | From |
 | --- | --- | --- |
 | `build/libraries.mjs` | `zod.js`, `kernel.js` and `three.js`, and the notices in `out/THIRD-PARTY-NOTICES.txt`, all in `out/` | The packages in `node_modules/`, by `build/library-list.mjs` |
-| `build/site.mjs` | `boot.js`, `app.js` and the worker `runner-worker.js`, in `dist/`, beside copies of the files above and of the static files | `src/` |
+| `build/site.mjs` | `dist/boot.js`, `dist/app.js` and the worker `dist/hosts/browser/runner-worker.js`, beside copies of the files above and of the static files | `src/` |
 
-Nothing that is built is committed, and the Node tests need no build: they import the packages themselves, through `src/packages.js`.
+Nothing that is built is committed, and the Node tests need no build: they import the packages themselves, through `src/packages.ts`.
+Node and esbuild delete the types of a `.ts` file, and neither checks them: [`npm run check:code`](#format-lint-and-types) does.
 Two builds of one commit are the same, byte for byte.
 
 - **A script imports a library by a relative address**, which the plugin `librariesApart` writes. The sources import the package by its name. An import map would be a script inside the page, which the [policy](#content-security-policy) forbids.
-- **A new package** goes into `build/library-list.mjs`. The build stops at one that is in no library file, because no notice would hold its license, and at a name that a library file lacks, the default export included. It also stops at `* as` and at `import()` of a package of which the list takes only some names. It does not notice a wrong name after `K.` or `THREE.`, but the type check does for the kernel.
+- **A new package** goes into `build/library-list.mjs`. The build stops at one that is in no library file, because no notice would hold its license, and at a name that a library file lacks, the default export included. It also stops at `* as` and at `import()` of a package of which the list takes only some names. It does not notice a wrong name after `K.` or `THREE.`, but the type check does.
 - **Code generation is turned off inside `zod.js`.** The kernel makes its schemas as it loads, and it loads before the first line of `app.js` runs.
 - **The worker is built alone.** A file that it shared with the application would bring three.js along. Its address stays, because a tab that is already open asks for it at each Open.
 - **Each script of ours has a source map beside it**, which only developer tools load. Those of the libraries stay in `out/`: the kernel's has 14 MB.
+- **A type can change the short names** in a built script, and nothing else there: esbuild picks them by how often each letter occurs in the source, types included.
 - **The build records** `out/libraries.json` and `out/application.json` say what each script is made of, with how many bytes.
 
 ### Releases
@@ -628,7 +630,7 @@ It has no Web Bluetooth there, so the warning is harmless.
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
 - **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
-- **Types.** The TypeScript compiler checks `src/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
+- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts` and `boot.ts`, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 
 ## Where this is going

@@ -1,6 +1,6 @@
 {
-  // The loose type check of D005, run by `npm run check:code`. It reads the kernel's and Playwright's own types.
-  // Not strict: the strict layers of D002 get configurations of their own. This one ends when app.js is gone (D002-10)
+  // The loose type check of D005, run by `npm run check:code`. It reads the types of the packages.
+  // Not strict: src/tsconfig.json is, and it alone judges the TypeScript files there (D002). This one ends when app.js is gone (D002-10)
   // and the tests and build/ are strict (D005-10).
   "compilerOptions": {
     "strict": false,
@@ -12,6 +12,9 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    // Node and the bundler only delete the types, so a file is imported by its own name, and no syntax may make code.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
     "types": []
   },
   "include": ["*.mjs", "build", "src", "tests"]

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { before } from 'node:test';
-import { K, KERNEL_FLOOR, KERNEL_RELEASE } from '../../src/packages.js';
+import { K, KERNEL_FLOOR, KERNEL_RELEASE } from '../../src/packages.ts';
 import { deserializeDoc } from '../fixtures/first-release.mjs';
 import { frozen } from '../fixtures/index.mjs';
 import { box, boxGroup, faceToward, FT, ft, level, moveBy, ok, UP } from './helpers.mjs';

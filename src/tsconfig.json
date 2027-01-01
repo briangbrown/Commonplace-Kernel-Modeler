@@ -1,0 +1,12 @@
+{
+  // The strict check of the TypeScript files in src/ (D002), run by `npm run check:code`. A file of app.js that moves comes here.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    // Node deletes the types and looks at nothing else, so an import of a type has to say that it is one.
+    "verbatimModuleSyntax": true,
+    // The JavaScript that these files import gives its types, and the check of the root judges it.
+    "checkJs": false
+  },
+  "include": ["**/*.ts"]
+}

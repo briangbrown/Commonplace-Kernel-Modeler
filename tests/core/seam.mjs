@@ -3,7 +3,7 @@
 // and the tests stay, so everything it hands out is plain data: no model, no matrix object, no live document.
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { K, THREE } from '../../src/packages.js';
+import { K, THREE } from '../../src/packages.ts';
 
 const APP = new URL('../../src/app.js', import.meta.url),
     OWN = fs.readFileSync(APP, 'utf8');

@@ -3,7 +3,7 @@
 // `_headers` sends with this file, and may fetch nothing.
 // It says 'ready', takes the records of all definitions in one message, and answers for each with what it found, until one
 // has an error. Each message is a sign that it goes on.
-import * as K from '@commonplace-technologies/kernel'; // not by packages.js, which would bring three.js along
+import * as K from '@commonplace-technologies/kernel'; // not by packages.ts, which would bring three.js along
 import { load } from '../../core/formats/read.js';
 
 const geometry = { loadModel: K.loadModel, validate: K.validate };
