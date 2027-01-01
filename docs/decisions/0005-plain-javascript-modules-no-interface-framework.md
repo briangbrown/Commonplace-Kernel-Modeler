@@ -37,7 +37,7 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `index.html`: the page, its styles, and one script tag for `app.js`.
+- `index.html`: the page, and one script tag for `boot.js`, which loads `app.js`. `app.css`: its styles.
 - `app.js`: one import, from `vendor.js`; `buildInterface` and `updatePanel` build the controls.
 - `package.json`: the `build` script; `build/vendor-entry.js` lists what is bundled.
 - No test holds this rule.

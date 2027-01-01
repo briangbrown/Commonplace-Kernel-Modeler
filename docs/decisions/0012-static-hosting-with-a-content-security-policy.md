@@ -40,5 +40,5 @@ The rule excludes these, and the reasons are inferred.
 ## In the code
 
 - `wrangler.toml`: project name and output folder. `package.json`: `build:site`. `build/site.mjs`: the list of files.
-- `_headers`: the policy and the other response headers.
-- `tests/scenarios/app.mjs`: its server sends the `_headers` values, so the browser tests run under the policy. It serves the repository root, not `dist/` (OPS-6).
+- `_headers`: the policy and the other response headers. `index.html`: a copy of the policy, for a host that sends no headers. [D008](../designs/D008-security-privacy.md#content-security-policy) made it stricter, and inline styles are no longer allowed.
+- `build/serve.mjs`: sends the headers of `_headers`, so the browser tests run on `dist/` under the policy. `tests/scenarios/app.mjs`: fails a test in which the page breaks it.

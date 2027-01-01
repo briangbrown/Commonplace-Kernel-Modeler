@@ -350,9 +350,10 @@ function checkEntry(entry, wrong) {
 function checkPlaces(number, entry, { code, marks, probes, probed }, wrong) {
     const isDefined = (name) =>
         code.some(({ text }) =>
-            new RegExp(`\\b(?:function\\*?|class|const|let) ${name}\\b|^\\s*(?:async )?${name}(?::| ?\\()`, 'm').test(
-                text,
-            ),
+            new RegExp(
+                `\\b(?:function\\*?|class|const|let) ${name}\\b|^\\s*(?:async )?${name}(?::| ?\\()|^\\w+\\.${name} = {`,
+                'm',
+            ).test(text),
         );
     if (!marks.some((m) => m.number === number)) wrong(`no comment in the code marks Workaround ${number}`);
     for (const path of named(entry.Code))

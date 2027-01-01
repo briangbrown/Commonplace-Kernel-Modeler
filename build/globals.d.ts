@@ -5,6 +5,8 @@
 declare var plumbline;
 // What single scenarios put on the page.
 declare var moments, refused, forgets, broken, held, release;
+// What tests/scenarios/app.mjs puts on every page.
+declare var reportViolation;
 
 // Node's own declarations are a package of their own, which no design has admitted yet.
 declare module 'node:*';

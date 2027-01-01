@@ -37,7 +37,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `app.js` |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/` |
-| `tests/site.test.mjs` | The files that are deployed, the committed bundle, and the license rule |
+| `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, the committed bundle, and the license rule |
 | `tests/serve.test.mjs` | That the local server answers as the host does |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
@@ -76,6 +76,7 @@ They run on Playwright's test runner, in headless Chromium with software drawing
 Each test opens the application afresh with empty storage, so tests do not depend on each other and run side by side.
 They run on `dist/`, the site as it is deployed, and each run builds it first.
 `build/serve.mjs` serves it with the response headers of `_headers`, so every test runs under the content security policy.
+The fixture `violations` in `app.mjs` lists what any page of a test did against it.
 
 The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, and the keyboard, the wheel, the focus, saving, opening and restoring.
 
@@ -113,6 +114,7 @@ test('a window cuts through a wall', async ({ app }) => {
 | Rule | Where |
 | --- | --- |
 | An error on the page, thrown or written to the console | `app.finish()`, after every test |
+| Anything that the content security policy blocked | The fixture `violations`, after every test |
 | A problem that the kernel's `validate` finds after any edit, undo or redo | `app.finish()` |
 | A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
 | A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |

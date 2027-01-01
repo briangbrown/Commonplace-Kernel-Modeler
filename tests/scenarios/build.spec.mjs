@@ -68,11 +68,46 @@ test('a bundle that lacks an export ends in a message, and a reload with the rig
     expect(await page.evaluate(() => plumbline.read()), 'the same model').toEqual(model);
 });
 
-for (const missing of ['app.js', 'vendor.js'])
+for (const missing of ['app.css', 'app.js', 'vendor.js'])
     test(`a site without ${missing} says that it could not start`, async ({ page, address }) => {
         await page.route(`**/${missing}`, (route) =>
             route.fulfill({ status: 404, contentType: 'text/html', body: 'There is no page at this address' }),
         );
         await page.goto(address);
         await expect(failure(page)).toBeVisible();
+    });
+
+for (const carrier of ['headers', 'page'])
+    test(`the security policy in the ${carrier} alone keeps markup from styling, loading and running anything`, async ({
+        page,
+        address,
+        violations,
+    }) => {
+        await page.route(address, async (route) => {
+            const response = await route.fetch(),
+                headers = response.headers();
+            let body = await response.text();
+            if (carrier === 'headers') body = body.replace(/<meta http-equiv=[^>]*>/, '');
+            else delete headers['content-security-policy'];
+            await route.fulfill({ response, headers, body });
+        });
+        await page.goto(address);
+        await started(page);
+        expect(violations, 'the application itself does nothing against it').toEqual([]);
+
+        await page.evaluate(() => {
+            const markup = `<p style="color: red">A</p><style>p { color: red }</style><img src="/a.png" onerror="alert(1)">`;
+            document.querySelector('#side').insertAdjacentHTML('beforeend', markup);
+        });
+        await expect
+            .poll(() => violations)
+            .toEqual(
+                expect.arrayContaining([
+                    'style-src-attr: inline',
+                    'style-src-elem: inline',
+                    `img-src: ${address}a.png`,
+                    'script-src-attr: inline',
+                ]),
+            );
+        violations.length = 0; // a scenario that leaves one here fails
     });
