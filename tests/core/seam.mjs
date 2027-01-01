@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { say } from '../../core/formats/messages.js';
 import { LIMITS, read } from '../../core/formats/read.js';
 import { recordProblem } from '../../core/formats/records.js';
-import { K, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
+import { K, KERNEL_FLOOR, KERNEL_RELEASE, THREE, z } from '../../vendor.js';
 
 const APP = new URL('../../app.js', import.meta.url);
 const WANTED = {
@@ -39,6 +39,7 @@ const NAMES = [
 // What sections 1 to 5 and 13 take from the page and from the later sections.
 const PARAMETERS = [
     'K',
+    'KERNEL_FLOOR',
     'KERNEL_RELEASE',
     'THREE',
     'z',
@@ -102,6 +103,7 @@ export async function createCore() {
     const errors = [];
     const app = load({
         K,
+        KERNEL_FLOOR,
         KERNEL_RELEASE,
         THREE,
         z,

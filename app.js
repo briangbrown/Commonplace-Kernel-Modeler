@@ -1,7 +1,7 @@
 // Plumbline — a direct 3D modeler for the browser.
 // All geometry is made and edited by @commonplace-technologies/kernel; this file is
 // the host around it: document, undo, display, inference, tools and interface.
-import { K, KERNEL_RELEASE, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial, z } from './vendor.js';
+import { K, KERNEL_FLOOR, KERNEL_RELEASE, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial, z } from './vendor.js';
 import { LIMITS, read } from './core/formats/read.js';
 import { recordProblem } from './core/formats/records.js';
 import { say, sayStored } from './core/formats/messages.js';
@@ -119,12 +119,22 @@ function localLength(c, worldLen, localDir) {
     return worldLen / scale;
 }
 
+/**
+ * What a save keeps of a model: the kernel's records and their format. The kernel also gives a stamp that is new at
+ * every save, the edits since the model was loaded, and the tolerances in force, which Plumbline never sets (D011).
+ */
+function recordsOf(/** @type {K.Model} */ model) {
+    const { format, formatVersion, mesh } = K.saveModel(model);
+    return { format, formatVersion, mesh };
+}
+/** The document as it is saved, in a file and in the browser: an unchanged document always gives the same text. */
 function serializeDoc() {
     const used = new Set(doc.insts.map((i) => i.defId));
-    const part = (p) => ({ mesh: K.saveModel(p.model), colors: [...p.colors] });
+    const part = (/** @type {Part} */ p) => ({ mesh: recordsOf(p.model), colors: [...p.colors] });
     return {
         app: 'plumbline', version: 1, units: state.units,
         ...(BUILD && { generator: BUILD }),   // for a problem report: no reader depends on it
+        requires: { kernel: KERNEL_FLOOR },   // an older kernel would drop records without a word, so the reader obeys this
         root: part(doc.root),
         defs: [...doc.defs.values()].filter((d) => used.has(d.id)).map((d) => ({ id: d.id, name: d.name, ...part(d.part) })),
         insts: doc.insts.map((i) => ({ id: i.id, defId: i.defId, matrix: Array.from(i.matrix.elements) })),
@@ -267,7 +277,7 @@ function forgetHistory() {
  */
 function refuseUnreadable(tx, had) {
     const changed = new Set(tx.steps.map((s) => s.model));
-    const defs = models().filter((m) => changed.has(m) || !had.has(m)).map((m) => ({ mesh: K.saveModel(m) }));
+    const defs = models().filter((m) => changed.has(m) || !had.has(m)).map((m) => ({ mesh: recordsOf(m) }));
     const found = recordProblem({ defs, insts: doc.insts.map((i) => ({ matrix: i.matrix.elements })) }, LIMITS);
     if (found) throw new Refusal(found.limit === 'magnitude'
         ? `That reaches more than ${(LIMITS.magnitude / 1000).toLocaleString('en-US')} km from the origin. A model that large could not be opened again.`
@@ -2753,7 +2763,7 @@ const WHY_UNSAVED = {
     off: 'storage is off in this browser',
     error: 'the last attempt failed',
 };
-/** The stored model as this tab last read or wrote it: its mark, the `id` of that document, and whether it is empty. */
+/** The stored model as this tab last read or wrote it: its mark, the `id` of that document (the earliest, if later ones have the same text), and whether it is empty. */
 const known = { mark: null, id: 0, empty: true };
 let changed = false;     // the document, since this tab last read or wrote the stored model
 let unstored = Infinity; // the `id` of the earliest model that was replaced before its last change could be stored
@@ -2774,7 +2784,7 @@ function checksum(text) {
     return h >>> 0;
 }
 /**
- * The stored model, when it was saved, its mark, which every write changes, and what is known of the previous copy:
+ * The stored model, when it was saved, its mark, which every write with a record changes, and what is known of the previous copy:
  * null when there is none. The key of the copy decides that, because the record can be missing. Throws when storage is off.
  */
 function readStored() {
@@ -2797,6 +2807,13 @@ function autosaveNow() {
         const text = JSON.stringify(serializeDoc()), sum = checksum(text), next = { id: doc.id, empty: isEmpty() };
         const stored = readStored(); // only now, so that little time passes before the write
         if (stored.mark !== known.mark) { setSaving('paused', 'otherTab'); return; }
+        if (text === stored.text) {
+            // Stored already. A write would give the same text a new mark, and no event tells another tab of that: its next write
+            // would be refused. The next write here still copies this text, if the document replaced an earlier one that has it too.
+            known.id = Math.min(known.id, doc.id); changed = false; unstored = Infinity;
+            setSaving('saved');
+            return;
+        }
         let previous = stored.previous;
         // Undo goes back to an earlier model. The previous copy may be all that holds it, so then nothing is copied.
         if (known.id < doc.id && !known.empty) {

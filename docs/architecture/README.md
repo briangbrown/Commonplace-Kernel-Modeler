@@ -20,7 +20,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
-| `build/vendor-entry.js` | What goes into the bundle. |
+| `build/vendor-entry.js` | What goes into the bundle, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
 | `build/schema-library.js` | Turns off the schema library's code generation, which the content security policy forbids. The bundle loads it before the kernel. |
 | `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
 | `build/site.mjs` | Copies the deployed files into `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
@@ -40,7 +40,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
 | `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
-| `tests/fixtures/` | The files they read. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release, and never change one. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. |
+| `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release, and never change one. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. |
 
 ## The fourteen sections of app.js
 
@@ -53,7 +53,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | --- | --- | --- |
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
 | 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
-| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `serializeDoc`, `readDoc` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument` |
 | 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
@@ -116,6 +116,21 @@ All state is global to the module, and whoever changes it must call the refresh 
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
 
+## The saved document
+
+`serializeDoc` makes the text of Save and of autosave.
+Of each kernel model it keeps the records and their format (`recordsOf`), and leaves out what else the kernel's `saveModel` gives: a stamp that is new at each call, the edits since the model was loaded, and the tolerances, which Plumbline never sets and the reader never applies.
+
+So the text lists no steps, and one build gives the same text for an unchanged document: at a second save, after undo and redo, and after the text was opened again.
+Three things are not promised:
+
+- **An edit and its opposite are two edits.** A push and a push back leave the same records, but the kernel can write its surface records in another order.
+- **What was erased can leave a trace.** The plane of an erased face and the lines of its edges can stay among the kernel's surface records ([D011](../designs/D011-file-format.md#non-goals)).
+  So can an erased line that divided or closed a face: one record with a point and the direction of the line, which stays when the file is opened and saved again.
+  A text can grow by such records.
+  A line that never bounded a face leaves none.
+- **Opening can change a document.** The reader cuts a name longer than 256 characters and drops the paint of faces that are gone, so the next save differs once.
+
 ## Autosave
 
 The browser keeps one model, the stored model, under `plumbline.autosave.v1`.
@@ -137,8 +152,9 @@ The record only adds when it was saved and what replaced it, and can lack both, 
 `readStored` puts the two together in `previous`: `null` without a copy, and otherwise an object whose members can be `null`.
 
 `readStored` gives the stored model a mark: its stamp, or its size and checksum when the record is about another text.
-An earlier build writes the text alone, so that is how its writes are noticed.
+The first release writes the text alone, with a new kernel stamp in it each time, so that is how its writes are noticed.
 `known` holds the mark this tab last read or wrote, and a write is made only while the two are equal.
+A document whose text is stored already is not written again: the new mark would stop another tab from saving, although the model is the same.
 
 A write that puts a later model in the place of an earlier one copies the earlier one first, then writes the text, then the record.
 If the copy does not fit, nothing is written.

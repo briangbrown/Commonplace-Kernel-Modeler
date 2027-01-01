@@ -29,6 +29,7 @@ This will be release 0.1.0, the first with a number.
 
 ### Changed
 
+- A saved file holds the model and not the steps that led to it, so it is smaller. The place of an erased face, and of an erased line that divided or closed a face, can still be in it. Saving a model that did not change gives the same file again, byte for byte.
 - A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps.
 - A tab that is not autosaved says so at the bottom of the window, with the reason.
 - An edit that would reach more than 1,000,000 km from the origin is refused, because a model that large could not be opened again.

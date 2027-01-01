@@ -249,11 +249,9 @@ export class App {
             groups: instances.map((i) => ({ ...i, ...placed(byId.get(i.definition), i.matrix) })),
         };
     }
-    /** The document as it would be saved, without the stamps that differ between two saves of one model. */
+    /** The document as it would be saved. An unchanged document gives the same every time. */
     async contents() {
-        return JSON.parse(await this.page.evaluate(() => plumbline.save()), (k, v) =>
-            k === 'version' || k === 'since' ? undefined : v,
-        );
+        return JSON.parse(await this.page.evaluate(() => plumbline.save()));
     }
     /** The saved document read by the kernel here in Node, for questions the hook does not answer: `root` first, then each group. */
     async parts() {

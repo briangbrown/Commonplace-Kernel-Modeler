@@ -75,6 +75,29 @@ test('Save delivers a file, and Open brings the same model back from it', { tag:
     expect(await app.contents()).toEqual(before);
 });
 
+test('a model saved again after a reload, and after a loose line was drawn and erased, gives the same file', async ({
+    app,
+}) => {
+    await app.open('');
+    await app.command('new');
+    await app.box(6, 4, 3);
+    const save = async () => (await app.download('save')).bytes.toString();
+    const first = await save();
+    await app.idle();
+    await app.reload();
+    expect(await app.status()).toMatch(/Restored/);
+    await app.press('l');
+    await app.click([-3, 0, 0]);
+    await app.click([-3, 4, 0]);
+    await app.press('Escape', 'Space');
+    expect((await app.model()).edges, 'the box and the line').toBe(13);
+    expect((await save()) === first, 'the file has the line').toBe(false);
+    await app.click([-3, 2, 0]);
+    await app.press('Delete');
+    expect((await app.model()).edges).toBe(12);
+    expect((await save()) === first, 'the same file, byte for byte').toBe(true);
+});
+
 test('a foreign file is refused with a message', async ({ app }) => {
     await app.open();
     await app.box(6, 4, 3);

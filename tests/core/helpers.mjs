@@ -56,8 +56,7 @@ export const everything = (core) => {
             .sort(byId)
             .map((d) => ({ ...d, faces: core.faces(d.id).sort(byId), edges: core.edges(d.id).sort(byId) })),
         instances,
-        // the kernel stamps every save anew
-        saved: JSON.parse(core.save(), (key, value) => (key === 'version' || key === 'since' ? undefined : value)),
+        saved: JSON.parse(core.save()),
     };
 };
 

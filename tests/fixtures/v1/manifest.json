@@ -119,6 +119,18 @@
      {"id":"d-myc2713guz1","name":"Plinth 2","faces":16,"edges":36,"vertices":24,"solids":1,"open":0,"volume":19.350000000000005,"paint":{}}
    ]
   },
+  "without-steps.json": {
+   "writtenBy": "The build that first left out the kernel's stamp and list of edits, with kernel 0.2.0. It carries a build stamp and the kernel release that it needs. It was made on the branch of D011-2 before its merge, so the commit in its stamp is not on `main`.",
+   "holds": "A group placed twice, a painted box and two loose lines, opened again. Then a line and a rectangle were drawn and erased: the line left nothing, and the rectangle its plane and the lines of its edges.",
+   "sha256": "5cfcb3b884abe34e5e7063b3f6d5231ec6c04b47cd16a09afa7ddbe4aab290b6",
+   "units": "m",
+   "placed": 2,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":6,"edges":14,"vertices":11,"solids":1,"open":1,"volume":18,"paint":{"#c96f4a":1}},
+     {"id":"d-myc73omb056","name":"Group","faces":6,"edges":12,"vertices":8,"solids":1,"open":0,"volume":0.5,"paint":{}}
+   ]
+  },
   "wires.json": {
    "holds": "Loose lines, an arc, a line on the corner of a face, and a group that holds only lines.",
    "sha256": "714ba80e22a5fb4482d82bd37c9d01a0d5c2e8671d8a8d3e630f15487a31061d",

@@ -2,7 +2,7 @@
 import { expect, FT, test } from './app.mjs';
 
 const KEY = 'plumbline.autosave.v1';
-const plain = (text) => text && JSON.parse(text, (k, v) => (k === 'version' || k === 'since' ? undefined : v));
+const plain = (text) => text && JSON.parse(text);
 const storedText = (app) => app.page.evaluate((key) => localStorage.getItem(key), KEY);
 /** What the browser keeps: the stored model and the previous copy, as `app.contents()` gives a model, and the record about them. */
 async function kept(app) {
@@ -32,11 +32,13 @@ const line = (app, y = 6) =>
             [5, y, 0],
         ],
     ]);
-/** The text of a file with a model that `plain` gave, which left out the version. */
-const fileOf = (contents) => JSON.stringify({ ...contents, version: 1 });
 /** Opens a file that holds a model, and waits for the message that says so. */
 async function openFile(app, contents) {
-    await app.openFile({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from(fileOf(contents)) });
+    await app.openFile({
+        name: 'other.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(contents)),
+    });
     await expect.poll(() => app.status()).toBe('Opened.');
 }
 /** Uses up the room that storage has left, except for `room` characters. */
@@ -160,6 +162,24 @@ test('when two tabs edit, the first to save keeps its work, and the other says t
     expect([(await app.session()).save, (await other.session()).save]).toEqual(['paused', 'saved']);
 });
 
+test('a change that leaves the model as it was does not stop another tab from saving', async ({ app }) => {
+    await storeBox(app);
+    await app.press('b');
+    await app.click([2, 0, 2]);
+    await app.idle();
+    const other = await app.another(),
+        { undo } = await app.session();
+    await other.open('');
+    await app.click([3, 0, 2]); // the same face, in the color it has
+    await app.idle();
+    const { undo: after, save } = await app.session();
+    expect([after, save], 'an edit, after which this tab is saved').toEqual([undo + 1, 'saved']);
+    await line(other);
+    await other.idle();
+    expect(await warning(other)).toBe('');
+    expect((await kept(other)).stored, 'the change in the other tab').toEqual(await other.contents());
+});
+
 test('a write by an earlier build, which stores the text alone, is noticed even at the same length', async ({
     app,
 }) => {
@@ -207,7 +227,7 @@ test('New keeps the model it replaces as the previous copy, with the last change
 
 test('Open keeps the model it replaces as the previous copy, in the units it had', async ({ app }) => {
     const box = await storeBox(app);
-    await lineThenReplace(app, fileOf({ ...box, units: 'm' }));
+    await lineThenReplace(app, JSON.stringify({ ...box, units: 'm' }));
     await app.idle();
     const { stored, previous, meta } = await kept(app);
     expect([previous?.units, stored.units, meta?.previous.replacedBy]).toEqual(['ftin', 'm', 'open']);
@@ -215,6 +235,17 @@ test('Open keeps the model it replaces as the previous copy, in the units it had
     await app.command('undo');
     expect((await app.model()).edges, 'the box and the line').toBe(13);
     expect(previous.root).toEqual((await app.contents()).root);
+});
+
+test('a model that is opened again from its own file and changed is kept as the previous copy', async ({ app }) => {
+    const box = await storeBox(app);
+    await openFile(app, box);
+    await app.idle();
+    await line(app);
+    await app.idle();
+    const { stored, previous, meta } = await kept(app);
+    expect(stored).toEqual(await app.contents());
+    expect([previous, meta.previous?.replacedBy]).toEqual([box, 'open']);
 });
 
 test('the previous copy is never an empty model', async ({ app }) => {
