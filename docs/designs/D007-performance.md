@@ -162,7 +162,7 @@ A tree nests boxes in boxes, and a query skips those its ray misses.
 
 ```ts
 // client/view: built from read models. The trees find candidates in the display geometry; the exact point
-// comes from the read model's surface or curve: triangles alone were 4.2 mm off on a cylinder (D003).
+// comes from the read model's surface or curve: triangles alone also name another face close to a curved edge (D003-5's trial).
 interface SpatialIndex {
   pick(ray: Ray, filter?: Filter): Hit | null                                   // nearest display triangle
   near(ray: Ray, pixels: number, kinds: TargetKind[], filter?: Filter): Candidate[]   // nearest the ray first, capped
@@ -217,9 +217,9 @@ Not verified: both sides in one call, and instanced wide edges. Failing that, cu
 | Criterion | Threshold | Evidence so far |
 | --- | --- | --- |
 | Need | A House case holds the main thread over 50 ms | Met: 135 ms for one commit (KA-3) |
-| D003-5's Worker test | Passes in every engine D005 tests | Commits and patches in a Node worker thread only (D003) |
-| Added time per transition | 5 ms at 2,400 flat faces | 2.4 ms (D003) |
-| Added memory, and added time to ready | A quarter of the heap budget; 100 ms | Not measured |
+| D003-5's Worker test | Passes in every engine D005 tests | Met ([trial](../reviews/2027-01-read-model-spike/README.md)) |
+| Added time per transition | 5 ms at 2,400 flat faces | Missed: 5.3 to 157 ms |
+| Added memory, and added time to ready | A quarter of the heap budget; 100 ms | Met: 14 MB. Met on a quiet machine: 51 to 84 ms |
 
 The on-page core stays behind a flag for one release after the move.
 
@@ -272,7 +272,7 @@ The growth row stops no release until upstream fixes it (D003's request).
 | Accessibility | A stand-in must not rely on color alone (D024). [D025](D025-accessibility-i18n.md) announces a busy core from D004's `activity` event. |
 | Help and documentation | The limitations register gains the supported size. The [glossary](../glossary.md) gains stand-in and recipe. |
 | Tests | The benchmark, and index answers compared with a full scan. |
-| Kernel | All experimental, stable by 2027-Q2. Frames with `reemittedFaces` and `reemittedEdges` (2,400 faces, this design): else a definition's read model is rebuilt. `dryRun` (6,000 faces, PERF report): else stand-ins. `postcondition-skipped` (never seen): else no check. `loadKernel` in a worker (2,460 faces in Node, D003): else the core stays on the page. `/core` (not built here): else the main entry. |
+| Kernel | All experimental, stable by 2027-Q2. Frames with `reemittedFaces` and `reemittedEdges` (2,400 faces, this design): else a definition's read model is rebuilt. `dryRun` (6,000 faces, PERF report): else stand-ins. `postcondition-skipped` (never seen): else no check. `loadKernel` in a worker (2,400 faces, three engines, D003-5): else the core stays on the page. `/core` (not built here): else the main entry. |
 
 ## Risks
 

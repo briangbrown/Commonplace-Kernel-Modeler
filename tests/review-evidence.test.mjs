@@ -1,4 +1,4 @@
-// What is filed with the December 2026 review is frozen: the founding brief, and the scripts and results behind the reports.
+// What is filed with a review is frozen: the founding brief, and the scripts and results behind the reports and the trials.
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -7,13 +7,23 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const review = path.join(path.dirname(fileURLToPath(import.meta.url)), '../docs/reviews/2026-12');
-const evidence = path.join(review, 'evidence');
-// Packages that somebody installed to run a script are not evidence.
-const files = fs
-    .readdirSync(evidence, { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile())
-    .map((f) => path.join(f.parentPath, f.name))
-    .filter((f) => !f.includes(`${path.sep}node_modules${path.sep}`));
+const reviews = path.join(review, '..');
+/** The files of the evidence folder of each review. */
+const filesOf = new Map(
+    fs
+        .readdirSync(reviews)
+        .filter((name) => fs.existsSync(path.join(reviews, name, 'evidence')))
+        .map((name) => [
+            name,
+            fs
+                .readdirSync(path.join(reviews, name, 'evidence'), { recursive: true, withFileTypes: true })
+                .filter((f) => f.isFile())
+                .map((f) => path.join(f.parentPath, f.name))
+                // Packages that somebody installed to run a script are not evidence.
+                .filter((f) => !f.includes(`${path.sep}node_modules${path.sep}`)),
+        ]),
+);
+const files = [...filesOf.values()].flat();
 
 test("the founding brief is the owner's first message, byte for byte", () => {
     const brief = fs.readFileSync(path.join(review, 'founding-brief.md'));
@@ -41,7 +51,8 @@ test('no file of the evidence names a path that only one computer has', () => {
         'os.tmpdir()',
     ])
         assert.match(named, ONE_COMPUTER);
-    assert.ok(files.length > 600, `${files.length} files`);
+    assert.ok(filesOf.get('2026-12').length > 600, `${filesOf.get('2026-12').length} files`);
+    assert.ok(filesOf.get('2027-01-read-model-spike').length > 10);
     const found = [];
     for (const file of files)
         fs.readFileSync(file, 'utf8')
@@ -49,14 +60,14 @@ test('no file of the evidence names a path that only one computer has', () => {
             .forEach((line, i) => {
                 const hit = line.match(ONE_COMPUTER);
                 if (hit)
-                    found.push(`${path.relative(evidence, file)}:${i + 1}: ${line.slice(hit.index, hit.index + 80)}`);
+                    found.push(`${path.relative(reviews, file)}:${i + 1}: ${line.slice(hit.index, hit.index + 80)}`);
             });
     assert.deepEqual(found, []);
 });
 
 test('no file of the evidence is over 100 KB', () => {
     assert.deepEqual(
-        files.filter((f) => fs.statSync(f).size > 100_000).map((f) => path.relative(evidence, f)),
+        files.filter((f) => fs.statSync(f).size > 100_000).map((f) => path.relative(reviews, f)),
         [],
     );
 });

@@ -1,0 +1,17 @@
+| Runs while the pointer moves | In | Answered by |
+| --- | --- | --- |
+| `offset` | push, step 1; offset, step 1; push in a group, step 1; offset in a group, step 1 | core: preview |
+| `planTransform` | move, step 1; rotate, step 2; scale, step 1 | core: preview |
+| `query.classifyPointOnFace` | offset, step 1; offset in a group, step 1 | faces: surface, edges |
+| `query.edgeCurve` | line; rect; circle; arc; push, step 1; move; rotate; tape; line in a group; rect in a group; push in a group, step 1 | edges: curve.center |
+| `query.edgePointAt` | line; rect; circle; arc; push, step 1; move; rotate; tape; line in a group; rect in a group; push in a group, step 1 | edges: curve, and its middle where it is sampled |
+| `query.face` | rect, step 1; circle, step 1; push, step 1; rect in a group, step 1; push in a group, step 1 | faces: surface.normal |
+| `query.pickFace` | line; line, step 1; rect; rect, step 1; circle; circle, step 1; arc; arc, step 1; arc, step 2; push; push, step 1; offset; move; move, step 1; rotate; rotate, step 1; rotate, step 2; follow; paint; tape; tape, step 1; eraser, drag; move a group, step 1; line in a group; line in a group, step 1; rect in a group; rect in a group, step 1; push in a group; push in a group, step 1; offset in a group | faces: positions, surface, edges |
+| `query.position` | line; rect; circle; arc; push, step 1; move; rotate; tape; line in a group; rect in a group; push in a group, step 1 | vertices: position |
+| `query.tangentPlane` | rect, step 1; circle, step 1; push, step 1; rect in a group, step 1; push in a group, step 1 | faces: surface; normals for the side, and where the surface is sampled |
+| `query.vertexIds` | line; rect; circle; arc; push, step 1; move; rotate; tape; line in a group; rect in a group; push in a group, step 1 | vertices |
+| `tessellate.frame` | move, step 1; scale, step 1 | core: preview |
+
+In the list and never seen: none
+Seen and not in the list: none
+At the presses: query.edgeCurve, query.edgeIdOf, query.edgePointAt, query.face, query.pickFace, query.position, query.vertexIds

@@ -106,7 +106,7 @@ interface Snap {
 ```
 
 - Formulas in `base` cross lines and arcs, because the kernel's `intersectEdges` reads one model and cannot cross two groups. They find points only.
-- Assumption: the read model gives lines, arcs, planes, cylinders and cones exactly (D003-5 checks it).
+- Assumption: the read model gives lines, arcs, planes, cylinders and cones exactly. The [trial of D003-5](../reviews/2027-01-read-model-spike/README.md) confirmed it.
 
 ### Snaps and their order
 

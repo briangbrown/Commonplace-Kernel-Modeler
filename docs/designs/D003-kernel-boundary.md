@@ -189,24 +189,32 @@ interface ReadModel {               // one per definition, in its own coordinate
   edges: Map<Id, EdgeRead>
   vertices: Map<Id, { position: Vec3; edges: Id[] }>
   bodies: Map<Id, { closed: boolean; faces: Id[] }>
-  // closed: every face edge joins two faces. The adapter works this out, with a register row and a probe,
+  // closed: every face edge joins two faces, or a face with itself at a seam, which the kernel names once.
+  // The adapter works this out, with a register row and a probe,
   // because the kernel's own answer turns to "open" once a loose line touches a corner (measured for D017).
 }
 interface FaceRead {
   body: Id; outline: Id[]; holes: Id[][]; edges: Id[]   // outline and holes are vertex ids, in loop order
   surface: { kind: "plane"; origin: Vec3; normal: Vec3 }
          | { kind: "cylinder" | "cone" /* axis, radius, angle */ }
-         // Not translated yet (sphere, torus, ruled, spline): snaps use the display mesh
+         // Not translated yet (sphere, torus, ruled, spline): picks and snaps use the display mesh
          // and are marked approximate.
+         // Approximate is any pick or snap whose ray, up to what it hits, passes a sampled surface or edge within the
+         // error of its display, about a thousandth of its size. What it hits can be an exact face: beside the edge
+         // where two cylinders meet, 2 to 7 of 1,000 rays named another face.
          | { kind: "sampled" }
-  positions: Float32Array; normals: Float32Array        // display triangles
+  positions: Float32Array; normals: Float32Array        // display triangles. The normals also say
+         // which way a curved face looks: `tangentPlane` can look into the solid after a Boolean (D003-8 adds a probe)
 }
 interface EdgeRead {
-  start: Id | null; end: Id; faces: Id[]; wire: boolean; soft: boolean   // start: null on a dangling edge. soft: the kernel's own mark, as on a seam
-  curve: { kind: "line" } | { kind: "arc" | "ellipse" /* center, axes, angles */ } | { kind: "sampled" }
+  start: Id | null; end: Id; faces: Id[]; wire: boolean; soft: boolean   // start: null on a dangling edge. soft: the kernel's own mark
+  curve: { kind: "line" } | { kind: "arc" | "ellipse" /* center, axes, angles */ } | { kind: "sampled"; middle: Vec3 }
   points: Float64Array                                   // display polyline
 }
 // Sent with the change record of the same transition; the record itself still carries no state.
+// Read again after a frame: what it lists, the edges of listed or removed faces, the ends of listed or removed edges,
+// faces whose body changed, and all bodies. Only the first who asks gets that list, so the adapter alone takes frames.
+// A number has changed when it moved by over 1e-12 m: an unchanged circle can come back with other last digits.
 // Applied in order: `from` must equal the version of the copy it patches.
 interface ReadModelPatch {
   definition: Id; from: string; to: string
@@ -215,16 +223,7 @@ interface ReadModelPatch {
 ```
 
 A *frame* is the kernel's display output: triangles and lines by entity id, and a list of those it drew again.
-After each commit, undo or redo the adapter takes a frame, rebuilds the records on that list, and sends those that differ from its copy as one patch per definition.
-
-Measured in Node:
-
-- A Boolean, and the undo of a line or an erase, listed all 600 faces of a model when at most 10 had changed: hence the comparison.
-- A copy of the display records, patched this way, equaled a fresh build after each of 55 edits, undos and redos on boxes.
-- Across a worker thread, on 2,460 faces, 500 of 500 rays named the same face from the read model as from `pickFace`.
-- Exact points agreed within 1e-12 m from the definitions, but only within 4.2 mm from display triangles.
-
-Not verified: a browser worker, snaps to edges and points, and patching of exact definitions.
+After each commit, undo or redo the adapter takes a frame, reads the records on and around that list again, and sends those that differ from its copy as one patch per definition.
 
 **Decision: the first Phase 1 work item is a spike that must pass four tests before tools move onto the read model.**
 
@@ -234,6 +233,15 @@ Not verified: a browser worker, snaps to edges and points, and patching of exact
 | Agreement | On boxes, cylinders, cones, arcs and faces with holes, 1,000 seeded rays name the face `pickFace` names, and snaps match the kernel's points within 1e-9 m. |
 | Patching | After 200 random edits with undo and redo, the patched copy equals one built afresh, and patches hold only changed records. |
 | Worker | The core commits, undoes, previews and patches in a browser worker, in each engine [D005](D005-quality-engineering.md) tests. |
+
+The [spike](../reviews/2027-01-read-model-spike/README.md) of 1 January 2027 passed. Costs: 2,400 flat faces, Chromium.
+
+| Result | Cost | What failed, and the fallback |
+| --- | --- | --- |
+| Coverage: passed | A pick: 0.4 ms | 3 of 11 functions make previews: core queries. |
+| Agreement: passed | Exact surfaces and edges, not triangles | Up to 5% of rays beside sampled geometry named another face: marked approximate, a press asks the core. |
+| Patching: passed | 5.3 ms; 66 ms when undo lists every face | Reading only listed records: those around them also. |
+| Worker: passed in three engines | First read model: 106 ms, 47 ms to arrive, 5 MB. A patch: 0.3 ms | None. D007 decides the move. |
 
 ### Workarounds and probes
 
@@ -371,3 +379,4 @@ The owner accepted both recommendations on 31 December 2026.
 | --- | --- | --- |
 | 2026-12-31 | Both open questions are marked as answered. "Upstream requests" says that a channel to the maintainers exists, where it was an assumption. One sentence lost three words, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendations, and said that the channel exists (owner decision 5). |
 | 2027-01-01 | The moved faces and their lines are erased in one kernel call, or one after the other where the kernel refuses that. The second way refills more holes, and the new face can take the place of the pushed one. Their loose lines go along, because one that stays keeps the solid open (measured for D003-4). | Corrections found while building D003-4. |
+| 2027-01-01 | "The read model and its spike" holds the results of D003-5. They correct what is read again after an edit, the rule for a closed body at a seam, when a pick is approximate, when a number counts as changed, and the record of a sampled curve, which gains its middle. The review replaces the earlier measurements in Node. | Corrections found by the spike that this design asks for. |
