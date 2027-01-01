@@ -63,10 +63,10 @@ test('without WebGL 2 the page names the cause and what to do, and the stored mo
 for (const [what, file, change, words] of /** @type {[string, string, (text: string) => string, RegExp][]} */ ([
     [
         'when the kernel does not load, the page says so',
-        'vendor.js',
+        'kernel.js',
         () =>
-            `export * from './whole.js'; import { K as whole } from './whole.js';
-             export const K = { ...whole, loadKernel: async () => { throw new Error('a part is missing'); } };`,
+            `export * from './whole.js';
+             export const loadKernel = async () => { throw new Error('a part is missing'); };`,
         /The geometry kernel, which makes every shape, did not load\..*start\.kernel-failed\. .*a part is missing/,
     ],
     [
@@ -84,7 +84,7 @@ for (const [what, file, change, words] of /** @type {[string, string, (text: str
 ]))
     test(what, async ({ page, address }) => {
         await page.route('**/whole.js', async (route) =>
-            route.fulfill({ response: await route.fetch({ url: `${address}vendor.js` }) }),
+            route.fulfill({ response: await route.fetch({ url: `${address}kernel.js` }) }),
         );
         await replaceFile(page, file, change);
         await page.goto(file === 'index.html' ? `${address}index.html` : address);
@@ -120,7 +120,7 @@ test('a page on which no script runs gives a hint after 10 seconds, and a slow s
     await expect(hint).toBeVisible();
 
     await page.unroute('**/boot.js');
-    await page.route('**/vendor.js', () => {}); // never arrives
+    await page.route('**/kernel.js', () => {}); // never arrives
     await page.goto(address, { waitUntil: 'commit' });
     await expect(hint).toHaveCount(0);
     await expect(page.getByText('Loading the kernel…')).toBeVisible();

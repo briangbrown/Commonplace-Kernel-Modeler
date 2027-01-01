@@ -17,7 +17,7 @@ import { DEFECTS } from './defects.mjs';
 /** @typedef {{ file: string, title: string, status: string, errors: string[] }} Outcome */
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const SKIP = new Set(['.git', '.github', 'dist', 'docs', 'node_modules', 'test-results', 'tests']);
+const SKIP = new Set(['.git', '.github', 'dist', 'docs', 'node_modules', 'out', 'test-results', 'tests']);
 const COMMIT = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout?.trim();
 /** @type {Defect} */
 const UNBROKEN = { id: 'unbroken', title: 'The application as it is', caughtBy: [] };
@@ -123,6 +123,10 @@ function buildCopy({ file, find, replace }, folder) {
     for (const name of fs.readdirSync(root))
         if (!SKIP.has(name)) fs.cpSync(path.join(root, name), path.join(folder, name), { recursive: true });
     fs.symlinkSync(path.join(root, 'node_modules'), path.join(folder, 'node_modules'), 'junction');
+    // the libraries are the same for every copy, and the record that the second stage writes beside them is not
+    fs.mkdirSync(path.join(folder, 'out'));
+    for (const name of fs.readdirSync(path.join(root, 'out')))
+        fs.symlinkSync(path.join(root, 'out', name), path.join(folder, 'out', name));
     if (file) {
         const broken = path.join(folder, file);
         fs.writeFileSync(
@@ -210,6 +214,7 @@ async function main() {
                 console.log(`        also noticed by ${others.length}: ${quote(others.map((t) => [t]))}`);
         }
     };
+    execFileSync(process.execPath, ['build/libraries.mjs'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] });
     await Promise.all(Array.from({ length: usual.copies }, work));
     console.log(
         `\n${chosen.length - reports.length} of ${chosen.length} ${whole ? 'copies are as they should be' : 'seeded defects are caught'}, in ${since(began)}.`,

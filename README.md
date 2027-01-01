@@ -72,7 +72,7 @@ You need Node 22, in the version that [`.node-version`](.node-version) names.
 
 ```sh
 npm ci                            # once: the pinned dependencies
-npm run serve                     # builds the site, then open http://localhost:8080
+npm run serve                     # builds the site: open http://localhost:8080
 npx playwright install chromium   # once: the browser that the tests use
 npm test                          # the Node tests, then the browser tests
 npm run check:code                # format, lint and types; `npm run format` repairs the format
@@ -99,4 +99,4 @@ Three other names stay as identifiers: the repository `Commonplace-Kernel-Modele
 ## License
 
 [Apache-2.0](LICENSE).
-The packages bundled in `vendor.js` keep their own licenses, listed in [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt).
+The packages in the site keep their own licenses, listed in `dist/THIRD-PARTY-NOTICES.txt`.

@@ -40,5 +40,5 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `app.js`: `doc`, `Part`, `defOf` and `ctx` hold the structure; `groupFrom`, `ops.makeGroup` and `ops.makeUnique` create definitions; `enterGroup` and `exitGroup` change the context; `serializeDoc` saves it.
+- `src/app.js`: `doc`, `Part`, `defOf` and `ctx` hold the structure; `groupFrom`, `ops.makeGroup` and `ops.makeUnique` create definitions; `enterGroup` and `exitGroup` change the context; `serializeDoc` saves it.
 - `tests/scenarios/groups.spec.mjs` checks shared definitions and Make unique.

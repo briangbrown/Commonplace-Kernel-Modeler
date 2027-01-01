@@ -37,8 +37,8 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `index.html`: the page, and one script tag for `boot.js`, which loads `app.js`. `app.css`: its styles.
-- The language and the bundle change with D002-1 ([ADR-0024](0024-typescript-sources-and-a-two-stage-build.md)). Until then D1 and D3 describe the code.
-- `app.js`: one import from `vendor.js`, and four from `core/formats/`; `buildInterface` and `updatePanel` build the controls.
-- `package.json`: the `build` script; `build/vendor-entry.js` lists what is bundled.
+- `index.html`: the page, and one script tag for the built `src/hosts/browser/boot.js`, which loads `src/app.js`. `app.css`: its styles.
+- The single bundle is gone: `build/libraries.mjs` makes a file for each library ([ADR-0024](0024-typescript-sources-and-a-two-stage-build.md)). The language changes with the last part of D002-1. Until then D1 describes the sources.
+- `src/app.js`: one import from `src/packages.js`, and its others from `src/core/formats/` and `src/hosts/browser/`; `buildInterface` and `updatePanel` build the controls.
+- `src/packages.js` lists what the application takes from npm.
 - No test holds this rule.

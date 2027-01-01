@@ -1,0 +1,5 @@
+# Commits that changed only the format of the code. GitHub leaves them out of its view "Blame".
+# For your own computer: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format app.js and app.css (D002-1, second part, #409)
+0f3a50d45c7eda478229234eeab435823fa89b26

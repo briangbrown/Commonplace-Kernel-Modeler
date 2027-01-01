@@ -1,5 +1,5 @@
 {
-  "app.js": [
+  "src/app.js": [
     "formatLength",
     "Tx > followColors",
     "trimHistory > over",

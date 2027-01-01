@@ -47,28 +47,28 @@ test('a bundle that lacks an export ends in a message, and a reload with the rig
     await page.evaluate(() => plumbline.idle());
     const model = await page.evaluate(() => plumbline.read());
 
-    await page.route('**/vendor.js', async (route) => {
+    await page.route('**/three.js', async (route) => {
         const response = await route.fetch(),
             whole = await response.text(),
-            body = whole.replace(' as THREE,', ' as THREE2,');
-        expect(body, 'the bundle has lost an export').not.toBe(whole);
+            body = whole.replace(' as LineMaterial,', ' as LineMaterial2,');
+        expect(body, 'the file has lost an export').not.toBe(whole);
         await route.fulfill({ response, body });
     });
     await page.goto(address);
     await expect(failure(page)).toBeVisible();
     await expect(failure(page), 'with what a problem report needs').toContainText(
-        /start\.load-failed\. Version \d+\.\d+\.\d+ .*'THREE'/,
+        /start\.load-failed\. Version \d+\.\d+\.\d+ .*'LineMaterial'/,
     );
     await expect(failure(page)).toContainText('The model kept in this browser is unchanged.');
 
-    await page.unroute('**/vendor.js');
+    await page.unroute('**/three.js');
     await expect(page.getByRole('button', { name: 'Reload' }), 'the keyboard is already there').toBeFocused();
     await page.keyboard.press('Enter');
     await started(page);
     expect(await page.evaluate(() => plumbline.read()), 'the same model').toEqual(model);
 });
 
-for (const missing of ['app.css', 'app.js', 'vendor.js'])
+for (const missing of ['app.css', 'app.js', 'kernel.js', 'three.js', 'zod.js'])
     test(`a site without ${missing} says that it could not start`, async ({ page, address }) => {
         await page.route(`**/${missing}`, (route) =>
             route.fulfill({ status: 404, contentType: 'text/html', body: 'There is no page at this address' }),

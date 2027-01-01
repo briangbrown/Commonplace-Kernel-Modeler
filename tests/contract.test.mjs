@@ -1,4 +1,4 @@
-// Runs the kernel contract suite in Node, on the packages that build/vendor-entry.js puts in vendor.js.
+// Runs the kernel contract suite in Node, on the packages that src/packages.js names.
 // The cases are in tests/contract/. This file adds that they cover every kernel name the application uses, and the
 // upgrade gate: one version of all kernel packages, and the names they had when somebody last looked (ADR-0019).
 import assert from 'node:assert/strict';
@@ -38,7 +38,7 @@ const none = (sentences, then) => assert.ok(!sentences.length, `\n${[...sentence
 test('all kernel packages have one exact version, everywhere it is written', () => {
     none(
         versionProblems(versionPlaces()),
-        'Upgrade all kernel packages together, to one exact version, then run `npm install` and `npm run build` (ADR-0019).',
+        'Upgrade all kernel packages together, to one exact version, then run `npm install` (ADR-0019).',
     );
 });
 
@@ -53,7 +53,7 @@ test('every kernel name that Plumbline imports or uses exists', () => {
     assert.deepEqual(
         imports.filter((i) => kernel[i.as] === undefined),
         [],
-        'names the vendor entry imports',
+        'names src/packages.js imports',
     );
     assert.deepEqual(
         uses.filter((name) => lookUp(kernel, name) === undefined),
@@ -91,7 +91,7 @@ test('the cases call every kernel function, and read every other kernel value, t
 
 test('reading a source finds each way to use the kernel, and refuses what it cannot read', () => {
     const usesIn = (line) =>
-        kernelUses(`import { K, writeStep, THREE } from './vendor.js';\n${line}\n`, imports, kernel.K).filter(
+        kernelUses(`import { K, writeStep, THREE } from './packages.js';\n${line}\n`, imports, kernel.K).filter(
             (name) => name !== 'writeStep',
         );
     for (const [line, found] of [
@@ -231,7 +231,7 @@ test('the upgrade gate names each kernel name that Plumbline uses and an upgrade
     for (const name of uses.filter((n) => had.includes(n))) assert.ok(nothing.includes(broken(name)), name);
     // a group that becomes a function, in an application that already calls it
     assert.ok(
-        kernelUses("import { K } from './vendor.js';\nK.draw(m);\n", imports, { ...K, draw: () => 1 }, [
+        kernelUses("import { K } from './packages.js';\nK.draw(m);\n", imports, { ...K, draw: () => 1 }, [
             'draw.line',
         ]).includes('draw'),
     );

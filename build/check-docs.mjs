@@ -94,17 +94,18 @@ export function checkDocs(root, base) {
     const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
     const exists = (file) => fs.existsSync(path.join(root, file));
 
-    // what is built or installed is not part of the repository
+    // what is built or installed is not part of the repository; `/out` is a name that counts at the top alone
     const ignored = new Set([
         '.git',
         ...read('.gitignore')
             .split('\n')
             .map((l) => l.trim().replace(/\/$/, '')),
     ]);
+    const isIgnored = (name) => ignored.has(name.split('/').at(-1)) || ignored.has(`/${name}`);
     const list = (dir) =>
         fs
             .readdirSync(path.join(root, dir), { withFileTypes: true })
-            .filter((e) => !ignored.has(e.name))
+            .filter((e) => !isIgnored(path.posix.join(dir, e.name)))
             .flatMap((e) => {
                 const name = path.posix.join(dir, e.name);
                 return e.isDirectory() ? list(name) : [name];
@@ -300,7 +301,7 @@ export function checkDocs(root, base) {
     const { scripts = {} } = JSON.parse(read('package.json'));
     const pattern = (named) => named.replace(/[.]/g, '\\.').replace(/\*+/g, '[^/]*');
     const isThere = (named, from) => {
-        if (ignored.has(named.split('/')[0])) return true;
+        if (isIgnored(named.split('/')[0])) return true;
         // a name without a folder is a file's name, and the text around it says which folder
         if (!named.includes('/')) return files.some((f) => new RegExp(`(?:^|/)${pattern(named)}$`).test(f));
         if (!named.includes('*')) return exists(path.posix.join(from, named));
@@ -370,7 +371,7 @@ function checkRegister(docs, files, read, fail) {
     const register = 'docs/architecture/kernel-workarounds.md',
         probes = 'tests/contract/probes.mjs';
     const code = files
-        .filter((f) => /\.(?:js|mjs|ts)$/.test(f) && !/^(?:build|docs|tests)\/|^vendor\.js$/.test(f))
+        .filter((f) => /\.(?:js|mjs|ts)$/.test(f) && !/^(?:build|docs|tests)\//.test(f))
         .map((f) => ({ file: f, text: read(f) }));
     const marks = code.flatMap(({ file, text }) =>
         [...text.matchAll(/\bworkaround (\d+)\b/gi)].map((m) => ({ number: m[1], file, line: lineAt(text, m.index) })),

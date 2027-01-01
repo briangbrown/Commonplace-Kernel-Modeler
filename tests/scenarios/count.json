@@ -1,7 +1,7 @@
 {
   "core": 28,
   "files": {
-    "build.spec.mjs": 8,
+    "build.spec.mjs": 10,
     "buttons.spec.mjs": 9,
     "colors.spec.mjs": 6,
     "contract.spec.mjs": 1,

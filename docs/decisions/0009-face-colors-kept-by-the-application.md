@@ -37,5 +37,5 @@ The review examined this one.
 
 ## In the code
 
-- `app.js`: `Part.colors`, `Tx.followColors`, `Tx.setColors` and `ops.paint`; `groupFrom`, `ops.makeUnique` and `ops.explode` copy the map; `buildGeo` draws it; `serializeDoc` and `deserializeDoc` store it.
+- `src/app.js`: `Part.colors`, `Tx.followColors`, `Tx.setColors` and `ops.paint`; `groupFrom`, `ops.makeUnique` and `ops.explode` copy the map; `buildGeo` draws it; `serializeDoc` and `deserializeDoc` store it.
 - `tests/scenarios/`: `tools.spec.mjs` checks paint through an edit, `selecting.spec.mjs` on a face that is split, and `files.spec.mjs` after a reload.

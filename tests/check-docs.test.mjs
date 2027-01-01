@@ -13,7 +13,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'check-docs-'));
 after(() => fs.rmSync(copy, { recursive: true, force: true }));
 for (const name of fs.readdirSync(root))
-    if (!['.git', 'dist', 'node_modules'].includes(name))
+    if (!['.git', 'dist', 'node_modules', 'out'].includes(name))
         fs.cpSync(path.join(root, name), path.join(copy, name), { recursive: true });
 
 const file = (name) => path.join(copy, name);
@@ -373,12 +373,12 @@ const FAULTS = [
         'a workaround in the code that the register lacks',
         REGISTER,
         (t) => t.replace(/^## Workaround 9:[\s\S]*?(?=^## )/m, ''),
-        'app.js',
+        'src/app.js',
         /Workaround 9 has no live entry/,
     ],
     [
         'a workaround whose mark left the code',
-        'app.js',
+        'src/app.js',
         (t) => t.replace(/workaround 5\b/gi, 'note'),
         REGISTER,
         /no comment in the code marks Workaround 5/,
@@ -394,12 +394,12 @@ const FAULTS = [
         'a workaround that is retired but still marked in the code',
         REGISTER,
         (t) => t.replace(/(^## Workaround 5:[\s\S]*?\| Status \| )Live/m, '$1Retired at kernel 0.3.0'),
-        'app.js',
+        'src/app.js',
         /Workaround 5 has no live entry/,
     ],
     [
         'a workaround in a function that was renamed',
-        'app.js',
+        'src/app.js',
         (t) => t.replace(/\bdropCollinear\b/g, 'withoutCollinear'),
         REGISTER,
         /the code defines no dropCollinear/,
@@ -542,6 +542,13 @@ const FAULTS = [
         'docs/reviews/2026-12/reports/KA.md',
         append('`/tmp/run.mjs`'),
         'docs/reviews/2026-12/reports/KA.md',
+        /temporary folder/,
+    ],
+    [
+        'the same in a folder with a name that git ignores at the top alone',
+        'docs/reviews/2026-12/evidence/review/PERF/out/ops.json',
+        append('/tmp/ops.json'),
+        'docs/reviews/2026-12/evidence/review/PERF/out/ops.json',
         /temporary folder/,
     ],
     [

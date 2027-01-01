@@ -202,7 +202,8 @@ type JsonSchema = Record<string, unknown>
 
 The check refuses unknown keys, except where a file schema must preserve them (D000 rule 9, [D011](D011-file-format.md)).
 Only `base/schema` imports the library, and it switches code generation off as it loads, the one exception to rule 3.
-The adapter loads the kernel after it, on demand.
+The library's own file holds that switch, so it comes first even where the kernel loads first.
+The adapter loads the kernel on demand.
 
 The order matters: the kernel builds its schemas as it loads, so a later switch does nothing.
 Set first, it ended the policy violation of SEC-13 in a trial page ([D008](D008-security-privacy.md)), and kernel verbs were as fast (measured).
@@ -303,4 +304,6 @@ The owner accepted the recommendation on 1 January 2027.
 
 | Date | Change | Agreed |
 | --- | --- | --- |
+| 2027-01-01 | The switch for code generation is in the library's own file. As a module of its own it ran too late: the kernel's file loads, and builds its schemas, before the first line of the application runs. | A correction found while building D002-1. |
+| 2027-01-01 | D002-1 comes in four pull requests, because merging makes one commit of each: what the work needs first, the format, the tree with the build, and TypeScript. The maps of the libraries stay in the folder of the first stage, as D006 says. | A correction found while building D002-1. |
 | 2027-01-01 | The open question is marked as answered. "Language" says that the owner chose TypeScript, where it said what would follow from the other choice. | The owner answered "Yes, go straight on", which accepts the recommendation, and "Yes, TypeScript". |

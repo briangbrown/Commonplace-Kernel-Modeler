@@ -36,22 +36,22 @@ These hold whatever a design says:
 | Command | What it does |
 | --- | --- |
 | `npm ci` | Installs the pinned dependencies. |
-| `npm run build` | Rebuilds `vendor.js` and `THIRD-PARTY-NOTICES.txt`. Commit both when a dependency changes, and never edit them by hand. |
-| `npm run serve` | Builds the site and serves it on port 8080; with `-- .`, the sources. |
+| `npm run serve` | Builds the site and serves it on port 8080. Reload after an edit. |
 | `npm test` | Runs the Node tests (`npm run test:node`), then the browser tests (`npm run test:browser`; in Firefox and WebKit `npm run test:engines`). `npx playwright install` brings the browsers. [Testing](docs/architecture/testing.md) has the flags. |
 | `npm run test:defects` | Breaks copies of the application, and demands that the tests notice each. |
 | `npm run contract:update` | Stores the kernel's names and refusal codes, which `npm test` compares. Only in a kernel upgrade, after looking at each change. |
 | `npm run check:code` | Checks format, lint, complexity, types and the quarantine. `npm run format` repairs the format. |
 | `npm run check:docs` | Checks the documents. `npm run update:docs` rewrites the tables that repeat other documents. |
-| `npm run build:site` | Builds `dist/`, which is deployed. |
+| `npm run build:site` | Builds `dist/`, which is deployed, from libraries that `npm run build` makes in `out/`. Commit neither. |
 
 ## Where things are
 
 | Path | Holds |
 | --- | --- |
-| `app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
-| `core/formats/`, `hosts/browser/` | The strict reader, and the worker that tries files. |
-| `index.html`, `app.css`, `boot.js` | The page, its styles, its loader. |
+| `src/app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
+| `src/core/formats/`, `src/hosts/browser/` | The strict reader; the loader and the worker that tries files. |
+| `src/packages.js` | What comes from npm, with `build/library-list.mjs`. |
+| `index.html`, `app.css` | The page, its styles. |
 | `tests/scenarios/` | The browser tests, with real or recorded (`tests/recordings/`) input. |
 | `tests/pictures/` | Reference pictures, drawn only by the workflow Pictures. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test document and operations, only through `createCore()` in `tests/core/seam.mjs`. |

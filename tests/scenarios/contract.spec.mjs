@@ -13,8 +13,9 @@ test('the kernel does in this browser all that Plumbline relies on', async ({ pa
     await page.goto(`${address}404.html`); // a page without the application, which would share the kernel's state
     const results = await page.evaluate(
         async (addresses) => {
-            const [{ cases }, kernel] = await Promise.all(addresses.map((a) => import(a)));
-            await kernel.K.loadKernel();
+            const [{ cases }, K] = await Promise.all(addresses.map((a) => import(a))),
+                kernel = { K, KMatrix4: K.Matrix4, writeStep: K.writeStep };
+            await K.loadKernel();
             const results = [];
             // in order and one at a time, as tests/contract/index.mjs asks
             for (const { name, run } of cases)
@@ -29,7 +30,7 @@ test('the kernel does in this browser all that Plumbline relies on', async ({ pa
                 ]);
             return results;
         },
-        ['contract/index.mjs', 'vendor.js'].map((name) => address + name),
+        ['contract/index.mjs', 'kernel.js'].map((name) => address + name),
     );
     expect(results.filter(([, result]) => result !== 'held')).toEqual([]);
     expect(results.map(([name]) => name)).toEqual(cases.map(({ name }) => name));

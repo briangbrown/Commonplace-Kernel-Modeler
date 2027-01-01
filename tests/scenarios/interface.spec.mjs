@@ -128,18 +128,17 @@ function noteFrames() {
 /** Opens Plumbline with `noteFrames`, and with a kernel that notes when it measures a volume or an area. */
 async function openNoting(app) {
     await app.page.addInitScript(noteFrames);
-    await app.page.route('**/vendor.js', (route) =>
+    await app.page.route('**/kernel.js', (route) =>
         route.fulfill({
             contentType: 'text/javascript',
             body: `
-        export * from './vendor.js?whole';
-        import { K as kernel } from './vendor.js?whole';
-        const query = (model) => {
+        export * from './kernel.js?whole';
+        import * as kernel from './kernel.js?whole';
+        export const query = (model) => {
             const q = kernel.query(model), { massProperties } = Object.getPrototypeOf(q);
             q.massProperties = (...given) => { window.noted.push('measured'); return massProperties.apply(q, given); };
             return q;
-        };
-        export const K = { ...kernel, query };`,
+        };`,
         }),
     );
     await app.open();

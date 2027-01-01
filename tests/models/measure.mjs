@@ -1,6 +1,6 @@
 // What a record of the model library says of a model, and when it got worse (D005).
 import * as K from '@commonplace-technologies/kernel';
-import { read } from '../../core/formats/read.js';
+import { read } from '../../src/core/formats/read.js';
 import { ok } from '../core/helpers.mjs';
 import { createCore } from '../core/seam.mjs';
 import { described, options } from '../fixtures/describe.mjs';

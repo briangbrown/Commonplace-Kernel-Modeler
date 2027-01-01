@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { before } from 'node:test';
-import { K, KERNEL_FLOOR, KERNEL_RELEASE } from '../vendor.js';
+import { K, KERNEL_FLOOR, KERNEL_RELEASE } from '../src/packages.js';
 import { floorProblems, kernelOfFloor, resaves, SAVED, unlistedMembers } from './contract/floor.mjs';
 import { uses } from './contract/installed.mjs';
 import { scenarios } from './contract/scenarios.mjs';
@@ -14,7 +14,7 @@ import { createCore } from './core/seam.mjs';
 import { entry } from './fixtures/describe.mjs';
 import { frozen } from './fixtures/index.mjs';
 
-/** The kernel in the bundle, which notes what is called and keeps whole what it saves. */
+/** The installed kernel, which notes what is called and keeps whole what it saves. */
 const { kernel, called } = recorded({ K }),
     saves = [];
 const watched = {
@@ -43,7 +43,7 @@ test('the oldest kernel that a file asks for reads everything that this one save
     const older = resaves(await kernelOfFloor(KERNEL_FLOOR, KERNEL_RELEASE, K));
     none(
         floorProblems(documents, KERNEL_FLOOR, older),
-        `Raise KERNEL_FLOOR in build/vendor-entry.js, to ${KERNEL_RELEASE} at most, and run \`npm run build\`. The release is then a barrier (D006).`,
+        `Raise KERNEL_FLOOR in src/packages.js, to ${KERNEL_RELEASE} at most. The release is then a barrier (D006).`,
     );
 });
 

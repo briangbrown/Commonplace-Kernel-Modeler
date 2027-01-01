@@ -40,4 +40,4 @@ Push/Pull over the same distance joins the two parts and gives 69 m³.
 ## In the code
 
 - The test, its row, its probe and the request: not yet built (D009-9, Phase 1).
-- Until then the kernel's answer alone decides ([ADR-0002](0002-the-kernel-makes-all-geometry.md)). `ops.transform` in `app.js` calls `transformEntities`, and a move that crosses commits without a message.
+- Until then the kernel's answer alone decides ([ADR-0002](0002-the-kernel-makes-all-geometry.md)). `ops.transform` in `src/app.js` calls `transformEntities`, and a move that crosses commits without a message.

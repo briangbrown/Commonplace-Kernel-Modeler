@@ -14,7 +14,5 @@
     "moduleResolution": "Bundler",
     "types": []
   },
-  // vendor.js is minified: vendor.d.ts stands for it.
-  "include": ["*.js", "*.mjs", "*.d.ts", "build", "core", "tests"],
-  "exclude": ["vendor.js", "node_modules", "dist"]
+  "include": ["*.mjs", "build", "src", "tests"]
 }

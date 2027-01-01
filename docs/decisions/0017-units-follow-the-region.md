@@ -34,5 +34,5 @@ Which metric unit comes first, meters or millimeters, is still open ([D013](../d
 
 ## In the code
 
-- `app.js`: `state.units` starts as `'ftin'`, so a new user still starts in feet and inches. The units menu, `#units`, switches to meters or millimeters, and `savePrefs` keeps the choice.
+- `src/app.js`: `state.units` starts as `'ftin'`, so a new user still starts in feet and inches. The units menu, `#units`, switches to meters or millimeters, and `savePrefs` keeps the choice.
 - The start by region: not yet built (D013-5, Phase 2).

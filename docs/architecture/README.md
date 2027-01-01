@@ -14,37 +14,37 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 | File | Role |
 | --- | --- |
-| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
+| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and the built `boot.js`, and preloads no script, because WebKit would not ask for a newer one on a reload. |
 | `app.css` | All styles of the page. |
-| `boot.js` | Loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. |
-| `app.js` | The application: one module of about 7,000 lines. |
-| `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
-| `hosts/browser/` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
-| `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
-| `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
-| `build/vendor-entry.js` | What goes into the bundle, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
-| `build/schema-library.js` | Turns off the schema library's code generation, which the content security policy forbids. The bundle loads it before the kernel. |
-| `build/vendor.mjs` | Makes the bundle and the notices. It fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
-| `build/site.mjs` | Copies the deployed files into `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
-| `build/serve.mjs` | Serves a folder to this computer only, with the headers, redirects and page for unknown addresses that the host applies. |
+| `src/hosts/browser/boot.js` | The first script of the page. It loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. It imports nothing else, so it still runs when a file is missing. |
+| `src/app.js` | The application: one module of about 7,000 lines. |
+| `src/core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
+| `src/hosts/browser/runner.js`, `runner-worker.js` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
+| `src/packages.js` | Everything that the application takes from npm, and `KERNEL_FLOOR`, the oldest kernel release that reads in full what this one saves. Each saved document asks for it in `requires.kernel`. |
+| `src/base/schema/library.js` | The schema library zod, with its code generation turned off, which the content security policy forbids. |
+| `build/libraries.mjs`, `build/library-list.mjs` | The first stage of the [build](#from-the-sources-to-the-site): makes a file for each library, and the notices. The list says which packages are in which file. The build fails, and writes nothing, when a package has no license text or a license that [D006](../designs/D006-release-delivery.md) does not allow. |
+| `build/site.mjs` | The second stage: makes the scripts of the application and the folder `dist/`, writes the build stamp into the page (release, commit and kernel version), and lists every served file with its hash in `dist/build.json`. |
+| `build/bundle.mjs` | What both stages share: how a script is made, and how it finds the libraries. |
+| `build/serve.mjs` | Serves a folder to this computer only, with the headers, redirects and page for unknown addresses that the host applies. For `npm run serve` it also builds the site, again after each edit. |
 | `build/smoke.mjs` | The [smoke test](#releases): compares what an address serves with `dist/`, and starts the page in Chromium. It reads the host's rules with `build/serve.mjs`. |
 | `build/release.mjs` | The [release check](#releases), and the move of the branch `release`. |
 | `build/check-docs.mjs`, `build/doc-tables.mjs`, `build/docs-lib.mjs` | The documentation check, the generator of the tables that repeat other documents, and how both read Markdown. |
 | `build/check-code.mjs`, `biome.jsonc`, `tsconfig.json` | The check of the code and its rules: [Format, lint and types](#format-lint-and-types). |
 | `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
-| `vendor.d.ts`, `build/globals.d.ts` | Types for the check only: what stands for the minified `vendor.js`, and names it cannot find by itself. |
+| `build/globals.d.ts` | Types for the check only: names that it cannot find by itself. |
+| `.git-blame-ignore-revs` | Commits that changed only the format of the code, which GitHub leaves out when it tells who wrote a line. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
-| `.npmrc` | Keeps `npm ci` from running the packages' own install scripts, here, on GitHub and on the host. The bundle comes out the same without them. |
+| `.npmrc` | Keeps `npm ci` from running the packages' own install scripts, here, on GitHub and on the host. The build comes out the same without them. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/pictures/` | The reference pictures of the browser tests. Only CI makes them: [Pictures](testing.md#pictures). |
 | `tests/defects/` | Ways to break the application that the browser tests must notice, and their runner. |
-| `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/privacy.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, of the promise on the privacy page, and of what is filed with the December 2026 review. Run in Node. |
+| `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/privacy.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, of the build and its license rule, of the local server, of how the tests use the test hook, of the number of browser tests, of the promise on the privacy page, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | Tests of the smoke test, on a made-up site with one fault at a time, and of the release check and the move, on a made-up repository, and of what the release workflow and the rulesets must contain. Run in Node. |
 | `tests/workflows.test.mjs` | Tests of all workflows: which job may write, that an action has one version, pinned by its commit, and that no text from outside becomes a command. Also of what the workflow Pictures saves, on a made-up repository. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
-| `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
+| `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node on the installed packages, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations, and of the [limits](../limitations/README.md) that users meet. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
@@ -82,7 +82,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 
 ## The start
 
-`boot.js` runs first and calls `start`, which `app.js` exports.
+`boot.js` runs first, loads `app.js` and calls `start`, which it exports.
 The module does not start by itself, so one that fails at its end opens nothing, rather than half an application.
 `openApplication` then reads the preferences, builds the interface, makes the renderer, loads the kernel, and opens and shows a model.
 It takes away the loading text as its last step, so whatever fails before is told in the place of that text.
@@ -175,7 +175,7 @@ So every operation hands its targets to `transact`: `faces`, other entities of t
 The function gets the context as its second argument and never calls `ctx()` itself.
 What it wants selected it puts in `tx.selects`, and `transact` selects that after the edit is made, so a refusal leaves the selection as it was.
 A test in `tests/core/targets.test.mjs` fails when an operation has no case there.
-Placements are checked at the end, by the reader's own rules: `refuseUnreadable` calls `recordProblem` and `ruleProblem` of `core/formats/`.
+Placements are checked at the end, by the reader's own rules: `refuseUnreadable` calls `recordProblem` and `ruleProblem` of `src/core/formats/`.
 
 ### Results that would be wrong
 
@@ -252,7 +252,7 @@ This holds for Open, the stored model at the start, Restore the previous model a
 
 1. `readOutside` stores the last change of the open model.
 2. The reader checks everything but the geometry, in the page.
-3. `tryOut` in `hosts/browser/runner.js` starts a worker and sends it the records of every definition.
+3. `tryOut` in `src/hosts/browser/runner.js` starts a worker and sends it the records of every definition.
 4. The worker loads one definition after another, validates it and makes its display, as `buildGeo` does. It answers for each.
 5. At each answer the page loads that definition too. It does not validate again.
 6. When all have passed, the document goes on the edit queue: it is [drawn in full](#an-error-of-the-display), and takes the place of the open one.
@@ -532,11 +532,11 @@ The notice bar offers that model as a file, and a way to [store new work](#the-s
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Runs `build/vendor.mjs`: bundles `build/vendor-entry.js` into `vendor.js` with esbuild, and writes `THIRD-PARTY-NOTICES.txt` |
-| `npm run build:site` | Runs the build, then `build/site.mjs` |
-| `npm run serve` | Runs `npm run build:site`, then `build/serve.mjs` on `dist/`, on port 8080. With `-- .` it serves the source files |
+| `npm run build` | Runs the first stage, `build/libraries.mjs`. The other commands run it where they need it |
+| `npm run build:site` | Runs both stages: `npm run build`, then `build/site.mjs` |
+| `npm run serve` | Runs `build/serve.mjs`: builds the site and serves `dist/` on port 8080. A reload after an edit builds it again, and shows why when that fails. With `-- <folder>` it serves a folder as it is, such as the site of another build |
 | `npm run check:code` | Runs `build/check-code.mjs`: checks format, lint, complexity, types and the list of tests in quarantine |
-| `npm run format` | Formats the code, except `app.js` |
+| `npm run format` | Formats the code |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
 | `npm test` | Runs `tests/run-node.mjs`: every `*.test.mjs` file under `tests/` in Node, without the tests in quarantine (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the seeded defects and their runner, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document, the operations, the model library and the random edits). Then it runs the browser tests in headless Chromium, also without them |
@@ -545,8 +545,6 @@ The notice bar offers that model as a file, and a way to [store new work](#the-s
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 | `npm run models:update` | Runs `tests/models/library.mjs`: draws the models of the library again, and stores those that got better |
 
-`app.js` is deployed as written.
-The bundle is committed, and `tests/site.test.mjs` fails when it differs from what the build makes.
 The host builds each push with `npm run build:site` and serves `dist/` ([ADR-0012](../decisions/0012-static-hosting-with-a-content-security-policy.md)).
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 `.github/workflows/ci.yml` runs the build, the checks of code and documents and the tests on every pull request and on `main`.
@@ -556,7 +554,7 @@ Its last job, `gate`, passes only if all the others did, but for `coverage`, whi
 Only three jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares four things:
 
-- **Versions.** `package.json`, `package-lock.json`, the installed packages and `THIRD-PARTY-NOTICES.txt` name one exact version for all kernel packages. The notices stand for `vendor.js`, which the same build writes and which names no version. `kernel-floor`, described under "Saved files", is outside this comparison.
+- **Versions.** `package.json`, `package-lock.json` and the installed packages, from which the site is built, name one exact version for all kernel packages. `kernel-floor`, described under "Saved files", is outside this comparison.
 - **Names.** Every export of the kernel packages, and the members Plumbline reaches through them, equal the list in `tests/contract/stored-names.mjs`. The test says of each name that went whether Plumbline uses it, and names an entry of a package that cannot be loaded.
 - **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
 - **Saved files.** The kernel that `KERNEL_FLOOR` names loads and saves again what the installed one saves, and every record must come back the same. The models are those of `tests/contract/scenarios.mjs`, which call every verb that `app.js` uses, and the frozen files. Today both are kernel 0.2.0. Once the floor is older than the installed kernel, it is the development dependency `kernel-floor`. The gate also fails when a save of the kernel has a member that `tests/contract/floor.mjs` does not list, and when no frozen file was written with the installed kernel.
@@ -566,6 +564,25 @@ Two have been in force since 31 December 2026: `main.json` lets nothing into `ma
 Three are for the owner to import before the first release: `release.json` lets a commit into `release` only when the check `release` passed on it, `tags.json` keeps every tag `v*` from being moved or deleted, and `versions.json` does the same for the branch of each earlier version, such as `v0.1`.
 They guard against slips, not against somebody with write access: a pushed tag runs the workflow and the release check of its own commit, which that person could have changed.
 A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
+
+### From the sources to the site
+
+esbuild makes the scripts in two stages ([ADR-0024](../decisions/0024-typescript-sources-and-a-two-stage-build.md)).
+
+| Stage | Makes | From |
+| --- | --- | --- |
+| `build/libraries.mjs` | `zod.js`, `kernel.js` and `three.js`, and the notices in `out/THIRD-PARTY-NOTICES.txt`, all in `out/` | The packages in `node_modules/`, by `build/library-list.mjs` |
+| `build/site.mjs` | `boot.js`, `app.js` and the worker `runner-worker.js`, in `dist/`, beside copies of the files above and of the static files | `src/` |
+
+Nothing that is built is committed, and the Node tests need no build: they import the packages themselves, through `src/packages.js`.
+Two builds of one commit are the same, byte for byte.
+
+- **A script imports a library by a relative address**, which the plugin `librariesApart` writes. The sources import the package by its name. An import map would be a script inside the page, which the [policy](#content-security-policy) forbids.
+- **A new package** goes into `build/library-list.mjs`. The build stops at one that is in no library file, because no notice would hold its license, and at a name that a library file lacks, the default export included. It also stops at `* as` and at `import()` of a package of which the list takes only some names. It does not notice a wrong name after `K.` or `THREE.`, but the type check does for the kernel.
+- **Code generation is turned off inside `zod.js`.** The kernel makes its schemas as it loads, and it loads before the first line of `app.js` runs.
+- **The worker is built alone.** A file that it shared with the application would bring three.js along. Its address stays, because a tab that is already open asks for it at each Open.
+- **Each script of ours has a source map beside it**, which only developer tools load. Those of the libraries stay in `out/`: the kernel's has 14 MB.
+- **The build records** `out/libraries.json` and `out/application.json` say what each script is made of, with how many bytes.
 
 ### Releases
 
@@ -598,7 +615,7 @@ It also fails when there is server code for the host to run, because the host se
 An exception goes to the one address that needs it, and gets a decision record.
 
 A worker obeys the policy that comes with its script, and not the page's.
-So `_headers` has a second rule, for `hosts/browser/runner-worker.js` alone: that worker may load scripts of the site, and fetch nothing.
+So `_headers` has a second rule, for the address `/hosts/browser/runner-worker.js` alone: that worker may load scripts of the site, and fetch nothing.
 The host joins the values when two rules name one header, and a browser then keeps to both policies.
 The page needs no rule for workers, because `script-src 'self'` covers them.
 Chromium on Linux warns that it does not know `bluetooth` in `Permissions-Policy`.
@@ -610,8 +627,8 @@ It has no Web Bluetooth there, so the warning is harmless.
 
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
-- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
-- **Types.** The TypeScript compiler checks `app.js`, `core/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
+- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
+- **Types.** The TypeScript compiler checks `src/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 
 ## Where this is going

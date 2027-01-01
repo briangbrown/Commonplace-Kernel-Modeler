@@ -9,10 +9,10 @@ const json = (file) => JSON.parse(read(file));
 const packageOf = (entry) => entry.split('/').slice(0, 2).join('/');
 const unique = (list) => [...new Set(list)];
 
-/** What uses the kernel: the application and its worker, which imports the same K. */
-export const app = read('app.js') + read('hosts/browser/runner-worker.js').replace(/^import \{ K \}.*$/m, '');
-/** What build/vendor-entry.js takes from the kernel's packages. */
-export const imports = kernelImports(read('build/vendor-entry.js'));
+/** What uses the kernel: the application and its worker, which calls it K too. */
+export const app = read('src/app.js') + read('src/hosts/browser/runner-worker.js').replace(/^import \* as K .*$/m, '');
+/** What src/packages.js takes from the kernel's packages. */
+export const imports = kernelImports(read('src/packages.js'));
 const bundled = unique(imports.map((i) => packageOf(i.from)));
 
 /** The file that Node takes for one key of a package's `exports`: none when the key is for types only, or blocked. */
@@ -52,7 +52,7 @@ for (const name of bundled) {
     Object.assign(failed, found.failed);
 }
 
-/** The kernel as vendor.js exports it. A name that the packages no longer have is undefined, and a whole package that is gone is empty. */
+/** The kernel as src/packages.js exports it. A name that the packages no longer have is undefined, and a whole package that is gone is empty. */
 export const kernelFrom = (found) =>
     Object.fromEntries(
         imports.map(({ from, name, as }) => [as, name === '*' ? (found[from] ?? {}) : found[from]?.[name]]),
@@ -68,7 +68,7 @@ export const currentNames = Object.fromEntries(
 const main = imports.find((i) => i.name === '*').from;
 const gone = (storedNames[main] ?? []).filter((name) => !currentNames[main]?.includes(name));
 
-/** The kernel names that app.js uses, and in the form of the stored list those that app.js uses or the vendor entry imports. */
+/** The kernel names that app.js uses, and in the form of the stored list those that app.js uses or src/packages.js imports. */
 export const uses = kernelUses(app, imports, kernel.K, gone);
 export const usedNames = Object.fromEntries(
     unique(imports.map((i) => i.from)).map((from) => [
@@ -97,13 +97,5 @@ export function versionPlaces() {
         { where: 'package.json', packages, versions: asked(manifest) },
         { where: 'package-lock.json', packages, versions: [...asked(lock.packages['']), ...locked] },
         { where: 'node_modules', packages, versions: installed.map(({ name, version }) => [name, version]) },
-        // vendor.js does not say which version is in it, so this reads the file that the same build writes
-        {
-            where: 'THIRD-PARTY-NOTICES.txt, which `npm run build` writes with vendor.js,',
-            packages: bundled,
-            versions: [...read('THIRD-PARTY-NOTICES.txt').matchAll(/^={78}\n(\S+) (\S+)\nLicense: /gm)]
-                .map((m) => [m[1], m[2]])
-                .filter(([name]) => name.startsWith(SCOPE)),
-        },
     ];
 }

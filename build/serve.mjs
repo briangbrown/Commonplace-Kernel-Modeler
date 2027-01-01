@@ -1,7 +1,8 @@
 // Serves a folder on this computer alone, in the way the host serves the site (D006): with the headers of `_headers`,
 // the redirects of `_redirects`, and `404.html` for an unknown address. The browser tests use it too.
-//   npm run serve          builds the site and serves it
-//   npm run serve -- .     serves the source files, so that an edit shows after a reload
+//   npm run serve                  builds the site and serves it. An edit shows after a reload, which builds it again
+//   npm run serve -- <folder>      serves a folder as it is, such as the site of another build
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -12,6 +13,7 @@ const TYPES = {
     '.html': 'text/html',
     '.js': 'text/javascript',
     '.json': 'application/json',
+    '.map': 'application/json',
     '.png': 'image/png',
     '.svg': 'image/svg+xml',
     '.txt': 'text/plain',
@@ -76,10 +78,13 @@ export function rulesOf(folder) {
     };
 }
 
-/** Serves `folder`, on a free port unless `port` names one, and leaves out the headers `without`. Answers with the server once it listens. */
-export async function serve(folder, port = 0, without = []) {
-    const root = path.resolve(folder),
-        { headersAt, redirectAt } = rulesOf(root);
+/**
+ * Serves `folder`, on a free port unless `port` names one, and leaves out the headers `without`. Answers with the server once it listens.
+ * `renew` is called before the page is answered. What it says went wrong is shown in place of the page.
+ */
+export async function serve(folder, port = 0, without = [], renew = () => '') {
+    const root = path.resolve(folder);
+    let { headersAt, redirectAt } = rulesOf(root);
     const headersFor = (address) =>
         Object.fromEntries(Object.entries(headersAt(address)).filter(([name]) => !without.includes(name)));
     const fileAt = (address) => {
@@ -100,7 +105,15 @@ export async function serve(folder, port = 0, without = []) {
             return null;
         }
     };
-    const server = http.createServer((request, response) => {
+    /** Renews the folder before its page is answered. Says whether it could. */
+    const renewed = (asked, response) => {
+        if (!/^\/(?:index\.html)?(?:\?|$)/.test(asked)) return true;
+        const wrong = renew();
+        if (wrong) response.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' }).end(wrong);
+        else ({ headersAt, redirectAt } = rulesOf(root));
+        return !wrong;
+    };
+    const answer = (request, response) => {
         const found = find(request.url);
         if (!found) {
             response.writeHead(400).end();
@@ -118,6 +131,9 @@ export async function serve(folder, port = 0, without = []) {
         response.writeHead(file ? 200 : 404, headers);
         if (body && request.method !== 'HEAD') fs.createReadStream(body).pipe(response);
         else response.end();
+    };
+    const server = http.createServer((request, response) => {
+        if (renewed(request.url, response)) answer(request, response);
     });
     await new Promise((done, failed) => {
         server.once('error', failed).listen(port, '127.0.0.1', done);
@@ -125,8 +141,49 @@ export async function serve(folder, port = 0, without = []) {
     return server;
 }
 
+/** What each stage of the build is made from, in order. The second one also uses what the first one makes. */
+const STAGES = [
+    ['libraries', ['build/**/*', 'package.json', 'package-lock.json', 'src/base/schema/library.js']],
+    ['site', ['src/**/*', '*.html', '*.css', 'LICENSE', 'NOTICE', '_headers', '_redirects']],
+];
+
+/**
+ * Answers a function that builds `dist/` in `root`, and builds again only what an edit since the last time has changed.
+ * It answers with what the build says when it fails, or with nothing.
+ */
+export function builder(root) {
+    const timeOf = (file) => fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.mtimeMs,
+        stateOf = (sources) =>
+            fs
+                .globSync(sources, { cwd: root })
+                .sort()
+                .map((file) => `${file} ${timeOf(file)}`)
+                .join('\n');
+    const stages = STAGES.map(([name, sources]) => ({ name, sources, built: null }));
+    return () => {
+        for (const [i, stage] of stages.entries()) {
+            const now = stateOf(stage.sources); // before the build, so that an edit during it counts as a new one
+            if (now === stage.built) continue;
+            for (const later of stages.slice(i)) later.built = null;
+            const { status, stderr } = spawnSync(process.execPath, [`build/${stage.name}.mjs`], {
+                cwd: root,
+                encoding: 'utf8',
+            });
+            if (status !== 0) return `The build failed.\n\n${stderr}`;
+            stage.built = now;
+        }
+        return '';
+    };
+}
+
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    const folder = process.argv[2] ?? 'dist';
-    await serve(folder, 8080);
-    console.log(`Plumbline, from ${path.resolve(folder)}: http://localhost:8080/`);
+    const folder = process.argv[2],
+        build = folder ? undefined : builder('.');
+    const wrong = build?.();
+    if (wrong) {
+        console.error(wrong);
+        process.exit(1);
+    }
+    await serve(folder ?? 'dist', 8080, [], build);
+    console.log(`Plumbline, from ${path.resolve(folder ?? 'dist')}: http://localhost:8080/`);
 }

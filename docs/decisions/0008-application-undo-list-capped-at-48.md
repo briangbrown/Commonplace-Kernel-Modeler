@@ -39,7 +39,7 @@ The second is inferred.
 
 ## In the code
 
-- `app.js`: `history`, `UNDO_CAP`, `SHORT_CAP`, `Tx.undo`, `Tx.redo`, `trimHistory`, `undoAction` and `redoAction`; `newModel` asks for a 400-step kernel history, which clones and loaded models do not get.
+- `src/app.js`: `history`, `UNDO_CAP`, `SHORT_CAP`, `Tx.undo`, `Tx.redo`, `trimHistory`, `undoAction` and `redoAction`; `newModel` asks for a 400-step kernel history, which clones and loaded models do not get.
 - Since D001-5, `trimHistory` keeps the newest transaction whatever it costs, and a `false` from the kernel's `undo` or `redo` clears both lists (`forgetHistory`).
 - `tests/core/undo.test.mjs` walks through full undo lists, and checks that the newest transaction stays.
 - `tests/scenarios/history.spec.mjs` checks the cap and 48 undos, and `undo-integrity.spec.mjs` beside it what refusals leave behind.

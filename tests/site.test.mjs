@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { LIBRARIES } from '../build/library-list.mjs';
 import { rulesOf } from '../build/serve.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,38 +21,38 @@ const folder = () => {
   folders.push(fs.mkdtempSync(path.join(os.tmpdir(), 'plumbline-build-')));
   return folders.at(-1);
 };
-const run = (script, cwd) => spawnSync('npm', ['run', script], { cwd, encoding: 'utf8' });
+const run = (script, cwd, env = {}) =>
+  spawnSync('npm', ['run', script], { cwd, encoding: 'utf8', env: { ...process.env, ...env } });
 
 // `npm run build:site` as the host runs it: in a folder of its own, with the source files alone and in one commit.
 // What the build writes is left out, so that an old file cannot pass for a new one.
-const LEFT_OUT = new Set([
-  '.git',
-  '.github',
-  'dist',
-  'docs',
-  'node_modules',
-  'test-results',
-  'tests',
-  'vendor.js',
-  'vendor.js.LEGAL.txt',
-  'THIRD-PARTY-NOTICES.txt',
-]);
+const LEFT_OUT = new Set(['.git', '.github', 'dist', 'docs', 'node_modules', 'out', 'test-results', 'tests']);
+const WHEN = '2027-01-01T00:00:00Z'; // so that the same files make the same commit
+const gitIn =
+  (cwd) =>
+  (...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
+      { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: WHEN, GIT_COMMITTER_DATE: WHEN } },
+    ).trim();
+/** Builds the site in `dir`, a folder that is not there yet or is empty. */
+function buildSite(dir, env) {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const name of fs.readdirSync(root))
+    if (!LEFT_OUT.has(name)) fs.cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
+  const git = gitIn(dir);
+  git('init', '--quiet');
+  git('add', '--all');
+  git('commit', '--quiet', '--message', 'The source files');
+  fs.symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+  const { status, stderr } = run('build:site', dir, env);
+  assert.equal(status, 0, stderr);
+}
 const site = folder();
-for (const name of fs.readdirSync(root))
-  if (!LEFT_OUT.has(name)) fs.cpSync(path.join(root, name), path.join(site, name), { recursive: true });
-const git = (...args) =>
-  execFileSync(
-    'git',
-    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args],
-    { cwd: site, encoding: 'utf8' },
-  ).trim();
-git('init', '--quiet');
-git('add', '--all');
-git('commit', '--quiet', '--message', 'The source files');
-const commit = git('rev-parse', 'HEAD');
-fs.symlinkSync(path.join(root, 'node_modules'), path.join(site, 'node_modules'));
-const built = run('build:site', site);
-assert.equal(built.status, 0, built.stderr);
+buildSite(site);
+const git = gitIn(site),
+  commit = git('rev-parse', 'HEAD');
 const read = (file) => fs.readFileSync(path.join(site, 'dist', file), 'utf8');
 
 test('every file that the pages and scripts name is deployed', () => {
@@ -59,14 +60,14 @@ test('every file that the pages and scripts name is deployed', () => {
   for (const page of ['index.html', '404.html'])
     for (const [, url] of read(page).matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g))
       if (!url.startsWith('data:')) named.push(url);
-  const scripts = ['boot.js']; // and every module that one of them imports, but for the built one
+  const scripts = ['boot.js']; // and every file that one of them imports
   for (const script of scripts)
     for (const [, url] of read(script).matchAll(
-      /(?:^(?:import|export)\b[^;(]*from |\bimport\(|\bnew Worker\(new URL\()'([^']+)'/gm,
+      /\b(?:(?:import|export)[\w\s$,*{}]*from|import\(?|new Worker\(new URL\()"(\.[^"]+)"/g,
     )) {
       const file = path.posix.join(path.posix.dirname(script), url);
       named.push(file);
-      if (file !== 'vendor.js' && !scripts.includes(file)) {
+      if (!scripts.includes(file)) {
         assert.ok(fs.existsSync(path.join(site, 'dist', file)), `${file} is imported but not in dist/`);
         scripts.push(file);
       }
@@ -76,13 +77,21 @@ test('every file that the pages and scripts name is deployed', () => {
     './app.css',
     './boot.js',
     'app.js',
-    'vendor.js',
-    'core/formats/read.js',
-    'core/formats/version-1.js',
+    'kernel.js',
+    'three.js',
+    'zod.js',
     'hosts/browser/runner-worker.js',
   ])
     assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
+});
+
+test('the first script needs no other, so that it can say that one is missing (D006)', () => {
+  const { imports } = JSON.parse(fs.readFileSync(path.join(site, 'out/application.json'), 'utf8'))['dist/boot.js'];
+  assert.deepEqual(
+    imports.map(({ path: file, kind }) => [file, kind]),
+    [['dist/app.js', 'dynamic-import']],
+  );
 });
 
 test('the page preloads no script, because on a reload WebKit would take an old one from its memory (D005)', () => {
@@ -250,15 +259,96 @@ test('the notices are deployed and linked, with the license text of all five bun
   }
 });
 
-test('the committed bundle and notices are the ones the build writes', () => {
-  for (const file of ['vendor.js', 'vendor.js.LEGAL.txt', 'THIRD-PARTY-NOTICES.txt'])
-    assert.ok(
-      read(file) === fs.readFileSync(path.join(root, file), 'utf8'),
-      `${file} differs from what the build writes: run \`npm run build\` and commit the result`,
-    );
+test('a build of the same commit in another folder, time zone and language is the same, byte for byte', () => {
+  const other = path.join(folder(), 'deeper/down');
+  buildSite(other, { TZ: 'Pacific/Kiritimati', LC_ALL: 'de_DE.UTF-8' });
+  // it holds the commit, and the hash of every file
+  assert.equal(fs.readFileSync(path.join(other, 'dist/build.json'), 'utf8'), read('build.json'));
+});
+
+test('the build writes only where git does not look, and nothing of it is committed', () => {
+  assert.deepEqual(git('status', '--porcelain', '--ignored').split('\n'), ['?? node_modules', '!! dist/', '!! out/']);
+  assert.equal(execFileSync('git', ['ls-files', 'dist', 'out'], { cwd: root, encoding: 'utf8' }), '');
+});
+
+test('each library file has every name that it should, and the scripts of the application hold no code of a package', async () => {
+  for (const [library, { packages }] of Object.entries(LIBRARIES)) {
+    const found = Object.keys(await import(pathToFileURL(path.join(site, 'dist', `${library}.js`)).href));
+    for (const [name, taken] of Object.entries(packages))
+      assert.deepEqual(
+        (taken === '*' ? Object.keys(await import(name)) : taken).filter((n) => !found.includes(n)),
+        [],
+        `${library}.js, from ${name}`,
+      );
+  }
+  // code from a package would be deployed without its license in the notices
+  const made = Object.values(JSON.parse(fs.readFileSync(path.join(site, 'out/application.json'), 'utf8'))),
+    inputs = [...new Set(made.flatMap((output) => Object.keys(output.inputs)))];
+  assert.ok(inputs.includes('src/app.js'), inputs.join());
+  assert.deepEqual(
+    inputs.filter((file) => !file.startsWith('src/')),
+    ['kernel:version'],
+  );
+});
+
+test('the schema library is told to make no code from text before anything can use it, because the policy forbids it (D008)', async () => {
+  const { z } = await import(pathToFileURL(path.join(site, 'dist/zod.js')).href);
+  assert.equal(z.config().jitless, true);
+  assert.match(read('kernel.js'), /\bimport\{z as \w+\}from"\.\/zod\.js"/);
+});
+
+test('the map of each script of ours is deployed and names its sources, and no library names a map', () => {
+  const { files } = JSON.parse(read('build.json')),
+    maps = files.map((f) => f.path).filter((file) => file.endsWith('.map'));
+  assert.deepEqual(maps, ['app.js.map', 'boot.js.map', 'hosts/browser/runner-worker.js.map']);
+  for (const map of maps) {
+    const script = map.replace(/\.map$/, '');
+    assert.ok(read(script).endsWith(`\n//# sourceMappingURL=${path.basename(map)}\n`), script);
+    for (const source of JSON.parse(read(map)).sources.filter((name) => name !== 'kernel:version'))
+      assert.ok(fs.existsSync(path.join(site, 'dist', path.dirname(map), source)), source);
+  }
+  for (const library of Object.keys(LIBRARIES)) assert.doesNotMatch(read(`${library}.js`), /\n\/\/# sourceMappingURL/);
+});
+
+test('the build stops at a package that no library file holds, and at a name that one lacks', () => {
+  const app = path.join(site, 'src/app.js'),
+    before = fs.readFileSync(app, 'utf8');
+  try {
+    for (const [line, says] of [
+      ["import earcut from 'earcut';\nconsole.log(earcut);\n", /earcut is in no library file/],
+      [
+        "import { readStep } from '@commonplace-technologies/kernel-step';\nreadStep();\n",
+        /kernel\.js has no readStep/,
+      ],
+      ["import zod from 'zod';\nconsole.log(zod);\n", /zod\.js has no default/],
+      ["import zod, { z as Z } from 'zod';\nconsole.log(zod, Z);\n", /zod\.js has no default/],
+      [
+        "import kernel, * as Kernel from '@commonplace-technologies/kernel';\nconsole.log(kernel, Kernel);\n",
+        /kernel\.js has no default/,
+      ],
+      // such an object would lack readStep, and nothing would say so
+      [
+        "import * as Step from '@commonplace-technologies/kernel-step';\nconsole.log(Step.readStep);\n",
+        /kernel\.js holds a part of @commonplace-technologies\/kernel-step/,
+      ],
+      [
+        "const Step = await import('@commonplace-technologies/kernel-step');\nconsole.log(Step.readStep);\n",
+        /kernel\.js holds a part of @commonplace-technologies\/kernel-step/,
+      ],
+    ]) {
+      fs.writeFileSync(app, line + before);
+      const { status, stderr } = spawnSync(process.execPath, ['build/site.mjs'], { cwd: site, encoding: 'utf8' });
+      assert.equal(status, 1);
+      assert.match(stderr, says);
+    }
+  } finally {
+    fs.writeFileSync(app, before);
+    execFileSync(process.execPath, ['build/site.mjs'], { cwd: site });
+  }
 });
 
 test('the build stops at a package without a license text or with an unlisted license', () => {
+  const WRITTEN = ['out/fixture.js', 'out/THIRD-PARTY-NOTICES.txt'];
   const build = (license, files) => {
     const dir = folder();
     const at = path.join(dir, 'node_modules', 'fixture');
@@ -266,7 +356,10 @@ test('the build stops at a package without a license text or with an unlisted li
     fs.symlinkSync(path.join(root, 'node_modules', 'esbuild'), path.join(dir, 'node_modules', 'esbuild'));
     fs.copyFileSync(path.join(root, 'package.json'), path.join(dir, 'package.json'));
     fs.cpSync(path.join(root, 'build'), path.join(dir, 'build'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'build', 'vendor-entry.js'), "export * from 'fixture';\n");
+    fs.writeFileSync(
+      path.join(dir, 'build', 'library-list.mjs'),
+      "export const LIBRARIES = { fixture: { packages: { fixture: '*' } } };\n",
+    );
     fs.writeFileSync(
       path.join(at, 'package.json'),
       JSON.stringify({ name: 'fixture', version: '1.2.3', main: 'index.js', license }),
@@ -274,19 +367,19 @@ test('the build stops at a package without a license text or with an unlisted li
     fs.writeFileSync(path.join(at, 'index.js'), 'export const answer = 42;\n');
     for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(at, file), text);
     const { status, stderr } = run('build', dir);
-    const written = ['vendor.js', 'THIRD-PARTY-NOTICES.txt'].filter((f) => fs.existsSync(path.join(dir, f)));
+    const written = WRITTEN.filter((f) => fs.existsSync(path.join(dir, f)));
     return {
       status,
       stderr,
       written,
-      notices: () => fs.readFileSync(path.join(dir, 'THIRD-PARTY-NOTICES.txt'), 'utf8'),
+      notices: () => fs.readFileSync(path.join(dir, 'out/THIRD-PARTY-NOTICES.txt'), 'utf8'),
     };
   };
   const text = 'Permission is granted, says the fixture.\n';
 
   const good = build('MIT', { 'LICENSE.md': text, NOTICE: 'The fixture carries a part of another package.\n' });
   assert.equal(good.status, 0, good.stderr);
-  assert.deepEqual(good.written, ['vendor.js', 'THIRD-PARTY-NOTICES.txt']);
+  assert.deepEqual(good.written, WRITTEN);
   for (const part of ['fixture 1.2.3', text, 'carries a part of another'])
     assert.ok(good.notices().includes(part), part);
 

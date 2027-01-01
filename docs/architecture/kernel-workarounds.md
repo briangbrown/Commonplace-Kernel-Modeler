@@ -1,6 +1,6 @@
 # Kernel workaround register
 
-Code in `app.js` that exists only because of how the geometry kernel behaves.
+Code in `src/app.js` that exists only because of how the geometry kernel behaves.
 Living document, true for kernel 0.2.0.
 
 Each entry has a number, and a comment in the code marks the place with the same number.

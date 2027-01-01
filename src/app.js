@@ -11,7 +11,7 @@ import {
     LineSegmentsGeometry,
     LineMaterial,
     z,
-} from './vendor.js';
+} from './packages.js';
 import { LIMITS, read, records, shortened } from './core/formats/read.js';
 import { recordProblem } from './core/formats/records.js';
 import { ruleProblem } from './core/formats/version-1.js';

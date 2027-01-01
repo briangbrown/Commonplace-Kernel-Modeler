@@ -1,8 +1,8 @@
 // Which code of the application the tests ran (D005). It is a report: nothing fails on a number in it.
 //   PLUMBLINE_COVERAGE=<folder> npm run test:node     the tests note there what they ran, and so do the browser tests
 //   node build/coverage.mjs <folder>                  the report of everything noted in the folder, as a table
-// The browser engine counts by place in the script that it ran. A script with a source map beside it, `app.js.map`, is
-// reported as the sources that the map names, so a bundle of `src/` needs no change here.
+// The browser engine counts by place in the script that it ran. A script with a source map beside it, as `dist/app.js`
+// has, is reported as the sources that the map names.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { SourceMap } from 'node:module';
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.join(import.meta.dirname, '..');
 /** The code of the application, by its path in the repository. */
-const OURS = /^(?:app\.js|boot\.js|(?:core|hosts|src)\/.+(?<!\.d)\.[jt]s)$/;
+const OURS = /^src\/.+(?<!\.d)\.[jt]s$/;
 const BANNER = /^\/\* ─+ (\d+\. .+?) ─+ \*\/$/;
 
 /** @typedef {{ url: string, functions: { functionName: string, ranges: { startOffset: number, endOffset: number, count: number }[] }[] }} Script What V8 answers */
@@ -42,10 +42,12 @@ function originsOf(root, file, text) {
         );
     return text.split('\n').flatMap((line, l) =>
         Array.from({ length: line.length + 1 }, (_, column) => {
-            const { originalSource, originalLine, originalColumn } = /** @type {any} */ (sources.findEntry(l, column)),
+            const { originalSource, originalLine, originalColumn, name } = /** @type {any} */ (
+                    sources.findEntry(l, column)
+                ),
                 source = from.get(originalSource);
             return source && OURS.test(source.file)
-                ? { source, at: source.starts[originalLine] + originalColumn }
+                ? { source, at: source.starts[originalLine] + originalColumn, name }
                 : null;
         }),
     );
@@ -67,6 +69,17 @@ function stretchesOf(origins) {
         places.set(source, new Map(sorted.map((at, i) => [at, [from[i], from[i + 1] ?? source.text.length]])));
     }
     return places;
+}
+
+/**
+ * What the sources call a function of a built script, whose names are shortened. Nothing when that is not sure.
+ * The name comes first in the function, but for `async` and `function`, or right before it. The map has the old one there.
+ */
+function nameOf(functionName, start, { text, origins }) {
+    const first = start + /^(?:async )?(?:function\*? ?)?/.exec(text.slice(start, start + 20))[0].length,
+        before = /[=:]/.test(text[start - 1]) ? start - 1 - functionName.length : first;
+    const at = [first, before].find((place) => text.startsWith(functionName, place));
+    return functionName && at !== undefined ? (origins[at]?.name ?? functionName) : '';
 }
 
 /** Collects what one process, or one worker of the browser tests, saw. */
@@ -101,10 +114,12 @@ export class Coverage {
     }
     #addBuilt(script, file) {
         if (!this.#built.has(file)) {
-            const origins = originsOf(this.#root, file, fs.readFileSync(file, 'utf8'));
-            this.#built.set(file, { origins, stretches: stretchesOf(origins) });
+            const text = fs.readFileSync(file, 'utf8'),
+                origins = originsOf(this.#root, file, text);
+            this.#built.set(file, { text, origins, stretches: stretchesOf(origins) });
         }
-        const { origins, stretches } = this.#built.get(file),
+        const built = this.#built.get(file),
+            { origins, stretches } = built,
             run = ran(script, origins.length);
         origins.forEach((o, i) => {
             if (!o || !run[i]) return;
@@ -114,7 +129,10 @@ export class Coverage {
         for (const { functionName, ranges } of script.functions) {
             const o = origins[ranges[0].startOffset];
             if (o && ranges[0].startOffset)
-                this.#of(o.source.file, o.source.text, false).functions.set(o.at, functionName);
+                this.#of(o.source.file, o.source.text, false).functions.set(
+                    o.at,
+                    nameOf(functionName, ranges[0].startOffset, built),
+                );
         }
     }
     /** Writes what was seen to a file of its own in the folder. */
@@ -270,7 +288,7 @@ export const partsIn = (folder) =>
 export const sources = (root = ROOT) =>
     Object.fromEntries(
         fs
-            .globSync(['*.js', 'core/**/*', 'hosts/**/*', 'src/**/*'], { cwd: root })
+            .globSync('src/**/*', { cwd: root })
             .map((file) => file.replaceAll(path.sep, '/'))
             .filter((file) => OURS.test(file))
             .sort()

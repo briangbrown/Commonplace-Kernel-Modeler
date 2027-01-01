@@ -42,5 +42,5 @@ Kernel undo and redo gave back the same bytes in 8 of 8 cases.
 ## In the code
 
 - Not yet built, Phase 1: labels and lineage steps (D010-3), references and the resolver (D010-4), commands that take them (D004-2).
-- Until then, `app.js` names entities by bare ids (`selection`) in the open group (`state.editInst`), and nothing names a version. No older record covers this. `targetsOf` refuses an edit whose target is gone, and looks for no successor (`tests/core/targets.test.mjs`).
+- Until then, `src/app.js` names entities by bare ids (`selection`) in the open group (`state.editInst`), and nothing names a version. No older record covers this. `targetsOf` refuses an edit whose target is gone, and looks for no successor (`tests/core/targets.test.mjs`).
 - `tests/contract/behavior.mjs` checks the kernel's lineage for a push, a split, a merge and a Boolean.

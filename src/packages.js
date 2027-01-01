@@ -1,8 +1,11 @@
-// Everything the app takes from npm, bundled into vendor.js by `npm run build`.
-export { z } from './schema-library.js'; // first: the kernel makes its schemas as it loads
+// Everything that the application takes from npm, until each layer takes its own (D002).
+// On the site the packages stand in files of their own: build/library-list.mjs says which, and what is in them.
+import kernelPackage from '../node_modules/@commonplace-technologies/kernel/package.json' with { type: 'json' };
+
+export { z } from './base/schema/library.js'; // first: the kernel makes its schemas as it loads
 export * as K from '@commonplace-technologies/kernel';
 export { Matrix4 as KMatrix4 } from '@commonplace-technologies/kernel/math';
-export { version as KERNEL_RELEASE } from '../node_modules/@commonplace-technologies/kernel/package.json';
+export const KERNEL_RELEASE = kernelPackage.version;
 /** The oldest kernel release that reads in full what this one saves. An upgrade raises it only when the saved records differ (D011). */
 export const KERNEL_FLOOR = '0.2.0';
 export { writeStep } from '@commonplace-technologies/kernel-step';
