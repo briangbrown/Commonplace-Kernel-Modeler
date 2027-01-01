@@ -54,7 +54,7 @@ These hold whatever a design says:
 | `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The seeded defects, and their runner. A change to the code they name updates them. |
-| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when the kernel packages differ in version, or when a name or refusal code comes or goes. Never edit its `stored-*.mjs` by hand. |
+| `tests/contract/` | The kernel contract suite. A new use of a kernel function needs a case here, and a new workaround needs a probe. Its upgrade gate fails when kernel packages differ in version, a name or refusal code changes, or an older kernel loses part of a file. Never edit its `stored-*.mjs` by hand. |
 | `tests/kernel-requests/` | A case per [kernel request](docs/architecture/kernel-requests.md). |
 | `build/` | The builds of the bundle, notices and site, the local server, and the checks of code and documents. |
 | `biome.jsonc`, `tsconfig.json` | The rules of `npm run check:code`. Never add to its exceptions, `build/complexity.json`. |

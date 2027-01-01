@@ -254,7 +254,7 @@ Unequal hashes prove nothing: ids differ between sessions (KC-14), and replicas 
 5. **A fixture** is a file a release build wrote, kept unedited in `tests/fixtures/` with its expected counts, volumes and notices: one per schema, kernel release and refusal code. CI opens them all, also under each new kernel (D003, DATA-19).
 
 **The kernel floor.** `requires.kernel` is a constant beside the kernel pin.
-At each upgrade, the old kernel loads and re-saves what the new one wrote for the fixture scenarios.
+On each pull request, that kernel loads and re-saves what the installed one wrote for the fixture scenarios.
 If the records differ, the floor rises and the release is a `barrier`: KC-3's pair of kernels is the first test.
 
 The file schema is declared once, through `base/schema` (D002).
@@ -347,3 +347,4 @@ After that, raising `requires.schema` needs a major release.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | "Leaves no trace" in the row of D011-2 holds for a line that never bounded a face. A line that divided or closed a face, erased alone, leaves one unused surface record with a point and its direction, which survives save and open and adds to the size of the file (measured). Plumbline cannot drop such records: see the non-goals, which now name these lines, as do the privacy rows here and in D008. | A correction found while reviewing D011-2. The owner approved that work item with Phase 0, while this design is still Proposed. |
+| 2027-01-01 | "The kernel floor" compares the kernel of the floor, not the previous one, because a floor can outlast several upgrades. While that kernel is older than the installed one, it is the development dependency `kernel-floor`, pinned by its hash and never in the bundle. | A correction found while building D011-3. |

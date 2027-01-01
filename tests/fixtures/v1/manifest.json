@@ -4,6 +4,7 @@
   "curves.json": {
    "holds": "A cylinder, half a cylinder, an ellipse, a block that a tilted cylinder was subtracted from, and a wall with a round hole.",
    "sha256": "191e01e93c13b16a5a31d4a01b6ff621bb9b6fc0c1e9f1aa3f7c4912df6df695",
+   "kernel": "0.2.0",
    "units": "m",
    "placed": 4,
    "notices": [],
@@ -18,6 +19,7 @@
   "empty.json": {
    "holds": "An empty model.",
    "sha256": "06f7bdc9547c94d26140e3c67389f6c64f9720dacbf5c869b8e167bceb135f60",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 0,
    "notices": [],
@@ -28,6 +30,7 @@
   "groups.json": {
    "holds": "One group placed four times: as drawn, moved, turned and stretched. A second group, and a box in the model itself.",
    "sha256": "9c083fdfab6a36ede574c8f7bcb270b9aaa9bd633f2759b31c172e00ae40231b",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 5,
    "notices": [],
@@ -40,6 +43,7 @@
   "long-name.json": {
    "holds": "A name of 299 characters.",
    "sha256": "d32b26ba6338fe07ce223658faa4115cda5f36207adbbe95cdaf5526a3007d0f",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 1,
    "notices": ["file.name-cut"],
@@ -51,6 +55,7 @@
   "millimeters.json": {
    "holds": "A document in millimeters, with a letter outside ASCII in a name.",
    "sha256": "1f9a44b67c2e18095404856b09d4430570034b94d8d836b6858f3695519a1fea",
+   "kernel": "0.2.0",
    "units": "mm",
    "placed": 1,
    "notices": [],
@@ -62,6 +67,7 @@
   "paint.json": {
    "holds": "A painted face that a line then split, a face in another color, and a painted group.",
    "sha256": "c1dac62c0a4aee1c44f64f5aca4b9f84f652599f53cf61bd6b8c3c22ec9a88c0",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 1,
    "notices": [],
@@ -73,6 +79,7 @@
   "reopened.json": {
    "holds": "A file that was opened again and edited, so that it holds the kernel's list of edits.",
    "sha256": "0fe3f5f53823a9a101565643c52f78f1ba62ee86557aa2e273a98f70924c6c6e",
+   "kernel": "0.2.0",
    "units": "m",
    "placed": 1,
    "notices": [],
@@ -84,6 +91,7 @@
   "sample.json": {
    "holds": "The sample building.",
    "sha256": "3d0947da863e59e2e1cd2a5477193f99e1e7825170c7fa4a917f9743c39687f1",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 8,
    "notices": [],
@@ -99,6 +107,7 @@
   "stale-paint.json": {
    "holds": "Paint for a face that is no longer there: two painted faces became one.",
    "sha256": "2df9406584107ead25d3196c040196cf355f6941d647730d618c1b5cbf3f55d8",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 0,
    "notices": ["file.paint-dropped"],
@@ -109,6 +118,7 @@
   "tools.json": {
    "holds": "What the other tools leave: Offset, a moved edge, Follow Me, a union, Make unique and Explode.",
    "sha256": "68925ec284cd1a79e8505c45f2238c2fa5ffa3764092372293e24f2fb7af56c8",
+   "kernel": "0.2.0",
    "units": "m",
    "placed": 3,
    "notices": [],
@@ -123,6 +133,7 @@
    "writtenBy": "The build that first left out the kernel's stamp and list of edits, with kernel 0.2.0. It carries a build stamp and the kernel release that it needs. It was made on the branch of D011-2 before its merge, so the commit in its stamp is not on `main`.",
    "holds": "A group placed twice, a painted box and two loose lines, opened again. Then a line and a rectangle were drawn and erased: the line left nothing, and the rectangle its plane and the lines of its edges.",
    "sha256": "5cfcb3b884abe34e5e7063b3f6d5231ec6c04b47cd16a09afa7ddbe4aab290b6",
+   "kernel": "0.2.0",
    "units": "m",
    "placed": 2,
    "notices": [],
@@ -134,6 +145,7 @@
   "wires.json": {
    "holds": "Loose lines, an arc, a line on the corner of a face, and a group that holds only lines.",
    "sha256": "714ba80e22a5fb4482d82bd37c9d01a0d5c2e8671d8a8d3e630f15487a31061d",
+   "kernel": "0.2.0",
    "units": "ftin",
    "placed": 1,
    "notices": [],

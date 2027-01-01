@@ -165,8 +165,10 @@ test('a union gives the same file after undo and redo, and after a reload', asyn
 test('every record of a file from an earlier release is in the file that is saved after it was opened', async () => {
     for (const file of frozen) {
         const old = readFileSync(file.path, 'utf8'),
-            text = (await reopened(old)).save();
-        assert.deepEqual(
+            text = (await reopened(old)).save(),
+            // a later kernel may add records and members, but what was there stays
+            holds = file.kernel === KERNEL_RELEASE ? assert.deepEqual : assert.partialDeepStrictEqual;
+        holds(
             partsOf(text).map((p) => p.mesh.mesh),
             partsOf(old).map((p) => p.mesh.mesh),
             file.name,

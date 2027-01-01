@@ -1,46 +1,20 @@
 // The strict reader (D011) in Node: every frozen file opens with what it held, and every other one is refused by code.
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs, { readFileSync } from 'node:fs';
 import test, { after, before } from 'node:test';
 import * as K from '@commonplace-technologies/kernel';
-import { z } from '../build/schema-library.js';
 import { say, sayStored } from '../core/formats/messages.js';
 import { LIMITS, read } from '../core/formats/read.js';
+import { described, options, sha256 } from './fixtures/describe.mjs';
 import { documentOf, frozen, oversized, refused, unlisted } from './fixtures/index.mjs';
 
-const { version: kernel } = JSON.parse(
-    readFileSync(new URL('../node_modules/@commonplace-technologies/kernel/package.json', import.meta.url)),
-);
-const options = { limits: LIMITS, z, geometry: { kernel, loadModel: K.loadModel, validate: K.validate } };
+const { kernel } = options.geometry;
 before(() => K.loadKernel());
 
-/** One definition as a manifest describes it. */
-function described({ id = 'root', name = 'Model', model, colors }) {
-    const q = K.query(model),
-        n = q.counts(),
-        bodies = q.bodies(),
-        solids = bodies.filter((b) => b.closed).length,
-        paint = {};
-    for (const face of q.faceIds()) if (colors.has(face)) paint[colors.get(face)] = (paint[colors.get(face)] ?? 0) + 1;
-    return {
-        id,
-        name,
-        faces: n.faceCount,
-        edges: n.edgeCount,
-        vertices: n.vertexCount,
-        solids,
-        open: bodies.length - solids,
-        volume: q.massProperties()?.volume ?? null,
-        paint,
-    };
-}
 const near = (a, b) => a === b || Math.abs(a / b - 1) < 1e-9;
 
 test('no frozen file has changed, and every file is listed', () => {
-    const changed = frozen
-        .filter((f) => crypto.createHash('sha256').update(readFileSync(f.path)).digest('hex') !== f.sha256)
-        .map((f) => f.name);
+    const changed = frozen.filter((f) => sha256(f.path) !== f.sha256).map((f) => f.name);
     assert.deepEqual(changed, [], 'people have files like these: take the change back, and add a file instead');
     assert.deepEqual([unlisted('v1', frozen), unlisted('refused', refused)], [[], []]);
 });

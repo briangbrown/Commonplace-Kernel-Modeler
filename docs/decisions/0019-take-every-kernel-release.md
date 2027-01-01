@@ -35,5 +35,6 @@ Plumbline works around ten kernel behaviors, listed in the [workaround register]
 
 - `package.json` pins both kernel packages to exactly 0.2.0.
 - The contract suite and its probes: `tests/contract.test.mjs` and `tests/contract/`.
-- The check that blocks an upgrade: the same suite, in the job `node` of `.github/workflows/ci.yml`. It compares the versions, the names and the refusal codes of the kernel packages.
+- The check that blocks an upgrade: the same suite and `tests/kernel-floor.test.mjs`, in the job `node` of `.github/workflows/ci.yml`. It compares the versions, the names and the refusal codes of the kernel packages, and what an older kernel reads of saved files.
+- After an upgrade, `package.json` can also name `kernel-floor`. It is an older kernel that only `tests/kernel-floor.test.mjs` loads, and it is never in the bundle, so D2 does not cover it.
 - The upgrade runbook: [`docs/runbooks/upgrading-the-kernel.md`](../runbooks/upgrading-the-kernel.md).
