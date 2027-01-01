@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Proposed |
 | Area | Modeling |
-| Phase | 2 to 4 |
+| Phase | 3 to 4 |
 | Depends on | D002, D004, D007, D009, D010, D011, D012, D013, D014, D015, D016, D022, D024 |
 | Addresses | 2026-12 review: VIS-2, BUG-12, FEAT-15, FEAT-16, UX-18, VIS-10, FEAT-2, FEAT-14, KA-17, VIS-21 |
 | Tracking issue | [#25](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/25) |
@@ -43,7 +43,7 @@ The site gets a position and a north angle, which place imported files and, with
 ### What stays the same
 
 Orbit, pan and zoom act on the point under the pointer.
-Fit and the 35° field of view stay, and a new document opens in perspective, as today.
+Fit and the 35° field of view stay, and a new document opens in perspective.
 
 ### One camera
 
@@ -86,7 +86,7 @@ interface ViewMapping {
 - `ray`, `project` and `eye` are the `view` that [D014](D014-inference-guides.md)'s snaps read, and `eye` feeds `occluded` in [D007](D007-performance.md). No other module knows the projection.
 - When the projection changes, what lies at the target keeps its size on screen.
 - After each gesture the target moves to the depth of the point that was under the pointer.
-- [D012](D012-storage.md) remembers the camera per browser (D012-10).
+- [D012](D012-storage.md) remembers the camera per browser, and one in the earlier form is converted.
 
 ### Projection and standard views
 
@@ -98,7 +98,7 @@ interface ViewMapping {
 | Look at Face | Square to the selected flat face | The true elevation of a wall at any angle |
 | Iso | From the nearest corner, the right one of two equally near, 28.6° down as today | 35.3° down: a true isometric, with one scale on all axes |
 
-- A button always shows the projection, and changes it without turning the camera. Iso once more then gives its other angle.
+- A button always shows the projection, and changes it without turning the camera. Iso again then gives its other angle.
 - A parallel view cuts nothing away. Looking inside takes Hide (D016) or a section plane (D017).
 - Where the ground is seen edge-on, as in Front, a click in empty space lands on an upright plane facing the viewer (D014's last rank), where Rectangle and Circle draw.
 - Once north is set, each elevation adds the side it shows, as in "Front (south)" (D021).
@@ -116,7 +116,7 @@ interface ViewMapping {
 | Farthest zoom | 3,000 m | 50 times the size of the visible model |
 | Fit | A sphere of at least 0.5 m | The corners of the visible model's box, at any size |
 
-Measured ([measurements](../reviews/2026-12/measurements.md)) with slabs of 10, 20 and 50 mm, from 170 m to 6.2 km: today's near plane drew 21% to 77% of the pixels wrong. These rules drew 0.3%, the least the test can show, in either projection.
+Measured ([measurements](../reviews/2026-12/measurements.md)) with slabs of 10, 20 and 50 mm, from 170 m to 6.2 km: today's near plane drew 21% to 77% of the pixels wrong, these rules 0.3%, the least the test can show, in either projection.
 Inside the model's box 0.1 m held to 100 m, the farthest tried.
 
 ### Moving between views
@@ -247,8 +247,8 @@ Row 2 follows its users' forum ([corner](https://forums.sketchup.com/t/camera-vs
 
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
-| D020-1 | The camera value and the camera module, for both projections; drawing, picking, snapping and gestures use it | 2 | M | D002-8, D002-9 | In Node 1,000 points pass through `project` and `ray` and return in both projections, and every camera scenario passes unchanged. |
-| D020-2 | Parallel projection: button, Iso at the nearest corner, Bottom, Look at Face, drawing in an upright view | 2 | M | D020-1, D002-10 | In parallel, the sample's ridge and eaves have equal length in Top view, and the axes one scale in Iso from each corner. No standard view changes the projection, each tool's scenario passes in parallel, and a rectangle drawn in empty space in Front stands upright. |
+| D020-1 | The camera value and the camera module, for both projections; drawing, picking, snapping and gestures use it | 3 | M | D002-8, D002-9, D012-10 | In Node 1,000 points pass through `project` and `ray` and return in both projections, and every camera scenario passes unchanged. |
+| D020-2 | Parallel projection: button, Iso at the nearest corner, Bottom, Look at Face, drawing in an upright view | 3 | M | D020-1, D002-10 | In parallel, the sample's ridge and eaves have equal length in Top view, and the axes one scale in Iso from each corner. No standard view changes the projection, each tool's scenario passes in parallel, and a rectangle drawn in empty space in Front stands upright. |
 | D020-3 | Depth range, zoom limits and fit from the model's size | 3 | M | D020-1 | BUG-12's site and 20 mm cube each fill the view, VIS-10's slab shows no blue pixel at 170 m, and from eye level 100 m away the ground is whole. |
 | D020-4 | Moves between views, Previous and Next View, Zoom to Selection, Field of View | 3 | M | D020-2, D020-3 | Previous View returns the exact camera after a jump, a drag and a run of wheel turns, and with reduced motion a jump takes one frame. |
 | D020-5 | Site settings, the far-from-origin notice, `moveModel`, north from two points | 3 | M | D004-6, D009-4, D010-7, D011-8, D022-5 | FEAT-16's wall, moved near the origin, shows its thickness, its corners keep their survey coordinates, and undo restores it. |
@@ -258,4 +258,4 @@ Row 2 follows its users' forum ([corner](https://forums.sketchup.com/t/camera-vs
 
 ## Open questions
 
-None. The owner answered the only one on 1 January 2027 (decision 2).
+None. The owner answered the only one (decision 2).
