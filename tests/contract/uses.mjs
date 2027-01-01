@@ -14,7 +14,7 @@ const SHARED = ['model', 'vertices'];
 /** The kernel's plain objects, whose members are used one by one, like `K.draw`. */
 const isGroup = (value) => !!value && [Object.prototype, null].includes(Object.getPrototypeOf(Object(value)));
 
-/** The kernel exports in src/packages.js: [{ from, name, as }], where the name '*' is a whole package. */
+/** The kernel exports in src/packages.ts: [{ from, name, as }], where the name '*' is a whole package. */
 export function kernelImports(entry) {
     const found = [];
     for (const [statement, all, some, from] of entry.matchAll(
@@ -27,12 +27,12 @@ export function kernelImports(entry) {
         }
         for (const part of some.split(',').filter((p) => p.trim())) {
             const [, name, as = name] = part.match(/^\s*(\w+)(?:\s+as\s+(\w+))?\s*$/) ?? [];
-            if (!name) throw new Error(`cannot read this export of src/packages.js: ${statement}`);
+            if (!name) throw new Error(`cannot read this export of src/packages.ts: ${statement}`);
             found.push({ from, name, as });
         }
     }
     if (new Set(found.map((f) => f.from)).size !== new Set(entry.match(new RegExp(`'${KERNEL}[^']*'`, 'g'))).size)
-        throw new Error('src/packages.js names a kernel package in a statement that this cannot read');
+        throw new Error('src/packages.ts names a kernel package in a statement that this cannot read');
     return found;
 }
 
@@ -87,8 +87,8 @@ export const verbsAmong = (names, K) =>
  */
 export function kernelUses(source, imports, K, gone = []) {
     const uses = new Set();
-    const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*'\.\/packages\.js'/);
-    if (!imported) throw new Error('cannot find what the application imports from packages.js');
+    const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*'\.\/packages\.ts'/);
+    if (!imported) throw new Error('cannot find what the application imports from packages.ts');
     const names = imported[1].split(',').map((n) => n.trim());
     const single = imports.filter((i) => i.name !== '*').map((i) => i.as);
     for (const name of names) if (single.includes(name)) uses.add(name);

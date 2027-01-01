@@ -32,7 +32,7 @@ A version that repairs a weakness goes first.
 | A behavior case fails | Plumbline relies on it: change the code, or ask for it to be put back. |
 
 The next table is about saved files.
-`KERNEL_FLOOR` in `src/packages.js` is the oldest kernel that reads them in full ([D011](../designs/D011-file-format.md#stamps-migrations-and-fixtures)).
+`KERNEL_FLOOR` in `src/packages.ts` is the oldest kernel that reads them in full ([D011](../designs/D011-file-format.md#stamps-migrations-and-fixtures)).
 
 | The tests say | Do |
 | --- | --- |

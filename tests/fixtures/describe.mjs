@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as K from '@commonplace-technologies/kernel';
-import { z } from '../../src/base/schema/library.js';
+import { z } from '../../src/base/schema/library.ts';
 import { LIMITS, read } from '../../src/core/formats/read.js';
 
 const { version: kernel } = JSON.parse(

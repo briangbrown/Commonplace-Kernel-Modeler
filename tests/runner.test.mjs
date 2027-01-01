@@ -1,7 +1,7 @@
 // The worker of the runner, here without a browser: this process stands in for the worker's side of the messages.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { K } from '../src/packages.js';
+import { K } from '../src/packages.ts';
 
 test('the worker makes the display of each definition before it reports the definition as done', async () => {
     const said = [],

@@ -7,8 +7,8 @@ language js
 // `appendHTML` and `streamHTMLUnsafe` among the latest. Case does not count, because a browser ignores it in an attribute
 // (`setAttribute('SRCDOC', text)`) and in an editing command (`execCommand('inserthtml')`).
 // It cannot see a name that the code puts together ('inner' + 'HTML'), writes with an escape or gets from outside, `write`
-// on a document that is reached in another way than by its name (`const d = document; d.write(text)`), nor what the
-// packages from npm do.
+// on a document that is reached in another way than by its name (`const d = document; d.write(text)`) or has its type in
+// front of it (`(<Document>document).write(text)`) or a type with parentheses behind it, nor what the packages from npm do.
 or {
   or {
     JsName(),
@@ -24,7 +24,7 @@ or {
     JsStaticMemberExpression(),
     JsComputedMemberExpression()
   } as $member where {
-    $member <: r"(?:[\s\S]*\W)?(?:document|ownerDocument|contentDocument)[?.\s]*(?:write|\[\s*['\"`]write['\"`]\s*\])"
+    $member <: r"(?:[\s\S]*\W)?(?:document|ownerDocument|contentDocument)(?:\s+(?:as|satisfies)\s[^()]*\))?[!?.\s]*(?:write|\[\s*['\"`]write['\"`]\s*\])"
   }
 } as $markup where {
   register_diagnostic(span=$markup, message="Text never becomes markup. Build the page from elements and text, as textElement() in app.js does.", severity="error")

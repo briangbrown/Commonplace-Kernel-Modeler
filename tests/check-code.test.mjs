@@ -55,7 +55,7 @@ test('the code passes', () => {
     assert.deepEqual(command(), { status: 0, errors: [] });
 });
 
-// The three of D005-3. The kernel call is written as if an upgrade had renamed the function.
+// The three of D005-3, and those of TypeScript (D002). The kernel call is written as if an upgrade had renamed the function.
 /** @type {[string, string, string | ((code: string) => string), RegExp][]} */
 const FAULTS = [
     ['a lint error', 'tests/fault.mjs', 'const unused = 1;\n', /:1: lint\/correctness\/noUnusedVariables: /],
@@ -71,6 +71,36 @@ const FAULTS = [
         (code) => code.replace('K.sweep(', 'K.sweepAlong('),
         /:\d+: TS\d+: Property 'sweepAlong' does not exist/,
     ],
+    [
+        'a wrong name of three.js',
+        'src/app.js',
+        (code) => code.replace('new THREE.BufferGeometry(', 'new THREE.BufferGeometri('),
+        /:\d+: TS\d+: Property 'BufferGeometri' does not exist/,
+    ],
+    [
+        'an enum, which is no type but code',
+        'src/core/fault.ts',
+        "export enum Axis {\n    X = 'x',\n}\n",
+        /:1: TS1294: This syntax is not allowed when 'erasableSyntaxOnly' is enabled/,
+    ],
+    [
+        'a namespace with code in it',
+        'src/core/fault.ts',
+        'namespace Axis {\n    export const X = 1;\n}\nexport const axis = Axis.X;\n',
+        /:1: TS1294: /,
+    ],
+    [
+        'a parameter that makes a property',
+        'src/core/fault.ts',
+        'export class Axis {\n    constructor(readonly name: string) {}\n}\n',
+        /:2: TS1294: /,
+    ],
+    [
+        'a type that is exported like a value, which Node would look for',
+        'src/core/fault.ts',
+        "export { Object3DEventMap } from 'three';\n",
+        /:1: TS1205: Re-exporting a type/,
+    ],
 ];
 for (const [fault, name, edit, error] of FAULTS) {
     test(`the command fails on ${fault}`, () => {
@@ -83,6 +113,24 @@ for (const [fault, name, edit, error] of FAULTS) {
         assert.match(here[0], error);
     });
 }
+
+// The results of D003 and D004 have this shape. Without `strict` the compiler does not see that `!r.ok` leaves the error.
+test('a file of TypeScript in src/ is judged by the strict check alone', () => {
+    put(
+        'src/core/result.ts',
+        `type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string } };
+
+export function unwrap<T>(r: Result<T>): T {
+    if (!r.ok) throw new Error(r.error.code);
+    return r.value;
+}
+export const codeOf = (r: Result<number>) => (r.ok ? '' : r.error.code);
+`,
+    );
+    // app.js is judged by the loose check, which reads what it imports
+    put('src/app.js', (code) => `import './core/result.ts';\n${code}`);
+    assert.deepEqual(command(), { status: 0, errors: [] });
+});
 
 test('the command checks format, lint and types in every folder with scripts, and the page and its style', () => {
     const inFolders = [...new Set(code.filter((f) => f.endsWith('.mjs')).map(path.dirname))].map((folder) =>
@@ -97,6 +145,13 @@ export const count = "one";
 const unused = 1;
 `;
     for (const name of inFolders) put(name, fault);
+    // the first line is wrong only for a strict check
+    const strictly = [...new Set(code.filter((f) => f.startsWith('src/')).map(path.dirname))].map((folder) =>
+        path.posix.join(folder, 'fault.ts'),
+    );
+    assert.ok(strictly.includes('src/core/formats/fault.ts'), strictly.join());
+    for (const name of strictly)
+        put(name, 'export const count = (list?:string[]) => list.length;\nconst unused = 1;\n');
     put('index.html', (page) => page.replace('<html lang="en"', '<html'));
     put('404.css', (style) => style + 'p{color:red;color:blue}\n');
 
@@ -108,6 +163,8 @@ const unused = 1;
             .sort();
     for (const name of inFolders)
         assert.deepEqual(kinds(name), ['TS2322', 'lint/correctness/noUnusedVariables', 'not formatted'], name);
+    for (const name of strictly)
+        assert.deepEqual(kinds(name), ['TS18048', 'lint/correctness/noUnusedVariables', 'not formatted'], name);
     assert.deepEqual(kinds('index.html'), ['lint/a11y/useHtmlLang']);
     assert.deepEqual(kinds('404.css'), ['lint/suspicious/noDuplicateProperties', 'not formatted']);
 });
@@ -192,25 +249,39 @@ const MARKUP = [
     "window.document['write'](t)",
     'e.ownerDocument.write(t)',
 ];
+/** And those that only TypeScript can write. */
+const MARKUP_TS = [
+    '(e as any).innerHTML = t',
+    "(e['innerHTML'] as string) = t",
+    '(document as any).write(t)',
+    '(document as Document)["write"](t)',
+    '(e.ownerDocument as Document | null)?.write(t)',
+    'e.ownerDocument!.write(t)',
+];
 test('text that becomes markup fails in every file of the application', () => {
-    const files = code.filter((f) => /^(?!tests\/|build\/).*\.m?js$/.test(f));
+    const files = code.filter((f) => /^(?!tests\/|build\/).*\.(?:m?js|ts)$/.test(f));
     assert.ok(
-        ['src/app.js', 'src/hosts/browser/boot.js', 'src/core/formats/read.js'].every((f) => files.includes(f)),
+        ['src/app.js', 'src/hosts/browser/boot.ts', 'src/core/formats/read.js'].every((f) => files.includes(f)),
         files.join(),
     );
-    const seed = MARKUP.map((call) => `\n${call};`).join('');
+    const callsIn = (file) => (file.endsWith('.ts') ? [...MARKUP, ...MARKUP_TS] : MARKUP);
     const first = new Map();
-    for (const file of [...files, 'src/core/new.js'])
+    for (const file of [...files, 'src/core/new.js', 'src/core/new.ts'])
         put(file, (before) => {
             const start = `${before ?? ''}\nconst e = document.body,\n    t = '';`;
             first.set(file, start.split('\n').length + 1);
-            return start + seed;
+            return (
+                start
+                + callsIn(file)
+                    .map((call) => `\n${call};`)
+                    .join('')
+            );
         });
     const found = checkStyle(copy).filter((e) => /Text never becomes markup/.test(e.message));
     for (const [file, line] of first)
         assert.deepEqual(
-            [...new Set(found.filter((e) => e.file === file).map((e) => MARKUP[e.line - line]))].sort(),
-            [...MARKUP].sort(),
+            [...new Set(found.filter((e) => e.file === file).map((e) => callsIn(file)[e.line - line]))].sort(),
+            [...callsIn(file)].sort(),
             file,
         );
 });

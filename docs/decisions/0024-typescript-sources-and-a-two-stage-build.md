@@ -47,8 +47,8 @@ The result is still static files ([ADR-0003](0003-static-files-no-server-code.md
 
 ## In the code
 
-- D1: not yet built (D002-1, then D002-4 to D002-11). Until then `src/` holds JavaScript, as D1 of ADR-0005 says.
+- D1: built for the `.ts` files in `src/`. The rest is JavaScript until D002-4 to D002-11 move it.
 - D4: `build/libraries.mjs` makes the library files, by `build/library-list.mjs`, and `build/site.mjs` the scripts of the application. `tests/site.test.mjs` compares two builds.
-- `npm run check:code` already checks types, without `strict`, by `tsconfig.json`.
-- `base/schema`: not yet built (D002-5). Today `src/core/formats/version-1.js` holds the first zod schema. `src/base/schema/library.js`, the source of `zod.js`, switches code generation off.
+- `npm run check:code` checks `.ts` files with `strict` (`src/tsconfig.json`), and the rest without (`tsconfig.json`). It refuses syntax that makes code. `tests/check-code.test.mjs` seeds the faults.
+- `base/schema`: not yet built (D002-5). Today `src/core/formats/version-1.js` holds the first zod schema. `src/base/schema/library.ts`, the source of `zod.js`, switches code generation off.
 - `tests/scenarios/app.mjs` fails a browser test in which the page breaks the policy.

@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": "22.x"
+    "node": "^22.24.0"
   },
   "description": "Plumbline: a direct 3D modeler for the browser on the Commonplace kernel.",
   "scripts": {
@@ -33,6 +33,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@playwright/test": "1.63.0",
+    "@types/three": "0.181.0",
     "esbuild": "0.25.12",
     "typescript": "7.1.2"
   }

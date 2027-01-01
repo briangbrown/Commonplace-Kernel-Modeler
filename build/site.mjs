@@ -16,7 +16,7 @@ const FILES = ['index.html', 'app.css', '404.html', '404.css', 'LICENSE', 'NOTIC
 const MADE = [...Object.keys(LIBRARIES).map((library) => `${library}.js`), 'THIRD-PARTY-NOTICES.txt'];
 /** The scripts that a page or a worker asks for by its address, which stays. Those made together share code in more files. */
 const SCRIPTS = [
-    { from: { boot: 'src/hosts/browser/boot.js', app: 'src/app.js' }, site: './' },
+    { from: { boot: 'src/hosts/browser/boot.ts', app: 'src/app.js' }, site: './' },
     // alone, because a file that it shared with the application would bring three.js into the worker
     { from: { 'hosts/browser/runner-worker': 'src/hosts/browser/runner-worker.js' }, site: '../../' },
 ];

@@ -2,7 +2,7 @@
 // Copied from section 3 of app.js on the branch v0, commit 9f80c51, and changed in layout and one type comment alone. Never bring it up to date.
 // It runs on the installed kernel, which is the first release's own only while that is 0.2.0.
 // What that kernel loses of a file from a later one is what tests/kernel-floor.test.mjs finds, while KERNEL_FLOOR is 0.2.0.
-import { K, THREE } from '../../src/packages.js';
+import { K, THREE } from '../../src/packages.ts';
 
 const M4 = THREE.Matrix4;
 class Refusal extends Error {}

@@ -37,8 +37,8 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `index.html`: the page, and one script tag for the built `src/hosts/browser/boot.js`, which loads `src/app.js`. `app.css`: its styles.
-- The single bundle is gone: `build/libraries.mjs` makes a file for each library ([ADR-0024](0024-typescript-sources-and-a-two-stage-build.md)). The language changes with the last part of D002-1. Until then D1 describes the sources.
-- `src/app.js`: one import from `src/packages.js`, and its others from `src/core/formats/` and `src/hosts/browser/`; `buildInterface` and `updatePanel` build the controls.
-- `src/packages.js` lists what the application takes from npm.
+- `index.html`: the page, and one script tag for the built `src/hosts/browser/boot.ts`, which loads `src/app.js`. `app.css`: its styles.
+- The single bundle is gone: `build/libraries.mjs` makes a file for each library ([ADR-0024](0024-typescript-sources-and-a-two-stage-build.md)). The language changes file by file: `src/packages.ts`, `src/base/schema/library.ts` and `src/hosts/browser/boot.ts` are TypeScript, and the others are JavaScript until D002-4 to D002-10 move them.
+- `src/app.js`: one import from `src/packages.ts`, and its others from `src/core/formats/` and `src/hosts/browser/`; `buildInterface` and `updatePanel` build the controls.
+- `src/packages.ts` lists what the application takes from npm.
 - No test holds this rule.

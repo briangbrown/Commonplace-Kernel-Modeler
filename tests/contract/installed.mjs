@@ -11,8 +11,8 @@ const unique = (list) => [...new Set(list)];
 
 /** What uses the kernel: the application and its worker, which calls it K too. */
 export const app = read('src/app.js') + read('src/hosts/browser/runner-worker.js').replace(/^import \* as K .*$/m, '');
-/** What src/packages.js takes from the kernel's packages. */
-export const imports = kernelImports(read('src/packages.js'));
+/** What src/packages.ts takes from the kernel's packages. */
+export const imports = kernelImports(read('src/packages.ts'));
 const bundled = unique(imports.map((i) => packageOf(i.from)));
 
 /** The file that Node takes for one key of a package's `exports`: none when the key is for types only, or blocked. */
@@ -52,7 +52,7 @@ for (const name of bundled) {
     Object.assign(failed, found.failed);
 }
 
-/** The kernel as src/packages.js exports it. A name that the packages no longer have is undefined, and a whole package that is gone is empty. */
+/** The kernel as src/packages.ts exports it. A name that the packages no longer have is undefined, and a whole package that is gone is empty. */
 export const kernelFrom = (found) =>
     Object.fromEntries(
         imports.map(({ from, name, as }) => [as, name === '*' ? (found[from] ?? {}) : found[from]?.[name]]),
@@ -68,7 +68,7 @@ export const currentNames = Object.fromEntries(
 const main = imports.find((i) => i.name === '*').from;
 const gone = (storedNames[main] ?? []).filter((name) => !currentNames[main]?.includes(name));
 
-/** The kernel names that app.js uses, and in the form of the stored list those that app.js uses or src/packages.js imports. */
+/** The kernel names that app.js uses, and in the form of the stored list those that app.js uses or src/packages.ts imports. */
 export const uses = kernelUses(app, imports, kernel.K, gone);
 export const usedNames = Object.fromEntries(
     unique(imports.map((i) => i.from)).map((from) => [

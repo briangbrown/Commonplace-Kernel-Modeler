@@ -10,7 +10,7 @@ const KERNEL = '@commonplace-technologies/kernel',
 export const LIBRARIES = {
     // The entry turns code generation off. It has to happen in this file: the kernel makes its schemas as it loads, and it
     // loads before the first line of the application runs.
-    zod: { packages: { zod: ['z'] }, entry: './src/base/schema/library.js' },
+    zod: { packages: { zod: ['z'] }, entry: './src/base/schema/library.ts' },
     // The packages of the kernel share a file: apart, kernel-step would hold a second copy of half of it. Its reader, which
     // nothing uses yet, would add 280 KB.
     kernel: { packages: { [KERNEL]: '*', [`${KERNEL}/math`]: ['Matrix4'], [`${KERNEL}-step`]: ['writeStep'] } },

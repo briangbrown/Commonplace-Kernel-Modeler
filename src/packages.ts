@@ -2,7 +2,7 @@
 // On the site the packages stand in files of their own: build/library-list.mjs says which, and what is in them.
 import kernelPackage from '../node_modules/@commonplace-technologies/kernel/package.json' with { type: 'json' };
 
-export { z } from './base/schema/library.js'; // first: the kernel makes its schemas as it loads
+export { z } from './base/schema/library.ts'; // first: the kernel makes its schemas as it loads
 export * as K from '@commonplace-technologies/kernel';
 export { Matrix4 as KMatrix4 } from '@commonplace-technologies/kernel/math';
 export const KERNEL_RELEASE = kernelPackage.version;
