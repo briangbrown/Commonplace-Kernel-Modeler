@@ -12,7 +12,12 @@ export default defineConfig({
     // A retry hides a race, and a forgotten `.only` hides every other test (D005).
     retries: 0,
     forbidOnly: true,
-    reporter: [['list'], ['./tests/scenarios/selection.mjs']],
+    // In CI, `github` also shows the message of a failed test beside the pull request.
+    reporter: [
+        ['list'],
+        ['./tests/scenarios/selection.mjs'],
+        .../** @type {import('@playwright/test').ReporterDescription[]} */ (process.env.CI ? [['github']] : []),
+    ],
     use: {
         // The folder that is served: the site as it is deployed, or a copy of the sources with a seeded defect.
         root: path.resolve(import.meta.dirname, process.env.PLUMBLINE_ROOT || 'dist'),

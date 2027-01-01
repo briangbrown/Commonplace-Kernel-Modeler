@@ -123,4 +123,24 @@ export const DEFECTS = [
         replace: '',
         caughtBy: ['the view shows the model: roof, wall and ground in their own colors'],
     },
+    {
+        id: 'back-faces-white',
+        title: 'The back of a face has the color of a front',
+        finding: 'D005-7',
+        file: 'app.js',
+        find: 'back: new THREE.MeshLambertMaterial({ color: 0x8fa2bc',
+        replace: 'back: new THREE.MeshLambertMaterial({ color: 0xffffff',
+        caughtBy: [
+            'an unpainted face is white in front and blue-gray behind, and a painted one has the hue of its paint',
+        ],
+    },
+    {
+        id: 'shadows-lost',
+        title: 'Nothing casts a shadow',
+        finding: 'D005-7',
+        file: 'app.js',
+        find: 'renderer.shadowMap.enabled = true;',
+        replace: 'renderer.shadowMap.enabled = false;',
+        caughtBy: ['a solid casts its shadow on the ground, and one part of a building on another'],
+    },
 ];

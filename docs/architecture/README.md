@@ -34,7 +34,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `.npmrc` | Keeps `npm ci` from running the packages' own install scripts, here, on GitHub and on the host. The bundle comes out the same without them. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
-| `tests/defects/` | Twelve ways to break the application that the browser tests must notice, and their runner. |
+| `tests/defects/` | Ways to break the application that the browser tests must notice, and their runner. |
 | `tests/site.test.mjs`, `tests/serve.test.mjs`, `tests/hook.test.mjs`, `tests/count.test.mjs`, `tests/review-evidence.test.mjs` | Checks of `dist/`, the committed bundle and the license rule, of the local server, of how the tests use the test hook, of the number of browser tests, and of what is filed with the December 2026 review. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/check-code.test.mjs` | Tests of the check of the code, with faults put into a copy of it. Run in Node. |
@@ -215,7 +215,7 @@ There is no way yet to download that model or to store new work again: D001-3 of
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
 | `npm test` | Runs every `*.test.mjs` file under `tests/` in Node (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the strict reader, the document and the operations), then the browser tests in headless Chromium |
-| `npm run test:defects` | Runs the browser tests named for each of the twelve broken copies |
+| `npm run test:defects` | Runs the browser tests named for each broken copy of the application |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 
 `app.js` is deployed as written.

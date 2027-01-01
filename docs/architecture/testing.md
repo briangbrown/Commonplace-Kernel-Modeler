@@ -11,7 +11,7 @@ This is a living document: a change that makes a statement here untrue also chan
 | `npm test` | Runs the Node tests, then the browser tests. |
 | `npm run test:node` | Runs every `*.test.mjs` file under `tests/` in Node, without a browser. For one file: `node --test tests/core/undo.test.mjs`. |
 | `npm run test:browser` | Runs every browser test, and checks that none was lost. |
-| `npm run test:defects` | Breaks a copy of the application in twelve ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
+| `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
 | `npx playwright test groups` | Runs the browser tests of one file, `groups.spec.mjs`. |
 | `npx playwright test -g "wheel"` | Runs the browser tests whose title matches. |
 | `npx playwright show-trace <trace.zip>` | Opens the trace of a failed test. |
@@ -164,6 +164,12 @@ The set-up functions of `app.mjs`, such as `app.box()`, use `run` too: a scenari
 | A refused edit records nothing | No pointer names a face that does not exist |
 | The test hook answers with copies | It tests the hook itself |
 | Paint is written `#rrggbb` | The interface offers no other value |
+
+## Colors of the view
+
+`colors.spec.mjs` compares the colors that a user sees at named points of a model: faces from the front and behind, edges, shadows, ground, background and axes.
+`app.colors()` reads them from a screenshot.
+They must hold in every browser engine, so a test compares hue, strength and lightness with a tolerance, and gives its reason.
 
 ## Seeded defects
 

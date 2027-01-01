@@ -6,28 +6,12 @@ const ROOF = [8, 2, 10.2]; // a point of the sample's roof that every start view
 const directions = async (app) => [await app.screenOf([0, 1e8, 0]), await app.screenOf([0, 0, 1e8])];
 const moved = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Colors the user sees at points of the page, as [red, green, blue]. */
-async function colorsAt(page, points) {
-    const png = (await page.screenshot()).toString('base64');
-    return page.evaluate(
-        async ({ png, points }) => {
-            const image = await createImageBitmap(
-                new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }),
-            );
-            const c = new OffscreenCanvas(image.width, image.height).getContext('2d');
-            c.drawImage(image, 0, 0);
-            return points.map(({ x, y }) => [...c.getImageData(Math.round(x), Math.round(y), 1, 1).data.slice(0, 3)]);
-        },
-        { png, points },
-    );
-}
-
-test('the view shows the model: roof, wall and ground in their own colors', async ({ app, page }) => {
+test('the view shows the model: roof, wall and ground in their own colors', async ({ app }) => {
     await app.open('?sample');
-    const [roof, wall, ground] = await colorsAt(page, [
-        await app.at([8, 6, 11]),
-        await app.at([16, 1.5, 3]),
-        await app.at([18, -4, 0]),
+    const [roof, wall, ground] = await app.colors([
+        [8, 6, 11],
+        [16, 1.5, 3],
+        [18, -4, 0],
     ]);
     const apart = (a, b) => Math.max(...a.map((c, i) => Math.abs(c - b[i])));
     expect(roof[0], `the roof is red: ${roof}`).toBeGreaterThan(roof[2] + 60);
