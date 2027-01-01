@@ -76,3 +76,36 @@ test('Follow Me without a path says what to do', async ({ app }) => {
     await app.press('w');
     expect(await app.status()).toMatch(/Select the path first/);
 });
+
+test('a profile that would come out turned is refused, and keeps its place and its path', async ({ app }) => {
+    await app.open();
+    await app.lines([
+        [
+            [0, 0, 0],
+            [0, 2, 0],
+            [0, 2, 1],
+            [0, 0, 3],
+            [0, 0, 0],
+        ],
+        [
+            [0, 0, 0],
+            [10, 0, 0],
+            [10, 6, 0],
+        ],
+    ]);
+    await app.view('fit');
+    await app.click([5, 0, 0]);
+    await app.click([10, 3, 0], { hold: 'Shift' });
+    await app.press('w');
+    const before = await app.contents();
+    await app.click([0, 0.5, 1]);
+    const { status, undo } = await app.session();
+    expect(status.text).toMatch(
+        /^Follow Me would turn or move this profile, so it made nothing\. Draw an upright square/,
+    );
+    expect([status.error, undo], 'the two lines are the only steps').toEqual([true, 2]);
+    expect(await app.contents()).toEqual(before);
+    await app.press('Escape'); // nothing is selected
+    await app.click([0, 0.7, 1]);
+    expect(await app.status(), 'the path is still chosen').toMatch(/^Follow Me would turn or move/);
+});

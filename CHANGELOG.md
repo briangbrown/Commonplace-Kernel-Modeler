@@ -50,6 +50,10 @@ This will be release 0.1.0, the first with a number.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
 - The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
+- Follow Me no longer makes a wrong solid without a word. It used to turn, mirror or move most profiles that are not square, to spoil a corner of some closed paths, and to change the size of a slanted profile. Now it refuses these, and says what to do instead.
+- A square profile centered on its path stays where it was drawn. Follow Me used to put it a little too low.
+- When a push leaves an open shape, because the face is joined to another flat face or a loose line is in the way, a message says so, and how to get a solid.
+- Inside a group that was stretched along one axis, the panel showed wrong sizes, and circles came out as ellipses. Now the panel shows none and says why, Circle and Arc are refused, and a message says when another tool gives a different size than you asked for.
 
 ### Changed
 

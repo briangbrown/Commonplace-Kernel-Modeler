@@ -132,3 +132,34 @@ test('rectangle touching a box at one corner', async ({ app }) => {
     await app.press('Escape', 'Escape', 'Escape');
     expect((await app.session()).editing, 'Escape leaves the group').toBe(null);
 });
+
+test('a push beside a flat face says that it left no solid, and how to get one', async ({ app }) => {
+    await app.open();
+    await app.rectangle(10, 10);
+    await app.lines([
+        [
+            [5, 0, 0],
+            [5, 10, 0],
+        ],
+    ]);
+    const push = async () => {
+        await app.press('p');
+        await app.click([2.5, 5, 0]);
+        await app.nudge(0, -60);
+        await app.type(`3'`);
+        return (await app.session()).status;
+    };
+    expect(await push()).toEqual({
+        text: 'The faces beside it stayed joined to it, so this is not a closed solid. Undo, make this face a group with G, then push it inside the group.',
+        error: true,
+    });
+    expect(await app.model()).toMatchObject({ solids: 0, open: 1 });
+    await app.press('Control+z', 'Space');
+    await app.click([2.5, 5, 0]);
+    await app.press('g');
+    await app.click([2.5, 5, 0], { count: 2 });
+    expect((await push()).error).toBe(false);
+    const [g] = (await app.model()).groups;
+    expect(g, 'what the message says gives the solid').toMatchObject({ solids: 1, open: 0 });
+    expect(g.volume).toBeCloseTo(150, 2);
+});

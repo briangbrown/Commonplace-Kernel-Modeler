@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 3,750 lines. |
+| `app.js` | The application: one module of about 3,850 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -64,9 +64,9 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | --- | --- | --- |
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
 | 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
-| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `recordsOf`, `serializeDoc`, `readDoc` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
-| 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
+| 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `openAfterPush`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
@@ -130,6 +130,30 @@ The function gets the context as its second argument and never calls `ctx()` its
 What it wants selected it puts in `tx.selects`, and `transact` selects that after the edit is made, so a refusal leaves the selection as it was.
 A test in `tests/core/targets.test.mjs` fails when an operation has no case there.
 Placements are checked at the end, by the reader's own rules: `refuseUnreadable` calls `recordProblem` and `ruleProblem` of `core/formats/`.
+
+### Results that would be wrong
+
+The kernel can answer `ok` for a solid that is not what the user drew.
+So these operations look at what they made ([D001](../designs/D001-stabilization.md#wrong-results-refuse-or-warn)).
+A refusal takes everything back. A warning is a note of the transaction, from `tx.warn`, and the status line shows it in the color of a refusal.
+
+| Operation | What it tests | If not |
+| --- | --- | --- |
+| `followMe` | The profile is within a degree of square to the path. Its corners, and three points of each edge, lie on the solid along their edge of the path, on both sides of the place where two halves join, and none lies outside where it was drawn (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
+| `push` | A push that started from a solid, or that raised walls, left a solid (`openAfterPush`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | Warned, with the way out: neighbors that stayed joined, or a loose line |
+
+A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).
+Its geometry is edited in the shape from before the stretch, until [D010-9](../designs/D010-document-model.md#work-items).
+
+| Inside a stretched group | What happens |
+| --- | --- |
+| Panel | Shows no sizes, and says why |
+| Circle, Arc | Refused: they would come out as ellipses |
+| Push/Pull | Right when the face looks along an axis of the group. A sloped or curved face moves at a slant, which is flagged. |
+| Offset | Right when the plane of the face is scaled evenly. Otherwise the sides differ, which is flagged. |
+| Rectangle | Right, but the page computes the direction of a sloped face wrongly. A rectangle that misses the face is flagged. |
+| Follow Me | The profile can change its size at a corner, which is always flagged. |
+| Line, Move, Rotate, Scale, Tape Measure | Right: they work with points and matrices of the whole model |
 
 ### An error of the display
 

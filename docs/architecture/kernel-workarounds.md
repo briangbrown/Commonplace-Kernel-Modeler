@@ -21,7 +21,7 @@ One known behavior has no workaround.
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
 | Code | `ops.push`, `buildSample` |
 | Probe | `register row 1` |
-| Findings | BUG-9: a divided floor is missed. Fixed: BUG-24. |
+| Findings | BUG-9: a divided floor is missed, and the user is warned. Fixed: BUG-24. |
 | Retire when | Such a push gives a closed solid by itself, or Plumbline pushes with a mode of `offset` that closes it. |
 | Status | Live |
 
@@ -29,13 +29,13 @@ One known behavior has no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Shifts the path to that mean first, which corrects the position and not the turning. |
+| Plumbline | Shifts the path to that mean first, read where the profile is alone. This corrects the position and not the turning, so a solid that came out wrong [is refused](README.md#results-that-would-be-wrong). |
 | Kind | Missing option |
 | Observed at | Kernel 0.2.0. `sweep` also turns and mirrors the profile. |
 | Upstream | [Sweep a profile where it is drawn](kernel-requests.md#sweep-a-profile-where-it-is-drawn) |
-| Code | `followMeSolid` |
+| Code | `followMeSolid`, `holdsProfile` |
 | Probe | `register row 2` |
-| Findings | KA-1: a profile that is not square comes out wrong. BUG-16. |
+| Findings | KA-1: a profile that is not square is refused when it comes out wrong. Fixed: BUG-16. |
 | Retire when | A released `sweep` can keep the profile where it is drawn. |
 | Status | Live |
 
@@ -43,13 +43,13 @@ One known behavior has no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Drops points on straight runs, splits the loop, sweeps two halves and unites them. |
+| Plumbline | Drops points on straight runs, splits the loop, sweeps two halves and unites them. A solid with a wrong volume [is refused](README.md#results-that-would-be-wrong). |
 | Kind | Missing option |
 | Observed at | Kernel 0.2.0. The refusal is `path-not-open-chain`. |
 | Upstream | [Sweep along a closed path](kernel-requests.md#sweep-along-a-closed-path) |
-| Code | `followMeSolid`, `dropCollinear` |
+| Code | `followMeSolid`, `dropCollinear`, `hasSweptVolume` |
 | Probe | `register row 3` |
-| Findings | BUG-3: a wrong solid when a split is near a corner. |
+| Findings | BUG-3: refused when a split is near a corner. |
 | Retire when | A released `sweep` takes a closed path. |
 | Status | Live |
 

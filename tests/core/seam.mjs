@@ -176,7 +176,7 @@ export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'ut
     const operations = {
         line: (a) => ops.line(points(a.points), a.closed),
         closeChainAsGroup: (a) => ops.closeChainAsGroup(points(a.points), a.edges),
-        rectangle: (a) => ops.rectangle(points(a.corners)),
+        rectangle: (a) => ops.rectangle(points(a.corners), a.face),
         circle: (a) => ops.circle(vec(a.center), a.radius, vec(a.normal), a.face),
         arc: (a) => ops.arc(vec(a.start), vec(a.end), vec(a.bulge)),
         push: (a) => ops.push(a.face, a.distance, names(a)),

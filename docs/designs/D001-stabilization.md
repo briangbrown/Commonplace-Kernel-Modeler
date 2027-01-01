@@ -140,14 +140,14 @@ Curved paths, wrong in the kernel on upright arcs (KA-19), stay refused as today
 
 | Case | Phase 0 | Test applied |
 | --- | --- | --- |
-| Follow Me: wrong solid near a corner (BUG-3) | Refuse | Volume equals profile area times the length of the path through its centroid, within 0.1%. |
-| Follow Me: profile turned, mirrored or shifted (KA-1) | Refuse | Every corner of the drawn profile lies on the result (`classifyPointInBody` answers `on`). |
+| Follow Me: wrong solid near a corner (BUG-3) | Refuse | Volume equals profile area times the length of the path through its centroid, within 1e-6. |
+| Follow Me: profile turned, mirrored or shifted (KA-1) | Refuse | The profile's corners and points between them, moved along its run in both halves, lie on the result (`classifyPointInBody`). |
 | Follow Me: a slanted profile changes size (BUG-16) | Refuse | The profile is within 1 degree of square to the path. |
-| A push beside a flat face leaves an open shell (BUG-9) | Warn | The pushed face's body is not closed (`bodyOf`). The message says what to do. |
-| A group stretched on one axis (BUG-6) | Warn | Its axes are scaled unequally. Inside it, the panel shows no sizes and says why; Circle and Arc refuse. |
+| A push beside a flat face leaves an open shell (BUG-9) | Warn | Walls rose, but the body is not closed (`bodyOf`). The message gives the remedy. |
+| A group stretched on one axis (BUG-6) | Warn | Its axes are scaled unequally. Inside it, the panel shows no sizes and says why; Circle and Arc refuse; other tools warn. |
 
-Measured ([measurements](../reviews/2026-12/measurements.md)): on 426 cases from KA-1 and BUG-3 (6 refused today), the first two tests refused all 228 wrong solids and none of the 192 right ones.
-For closed paths, volume also defined "right", so only the position test is independent.
+Measured ([measurements](../reviews/2026-12/measurements.md)): on 426 cases from KA-1 and BUG-3 (6 refused today), the first two tests refused all 228 wrong solids and none of the 192 right.
+Sections along every run confirm this (`tests/core/wrong-results.test.mjs`).
 
 ### Small defects
 
@@ -188,7 +188,7 @@ For closed paths, volume also defined "right", so only the position test is inde
 
 | Risk | Response |
 | --- | --- |
-| Until D015-1, Follow Me refuses most profiles that are not square: 148 of 168 measured. | The message says why. D015-1 is also in Phase 0. |
+| Until D015-1, Follow Me refuses most non-square profiles: 138 of 168 measured. | The message says why. D015-1 is also in Phase 0. |
 | The previous copy is one generation and halves the room in storage. | The Failed notice can remove it. D012 adds history. |
 | Two tabs pass the stamp check at once. | D012 uses a lock. |
 | Not verified: touch screens, Firefox, Safari, leave confirmations on mobile. | D005's browser coverage. |
@@ -229,3 +229,4 @@ The owner accepted the recommendation on 31 December 2026.
 | 2026-12-31 | `replacedBy` can also be `"restore"`, and the notice bar's action "Restore the previous model" changes the two kept models over, as its undo does. A stored model that was removed from the browser also pauses a tab. The notice bar shows an action only when it can change something, and offers the replacement without a copy, beside "Keep", in any state where a copy did not fit. Once something is drawn beside a model that could not be opened, "Save a file" and "Keep this model here" take the place of "Start a new model". Unsaved changes are those of this tab that are in no file and no longer in storage, in any model that undo leads back to. | Corrections found while building D001-3. |
 | 2027-01-01 | An operation whose group got another definition since runs on that one. Nothing is stored in the middle of an edit. | Details settled while building D001-7. |
 | 2027-01-01 | A refused digit also keeps Delete from the selection: BUG-18 types `12` in Select. The row names all that ends a value; turning, panning or zooming does not. Repeats of the arrow keys, which switched the axis lock, and of Escape, G and Ctrl+S are ignored too. Focus after a closed menu is now tested, in Chromium. | Details settled while building and reviewing D001-8. |
+| 2027-01-01 | The volume must agree within 1e-6: 0.1% passed a 6" fascia with a wrong mitre. Points between corners are tested too: a mirrored channel holds every corner. The outline is tested along its run, whose start the next run can cover, and in both halves: one can turn alone. Pushing an open shape warns only when walls rise. The profile's mean is read where it is alone: 10 of the 228 wrong solids now come out right. Other tools warn in a stretched group. Sections judge closed paths too. | Corrections found while building D001-10. |
