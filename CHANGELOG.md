@@ -10,6 +10,11 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Fixed
+
+- A selected face shows its own color between small blue dots. Its pale blue tint looked like the back of a face.
+- Offset no longer selects the face that it makes. What is selected stays marked while you drag, as long as it is still there.
+
 ## 0.1.1 (2027-01-01)
 
 This release repairs faults of 0.1.0.

@@ -1251,7 +1251,7 @@ const ops = {
             { ...opts, faces: [faceId] },
         );
     },
-    /** Offset a face's outline inside it (negative: outside), leaving one ring, and select the face that it made. */
+    /** Offset a face's outline inside it (negative: outside), leaving one ring. */
     inset(inside, faceId, distance, opts = {}) {
         return transact(
             'Offset',
@@ -1262,7 +1262,6 @@ const ops = {
                     K.offset(m, { mode: 'inset', faceIds: [faceId], distance }, { miters: false }),
                 );
                 const ids = (r.value?.ids || []).filter((id) => c.part.q.kindOf(id) === 'face');
-                if (ids.length) tx.selects = { faces: [ids[0]] };
                 return { ids };
             },
             { ...opts, faces: [faceId] },
@@ -2124,6 +2123,28 @@ const lineMat = (o) => {
     lineMats.push(m);
     return m;
 };
+/**
+ * The mark of a selected face: dots in two tones, a core and a casing around it, with the paint visible between them (#432).
+ * They are fixed on the screen, so they are as large on a steep face as on one seen square. Rows and dots are 5 CSS pixels
+ * apart, so a strip 4 wide still shows some. `density` is the pixels to a CSS pixel. A whole number of pixels from row to
+ * row makes every dot look the same.
+ */
+const DOTS = {
+    uniforms: { density: { value: 1 } },
+    vertexShader: 'void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `
+        uniform float density;
+        const vec3 CORE = vec3(11, 59, 168) / 255.0, CASING = vec3(1); // as the screen shows them, without a conversion
+        void main() {
+            float row = floor(5.0 * density + 0.5), two = 2.0 * row; // every second row is shifted by half a step
+            vec2 at = floor(gl_FragCoord.xy);
+            float from = min(distance(mod(at, two), vec2(row)), distance(mod(at + row, two), vec2(row))) / density;
+            float soft = 0.5 / density;
+            float covered = 1.0 - smoothstep(1.8 - soft, 1.8 + soft, from);
+            if (covered == 0.0) discard;
+            gl_FragColor = vec4(mix(CORE, CASING, smoothstep(1.0 - soft, 1.0 + soft, from)), covered);
+        }`,
+};
 const faceOpts = { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 };
 const mats = {
     front: new THREE.MeshLambertMaterial({
@@ -2149,10 +2170,9 @@ const mats = {
     }),
     edge: lineMat({ color: 0x1c1c21, linewidth: 1.5 }),
     edgeFade: lineMat({ color: 0x1c1c21, linewidth: 1, transparent: true, opacity: 0.22, depthWrite: false }),
-    selFace: new THREE.MeshBasicMaterial({
-        color: 0x2f6fed,
+    selFace: new THREE.ShaderMaterial({
+        ...DOTS,
         transparent: true,
-        opacity: 0.34,
         side: THREE.DoubleSide,
         depthWrite: false,
         polygonOffset: true,
@@ -2169,7 +2189,7 @@ const mats = {
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
     }),
-    selEdge: lineMat({ color: 0x1d5bea, linewidth: 3.2, depthTest: false }),
+    selEdge: lineMat({ color: 0x1d5bea, linewidth: 3.2, depthTest: false, transparent: true }), // so it is drawn after the dots
     overlay: lineMat({ vertexColors: true, linewidth: 1.8, depthTest: false, transparent: true }),
 };
 
@@ -2349,11 +2369,12 @@ scene.add(overlayObj);
 const previewPl = makePlacement('preview');
 previewPl.g.visible = false;
 let previewGeo = null,
-    previewHidden = null;
+    previewHidden = null,
+    previewing = false; // also while only placements are moved
 
-function facesGeometry(part, faceIds) {
-    const g = part.geo,
-        chunks = [];
+/** The triangles of some faces, from the buffers that `buildGeo` made. */
+function facesGeometry(g, faceIds) {
+    const chunks = [];
     let n = 0;
     for (const id of faceIds) {
         const r = g.ranges.get(id);
@@ -2373,14 +2394,37 @@ function facesGeometry(part, faceIds) {
     return geo;
 }
 
+/** The twelve edges of a box that a matrix places, as the ends of line segments in the world. */
+function boxLines(b, matrix) {
+    const k = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+        new V3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(matrix),
+    );
+    return [
+        [0, 1],
+        [2, 3],
+        [4, 5],
+        [6, 7],
+        [0, 2],
+        [1, 3],
+        [4, 6],
+        [5, 7],
+        [0, 4],
+        [1, 5],
+        [2, 6],
+        [3, 7],
+    ].flatMap(([i, j]) => [k[i].x, k[i].y, k[i].z, k[j].x, k[j].y, k[j].z]);
+}
+
+/** Marks what is selected, where it is drawn: during a preview that is the preview. An id that is not drawn has no mark. */
 function updateSelectionOverlay() {
     for (const o of /** @type {THREE.Mesh[]} */ ([...selGroup.children])) {
         selGroup.remove(o);
         o.geometry?.dispose();
     }
-    const c = ctx();
-    if (selection.faces.size) {
-        const m = new THREE.Mesh(facesGeometry(c.part, selection.faces), mats.selFace);
+    const c = ctx(),
+        drawn = previewGeo ?? c.part.geo;
+    if (drawn && selection.faces.size) {
+        const m = new THREE.Mesh(facesGeometry(drawn, selection.faces), mats.selFace);
         m.matrixAutoUpdate = false;
         m.matrix.copy(c.matrix);
         m.frustumCulled = false;
@@ -2389,7 +2433,7 @@ function updateSelectionOverlay() {
     }
     const seg = [];
     for (const id of selection.edges) {
-        const e = c.part.geo.edges.get(id);
+        const e = drawn?.edges.get(id);
         if (!e) continue;
         const p = e.pts;
         for (let i = 0; i + 5 < p.length; i += 3) {
@@ -2403,26 +2447,7 @@ function updateSelectionOverlay() {
         if (!pl) continue;
         const b = pl.part.geo.box;
         if (b.isEmpty()) continue;
-        const k = [0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
-            new V3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(
-                pl.g.matrix,
-            ),
-        );
-        for (const [i, j] of [
-            [0, 1],
-            [2, 3],
-            [4, 5],
-            [6, 7],
-            [0, 2],
-            [1, 3],
-            [4, 6],
-            [5, 7],
-            [0, 4],
-            [1, 5],
-            [2, 6],
-            [3, 7],
-        ])
-            seg.push(k[i].x, k[i].y, k[i].z, k[j].x, k[j].y, k[j].z);
+        seg.push(...boxLines(b, pl.g.matrix));
     }
     if (seg.length) {
         const g = new LineSegmentsGeometry();
@@ -2442,7 +2467,7 @@ function setHover(faceId) {
     hoverMesh.geometry.dispose();
     const c = ctx();
     if (faceId && c.part.geo?.ranges.has(faceId)) {
-        hoverMesh.geometry = facesGeometry(c.part, [faceId]);
+        hoverMesh.geometry = facesGeometry(c.part.geo, [faceId]);
         hoverMesh.matrix.copy(c.matrix);
         hoverMesh.visible = true;
     } else hoverMesh.visible = false;
@@ -2503,16 +2528,16 @@ function showPreviewFrame(frame, c) {
         previewHidden = pl;
     }
     if (pl) pl.g.visible = false;
-    selGroup.visible = false;
-    requestRender();
+    previewing = true;
+    updateSelectionOverlay();
 }
 function previewInstances(insts, world) {
     for (const inst of insts) {
         const pl = placements.get(inst.id);
         if (pl) pl.g.matrix.copy(world).multiply(inst.matrix);
     }
-    selGroup.visible = false;
-    requestRender();
+    previewing = true;
+    updateSelectionOverlay();
 }
 function clearPreview() {
     previewPl.g.visible = false;
@@ -2523,7 +2548,8 @@ function clearPreview() {
     previewGeo?.dispose();
     previewGeo = null;
     for (const pl of placements.values()) pl.g.matrix.copy(pl.matrix);
-    selGroup.visible = true;
+    if (previewing) updateSelectionOverlay();
+    previewing = false;
     requestRender();
 }
 
@@ -2658,7 +2684,9 @@ function resize() {
     const w = viewEl.clientWidth || 1,
         h = viewEl.clientHeight || 1;
     Object.assign(viewSize, { w, h });
-    renderer.setDrawingBufferSize(w, h, Math.min(window.devicePixelRatio || 1, 2));
+    const density = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setDrawingBufferSize(w, h, density);
+    DOTS.uniforms.density.value = density;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     cutAxes();

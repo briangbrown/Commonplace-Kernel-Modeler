@@ -168,3 +168,34 @@ test('two quick clicks are a double-click, however long the work on the first on
     await app.drawn();
     expect((await app.session()).editing, 'inside the group').not.toBeNull();
 });
+
+const bytes = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const apart = (a, b) => Math.max(...a.map((c, i) => Math.abs(c - b[i])));
+/** All pixels around each of some points: more than the 10 by 5 pixels after which the dots of a selected face repeat. */
+const around = (app, points) => app.colors(points, { reach: 6, pick: (pixels) => pixels });
+/** How many of some pixels have a color, give or take what engines differ by. */
+const count = (pixels, color) => pixels.filter((p) => apart(p, color) < 6).length;
+
+test('a selected face shows its own color between blue dots, and never the color of a back side', async ({
+    app,
+    page,
+}) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('b');
+    await page.click('[data-color="#c96f4a"]');
+    await app.click([6, 2, 1.5]);
+    await app.press('Space');
+    const faces = { 'white in the sun': [3, 2, 3], 'white at a slant': [3, 0, 1.5], painted: [6, 2, 1.5] };
+    const places = Object.values(faces),
+        plain = await app.colors(places);
+    for (const [i, name] of Object.keys(faces).entries()) {
+        await app.click(places[i]);
+        const pixels = (await around(app, places))[i];
+        expect(count(pixels, plain[i]) / pixels.length, `${name}: most of the face as it was`).toBeGreaterThan(0.5);
+        const dots = pixels.filter(([r, , b]) => b > r + 70 && r < 140).length / pixels.length;
+        expect(dots, `${name}: and dots on it`).toBeGreaterThan(0.02);
+        expect(dots, `${name}: which leave it in sight`).toBeLessThan(0.3);
+        expect(count(pixels, bytes('#8fa2bc')), `${name}: nothing looks like a back side`).toBe(0);
+    }
+});

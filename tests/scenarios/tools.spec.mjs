@@ -123,7 +123,39 @@ test.describe('each tool', { tag: '@core' }, () => {
         await app.hover([2, 2, 0]);
         await app.type(`1'`);
         expect(await app.model(), 'one ring and the inner face').toMatchObject({ faces: 2, edges: 8 });
-        expect(await app.info(), 'the inner face is selected').toMatch(/Area8\.00 ft²/);
+        expect(await app.info(), 'neither is selected').toMatch(/^Model\|/);
+    });
+
+    test('Offset: the new face has the color of the face around it, and nothing is selected', async ({ app }) => {
+        await app.open();
+        await app.box(6, 4, 3);
+        await app.press('f');
+        await app.click([3, 2, 3]);
+        await app.click([1, 2, 3]);
+        expect((await app.model()).faces, 'the offset was made').toBe(7);
+        await app.press('Space');
+        expect(await app.info(), 'the panel tells of the model').toMatch(/^Model\|/);
+        const patches = await app.colors(
+            [
+                [3, 2, 3],
+                [0.5, 2, 3],
+            ],
+            { reach: 6, pick: (pixels) => pixels },
+        );
+        const [[around]] = patches.slice(1);
+        for (const color of patches.flat()) expect(color, 'every pixel of both faces').toEqual(around);
+    });
+
+    test('Offset of a selected face: it is gone, and neither face in its place is selected', async ({ app }) => {
+        await app.open();
+        await app.box(6, 4, 3);
+        await app.click([3, 2, 3]);
+        expect((await app.session()).selection.faces).toHaveLength(1);
+        await app.press('f');
+        await app.click([3, 2, 3]);
+        await app.click([1, 2, 3]);
+        expect((await app.model()).faces, 'the offset was made').toBe(7);
+        expect((await app.session()).selection).toEqual({ faces: [], edges: [], instances: [] });
     });
 
     test('Move: a face of a solid', async ({ app }) => {

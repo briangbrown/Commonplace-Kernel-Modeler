@@ -79,7 +79,7 @@ A section that is renamed or moved needs a change in `tests/core/seam.mjs` too.
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument`, `tell` |
 | 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
-| 6 Display | The session, the operations as the page asks for them, scene, buffers, overlays, redraw | `ctx`, `edit`, `show`, `refuseUnshown`, `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
+| 6 Display | The session, the operations as the page asks for them, scene, buffers, overlays, redraw | `ctx`, `edit`, `show`, `refuseUnshown`, `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `updateSelectionOverlay`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `camBasis`, `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
 | 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
@@ -117,7 +117,7 @@ Nothing is written to storage before the start is done.
 This is Push/Pull; the other modeling tools commit the same way.
 
 1. The `pointerdown` handler makes a plain event with `pressOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture. On touch it waits: see [Input](#input).
-2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs.
+2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs. `updateSelectionOverlay` marks what is selected on the preview.
 3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `edit.push`. `edit` holds every operation, and asks for it in the group that `ctx()` gives: the one being edited.
 4. `ops.push` gets that group as its first argument, `inside`, which is null for the model itself. It calls `transact` and names its targets: here one face.
 5. `transact` notes the group and the number of the model, cancels waiting previews, and puts the work on the queue with `enqueue`.

@@ -1,14 +1,21 @@
 // A double-click in Push/Pull and Offset repeats the last distance, or does nothing, however much the hand moves between
 // its two clicks (D015-2). The clock of the page stands still while the clicks are made, so a slow machine makes them
 // neither slower nor faster.
-import { expect, test } from './app.mjs';
+import { expect, FT, test } from './app.mjs';
 import { openForReplay, touching } from './recording.mjs';
 
 const GAPS = [0, 1, 3, 5]; // pixels between two clicks
 const volume = async (app) => +(await app.model()).volume.toFixed(3);
 const undos = async (app) => (await app.session()).undo;
-/** What a face selected by its own edit measures, in square feet. */
-const area = async (app) => +(await app.info()).match(/Area([\d.]+) ft²/)[1];
+/** What the faces measure that offsets left inside the faces of a box of 4 feet, in square feet: no ring, and no whole side. */
+async function inner(app) {
+    const [{ q }] = await app.parts();
+    return q
+        .faceIds()
+        .filter((id) => !q.face(id).holes.length)
+        .map((id) => +(q.massProperties({ faceIds: [id] }).area / FT ** 2).toFixed(2))
+        .filter((area) => area < 16);
+}
 
 /** Does something with the mouse or a finger in no time at all, so that no click before or after it joins one in it. */
 async function quickly(app, action) {
@@ -69,8 +76,8 @@ for (const [name, face, pushed, outward] of FACES) {
         await app.press('f');
         expect(await atEachGap(app, face, undos), 'no offset to repeat').toEqual(GAPS.map(() => 2));
         await typed(app, face, `6"`, [5, 0]);
-        expect(await area(app), 'a ring of 6 inches').toBe(9);
-        expect(await atEachGap(app, face, area), 'another inside it').toEqual(GAPS.map(() => 4));
+        expect(await inner(app), 'a ring of 6 inches').toEqual([9]);
+        expect(await atEachGap(app, face, inner), 'another inside it').toEqual(GAPS.map(() => [4]));
     });
 }
 
@@ -173,12 +180,12 @@ test('a refused repeat changes nothing, and the distance is still there for anot
     expect((await app.session()).status.error, 'and it says so').toBe(true);
     await doubleClick(app, [4, 2, 2]);
     expect(await undos(app), 'the side has room for it').toBe(before + 1);
-    expect(await area(app)).toBe(1);
+    expect(await inner(app)).toEqual([1, 1]);
     await typed(app, [2, 0, 2], `9'`, [5, 0]);
     expect((await app.session()).status.error, 'no side has room for nine feet').toBe(true);
     await doubleClick(app, [2, 0, 2]);
     expect(await undos(app), 'the distance before the refused one').toBe(before + 2);
-    expect(await area(app)).toBe(1);
+    expect(await inner(app)).toEqual([1, 1, 1]);
 });
 
 for (const [key, name] of [

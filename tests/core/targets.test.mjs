@@ -273,7 +273,17 @@ test('an operation that ends after another group was entered leaves the selectio
     ]);
     assert.equal(grouped.ok, true);
     assert.deepEqual(core.selected().instances, []);
-    await ok(core.run('inset', { face: faceToward(core, UP).id, distance: FT / 2 }));
-    const { faces } = core.selected();
-    assert.equal(faces.length, 1, 'in the group where it was made, Offset selects the face that it made');
+    const { faces } = await ok(core.run('rectangle', { corners: level(60, 0, 64, 4) }));
+    await ok(core.run('makeGroup', { faces }));
+    const made = core.read().instances.at(-1).id;
+    assert.deepEqual(core.selected().instances, [made], 'in the model, where it is made, a new group is selected');
+});
+
+test('Offset leaves selected what it does not replace', async () => {
+    const { core, loose, top } = await furnished();
+    await ok(core.run('makeGroup', { faces: [loose] }));
+    const selected = core.selected();
+    assert.equal(selected.instances.length, 1);
+    await ok(core.run('inset', { face: top, distance: FT / 2 }));
+    assert.deepEqual(core.selected(), selected);
 });
