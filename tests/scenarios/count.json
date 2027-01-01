@@ -1,7 +1,7 @@
 {
   "core": 21,
   "files": {
-    "build.spec.mjs": 4,
+    "build.spec.mjs": 7,
     "files.spec.mjs": 7,
     "follow-me.spec.mjs": 3,
     "groups.spec.mjs": 4,

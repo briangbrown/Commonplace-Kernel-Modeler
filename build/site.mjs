@@ -9,6 +9,7 @@ import { join, relative } from 'node:path';
 
 const FILES = [
     'index.html',
+    'app.css',
     'boot.js',
     'app.js',
     'core',

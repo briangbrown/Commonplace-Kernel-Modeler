@@ -21,8 +21,8 @@
     // The indentation comes from .editorconfig, so that editors and this tool agree. The width it cannot take from there.
     "useEditorconfig": true,
     "lineWidth": 120,
-    // D002-1 formats app.js, just before it is split. HTML is only linted: the tool still calls its format experimental.
-    "includes": ["**", "!app.js"]
+    // D002-1 formats app.js, just before it is split, and app.css with it. HTML is only linted: the tool still calls its format experimental.
+    "includes": ["**", "!app.js", "!app.css"]
   },
   "javascript": {
     "formatter": { "quoteStyle": "single", "operatorLinebreak": "before" }
@@ -60,6 +60,10 @@
       }
     }
   },
-  // The project's own rules, one pattern file each. D008-1 adds its rule against markup here.
-  "plugins": [{ "path": "./build/lint/no-fixed-wait.grit", "includes": ["tests/**"] }]
+  // The project's own rules, one pattern file each.
+  "plugins": [
+    { "path": "./build/lint/no-fixed-wait.grit", "includes": ["tests/**"] },
+    // Everywhere but in the tests, which make hostile markup on purpose.
+    { "path": "./build/lint/no-markup.grit", "includes": ["**", "!tests/**"] }
+  ]
 }

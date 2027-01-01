@@ -60,7 +60,7 @@ test('every file that the pages and scripts name is deployed', () => {
       if (!url.startsWith('data:')) named.push(url);
   const scripts = ['boot.js']; // and every module that one of them imports, but for the built one
   for (const script of scripts)
-    for (const [, url] of read(script).matchAll(/^(?:import|export)\b(?:[^;(]*from |\()'([^']+)'/gm)) {
+    for (const [, url] of read(script).matchAll(/(?:^(?:import|export)\b[^;(]*from |\bimport\()'([^']+)'/gm)) {
       const file = path.posix.join(path.posix.dirname(script), url);
       named.push(file);
       if (file !== 'vendor.js' && !scripts.includes(file)) {
@@ -70,6 +70,7 @@ test('every file that the pages and scripts name is deployed', () => {
     }
   for (const url of [
     '/404.css',
+    './app.css',
     './boot.js',
     'app.js',
     'vendor.js',
@@ -78,6 +79,37 @@ test('every file that the pages and scripts name is deployed', () => {
   ])
     assert.ok(named.includes(url), `${url}: ${named.join(' ')}`);
   for (const url of named) assert.ok(fs.existsSync(path.join(site, 'dist', url)), `${url} is named but not in dist/`);
+});
+
+// A change here is a decision about security: an exception gets a decision record (D008).
+const HEADERS = `/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cache-Control: no-cache
+`;
+
+test('the site sends these headers, and no others, with every response (D008)', () => {
+  assert.equal(read('_headers').replace(/^#.*\n/gm, ''), HEADERS);
+});
+
+test('the page carries the policy of the headers, before it loads anything (D008)', () => {
+  const [, sent] = /^ {2}Content-Security-Policy: (.+)$/m.exec(read('_headers')) ?? [];
+  const page = read('index.html'),
+    copy = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(page);
+  assert.ok(sent && copy, 'both are there');
+  // a <meta> element cannot hold this rule, and a browser would complain about it
+  assert.equal(`${copy[1]}; frame-ancestors 'none'`, sent);
+  assert.ok(copy.index < page.search(/<(?:link|script|style|img)\b/), 'what stands before it is loaded without it');
+});
+
+test('no package runs a program of its own when it is installed (D008)', () => {
+  const answer = execFileSync('npm', ['config', 'get', 'ignore-scripts'], { cwd: site, encoding: 'utf8' });
+  assert.equal(answer.trim(), 'true', '.npmrc');
 });
 
 test('build.json names the build, and every file that is served with its hash (D006)', () => {

@@ -1,0 +1,31 @@
+language js
+
+// Text never becomes markup: the application builds the page from elements and text (D008, SEC-1).
+// A name is refused wherever it stands, not only in a call, so that `element['innerHTML']` and
+// `Object.assign(element, { innerHTML: text })` do not pass either. `write` is a common name: it is refused on a document.
+// Every name that ends in HTML or HTMLUnsafe is refused, but for `getHTML`, which only reads: browsers add such names,
+// `appendHTML` and `streamHTMLUnsafe` among the latest. Case does not count, because a browser ignores it in an attribute
+// (`setAttribute('SRCDOC', text)`) and in an editing command (`execCommand('inserthtml')`).
+// It cannot see a name that the code puts together ('inner' + 'HTML'), writes with an escape or gets from outside, `write`
+// on a document that is reached in another way than by its name (`const d = document; d.write(text)`), nor what the
+// packages in vendor.js do.
+or {
+  or {
+    JsName(),
+    JsReferenceIdentifier(),
+    JsLiteralMemberName(),
+    JsStringLiteralExpression(),
+    JsTemplateChunkElement()
+  } as $name where {
+    $name <: r"(?i)['\"]?(?:\w*HTML(?:Unsafe)?|srcdoc|createContextualFragment|DOMParser|parseFromString|writeln|XSLTProcessor)['\"]?",
+    ! $name <: r"['\"]?getHTML['\"]?"
+  },
+  or {
+    JsStaticMemberExpression(),
+    JsComputedMemberExpression()
+  } as $member where {
+    $member <: r"(?:[\s\S]*\W)?(?:document|ownerDocument|contentDocument)[?.\s]*(?:write|\[\s*['\"`]write['\"`]\s*\])"
+  }
+} as $markup where {
+  register_diagnostic(span=$markup, message="Text never becomes markup. Build the page from elements and text, as textElement() in app.js does.", severity="error")
+}

@@ -1,6 +1,12 @@
 // The first script of the page: it loads the application, and when that fails it says so (D006).
 // It uses no other file, so it still runs when one is missing or does not fit the others.
-import('./app.js').catch((error) => {
+// The styles are loaded before any script runs. Without them the page is useless, so it shows the message alone.
+const styled = getComputedStyle(document.documentElement).getPropertyValue('--bg') !== '';
+if (styled) import('./app.js').catch(explain);
+else explain(new Error('app.css did not load'));
+
+/** Says that the application did not start, why, and what to do. */
+function explain(error) {
     console.error(error);
     const make = (tag, text = '') => Object.assign(document.createElement(tag), { textContent: text });
     const screen = make('div'),
@@ -22,6 +28,6 @@ import('./app.js').catch((error) => {
         reload,
         details,
     );
-    document.querySelector('#loading').replaceChildren(screen);
+    document.querySelector(styled ? '#loading' : 'body').replaceChildren(screen);
     reload.focus();
-});
+}

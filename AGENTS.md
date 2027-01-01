@@ -50,7 +50,7 @@ These hold whatever a design says:
 | --- | --- |
 | `app.js` | The application. [Architecture as built](docs/architecture/README.md) describes its 14 numbered sections. |
 | `core/formats/` | The strict reader. |
-| `index.html`, `boot.js` | The page, and what loads `app.js`. |
+| `index.html`, `app.css`, `boot.js` | The page, its styles, and what loads `app.js`. |
 | `tests/scenarios/` | The browser tests: real mouse, keyboard and touch events. |
 | `tests/**/*.test.mjs` | Node tests. Those in `tests/core/` test the document and the operations, and reach them only through `createCore()` in `tests/core/seam.mjs`. |
 | `tests/defects/` | The twelve ways to break the application, and their runner. A change to the code they name updates them. |

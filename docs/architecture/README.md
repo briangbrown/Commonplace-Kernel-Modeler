@@ -14,8 +14,9 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 | File | Role |
 | --- | --- |
-| `index.html` | The page and all its styles. It loads `boot.js`. |
-| `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. |
+| `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
+| `app.css` | All styles of the page. |
+| `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
 | `app.js` | The application: one module of about 3,100 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
@@ -30,6 +31,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `build/complexity.json`, `build/lint/` | The functions that are more complex than the limit, and the project's own lint rules. |
 | `vendor.d.ts`, `build/globals.d.ts` | Types for the check only: what stands for the minified `vendor.js`, and names it cannot find by itself. |
 | `_headers`, `wrangler.toml` | Response headers and project settings for the host. |
+| `.npmrc` | Keeps `npm ci` from running the packages' own install scripts, here, on GitHub and on the host. The bundle comes out the same without them. |
 | `_redirects`, `404.html`, `404.css` | Where earlier versions open, and the page for an unknown address. |
 | `playwright.config.mjs`, `tests/scenarios/` | The browser tests and their settings: [Testing](testing.md). |
 | `tests/defects/` | Twelve ways to break the application that the browser tests must notice, and their runner. |
@@ -230,12 +232,29 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 
 `.github/rulesets/` holds the two rules that have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`. A changed file changes nothing by itself: the owner imports it under Settings, Rules, Rulesets.
 
+## Content security policy
+
+The policy lets the page load scripts and styles, and fetch data, only from its own address, and blocks everything else ([D008](../designs/D008-security-privacy.md#content-security-policy)).
+`_headers` sends it with every response.
+`index.html` repeats it in a `<meta>` element before anything that loads, for a host that sends no headers.
+`frame-ancestors` is in the header alone, because an element cannot hold it.
+`tests/site.test.mjs` fails when the two differ, and when a header differs from the text it stores.
+
+- **Styles stand in `app.css`.** A `<style>` element or a `style` attribute has no effect. A script may set `element.style`.
+- **No picture loads**, not even one from the site: the icons are drawn in the page. Downloads need no exception.
+- **The page is built from elements and text.** The policy does not stop markup that only shows a false interface, so `textElement` and `append` take the place of `innerHTML`, and `npm run check:code` refuses that and its relatives.
+- **A browser test in which the page breaks the policy fails.**
+
+An exception goes to the one address that needs it, and gets a decision record.
+Chromium on Linux warns that it does not know `bluetooth` in `Permissions-Policy`.
+It has no Web Bluetooth there, so the warning is harmless.
+
 ## Format, lint and types
 
 `npm run check:code` runs two tools, and fails on any finding ([D005](../designs/D005-quality-engineering.md)).
 
-- **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted. `app.js` is not formatted before D002-1.
-- **Our own rules** are pattern files in `build/lint/`. The one there refuses a fixed wait in a test.
+- **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted. `app.js` and `app.css` are not formatted before D002-1.
+- **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
 - **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 24 of them in `app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit, so the list only shrinks.
 - **Types.** The TypeScript compiler checks `app.js`, `core/`, `build/` and `tests/` without `strict`, by the types of the kernel and of Playwright. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from three.js or from Node, because their type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.

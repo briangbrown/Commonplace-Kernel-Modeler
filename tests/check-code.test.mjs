@@ -161,6 +161,59 @@ test('waits', async ({ page }) => {
     );
 });
 
+// The ways to make markup from a text that a browser offers, with a member of each family of names (D008).
+const MARKUP = [
+    'e.innerHTML = t',
+    'e.outerHTML += t',
+    "e['innerHTML'] = t",
+    'e[`innerHTML`] = t',
+    'Object.assign(e, { innerHTML: t })',
+    "e?.insertAdjacentHTML('beforeend', t)",
+    'e.setHTML(t)',
+    'e.setHTMLUnsafe(t)',
+    'Document.parseHTMLUnsafe(t)',
+    'e.appendHTML(t)',
+    'e.prependHTMLUnsafe(t)',
+    'e.beforeHTML(t)',
+    "e['afterHTMLUnsafe'](t)",
+    'e.firstChild.replaceWithHTMLUnsafe(t)',
+    'e.streamHTMLUnsafe().getWriter().write(t)',
+    'e.streamAppendHTML()',
+    "document.createElement('iframe').srcdoc = t",
+    "e.setAttribute('srcdoc', t)",
+    "e.setAttribute('SRCDOC', t)",
+    'new Range().createContextualFragment(t)',
+    'new DOMParser()',
+    "document.execCommand('insertHTML', false, t)",
+    "document.execCommand('inserthtml', false, t)",
+    'document.writeln(t)',
+    'document.write(t)',
+    "window.document['write'](t)",
+    'e.ownerDocument.write(t)',
+];
+test('text that becomes markup fails in every file of the application', () => {
+    const files = code.filter((f) => /^(?!tests\/|build\/).*\.m?js$/.test(f));
+    assert.ok(
+        ['app.js', 'boot.js', 'core/formats/read.js'].every((f) => files.includes(f)),
+        files.join(),
+    );
+    const seed = MARKUP.map((call) => `\n${call};`).join('');
+    const first = new Map();
+    for (const file of [...files, 'core/new.js'])
+        put(file, (before) => {
+            const start = `${before ?? ''}\nconst e = document.body,\n    t = '';`;
+            first.set(file, start.split('\n').length + 1);
+            return start + seed;
+        });
+    const found = checkStyle(copy).filter((e) => /Text never becomes markup/.test(e.message));
+    for (const [file, line] of first)
+        assert.deepEqual(
+            [...new Set(found.filter((e) => e.file === file).map((e) => MARKUP[e.line - line]))].sort(),
+            [...MARKUP].sort(),
+            file,
+        );
+});
+
 test('the list of functions over the limit has to be exact', () => {
     put('build/complexity.json', (list) => list.replace('"infer"', '"vec"'));
     const found = checkStyle(copy);

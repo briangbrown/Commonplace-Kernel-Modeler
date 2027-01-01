@@ -16,6 +16,8 @@ const V3 = THREE.Vector3, M4 = THREE.Matrix4;
 const $ = (s) => document.querySelector(s);
 /** @returns {NodeListOf<HTMLElement>} */
 const $$ = (s) => document.querySelectorAll(s);
+/** An element that holds a text. The text stays text: it can come from a file (D008). */
+const textElement = (tag, text, className = '') => Object.assign(document.createElement(tag), { textContent: text, className });
 const vec = (a) => new V3(a[0], a[1], a[2]);
 /** @typedef {[number, number, number]} Point The kernel's form of a point or a direction. */
 /** @returns {Point} */
@@ -1553,7 +1555,7 @@ function setTool(id) {
     forgetPoints(); hideSnap(); setOverlay(null); setHover(null); clearPreview();
     setMeasure(tools[id].measure || 'Measurements', '');
     for (const b of $$('.tool')) b.classList.toggle('on', b.dataset.tool === id);
-    $('#hint').innerHTML = `<b>${tools[id].name}</b> — ${tools[id].hint}`;
+    $('#hint').replaceChildren(textElement('b', tools[id].name), ` — ${tools[id].hint}`);
     canvas.style.cursor = tools[id].cursor || 'crosshair';
     tools[id].activate?.();
     requestRender();
@@ -2588,26 +2590,6 @@ window.addEventListener('blur', () => { state.shiftAxis = null; });
 
 /* ───────────────────────────── 11. Interface ───────────────────────────── */
 
-const ICONS = {
-    select: '<path class="f" d="M6 3l12 9.5-5.2.8 3 6.2-2.4 1.1-3-6.2L6 18z"/>',
-    line: '<path d="M5 19L19 5"/><circle class="af" cx="5" cy="19" r="2"/><circle class="af" cx="19" cy="5" r="2"/>',
-    rect: '<rect x="4" y="6" width="16" height="12"/><circle class="af" cx="4" cy="6" r="1.8"/><circle class="af" cx="20" cy="18" r="1.8"/>',
-    circle: '<circle cx="12" cy="12" r="8"/><circle class="af" cx="12" cy="12" r="1.8"/><path class="a" d="M12 12h8"/>',
-    arc: '<path d="M4 18C6 8 18 8 20 18"/><circle class="af" cx="4" cy="18" r="1.8"/><circle class="af" cx="20" cy="18" r="1.8"/>',
-    push: '<path d="M4 20h10v-7H4z"/><path d="M4 13l5-4h10l-5 4"/><path d="M19 9v7l-5 4"/><path class="a" d="M12 8V2m-2.5 2.5L12 2l2.5 2.5"/>',
-    move: '<path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
-    rotate: '<path d="M19 12a7 7 0 1 1-2.6-5.4"/><path class="a" d="M17 2.5v4.5h-4.5"/><circle class="af" cx="12" cy="12" r="1.6"/>',
-    scale: '<rect x="4" y="11" width="9" height="9"/><path d="M4 11V4h16v16h-7" stroke-dasharray="2.2 2.2"/><path class="a" d="M13 11l6-6m-4 0h4v4"/>',
-    offset: '<path d="M4 20V4h16v16z"/><path class="a" d="M8 16V8h8v8z"/>',
-    follow: '<path d="M4 18V8a4 4 0 0 1 4-4h12" stroke-dasharray="2.4 2.4"/><rect class="a" x="2" y="16" width="5" height="5"/><path d="M17 1.5l3 2.5-3 2.5"/>',
-    eraser: '<path d="M9 19l-5-5 9-9 7 7-7 7z"/><path d="M9 19h11"/><path class="a" d="M8.5 9.5l7 7"/>',
-    paint: '<path d="M5 11l7-7 7 7-6 6a2 2 0 0 1-2.8 0L5 11z"/><path d="M5 11h14"/><path class="af" d="M20 15c1.2 1.8 1.8 2.8 1.8 3.7a1.8 1.8 0 0 1-3.6 0c0-.9.6-1.9 1.8-3.7z"/>',
-    tape: '<rect x="3" y="5" width="11" height="11" rx="2"/><circle cx="8.5" cy="10.5" r="2.2"/><path class="a" d="M14 14h7v2.5h-7"/><path d="M17 14v1.4M19.5 14v1.4"/>',
-    orbit: '<circle cx="12" cy="12" r="3"/><path d="M3.5 12c0-2.6 3.8-4.7 8.5-4.7s8.5 2.1 8.5 4.7-3.8 4.7-8.5 4.7"/><path class="a" d="M9 14.5l3 2.2-3 2.3"/>',
-    pan: '<path d="M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 7-6 7-2.5 0-4-1-5.500-3.500L5 15a1.500 1.500 0 0 1 2.600-1.500z"/>',
-    fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect class="a" x="8.5" y="8.5" width="7" height="7"/>',
-    group: '<rect x="3" y="3" width="18" height="18" stroke-dasharray="2.4 2.4"/><rect class="a" x="6.5" y="6.500" width="6" height="6"/><rect x="11.500" y="11.500" width="6" height="6"/>',
-};
 const PALETTE = [null, '#f5f1e8', '#d9d4c7', '#8a8f98', '#4a4f57', '#c96f4a', '#a8482e', '#d9b25f', '#c9a27a', '#7a8f5a', '#4f7a8a', '#9cc3d5'];
 
 const commands = {
@@ -2643,12 +2625,12 @@ function groupBoolean(kind) {
 }
 
 function buildInterface() {
-    const bar = $('#tools');
+    const bar = $('#tools'), icons = $('#icons').content;
     const order = ['select', 'eraser', 'line', 'arc', 'rect', 'circle', '-', 'push', 'offset', 'move', 'rotate', 'scale', 'follow', '-', 'paint', 'tape', '-', 'orbit', 'pan'];
     const button = (id, title, key, onClick) => {
         const b = document.createElement('button');
         b.className = 'tool'; b.title = `${title} (${key})`; b.dataset.tool = id;
-        b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[id]}</svg><kbd>${key === 'Space' ? '␣' : key}</kbd>`;
+        b.append(icons.querySelector(`[data-icon="${id}"]`).cloneNode(true), textElement('kbd', key === 'Space' ? '␣' : key));
         b.addEventListener('click', onClick);
         bar.appendChild(b);
     };
@@ -2707,8 +2689,7 @@ const volumeOf = (part) => { const q = part.q, b = q.bodies(); return b.length &
 function unrollsFlat(q, id) { try { const r = q.develop(id, { exactOnly: true }); return !!r?.ok; } catch { return false; } }
 function updatePanel() {
     const c = ctx(), q = c.part.q, rows = [];
-    const cell = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
-    const row = (k, v) => rows.push(cell('dt', k), cell('dd', v)); // as text: a value can come from a file
+    const row = (k, v) => rows.push(textElement('dt', k), textElement('dd', v));
     const sizeOf = (box) => { const s = box.getSize(new V3()); return `${formatLength(s.x)} × ${formatLength(s.y)} × ${formatLength(s.z)}`; };
     const faces = [...selection.faces], edges = [...selection.edges], insts = [...selection.insts];
     let title;
@@ -2776,17 +2757,18 @@ function updatePanel() {
     $('#info-title').textContent = title;
     $('#info').replaceChildren(...rows);
     const one = insts.length === 1 && !faces.length && !edges.length, two = insts.length === 2 && !faces.length && !edges.length;
-    $('#group-h').style.display = one || two ? '' : 'none';
+    $('#group-h').hidden = !(one || two);
     $('#group-actions').style.display = one || two ? 'flex' : 'none';
     const nameBox = $('#group-name');
-    nameBox.style.display = one ? '' : 'none';
+    nameBox.hidden = !one;
     if (one && document.activeElement !== nameBox) nameBox.value = defOf(insts[0]).name;
     for (const b of $$('#group-actions [data-cmd]')) {
         const pair = ['g-union', 'g-subtract', 'g-intersect'].includes(b.dataset.cmd);
         b.style.display = (pair ? two : one) ? '' : 'none';
     }
     const out = $('#outline');
-    out.innerHTML = doc.insts.length ? '' : '<span class="muted">No groups yet. Select geometry and press G.</span>';
+    out.replaceChildren();
+    if (!doc.insts.length) out.append(textElement('span', 'No groups yet. Select geometry and press G.', 'muted'));
     for (const inst of doc.insts) {
         const b = document.createElement('button');
         b.className = 'orow' + (selection.insts.has(inst) || state.editInst === inst ? ' on' : '');

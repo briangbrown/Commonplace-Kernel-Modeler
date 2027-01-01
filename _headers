@@ -1,14 +1,14 @@
-# Cloudflare Pages reads this from the build output. Defense in depth for a
-# static site that loads nothing from another origin. `style-src` needs
-# 'unsafe-inline' because index.html carries its styles inline; `blob:` is for
-# the files the app offers as downloads. `no-cache` lets a browser keep a file but
-# makes it ask each time whether the file changed, so an old file from the cache
-# does not meet a new one.
+# Cloudflare Pages reads this from the build output. The policy blocks everything but
+# what the application needs: scripts, styles and data from its own address (D008).
+# index.html holds a copy of it. An exception goes to the one address that needs it,
+# and gets a decision record. `no-cache` lets a browser keep a file but makes it ask
+# each time whether the file changed, so an old file from the cache does not meet a new one.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Cache-Control: no-cache

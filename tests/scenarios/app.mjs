@@ -348,7 +348,7 @@ export function sizeOf(parts) {
 
 /** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions} PageArgs */
 /** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
-/** @type {import('@playwright/test').Fixtures<{ app: App }, { root: string, address: string }, PageArgs, WorkerArgs>} */
+/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[] }, { root: string, address: string }, PageArgs, WorkerArgs>} */
 const fixtures = {
     root: [null, { option: true, scope: 'worker' }],
     address: [
@@ -359,6 +359,26 @@ const fixtures = {
             server.closeAllConnections();
         },
         { scope: 'worker' },
+    ],
+    // What any page of a scenario did against the content security policy. A scenario that ends with an entry here fails.
+    violations: [
+        async ({ context }, use) => {
+            const found = [];
+            await context.exposeBinding('reportViolation', (_, text) => found.push(text));
+            await context.addInitScript(() =>
+                document.addEventListener('securitypolicyviolation', (e) =>
+                    reportViolation(`${e.effectiveDirective}: ${e.blockedURI || 'inline'}`),
+                ),
+            );
+            context.on('console', (m) => {
+                if (/content security policy/i.test(m.text())) found.push(m.text());
+            });
+            await use(found);
+            // what a page has reported arrives before its answer to this
+            for (const page of context.pages()) await page.evaluate(() => {});
+            expect(found, 'nothing against the content security policy').toEqual([]);
+        },
+        { auto: true },
     ],
     app: async ({ page, address }, use, info) => {
         const app = new App(page, address, /\bdirect\b/.test(info.title));
