@@ -13,6 +13,7 @@ import {
     CHANGES,
     DESIGN,
     facts,
+    LIMITATION,
     lineAt,
     links,
     RECORD,
@@ -42,6 +43,9 @@ const WORKAROUND = [
     'Status',
 ];
 const KINDS = ['Missing option', 'Kernel design', 'Gap'];
+const LIMIT = ['What you see', 'Cause', 'What to do instead', 'Test', 'Ended by'];
+// The files whose tests `npm test` runs, and so the gate
+const TESTS = /^tests\/(?:.*\.test\.mjs|scenarios\/[^/]+\.spec\.mjs)$/;
 
 // Which row of the standard's table of limits holds for a file. The check fails on a row that is not here.
 const LIMITED = {
@@ -53,6 +57,7 @@ const LIMITED = {
     '`AGENTS.md`': (f) => f === 'AGENTS.md',
     Runbook: (f) => /^docs\/runbooks\/(?!README\.md$)/.test(f),
     Lesson: (f) => /^docs\/lessons\/(?!README\.md$)/.test(f),
+    Limitation: (f) => LIMITATION.test(f),
 };
 const isOverview = (f) => f.startsWith('docs/designs/D000-');
 const isDirection = (doc) =>
@@ -247,6 +252,7 @@ export function checkDocs(root, base) {
         }
 
     checkRegister(docs, files, read, fail);
+    checkLimitations(docs, files, read, fail);
 
     // Limits
     const standard = 'docs/standards/documentation.md';
@@ -390,6 +396,49 @@ function checkRegister(docs, files, read, fail) {
     }
     for (const { number, file, line } of marks)
         if (!live.has(number)) fail(file, line, `Workaround ${number} has no live entry in ${register}`);
+}
+
+/** The tests of an entry, each as [file, title]. The entry has every row, and a cause in a known form. */
+function testsOf(rows, wrong) {
+    for (const row of LIMIT) if (!rows[row]) wrong(`the entry has no row "${row}"`);
+    if (rows.Cause && !/^(?:Kernel|Plumbline)\. /.test(rows.Cause))
+        wrong('the cause must begin with "Kernel." or "Plumbline."');
+    const tests = [...(rows.Test || '').matchAll(/`([^`]+)`\]\([^)]*\), "([^"]+)"/g)].map((m) => [m[1], m[2]]);
+    if (rows.Test && !tests.length) wrong('the entry must name its test like [`file`](link), "title"');
+    return tests;
+}
+
+/** The register of limitations: the comments above the tests that name an entry, and the tests that the entries name, are the same. */
+function checkLimitations(docs, files, read, fail) {
+    const key = (...parts) => JSON.stringify(parts);
+    const marks = new Map(),
+        named = new Set();
+    for (const file of files.filter((f) => TESTS.test(f))) {
+        const text = read(file);
+        // a test that is not at the left margin stands in a group, which can be turned off as a whole
+        for (const m of text.matchAll(/^ *\/\/ Limitation: (.+)\n(?:test\(\s*(['"`])(.+?)\2,)?/gm)) {
+            const [test] = text.slice(m.index + m[0].length).split(/^test\b/m, 1);
+            marks.set(key(m[1], file, m[3]), {
+                name: m[1],
+                file,
+                line: lineAt(text, m.index),
+                off: /\b(?:skip|todo|fixme)\b\s*[:(,}]/.test(test),
+            });
+        }
+    }
+    for (const [entry, { text }] of [...docs].filter(([f]) => LIMITATION.test(f))) {
+        const name = entry.match(LIMITATION)[2],
+            wrong = (message) => fail(entry, 1, message);
+        for (const [file, title] of testsOf(facts(text), wrong)) {
+            named.add(key(name, file, title));
+            const mark = marks.get(key(name, file, title));
+            if (!mark) wrong(`${file} has no test "${title}" below a comment "Limitation: ${name}"`);
+            else if (mark.off) wrong(`${file} turns off the test "${title}"`);
+        }
+    }
+    for (const [mark, { name, file, line }] of marks)
+        if (!named.has(mark))
+            fail(file, line, `no entry ${name} in docs/limitations names the test below this comment`);
 }
 
 /** What a branch may change: an acceptance is nothing but status lines, and a frozen document only gets corrections. */

@@ -48,6 +48,7 @@ Plumbline saves the model in this browser after each change, and the next visit 
 Plumbline supports Chromium on a desktop computer, the one browser its tests run in.
 Chrome and Edge are built on Chromium, but the tests do not run in them.
 Firefox and Safari are planned and not yet tested ([ADR-0016](docs/decisions/0016-four-desktop-browsers.md)).
+[Browsers and devices](docs/limitations/browsers-and-devices.md) says exactly what was tested, and what never was.
 
 ## Versions
 
@@ -63,10 +64,7 @@ Models kept in the browser belong to one version: to carry one over, save it to 
 
 ## Known limits
 
-- There are no guides, section planes or groups inside groups.
-- Follow Me takes flat paths of straight edges, open or closed.
-- A face drawn alone can turn over when a line is drawn from its edge, and then shows its blue-gray back. The kernel offers no way to turn it.
-- Explode joins a group to the model, so both must be closed solids.
+[What does not work today](docs/limitations/README.md) lists what you may try today that does not do what you expect, with what to do instead.
 
 ## Run and test it on your computer
 

@@ -3,6 +3,7 @@ import path from 'node:path';
 
 export const DESIGN = /^docs\/designs\/(D\d{3})-[^/]+\.md$/;
 export const RECORD = /^docs\/decisions\/(\d{4})-[^/]+\.md$/;
+export const LIMITATION = /^docs\/limitations\/(live|retired)\/([^/]+)\.md$/;
 export const REPORT = /^docs\/reviews\/[^/]+\/reports\/([A-Z0-9]+)\.md$/;
 export const CHANGES = 'Changes after acceptance';
 

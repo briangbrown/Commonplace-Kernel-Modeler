@@ -1,0 +1,224 @@
+// The limits that users meet, each with its entry in docs/limitations/live. A limit that has an older test keeps it there.
+// A test that fails here says that the limit moved: correct its entry, or retire it.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { box, boxGroup, faceToward, FT, ft, ft3, level, moveBy, ok, UP } from './helpers.mjs';
+import { createCore } from './seam.mjs';
+
+const RED = '#ff0000',
+    GREEN = '#00ff00';
+
+/** What is loose in the root, or in the definition that an instance places. */
+function shape(core, instance) {
+    const { definitions, instances } = core.read(),
+        id = instance ? instances.find((i) => i.id === instance).definition : 'root';
+    const { counts, volume, closed } = definitions.find((d) => d.id === id);
+    return { faces: counts.faceCount, volume: volume && Number(ft3(volume).toFixed(2)), closed };
+}
+/** How many faces have each paint, in the root or in the definition that an instance places. */
+function paint(core, instance) {
+    const id = instance ? core.read().instances.find((i) => i.id === instance).definition : 'root',
+        count = {};
+    for (const { color } of core.faces(id)) count[color ?? 'none'] = (count[color ?? 'none'] ?? 0) + 1;
+    return count;
+}
+const group = async (core, faces = core.faces().map((f) => f.id)) =>
+    (await ok(core.run('makeGroup', { faces }))).instance;
+/** Erases the loose lines. */
+async function eraseLines(core) {
+    const lines = core.edges().filter((e) => e.wire);
+    await ok(core.run('erase', { entities: lines.map((e) => e.id) }));
+}
+/** A line from the corner of a 4 ft box, and an arc back to it. */
+async function outlineWithArc(core) {
+    await ok(core.run('line', { points: [ft(4, 4, 0), ft(8, 5, 0)] }));
+    return (await ok(core.run('arc', { start: ft(8, 5, 0), end: ft(4, 4, 0), bulge: ft(5.5, 6, 0) }))).faces;
+}
+
+// Limitation: combining-needs-solids
+test('Union, Subtract and Intersect refuse a group that is only an open shape, until it is closed', async () => {
+    const core = await createCore();
+    await box(core, 1, 1, 3, 3, 1);
+    await ok(core.run('erase', { entities: [faceToward(core, UP).id] }));
+    const tray = await group(core);
+    await ok(core.run('rectangle', { corners: level(-1, -1, 3, 3, 1) }));
+    const flat = await group(core),
+        solid = await boxGroup(core, 0, 0, 2, 2, 2);
+    const pairs = [
+        [tray, solid],
+        [solid, tray],
+        [flat, solid],
+        [solid, flat],
+    ];
+    const combine = (kind, pair) => core.run('boolean', { kind, instance: pair[0], other: pair[1] });
+    for (const kind of ['unite', 'subtract', 'intersect'])
+        for (const pair of pairs) assert.match((await combine(kind, pair)).message, /could not work out exactly/, kind);
+
+    await ok(core.run('rectangle', { corners: level(1, 1, 3, 3, 1), inside: tray }));
+    const [face] = core.faces(core.read().instances.find((i) => i.id === flat).definition);
+    await ok(core.run('push', { face: face.id, distance: FT, inside: flat }));
+    for (const kind of ['unite', 'subtract', 'intersect'])
+        for (const pair of pairs) {
+            await ok(combine(kind, pair));
+            assert.deepEqual(shape(core, pair[0]).closed, [true], kind);
+            await ok(core.undo());
+        }
+});
+
+// Limitation: copied-faces-become-a-group
+test('a copied window outline is a group of its own, and pushing it leaves the wall whole', async () => {
+    const core = await createCore();
+    await box(core, 0, 0, 20, 1, 9);
+    const at = (x0, x1) => [ft(x0, 0, 3), ft(x1, 0, 3), ft(x1, 0, 6), ft(x0, 0, 6)];
+    const { faces } = await ok(core.run('rectangle', { corners: at(2, 4) }));
+    const copied = await core.run('transform', { entities: faces, matrix: moveBy(6, 0, 0), copy: true });
+    assert.equal(copied.message, 'The copied geometry became a group.');
+    const {
+        instances: [copy],
+    } = copied.value;
+    const [face] = core.faces(core.read().instances[0].definition);
+    await ok(core.run('push', { face: face.id, distance: -FT, inside: copy }));
+    assert.deepEqual(shape(core), { faces: 7, volume: 180, closed: [true] });
+    // the outline drawn on the wall cuts it
+    await ok(core.run('push', { face: faces[0], distance: -FT }));
+    assert.equal(shape(core).volume, 174);
+});
+
+// Limitation: curve-at-a-corner-makes-no-face
+test('an outline closed with an arc makes a face on its own, and none at the corner of a box', async () => {
+    const alone = await createCore();
+    assert.equal((await outlineWithArc(alone)).length, 1);
+
+    const core = await createCore();
+    await box(core, 0, 0, 4, 4, 4);
+    assert.deepEqual(await outlineWithArc(core), []);
+    assert.deepEqual(shape(core), { faces: 6, volume: 64, closed: [false] });
+    await eraseLines(core);
+    assert.deepEqual(shape(core).closed, [true]);
+});
+
+// Limitation: explode-needs-closed-solids
+test('Explode refuses an open group, and a closed one beside a loose face or line', async () => {
+    const core = await createCore();
+    await ok(core.run('rectangle', { corners: level(0, 0, 4, 4) }));
+    const open = await group(core),
+        closed = await boxGroup(core, 10, 0, 14, 4, 4);
+    const refused = async (instance, message) => {
+        const r = await core.run('explode', { instance });
+        assert.equal(r.ok, false);
+        assert.match(r.message, message);
+    };
+    await refused(open, /^Only groups that are closed solids can be exploded\.$/);
+    for (const loose of [
+        () => core.run('rectangle', { corners: level(20, 0, 24, 4) }),
+        () => core.run('line', { points: [ft(20, 0, 0), ft(24, 0, 0)] }),
+    ]) {
+        await ok(loose());
+        await refused(closed, /the model must be closed solids for that/);
+        await ok(core.undo());
+    }
+    await ok(core.run('explode', { instance: closed }));
+});
+
+// Limitation: face-alone-turns-over
+test('a line up from the edge of a lone face turns the face over, and it still pushes into a solid once the line is erased', async () => {
+    const core = await createCore();
+    await ok(core.run('rectangle', { corners: level(0, 0, 8, 6) }));
+    assert.deepEqual(core.faces()[0].normal, UP);
+    await ok(core.run('line', { points: [ft(4, 0, 0), ft(4, 0, 3)] }));
+    const [face] = core.faces();
+    assert.deepEqual(
+        face.normal.map((n) => n + 0),
+        [0, 0, -1],
+    );
+    const push = () => ok(core.run('push', { face: face.id, distance: -5 * FT }));
+    await push();
+    assert.deepEqual(shape(core).closed, [false], 'the line in the wall, which is higher, keeps the solid open');
+    await ok(core.undo());
+    await eraseLines(core);
+    await push();
+    assert.deepEqual(shape(core), { faces: 6, volume: 240, closed: [true] });
+});
+
+// Limitation: follow-me-needs-a-flat-straight-path
+test('Follow Me refuses a path with an arc, and a path that is not flat', async () => {
+    for (const [name, args, message] of /** @type {[string, any, RegExp][]} */ ([
+        [
+            'arc',
+            { start: ft(0, 0, 0), end: ft(10, 0, 0), bulge: ft(5, 3, 0) },
+            /follows straight edges only; this path has a curved edge/,
+        ],
+        [
+            'line',
+            { points: [ft(0, 0, 0), ft(5, 0, 0), ft(5, 5, 0), ft(5, 5, 5)] },
+            /needs a flat path; these edges do not lie in one plane/,
+        ],
+    ])) {
+        const core = await createCore();
+        await ok(core.run(name, args));
+        const path = core.edges().map((e) => e.id);
+        const { faces } = await ok(
+            core.run('rectangle', { corners: [ft(0, -1, -1), ft(0, 1, -1), ft(0, 1, 1), ft(0, -1, 1)] }),
+        );
+        const r = await core.run('followMe', { path, profile: faces[0] });
+        assert.equal(r.ok, false);
+        assert.match(r.message, message);
+    }
+});
+
+// Limitation: paint-is-lost-when-solids-combine
+test('paint of the second group is lost in a union, a subtraction and an intersection', async () => {
+    for (const [kind, left] of Object.entries({
+        unite: { [RED]: 6, none: 5 },
+        subtract: { [RED]: 6, none: 2 },
+        intersect: { [RED]: 4, none: 2 },
+    })) {
+        const core = await createCore();
+        const first = await boxGroup(core, 0, 0, 4, 4, 4),
+            second = await boxGroup(core, 2, 2, 6, 6, 6);
+        await ok(core.run('paint', { instances: [first], color: RED }));
+        await ok(core.run('paint', { instances: [second], color: GREEN }));
+        await ok(core.run('boolean', { kind, instance: first, other: second }));
+        assert.deepEqual(paint(core, first), left, kind);
+    }
+});
+
+// Limitation: paint-is-lost-when-solids-combine
+test('Explode and Follow Me lose the paint', async () => {
+    const core = await createCore();
+    const first = await boxGroup(core, 0, 0, 4, 4, 4),
+        second = await boxGroup(core, 10, 0, 14, 4, 4);
+    for (const [instance, color] of [
+        [first, RED],
+        [second, GREEN],
+    ])
+        await ok(core.run('paint', { instances: [instance], color }));
+    await ok(core.run('explode', { instance: first }));
+    assert.deepEqual(paint(core), { [RED]: 6 }, 'kept, because the model was empty');
+    await ok(core.run('explode', { instance: second }));
+    assert.deepEqual(paint(core), { [RED]: 6, none: 6 });
+
+    const sweep = await createCore();
+    await ok(sweep.run('line', { points: [ft(0, 0, 0), ft(10, 0, 0)] }));
+    const path = sweep.edges().map((e) => e.id);
+    const { faces } = await ok(
+        sweep.run('rectangle', { corners: [ft(0, -1, -1), ft(0, 1, -1), ft(0, 1, 1), ft(0, -1, 1)] }),
+    );
+    await ok(sweep.run('paint', { faces, color: RED }));
+    const { instance } = await ok(sweep.run('followMe', { path, profile: faces[0] }));
+    assert.deepEqual(paint(sweep, instance), { none: 6 });
+});
+
+// Limitation: paint-reaches-every-copy
+test('painting a copy paints the original too, until the copy is made unique', async () => {
+    const core = await createCore();
+    const post = await boxGroup(core, 0, 0, 1, 1, 8);
+    const {
+        instances: [copy],
+    } = await ok(core.run('transform', { instances: [post], matrix: moveBy(10, 0, 0), copy: true }));
+    await ok(core.run('paint', { instances: [copy], color: RED }));
+    assert.deepEqual([paint(core, post), paint(core, copy)], [{ [RED]: 6 }, { [RED]: 6 }]);
+    await ok(core.run('makeUnique', { instance: copy }));
+    await ok(core.run('paint', { instances: [copy], color: GREEN }));
+    assert.deepEqual([paint(core, post), paint(core, copy)], [{ [RED]: 6 }, { [GREEN]: 6 }]);
+});

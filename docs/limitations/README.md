@@ -1,0 +1,33 @@
+# What does not work today
+
+What you may try in Plumbline today that does not do what you expect, and what to do instead.
+Each entry links to a page with the cause, and with the work that will end the limit, if any is planned.
+
+| What does not work | What to do instead |
+| --- | --- |
+| [Union, Subtract and Intersect need a solid in both groups](live/combining-needs-solids.md) | Close the open shape first. Double-click its group, then push its flat face into a solid, or draw the face that is missing. |
+| [Copied faces and lines become a group](live/copied-faces-become-a-group.md) | Draw each outline on the wall itself. |
+| [An outline closed with an arc makes no face at the corner of a solid](live/curve-at-a-corner-makes-no-face.md) | Draw the outline away from the solid, make it a group with G, and move the group to the corner. |
+| [Explode works only with closed solids](live/explode-needs-closed-solids.md) | Make the loose faces and lines a group of their own, or erase them. To change an open group, double-click it and edit it from inside. |
+| [A face drawn alone can turn over](live/face-alone-turns-over.md) | Go on working: only the side that you see has changed, not the shape, and a solid shows only the fronts of its faces. Erase the line before you push the face into a solid, because a line that stays in the wall can keep the solid open. |
+| [Follow Me takes only flat paths of straight edges](live/follow-me-needs-a-flat-straight-path.md) | Draw a curve as a run of short straight lines. Follow each flat part of any other path on its own. |
+| [Intersect is refused when two groups do not overlap](live/intersect-needs-an-overlap.md) | Move one group into the other first. |
+| [The browser keeps only one model](live/one-model-in-the-browser.md) | Save every model that you want to keep as a file, and work in one tab. |
+| [Paint is lost when solids are combined](live/paint-is-lost-when-solids-combine.md) | Combine the solids first, then paint. |
+| [Painting one copy of a group paints them all](live/paint-reaches-every-copy.md) | Select the copy and press Make unique before you paint it. |
+| [A shape that touches a solid only at a corner becomes a group](live/shape-at-a-corner-becomes-a-group.md) | Double-click the group to go on with the shape, for example to push it up. |
+| [Undo goes back 48 steps at most](live/undo-reaches-48-steps.md) | Save a file before a long change that you may want to take back. |
+
+Three things are not in this list:
+
+- **Browsers and devices.** [Browsers and devices](browsers-and-devices.md) says where Plumbline was tested, and where it never was.
+- **Features that do not exist yet.** They are on the [roadmap](../roadmap.md), for example [guides](../designs/D014-inference-guides.md#work-items), [section planes](../designs/D017-sections.md#work-items) and [groups inside groups](../designs/D016-objects.md#work-items).
+- **Other faults.** The [review of December 2026](../reviews/2026-12/README.md) describes them. The [first phase of the roadmap](../roadmap.md#phase-0-safe-ground) repairs the most serious ones now. Others wait for a later phase, for example [a site of several kilometers that is blank after Zoom to fit](../designs/D020-views-scenes.md#work-items).
+
+## For people who change Plumbline
+
+- An entry is one file in the folder `live`, with the five rows of its neighbors. Its title says the limit in one sentence. `npm run update:docs` copies the title and what to do instead into the table above.
+- The cause begins with "Kernel." or "Plumbline.". A workaround or a kernel request is linked, not repeated.
+- The test asserts the limited behavior, so it fails when the limit moves. The line above the test is a comment, `// Limitation: explode-needs-closed-solids`, with the name of the entry's file.
+- `npm run check:docs` fails when an entry names no test, when no test with that title stands below that comment at the left margin, when that test holds a `skip` or a `todo`, or when a test names an entry that is gone. It reads the tests and does not run them.
+- When a limit moves, correct its entry. When it is gone, its entry moves to a folder `retired`, and its test then shows that the limit is gone. Link the retired entry by hand below a heading "Retired" on this page.

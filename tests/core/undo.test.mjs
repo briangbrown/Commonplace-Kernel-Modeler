@@ -50,12 +50,14 @@ const pushes = (core, count, { definition, inside } = /** @type {{ definition?: 
             }),
     );
 
+// Limitation: undo-reaches-48-steps
 test('sixty pushes of a new model leave 48 steps, and each undoes and redoes exactly', async () => {
     const core = await createCore();
     await box(core, 0, 0, 4, 4, 4);
     assert.equal(await backAndForth(core, await record(core, pushes(core, 60))), CAP);
 });
 
+// Limitation: undo-reaches-48-steps
 test('inside a group, which has a shorter history in the kernel, 42 steps are left', async () => {
     const core = await createCore();
     // a loose face and a loose edge, so that making the group takes two steps the undo list does not know
@@ -68,6 +70,7 @@ test('inside a group, which has a shorter history in the kernel, 42 steps are le
     assert.equal(await backAndForth(core, await record(core, pushes(core, 60, { definition, inside }))), SHORT_CAP);
 });
 
+// Limitation: undo-reaches-48-steps
 test('a model that was opened keeps 42 steps too', async () => {
     const before = await createCore(),
         core = await createCore();

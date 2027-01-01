@@ -146,6 +146,7 @@ test('an untouched tab says that it is not saved as soon as another tab has save
         .toMatch(/not saved automatically: another tab has changed the stored model\. Use Save/);
 });
 
+// Limitation: one-model-in-the-browser
 test('when two tabs edit, the first to save keeps its work, and the other says that it is not saved', async ({
     app,
 }) => {
@@ -213,6 +214,7 @@ const lineThenReplace = (app, file = null) =>
         ],
     );
 
+// Limitation: one-model-in-the-browser
 test('New keeps the model it replaces as the previous copy, with the last change before it', async ({ app }) => {
     await storeBox(app);
     await lineThenReplace(app);

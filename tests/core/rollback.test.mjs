@@ -60,6 +60,7 @@ test('refused at the second step: loose edges erased, then their outline makes n
     await takenBack(core, () => core.run('closeChainAsGroup', bent), /not flat/);
 });
 
+// Limitation: intersect-needs-an-overlap
 test('refused at the third step: a shared group gets a definition of its own, then the kernel refuses to intersect', async () => {
     const core = await createCore();
     const a = await boxGroup(core, 0, 0, 4, 4, 4),

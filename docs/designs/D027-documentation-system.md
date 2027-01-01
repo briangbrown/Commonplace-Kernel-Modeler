@@ -122,7 +122,7 @@ Rows 9 and 10 have no code mark, so D027-4 adds two comments.
 | `retired/<slug>.md` | The entry, with the test that shows the limit is gone. |
 
 A missing feature belongs on the roadmap: an entry describes something a user can attempt today and be surprised by.
-Its test asserts the limited behavior, so a failure means the limit moved and the entry must change.
+Its test names it and asserts the limited behavior, so a failure means the limit moved and the entry must change.
 
 ### Generated reference
 

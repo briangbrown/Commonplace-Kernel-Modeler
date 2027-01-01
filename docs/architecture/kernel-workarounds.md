@@ -9,7 +9,7 @@ The review ran the first eight against 0.2.0 and found each still needed (KA-6; 
 The last two answer refusals that the review recorded (KA-18, KA-10), confirmed for this register ([measurements](../reviews/2026-12/measurements.md)).
 
 One known behavior has no workaround.
-A lone flat face can show its back after a line is drawn from its edge, and no verb reverses a face.
+[A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
 
 ## Workaround 1: A push of a ring leaves its walls open when a flat face fills the hole
 
