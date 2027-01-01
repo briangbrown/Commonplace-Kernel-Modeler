@@ -61,10 +61,10 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
-| 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `resetTools`, `enterGroup`, `pickEntity` |
+| 9 Tools | 16 tool objects, status, group entry | `tools`, `setTool`, `setStatus`, `placeStatus`, `resetTools`, `enterGroup`, `pickEntity` |
 | 10 Input | Pointer, wheel, touch, keyboard | `evOf`, `pointerEnd`, `applyTyped` |
-| 11 Interface | Toolbar, 25 commands, info panel, preferences | `commands`, `buildInterface`, `updatePanel` |
-| 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `restore`, `openText`, `exportText`, `exportPicture` |
+| 11 Interface | Toolbar, 25 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel` |
+| 12 Files | Autosave, open, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `restore`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
 | 14 Start | Start-up and the test hook | `replaceNow`, `start` |
 
@@ -82,7 +82,7 @@ This is Push/Pull; the other modeling tools commit the same way.
 8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
 9. If the action is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
 10. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
-11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `scheduleAutosave`, which starts an autosave 300 ms later.
+11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `documentChanged`, which notes the work and starts an autosave 300 ms later.
 
 Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView`, `onDocument.left` and `onDocument.changed`.
 If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
@@ -123,7 +123,8 @@ All state is global to the module, and whoever changes it must call the refresh 
 | Fields on tools | The gesture in progress; in Push/Pull, Move and Rotate the last edit, for typed values; in Follow Me the path | Each tool; `resetTools` |
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
-| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `autosaveNow`; `savePrefs` |
+| `work`, `news` | The models with work that is in no saved file, and the text each was stored as; whether the notice bar still tells of the model restored at the start | Section 12; `commands.save`; `start` |
+| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `writeStored`, `removePrevious`; `savePrefs` |
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
 So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
@@ -151,14 +152,14 @@ The browser keeps one model, the stored model, under `plumbline.autosave.v1`.
 `autosaveNow` runs 300 ms after a change, when the page is hidden or left, and before New and Open replace the document.
 It writes only when all three conditions of [D001](../designs/D001-stabilization.md) hold:
 
-1. The tab is attached: it opened at the plain address, and restored the stored model or found none.
+1. The tab is attached: it opened at the plain address, and restored the stored model or found none, or the user chose to keep this tab's model.
 2. Its document changed since its last write.
 3. Nobody else has written since.
 
 | Key | Holds |
 | --- | --- |
 | `plumbline.autosave.v1` | The document as text. Every earlier build reads and writes it. |
-| `plumbline.autosave.v1.meta` | `stamp`, new at each write; `savedAt`; `size` and `checksum` of the text; `previous`, which says when the previous copy was saved and whether New or Open replaced it. |
+| `plumbline.autosave.v1.meta` | `stamp`, new at each write; `savedAt`; `size` and `checksum` of the text; `previous`, which says when the previous copy was saved and what replaced it: `new`, `open`, `keep` or `restore`. |
 | `plumbline.autosave.v1.previous` | The text of the model last replaced. Never an empty model. |
 
 The key of the previous copy says whether there is one.
@@ -171,22 +172,44 @@ The first release writes the text alone, with a new kernel stamp in it each time
 A document whose text is stored already is not written again: the new mark would stop another tab from saving, although the model is the same.
 
 A write that puts a later model in the place of an earlier one copies the earlier one first, then writes the text, then the record.
-If the copy does not fit, nothing is written.
+If the copy does not fit, nothing is written, and if the text does not, `writeStored` puts back the copy that was there.
 `onDocument.replacing` runs before New, Open and a redo of them replace the document, and stores the last change.
 If that write fails, `unstored` keeps the number of the model, and no later model is written until undo returns to it, or to an earlier one, and that is stored.
-So no write takes the model that was last replaced out of storage, even if the page ends between two writes.
+So no write takes the model that was last replaced out of storage, even if the page ends between two writes, unless the user chooses "Replace the stored model, keeping no copy".
 Undo of New or Open copies nothing, because the previous copy may be all that holds the model it goes back to.
 `doc.id` counts the models up in the order they came, and tells which one is later.
+`doc.by` says what brought the model, and `replacedBy` decides from the two whether a write needs a copy.
 
-`saving.state` says what is true of the tab, and `setSaving` shows the reason at the end of the status line (`#unsaved`), unless the state is `saved`.
+### The state of saving, and what the user can do
 
-| State | When | Writes |
-| --- | --- | --- |
-| `saved` | The tab is attached. | Yes |
-| `detached` | `?sample` or `?empty` opened the tab. | Never |
-| `paused` | Another tab, or an earlier build, wrote the stored model. | Never |
-| `unreadable` | The stored model could not be opened. The tab starts with an empty model. | Never |
-| `failed` | Storage is full or off, or the write failed. | Tries again at the next change, unless `unstored` forbids it |
+`saving.state` says what is true of the tab, and `saving.reason` why.
+`setSaving` sets both, and `showSaving` shows them in the notice bar.
+
+| State | When | Writes | Buttons |
+| --- | --- | --- | --- |
+| `saved` | The tab is attached. | Yes | After a restore: Restore the previous model, Close |
+| `detached` | `?sample` or `?empty` opened the tab. | Never | Save a file, Keep this model here |
+| `paused` | Another tab, or an earlier build, wrote the stored model, also beside one that this tab could not open. | Never | Save a file, Keep this copy, Load the other |
+| `paused` | The stored model was removed: by the user, or by another tab. | Never | Save a file, Keep this model here |
+| `unreadable` | The stored model could not be opened. The tab starts with an empty model. | Never | Download it, Start a new model. Once something is drawn: Save a file, Keep this model here, Download it |
+| `failed` | Storage is full or off, or the write failed. | Tries again at the next change, unless `unstored` forbids it | Save a file. On full storage also Remove the previous copy, or Replace the stored model, keeping no copy, whichever makes room |
+
+- **Keep this model here, Keep this copy and Start a new model** are one function, `keepHere`. This tab's model becomes the stored one, and the one that was stored becomes the previous copy, unless it is empty or the same model. The tab is attached from then on. If the copy does not fit, nothing is written, the button stays for another try, and Replace the stored model, keeping no copy, joins it.
+- **Load the other** (`loadOther`) opens the stored model as one step and attaches the tab. It writes nothing, because a write would pause the other tab. Undo brings back this tab's model together with its state of saving, so an older model is never written over the newer one.
+- **Restore the previous model** (`restorePrevious`) opens the previous copy as one step. The next write changes the two texts over, and so does the write after an undo. A copy that the reader refuses stays where it is, and a notice offers it as a file, also after another model has taken its place in storage.
+- An action that writes runs on the edit queue, and only while the state it was offered for still holds.
+
+Leaving the page makes the browser ask first in every state except `saved`, if `losesWork` finds work that is saved nowhere.
+`work` keeps one entry for each model that was changed in this tab since it was last saved as a file.
+The entry holds the mark of the text when the model was stored, and is compared with what storage holds at that moment, because another tab or the user can have replaced or removed it since.
+The models that undo and redo lead back to count too: after New, the drawing before it is still in the tab.
+New, Open, a refused edit and a change of units make no entry.
+So a model that was only restored is no work, and a tab with nothing else closes without a question, even when the stored model was removed.
+
+`showNotice` in section 11 makes the bar: it takes a key, a text and a list of buttons, and an empty text removes the notice.
+The bar shares its place with the bar of an edited group, at the top of the viewport, and only the notices themselves take the pointer.
+The keyboard handler of section 10 leaves Enter and Space to a button in a notice.
+Other buttons do not get those keys yet: that is D001-9 of [D001](../designs/D001-stabilization.md).
 
 ## The test hook window.plumbline
 
@@ -198,10 +221,10 @@ They include the live document, `state`, `history`, `ops`, `tools`, `commands` a
 Neither set is a public interface, and neither has a version (API-4).
 
 `?empty` starts with a blank model and `?sample` with the sample.
-Neither tab is autosaved.
+Neither tab is autosaved, until the user chooses to keep its model.
 Otherwise `start` restores the stored model, or builds the sample when there is none.
 A stored model that the reader refuses is left as it is: the page starts with an empty model, says why, and does not autosave in that tab.
-There is no way yet to download that model or to store new work again: D001-3 of [D001](../designs/D001-stabilization.md) adds both.
+The notice bar offers that model as a file, and a way to [store new work](#the-state-of-saving-and-what-the-user-can-do) again.
 
 ## Build and deployment
 

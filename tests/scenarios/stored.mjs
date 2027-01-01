@@ -1,0 +1,66 @@
+// What the scenarios about saving share: the model that the browser keeps, and a browser without room for it.
+import { expect } from './app.mjs';
+
+export const KEY = 'plumbline.autosave.v1';
+export const plain = (text) => text && JSON.parse(text);
+export const storedText = (app) => app.page.evaluate((key) => localStorage.getItem(key), KEY);
+/** What the browser keeps: the stored model and the previous copy, as `app.contents()` gives a model, and the record about them. */
+export async function kept(app) {
+    const [stored, previous, meta] = await app.page.evaluate(
+        (key) => ['', '.previous', '.meta'].map((end) => localStorage.getItem(key + end)),
+        KEY,
+    );
+    return { stored: plain(stored), previous: plain(previous), meta: JSON.parse(meta) };
+}
+/** What the notice bar says about saving, with its buttons: '' while this tab is saved. */
+export const warning = async (app) => (await app.notices()).join('\n');
+/** Takes storage off, as an init script. */
+export const storageOff = () =>
+    Object.defineProperty(window, 'localStorage', {
+        get() {
+            throw new DOMException('Access is denied.', 'SecurityError');
+        },
+    });
+/** Set-up: a box was drawn at the plain address, and stored. Answers with it. */
+export async function storeBox(app) {
+    await app.open('');
+    await app.command('new');
+    await app.box(6, 4, 3);
+    await app.idle();
+    const box = await app.contents();
+    expect((await kept(app)).stored, 'the box is stored').toEqual(box);
+    expect(await warning(app), 'a tab that is saved says nothing').toBe('');
+    return box;
+}
+export const line = (app, y = 6) =>
+    app.lines([
+        [
+            [0, y, 0],
+            [5, y, 0],
+        ],
+    ]);
+/** Opens a file that holds a model, and waits for the message that says so. */
+export async function openFile(app, contents) {
+    await app.openFile({
+        name: 'other.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(contents)),
+    });
+    await expect.poll(() => app.status()).toBe('Opened.');
+}
+/** Uses up the room that storage has left, except for `room` characters. */
+export const fill = (app, room = 0) =>
+    app.page.evaluate((room) => {
+        localStorage.setItem('spare', 'x'.repeat(room));
+        for (let i = 0, s = 'x'.repeat(2 ** 22); s; i++)
+            try {
+                localStorage.setItem(`filler${i}`, s);
+            } catch {
+                s = s.slice(0, s.length >> 1);
+            }
+        localStorage.removeItem('spare');
+    }, room);
+export const free = (app) =>
+    app.page.evaluate(() => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('filler')) localStorage.removeItem(k);
+    });

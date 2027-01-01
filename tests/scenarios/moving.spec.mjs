@@ -30,8 +30,8 @@ test('a turn by the pointer to 62° snaps to 60°', async ({ app }) => {
     await app.view('top');
     await app.press('q');
     await app.click([0, 0, 0]);
-    await app.click([7, 0, 0]);
-    await app.click([7 * Math.cos((62 * Math.PI) / 180), 7 * Math.sin((62 * Math.PI) / 180), 0]);
+    await app.click([6.2, 0, 0]);
+    await app.click([6.2 * Math.cos((62 * Math.PI) / 180), 6.2 * Math.sin((62 * Math.PI) / 180), 0]);
     const { matrix } = (await app.model()).groups[0];
     expect((Math.atan2(matrix[1], matrix[0]) * 180) / Math.PI).toBeCloseTo(60, 6);
 });

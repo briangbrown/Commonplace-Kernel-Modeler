@@ -25,7 +25,7 @@ test('a line finds the axes, and the level of a point it rested on', async ({ ap
     await app.box(6, 4, 3);
     await app.press('l');
     await app.click([0, 0, 3]);
-    await app.hover([0, 0, 5.5]);
+    await app.hover([0, 0, 4.5]);
     expect(await app.snap(), 'rubber line snaps to the blue axis').toBe('On Blue Axis');
     await app.press('Escape');
     // rest on a corner to remember it, then a vertical line from elsewhere finds its level

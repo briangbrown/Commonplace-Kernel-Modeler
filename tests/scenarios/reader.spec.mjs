@@ -187,9 +187,9 @@ for (const [name, why] of [
         app,
     }) => {
         const text = readFileSync(refused.find((f) => f.name === name).path, 'utf8'),
-            unsaved = app.page.locator('#unsaved');
+            unsaved = app.page.locator('#notice-saving');
         const notSaved =
-            /^This tab is not saved automatically: your stored model could not be opened, and was left as it is\. Use Save/;
+            /^This tab is not saved automatically: your stored model could not be opened, and was left as it is\..*Download it/;
         await returning(app, text);
         expect((await app.session()).status).toEqual({ text: `Your last model was not opened: ${why}`, error: true });
         expect(await app.model()).toMatchObject({ faces: 0, edges: 0, groups: [] });
@@ -215,7 +215,7 @@ test('a tab that is saved does not say otherwise', async ({ app }) => {
     await app.open('');
     await app.box(2, 2, 2);
     await app.reload();
-    await expect(app.page.locator('#unsaved')).toHaveText('');
+    expect(await app.notices()).toEqual(['Restored your last model, saved less than a minute ago. [Close]']);
 });
 
 test("Plumbline opens a file without breaking a rule of the site's security policy", async ({ app }) => {

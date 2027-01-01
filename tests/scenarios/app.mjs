@@ -170,10 +170,15 @@ export class App {
         await this.page.click(`[data-cmd="${name}"]`);
         await this.drawn();
     }
-    /** What a button downloads, or null when nothing arrives. */
-    async download(name) {
+    /** Clicks a button of the notices over the viewport by its label. */
+    async choose(label) {
+        await this.page.locator('#notices').getByRole('button', { name: label, exact: true }).click();
+        await this.drawn();
+    }
+    /** What a command, or another action such as `() => app.choose('Save a file')`, downloads, or null when nothing arrives. */
+    async download(action) {
         const arrives = this.page.waitForEvent('download', { timeout: 10_000 }).catch(() => null);
-        await this.command(name);
+        await (typeof action === 'string' ? this.command(action) : action());
         const file = await arrives;
         return (
             file && {
@@ -207,6 +212,17 @@ export class App {
     }
     session() {
         return this.page.evaluate(() => plumbline.session());
+    }
+    /** The notices over the viewport, each as its text and then its buttons in brackets: `Restored your last model. [Close]`. */
+    notices() {
+        return this.page.evaluate(() =>
+            [...document.querySelectorAll('.notice')].map((n) =>
+                [
+                    n.querySelector('p').textContent,
+                    ...[...n.querySelectorAll('button')].map((b) => `[${b.textContent}]`),
+                ].join(' '),
+            ),
+        );
     }
     /** The label beside the cursor, or '' when there is none. */
     snap() {

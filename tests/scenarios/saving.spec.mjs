@@ -1,62 +1,6 @@
 // The autosave rule (D001): the browser keeps one model, and no link, tab, New or Open may destroy it.
 import { expect, FT, test } from './app.mjs';
-
-const KEY = 'plumbline.autosave.v1';
-const plain = (text) => text && JSON.parse(text);
-const storedText = (app) => app.page.evaluate((key) => localStorage.getItem(key), KEY);
-/** What the browser keeps: the stored model and the previous copy, as `app.contents()` gives a model, and the record about them. */
-async function kept(app) {
-    const [stored, previous, meta] = await app.page.evaluate(
-        (key) => ['', '.previous', '.meta'].map((end) => localStorage.getItem(key + end)),
-        KEY,
-    );
-    return { stored: plain(stored), previous: plain(previous), meta: JSON.parse(meta) };
-}
-/** What the status line says about saving: '' while this tab is saved. */
-const warning = (app) => app.page.evaluate(() => document.querySelector('#unsaved')?.textContent ?? '');
-/** Set-up: a box was drawn at the plain address, and stored. Answers with it. */
-async function storeBox(app) {
-    await app.open('');
-    await app.command('new');
-    await app.box(6, 4, 3);
-    await app.idle();
-    const box = await app.contents();
-    expect((await kept(app)).stored, 'the box is stored').toEqual(box);
-    expect(await warning(app), 'a tab that is saved says nothing').toBe('');
-    return box;
-}
-const line = (app, y = 6) =>
-    app.lines([
-        [
-            [0, y, 0],
-            [5, y, 0],
-        ],
-    ]);
-/** Opens a file that holds a model, and waits for the message that says so. */
-async function openFile(app, contents) {
-    await app.openFile({
-        name: 'other.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(JSON.stringify(contents)),
-    });
-    await expect.poll(() => app.status()).toBe('Opened.');
-}
-/** Uses up the room that storage has left, except for `room` characters. */
-const fill = (app, room = 0) =>
-    app.page.evaluate((room) => {
-        localStorage.setItem('spare', 'x'.repeat(room));
-        for (let i = 0, s = 'x'.repeat(2 ** 22); s; i++)
-            try {
-                localStorage.setItem(`filler${i}`, s);
-            } catch {
-                s = s.slice(0, s.length >> 1);
-            }
-        localStorage.removeItem('spare');
-    }, room);
-const free = (app) =>
-    app.page.evaluate(() => {
-        for (const k of Object.keys(localStorage)) if (k.startsWith('filler')) localStorage.removeItem(k);
-    });
+import { fill, free, kept, KEY, line, openFile, plain, storageOff, storeBox, storedText, warning } from './stored.mjs';
 
 for (const link of ['?sample', '?empty']) {
     test(`a link that ends in ${link} leaves the stored model alone, and the tab says that it is not saved`, async ({
@@ -69,13 +13,15 @@ for (const link of ['?sample', '?empty']) {
         const said = await warning(app);
         for (const width of [1360, 600]) {
             await app.page.setViewportSize({ width, height: 860 });
-            await expect(app.page.locator('#unsaved'), `seen in a window ${width} pixels wide`).toBeInViewport({
+            await expect(app.page.locator('#notices .notice'), `seen in a window ${width} pixels wide`).toBeInViewport({
                 ratio: 1,
             });
         }
         await app.open('');
         expect(await app.contents(), 'back at the plain address').toEqual(box);
-        expect(said).toMatch(/not saved automatically: it was opened from a link\. Use Save/);
+        expect(said).toMatch(
+            /not saved automatically: it was opened from a link\. \[Save a file\] \[Keep this model here\]$/,
+        );
     });
 }
 
@@ -143,7 +89,9 @@ test('an untouched tab says that it is not saved as soon as another tab has save
     await line(other);
     await expect
         .poll(() => warning(app))
-        .toMatch(/not saved automatically: another tab has changed the stored model\. Use Save/);
+        .toMatch(
+            /not saved automatically: another tab has changed the stored model\. \[Save a file\] \[Keep this copy\] \[Load the other\]$/,
+        );
 });
 
 // Limitation: one-model-in-the-browser
@@ -159,7 +107,9 @@ test('when two tabs edit, the first to save keeps its work, and the other says t
     await line(app, 8);
     await app.idle();
     expect((await kept(app)).stored).toEqual(first);
-    expect(await warning(app)).toMatch(/not saved automatically: another tab has changed the stored model\. Use Save/);
+    expect(await warning(app)).toMatch(
+        /not saved automatically: another tab has changed the stored model\. \[Save a file\] \[Keep this copy\] \[Load the other\]$/,
+    );
     expect([(await app.session()).save, (await other.session()).save]).toEqual(['paused', 'saved']);
 });
 
@@ -361,7 +311,9 @@ test('without room for the previous copy, New and Open leave the stored model, a
     await app.command('new');
     await app.idle();
     expect(await kept(app)).toMatchObject({ stored: box, previous: null });
-    expect(await warning(app)).toMatch(/not saved automatically: the browser’s storage is full\. Use Save/);
+    expect(await warning(app)).toMatch(
+        /not saved automatically: the browser’s storage is full\. \[Save a file\] \[Replace the stored model, keeping no copy\]$/,
+    );
     await app.command('undo');
     await app.idle();
     expect(await kept(app), 'back at the opened model, which would fit').toMatchObject({ stored: box, previous: null });
@@ -402,7 +354,9 @@ for (const [what, change] of /** @type {[string, (app: any, box?: any) => Promis
         await line(app);
         await app.idle();
         expect(await kept(app), 'nothing was written').toEqual(before);
-        expect(await warning(app)).toMatch(/not saved automatically: the browser’s storage is full\. Use Save/);
+        expect(await warning(app)).toMatch(
+            /not saved automatically: the browser’s storage is full\. \[Save a file\] \[Replace the stored model, keeping no copy\]$/,
+        );
         await free(app);
         await app.press('Control+z', 'Control+z');
         await app.idle();
@@ -426,7 +380,9 @@ test('New after an undo that did not fit in storage leaves the previous copy, wh
     await app.command('new');
     await app.idle();
     expect(await kept(app)).toMatchObject({ stored: small, previous: box });
-    expect(await warning(app)).toMatch(/not saved automatically: the browser’s storage is full\. Use Save/);
+    expect(await warning(app)).toMatch(
+        /not saved automatically: the browser’s storage is full\. \[Save a file\] \[Replace the stored model, keeping no copy\]$/,
+    );
     await free(app);
     await app.command('undo');
     await app.idle();
@@ -461,7 +417,7 @@ test('a tab says when storage is full, and saves again when there is room', asyn
     await line(app);
     await app.idle();
     expect((await kept(app)).stored, 'the last model that fitted').toEqual(box);
-    expect(await warning(app)).toMatch(/not saved automatically: the browser’s storage is full\. Use Save/);
+    expect(await warning(app)).toMatch(/not saved automatically: the browser’s storage is full\. \[Save a file\]$/);
     await free(app);
     await line(app, 8);
     await app.idle();
@@ -470,16 +426,10 @@ test('a tab says when storage is full, and saves again when there is room', asyn
 });
 
 test('a tab says when storage is off', async ({ app }) => {
-    await app.page.addInitScript(() =>
-        Object.defineProperty(window, 'localStorage', {
-            get() {
-                throw new DOMException('Access is denied.', 'SecurityError');
-            },
-        }),
-    );
+    await app.page.addInitScript(storageOff);
     await app.open('');
     expect((await app.model()).groups.length, 'the sample opens').toBeGreaterThan(0);
-    expect(await warning(app)).toMatch(/not saved automatically: storage is off in this browser\. Use Save/);
+    expect(await warning(app)).toMatch(/not saved automatically: storage is off in this browser\. \[Save a file\]$/);
     await line(app, 20);
     await app.idle();
     expect((await app.session()).save).toBe('failed');
@@ -504,7 +454,7 @@ for (const [what, damage] of /** @type {[string, (t: string) => string][]} */ ([
         expect((await storedText(app)) === text, 'the same text after an edit, New and leaving').toBe(true);
         expect([edges, groups.length]).toEqual([0, 0]);
         expect(said).toMatch(
-            /not saved automatically: your stored model could not be opened, and was left as it is\. Use Save/,
+            /not saved automatically: your stored model could not be opened, and was left as it is\. \[Download it\] \[Start a new model\]$/,
         );
     });
 }
