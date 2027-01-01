@@ -69,8 +69,8 @@ const FAULTS = [
     [
         'a type error',
         'src/app.js',
-        (code) => code.replace('K.sweep(', 'K.sweepAlong('),
-        /:\d+: TS\d+: Property 'sweepAlong' does not exist/,
+        (code) => code.replace('K.sweep(', 'K.swoop('),
+        /:\d+: TS\d+: Property 'swoop' does not exist/,
     ],
     [
         'a wrong name of three.js',

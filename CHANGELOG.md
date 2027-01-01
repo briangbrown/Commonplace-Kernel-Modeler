@@ -10,6 +10,11 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Changed
+
+- Plumbline uses version 0.2.1 of its geometry kernel, which refuses more damaged files when it opens them.
+- Follow Me takes a profile around a closed path whose sides are short for it, such as a star. An offset takes one of the steps that Undo goes back, where it took two.
+
 ## 0.1.0 (2027-01-01)
 
 The first release with a number.

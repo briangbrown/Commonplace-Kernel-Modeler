@@ -30,7 +30,7 @@ body:
     attributes:
       label: Build
       description: The line at the bottom of the panel on the right. If there is none, the address you opened and the date.
-      placeholder: Version 0.1.0 (1a2b3c4), kernel 0.2.0
+      placeholder: Version 0.1.0 (1a2b3c4), kernel 0.2.1
     validations:
       required: true
   - type: input

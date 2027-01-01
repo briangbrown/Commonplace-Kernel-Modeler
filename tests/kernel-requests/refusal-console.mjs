@@ -1,5 +1,5 @@
-// A refused offset also writes to the console, so a preview at each pointer move fills it.
-// No register row. Upstream issue 1553 holds this request, so there is nothing to file.
+// Before kernel 0.2.1 a refused offset also wrote to the console, so a preview at each pointer move filled it.
+// No register row. Upstream issue 1553 held this request.
 import { draw, loadKernel, Model, offset } from '@commonplace-technologies/kernel';
 
 await loadKernel();

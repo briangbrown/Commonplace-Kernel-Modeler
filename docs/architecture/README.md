@@ -188,7 +188,7 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 
 | Operation | What it tests | If not |
 | --- | --- | --- |
-| `followMe` | The profile has no hole and is within a degree of square to the path. No two runs of it meet beside each other (`meetsItself`): the other tests cannot see that. Its corners, and three points of each edge, lie on the solid along their edge of the path, in each piece of it, and none lies outside where it was drawn, unless a corner cuts it off there (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
+| `followMe` | The profile has no hole and is within a degree of square to the path. No two runs of it meet beside each other (`meetsItself`): the other tests cannot see that. Its corners, and three points of each edge, lie on the solid along their edge of the path, and none lies outside where it was drawn, unless a corner cuts it off there (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
 | `push` | A push that started from a solid, or that raised walls, left a solid (`openAfterPush`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | Warned, with the way out: neighbors that stayed joined, or a loose line |
 
 `push` first makes an open result rare: when the whole body lies in one plane, `clearBeside` moves the other faces, and the loose lines on them, into a group, which the status line names ([workaround 1](kernel-workarounds.md#workaround-1-a-push-leaves-the-solid-open-beside-another-flat-face)).
@@ -390,7 +390,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 | State | Holds | Changed by |
 | --- | --- | --- |
 | `doc` | The root part, a map of definitions, a flat list of instances, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `refuseUnshown`, for a moment; `replaceNow` at start |
-| `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`, `ops.explode`; `syncView` for `geo` |
+| `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`; `syncView` for `geo` |
 | `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
 | `state`, `measure` | Units, tool, edited group, axis locks, paint, typed text; what the measurements box shows, and whether the text in it was refused | Sections 5, 6, 9 to 12 and 14 |
@@ -561,7 +561,7 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 - **Versions.** `package.json`, `package-lock.json` and the installed packages, from which the site is built, name one exact version for all kernel packages. `kernel-floor`, described under "Saved files", is outside this comparison.
 - **Names.** Every export of the kernel packages, and the members Plumbline reaches through them, equal the list in `tests/contract/stored-names.mjs`. The test says of each name that went whether Plumbline uses it, and names an entry of a package that cannot be loaded.
 - **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
-- **Saved files.** The kernel that `KERNEL_FLOOR` names loads and saves again what the installed one saves, and every record must come back the same. The models are those of `tests/contract/scenarios.mjs`, which call every verb that `app.js` uses, and the frozen files. Today both are kernel 0.2.0. Once the floor is older than the installed kernel, it is the development dependency `kernel-floor`. The gate also fails when a save of the kernel has a member that `tests/contract/floor.mjs` does not list, and when no frozen file was written with the installed kernel.
+- **Saved files.** The kernel that `KERNEL_FLOOR` names loads and saves again what the installed one saves, and every record must come back the same. The models are those of `tests/contract/scenarios.mjs`, which call every verb that `app.js` uses, and the frozen files. Today the floor is kernel 0.2.0 and the installed kernel is 0.2.1. While the floor is the older one, it is the development dependency `kernel-floor`. The gate also fails when a save of the kernel has a member that `tests/contract/floor.mjs` does not list, and when no frozen file was written with the installed kernel.
 
 `.github/rulesets/` holds the rules of branches and tags.
 Two have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`.

@@ -1,7 +1,7 @@
 # Kernel requests
 
 What Plumbline asks of the geometry kernel's project, and what became of each request.
-Living document, true for kernel 0.2.0 and for the kernel's `main` branch at commit `b2b1c86` of 31 December 2026.
+Living document, true for kernel 0.2.1.
 
 Nothing here was sent by a coding agent: the text of each report is ready, and the owner files it.
 A security weakness is never listed here, because it goes to the kernel's project in private.
@@ -24,17 +24,17 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | Request | State | Upstream | Register | Case |
 | --- | --- | --- | --- | --- |
 | [A push beside flat faces closes the solid](#a-push-beside-flat-faces-closes-the-solid) | Open upstream | [1549](https://github.com/commonplace-technologies/kernel/issues/1549), part 2 | 1 | [`push-beside-flat-face`](../../tests/kernel-requests/push-beside-flat-face.mjs) |
-| [Sweep a profile where it is drawn](#sweep-a-profile-where-it-is-drawn) | Built upstream | [1550](https://github.com/commonplace-technologies/kernel/issues/1550) | 2 | [`sweep-keeps-position`](../../tests/kernel-requests/sweep-keeps-position.mjs) |
-| [Sweep along a closed path](#sweep-along-a-closed-path) | Built upstream | [1557](https://github.com/commonplace-technologies/kernel/issues/1557) | 3 | [`sweep-closed-path`](../../tests/kernel-requests/sweep-closed-path.mjs) |
+| [Sweep a profile where it is drawn](#sweep-a-profile-where-it-is-drawn) | Released | [1550](https://github.com/commonplace-technologies/kernel/issues/1550) | 2 | [`sweep-keeps-position`](../../tests/kernel-requests/sweep-keeps-position.mjs) |
+| [Sweep along a closed path](#sweep-along-a-closed-path) | Released | [1557](https://github.com/commonplace-technologies/kernel/issues/1557) | 3 | [`sweep-closed-path`](../../tests/kernel-requests/sweep-closed-path.mjs) |
 | [Sweep along an upright arc](#sweep-along-an-upright-arc) | Ready to file | None known | None | [`sweep-upright-arc`](../../tests/kernel-requests/sweep-upright-arc.mjs) |
-| [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Built upstream | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
-| [Set the color of a face](#set-the-color-of-a-face) | Built upstream | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
-| [Mirror geometry](#mirror-geometry) | Ready to file | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
+| [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Released | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
+| [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
+| [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
 | [Release old display records](#release-old-display-records) | Ready to file | None known | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
 | [Never issue an id twice](#never-issue-an-id-twice) | Ready to file | None known | None | [`writer-named-again`](../../tests/kernel-requests/writer-named-again.mjs) |
-| [Give a clone or a loaded model a history](#give-a-clone-or-a-loaded-model-a-history) | Built upstream | [1556](https://github.com/commonplace-technologies/kernel/issues/1556) | 8 | [`shared-history`](../../tests/kernel-requests/shared-history.mjs) |
+| [Give a clone or a loaded model a history](#give-a-clone-or-a-loaded-model-a-history) | Released | [1556](https://github.com/commonplace-technologies/kernel/issues/1556) | 8 | [`shared-history`](../../tests/kernel-requests/shared-history.mjs) |
 | [Values of a refusal as numbers](#values-of-a-refusal-as-numbers) | Ready to file | None known | None | [`refusal-values`](../../tests/kernel-requests/refusal-values.mjs) |
-| [A refusal writes nothing to the console](#a-refusal-writes-nothing-to-the-console) | Built upstream | [1553](https://github.com/commonplace-technologies/kernel/issues/1553) | None | [`refusal-console`](../../tests/kernel-requests/refusal-console.mjs) |
+| [A refusal writes nothing to the console](#a-refusal-writes-nothing-to-the-console) | Released | [1553](https://github.com/commonplace-technologies/kernel/issues/1553) | None | [`refusal-console`](../../tests/kernel-requests/refusal-console.mjs) |
 | [Lineage for corners and healed edges](#lineage-for-corners-and-healed-edges) | Ready to file | None known | None | [`lineage-gaps`](../../tests/kernel-requests/lineage-gaps.mjs) |
 | [Cut a model with a plane](#cut-a-model-with-a-plane) | Ready to file | None known | None | [`section`](../../tests/kernel-requests/section.mjs) |
 | [The kernel's version at run time](#the-kernels-version-at-run-time) | Ready to file | None known | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
@@ -42,11 +42,8 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Ready to file | None known | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Ready to file | None known | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 
-The first 17 cases were run on 0.2.0, on `dccf108` of 29 December and on `b2b1c86`.
-The last was run on 0.2.0 only.
-Every gap is open on the first two.
-On `b2b1c86` the six marked Built upstream are closed, and the other eleven are open.
-The kernel's own list of known limitations at `b2b1c86` comes near one of them, the upright arc.
+Sixteen of the 18 cases were run on 0.2.1: the six marked Released are closed, and the other ten are open.
+The two of the MCP server were last run on 0.2.0 and on the kernel's `main` branch at `b2b1c86` of 31 December 2026, and were open on both.
 
 The issue numbers come from upstream commit messages.
 **Not verified:** the upstream issues themselves, which were not read. Search them before filing.
@@ -59,46 +56,45 @@ Raising walls from a plan, or one half of a divided floor, must give a solid (BU
 Today the push succeeds without a notice and leaves an open body.
 Plumbline moves the other faces of a flat shape into a group first ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)).
 A divided face that is connected to a wall or a solid is not in one plane with the rest of its shape, so its parts stay, the push leaves it open, and the user is warned.
-Upstream made a window cut through such walls succeed, and left closing them to a later decision.
-Its guide on `main` says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
-That works on 0.2.0 already: for register row 1's ring, with the floor in place or divided, it gave a closed solid of 216 cubic units, and 210 after a window cut.
+On 0.2.1 a window cut through such walls is still refused.
+The kernel's guide says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
+For register row 1's ring, with the floor in place or divided, that gave a closed solid of 210 cubic units after a window cut.
 
 ### Sweep a profile where it is drawn
 
 A molding must stay beside the edge it follows, and `sweep` centers it on the path and may turn or mirror it (KA-1).
-Plumbline sweeps in a turned position, where the kernel's way gives the drawn one, and turns the solid back.
-On `main`, the option `position: 'keep'` sweeps the profile where it is.
-An L-shaped profile stayed in place there in 72 of 72 runs: every start and winding of its outline, on three straight or bent paths, touching the path and beside it.
+The option `position: 'keep'` sweeps the profile where it is, and Plumbline uses it.
+One gap of `sweep` is left: the end after a slight bend ([register row 2](kernel-workarounds.md#workaround-2-after-a-slight-bend-sweep-leaves-the-last-end-off-square)).
 
 ### Sweep along a closed path
 
 A cornice runs around a whole roof.
-Plumbline sweeps nearly all the way round, closes the ring with a short straight piece, and unites the two.
+`sweep` takes such a path now, and Plumbline no longer closes the ring by itself.
 
 ### Sweep along an upright arc
 
 An arch gives `ok` and almost no volume (KA-19).
 The application refuses curved paths, so nobody meets this yet.
 Curved paths for Follow Me need it, or a check of the volume.
-On `main` the option `position: 'keep'` gives the right volume, and the default does not.
-The kernel's list says that a sweep with this frame follows the arc in straight pieces. It does not say that the solid collapses.
+On `main` at `b2b1c86` the option `position: 'keep'` gave the right volume, and the default did not.
+The kernel's list of known limitations there said that a sweep with this frame follows the arc in straight pieces. It did not say that the solid collapses.
 
 ### Copy faces and edges between models
 
 Grouping, repeated openings and paste all need it (FEAT-6).
-Plumbline clones the model, erases the rest, and erases the selection from the original.
-On `main`, `extract` and `insert` do it.
+`extract` and `insert` do it.
+Plumbline still clones the model and erases the rest, because that leaves no corner where a line ended ([register row 6](kernel-workarounds.md#workaround-6-extract-keeps-a-corner-where-a-line-ended-that-stays-behind)).
 
 ### Set the color of a face
 
-The kernel carries a color through every edit, and nothing public sets it (KA-5).
-Plumbline keeps its own map, and loses paint in some edits.
-On `main`, `annotate` sets a color and tags.
+The kernel carries a color through every edit (KA-5), and `annotate` sets it, with tags.
+Plumbline keeps its own map all the same, until D018 replaces it ([register row 7](kernel-workarounds.md#workaround-7-the-color-of-a-face-is-kept-outside-the-kernel)).
 
 ### Mirror geometry
 
 Left- and right-hand doors are daily work (FEAT-10).
 Plumbline has no mirror, and [D015](../designs/D015-modeling-tools.md) waits for this verb before a solid can be mirrored in place.
+There is nothing to ask for: `main` at `e18df2a` of 1 January 2027 has a verb `mirror`, which no release has yet.
 
 ### Release old display records
 
@@ -114,7 +110,8 @@ Plumbline never names a writer today, and [D003](../designs/D003-kernel-boundary
 ### Give a clone or a loaded model a history
 
 After every reload the undo depth falls from 400 kernel steps to 50 (ARCH-10).
-Plumbline keeps an undo list of its own, of 48 steps at most.
+`clone` and `loadModel` take a history now.
+Plumbline keeps its own undo list of 48 steps at most until [D004](../designs/D004-command-model.md) replaces it.
 
 ### Values of a refusal as numbers
 
@@ -123,8 +120,8 @@ Plumbline shows the kernel's sentence as it is.
 
 ### A refusal writes nothing to the console
 
-A preview runs at every pointer move, so one drag past a limit fills the console (KA-18).
-Plumbline does nothing about it.
+A preview runs at every pointer move, so one drag past a limit filled the console (KA-18).
+A refused `offset` writes nothing there now.
 
 ### Lineage for corners and healed edges
 
@@ -162,9 +159,9 @@ The [random edits](testing.md#random-edits) found it, and leave this difference 
 
 | Register row | Why there is no request |
 | --- | --- |
-| 4, corner edges of an inset | By design. Upstream has built an option for it, `miters: false` ([1558](https://github.com/commonplace-technologies/kernel/issues/1558)). |
-| 5, an outline touching a corner | By design, and on the kernel's list of limitations. `main` now gives a `point-touch` warning ([1551](https://github.com/commonplace-technologies/kernel/issues/1551)). |
-| 9, uniting into an empty model | One line avoids it, and `insert` on `main` fills an empty model. |
+| 4, corner edges of an inset | By design. The option `miters: false` leaves them out ([1558](https://github.com/commonplace-technologies/kernel/issues/1558)). |
+| 5, an outline touching a corner | By design, and on the kernel's list of limitations. Some verbs give the warning `point-touch` ([1551](https://github.com/commonplace-technologies/kernel/issues/1551)). |
+| 9, uniting into an empty model | `insert` fills an empty model. |
 
 [D007](../designs/D007-performance.md) and [D009](../designs/D009-errors-recovery.md) name further requests, which their work items D007-1 and D009-9 add with their evidence.
 

@@ -1,6 +1,5 @@
 // Kernel behavior that can surprise a caller (finding KA-18), and what a bad or repeated writer does.
 // The kernel's code that wraps these must expect them, so a change here is a change to that code.
-// KA-18's last case, uniting into an empty model, is register row 9.
 import { accepted, equal, near, ok, refused } from './check.mjs';
 import { box, box432, extent, faceToward, isBox, newModel, quietly, rect, summary, text } from './shapes.mjs';
 
@@ -54,7 +53,7 @@ export const guards = [
         },
     },
     {
-        name: 'offset: a refusal is also written to the console, and names what would fit',
+        name: 'offset: a refusal names what would fit, and is not written to the console',
         async run({ K }) {
             const model = await box432(K),
                 faceIds = [top(K, model)];
@@ -71,7 +70,7 @@ export const guards = [
                     'an inset past the middle',
                 );
             });
-            equal(count, 2, 'warnings written to the console');
+            equal(count, 0, 'warnings written to the console');
             near(push.stops, [-2], 'where the push would stop');
             // the largest inset is stated only in the sentence, from which the caller has to read it (D003)
             equal(
@@ -109,6 +108,14 @@ export const guards = [
                 ],
                 'its extent',
             );
+        },
+    },
+    {
+        name: 'unite: an empty model is refused',
+        async run({ K }) {
+            const empty = newModel(K);
+            refused(await K.unite(empty, { other: await box432(K) }), 'unsupported-input', 'uniting a box into it');
+            equal(summary(K, empty).faces, 0, 'its faces');
         },
     },
     {

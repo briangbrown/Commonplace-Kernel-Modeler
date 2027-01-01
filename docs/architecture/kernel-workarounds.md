@@ -1,12 +1,13 @@
 # Kernel workaround register
 
 Code in `src/app.js` that exists only because of how the geometry kernel behaves.
-Living document, true for kernel 0.2.0.
+Living document, true for kernel 0.2.1.
 
 Each entry has a number, and a comment in the code marks the place with the same number.
 Its *probe* is the case of the kernel contract suite, in `tests/contract/probes.mjs`, that fails when the kernel no longer behaves this way.
-The review ran the first eight against 0.2.0 and found each still needed (KA-6; KA, Appendix D).
+The review ran the first eight against 0.2.0 and found each needed there (KA-6; KA, Appendix D).
 The last two answer refusals that the review recorded (KA-18, KA-10), confirmed for this register ([measurements](../reviews/2026-12/measurements.md)).
+Kernel 0.2.1 ended three of the ten, and changed the reason for four.
 
 One known behavior has no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -17,7 +18,7 @@ One known behavior has no workaround.
 | --- | --- |
 | Plumbline | Moves the other faces, and the loose lines on them, into one group first when the whole body lies in one plane ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)). Of any other open body, only the faces that fill a hole. The sample building erases its inner face instead. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.0. A later window cut is refused with `cannot-build`. |
+| Observed at | Kernel 0.2.1. A later window cut is refused with `cannot-build`. |
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
 | Code | `facesBeside`, `clearBeside`, `ops.push`, `buildSample` |
 | Probe | `register row 1` |
@@ -25,88 +26,91 @@ One known behavior has no workaround.
 | Retire when | Such a push gives a closed solid by itself, or Plumbline pushes with a mode of `offset` that closes it. |
 | Status | Live |
 
-## Workaround 2: `sweep` centers the profile on the path and turns it
+## Workaround 2: After a slight bend, `sweep` leaves the last end off square
 
 | | |
 | --- | --- |
-| Plumbline | Runs the path through the same point of the profile, sweeps in a turned position, where the kernel's way gives the drawn one, and turns the solid back. It draws the path clear of the profile, because a path that touches the outline adds a corner to it. It moves the points of a skewed end until that is square. |
-| Kind | Missing option |
-| Observed at | Kernel 0.2.0. `sweep` puts the mean of the corners on the path, and lays the first edge level. For a curved outline it takes the mean of 16 points an edge. After a bend of less than about 0.08° it leaves the last end as much off square. |
-| Upstream | [Sweep a profile where it is drawn](kernel-requests.md#sweep-a-profile-where-it-is-drawn) |
-| Code | `profileHold`, `sweptFrom`, `squareEnd`, `followMeSolid`, `holdsProfile` |
+| Plumbline | Moves the points of a skewed end until that is square. Refuses a closed path with such a bend in words of its own. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.1. After a bend of less than about 0.08° the last end is square to the run before it. A closed path with such a bend is refused with `path-curve-kind`. |
+| Upstream | No request yet. |
+| Code | `squareEnd`, `sweptAlong` |
 | Probe | `register row 2` |
 | Findings | Fixed: KA-1, BUG-16. |
-| Retire when | A released `sweep` can keep the profile where it is drawn. |
+| Retire when | A released `sweep` gives a square end after every bend, and takes each closed path of straight edges. |
 | Status | Live |
+
+Until kernel 0.2.1, `sweep` also centered the profile on the path and turned it, and Plumbline swept in a turned position.
+Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-profile-where-it-is-drawn)).
 
 ## Workaround 3: `sweep` refuses a closed path
 
 | | |
 | --- | --- |
-| Plumbline | Drops points on straight runs. On the longest stretch that is clear of corners, one sweep starts and, all the way round, ends. A straight piece closes the ring there, and the two are united. |
+| Plumbline | Swept nearly all the way round, closed the ring with a straight piece, and united the two. |
 | Kind | Missing option |
-| Observed at | Kernel 0.2.0. The refusal is `path-not-open-chain`. |
+| Observed at | Kernel 0.2.0. The refusal was `path-not-open-chain`. |
 | Upstream | [Sweep along a closed path](kernel-requests.md#sweep-along-a-closed-path) |
-| Code | `followMeSolid`, `clearStretch`, `dropCollinear`, `hasSweptVolume` |
-| Probe | `register row 3` |
+| Code | None left |
+| Probe | None left |
 | Findings | Fixed: BUG-3. |
 | Retire when | A released `sweep` takes a closed path. |
-| Status | Live |
+| Status | Retired at kernel 0.2.1 |
 
 ## Workaround 4: An inset adds edges from the old corners to the new ones
 
 | | |
 | --- | --- |
-| Plumbline | Erases them after the commit, and hides them in the preview. |
+| Plumbline | Erased them after the commit, and hid them in the preview. |
 | Kind | Kernel design |
 | Observed at | Kernel 0.2.0 |
-| Upstream | By design. An option is built there and not released: see [Not on the list](kernel-requests.md#not-on-the-list). |
-| Code | `ops.inset`, `tools.offset.move`, `buildSample` |
-| Probe | `register row 4` |
-| Findings | ARCH-13: written three times. |
+| Upstream | By design. The option `miters: false` leaves them out: see [Not on the list](kernel-requests.md#not-on-the-list). |
+| Code | None left |
+| Probe | None left |
+| Findings | ARCH-13: it was written three times. |
 | Retire when | A released inset can leave the edges out. |
-| Status | Live |
+| Status | Retired at kernel 0.2.1 |
 
-## Workaround 5: A closed outline that touches a solid at one corner makes no face, and no notice says so
+## Workaround 5: A closed outline that touches a solid at one corner makes no face
 
 | | |
 | --- | --- |
 | Plumbline | Takes the outline back and draws the shape in a group of its own. A circle drawn over itself makes no face either: that one is only taken back. |
 | Kind | Kernel design |
-| Observed at | Kernel 0.2.0. The verb succeeds. |
+| Observed at | Kernel 0.2.1. The verb succeeds. For a rectangle and a closed line it gives the notice `point-touch`. For a circle, and for an outline that is drawn side by side, it gives none. |
 | Upstream | By design: see [Not on the list](kernel-requests.md#not-on-the-list). |
 | Code | `drawShape`, `boundsFace`, `ops.closeChainAsGroup`, `tools.line.place` |
 | Probe | `register row 5` |
 | Findings | BUG-17: outlines closed with arcs are missed. ARCH-13. |
-| Retire when | The kernel makes the face, or says that it did not. In the second case the detection goes and the group stays. |
+| Retire when | The kernel makes the face, or says each time that it did not. In the second case the detection goes and the group stays. |
 | Status | Live |
 
-## Workaround 6: No verb copies geometry between models
+## Workaround 6: `extract` keeps a corner where a line ended that stays behind
 
 | | |
 | --- | --- |
 | Plumbline | Clones the model, erases the rest, then erases the selection from the original. Each time faces and lines go in one call, because a line that goes last makes the kernel fill the hole that it crossed. Where the kernel refuses that call, the faces go first. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.0, for sheets, wires and a part of a model. |
-| Upstream | [Copy faces and edges between models](kernel-requests.md#copy-faces-and-edges-between-models) |
+| Observed at | Kernel 0.2.1. An erased line leaves no corner on a straight edge, and a copy made with `extract` has one. Pushed, such a face gets two walls where one belongs. Erasing the corner from the copy is no way out: on the outline of a hole, the kernel fills the hole. |
+| Upstream | [Copy faces and edges between models](kernel-requests.md#copy-faces-and-edges-between-models) is released. The corner has no request yet. |
 | Code | `isolate`, `groupFrom`, `eraseTogether`, `eraseLoose`, `followMeSolid` |
 | Probe | `register row 6` |
 | Findings | API-18: clones keep their ids. |
-| Retire when | A released verb copies faces and edges into another model. |
+| Retire when | A released `extract` leaves no such corner, or `erase` removes one and keeps the hole. |
 | Status | Live |
 
-## Workaround 7: No verb sets the color of a face
+## Workaround 7: The color of a face is kept outside the kernel
 
 | | |
 | --- | --- |
 | Plumbline | Keeps a map from face id to color, and follows `became.faces`. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.0. The kernel carries a color through its edits (KA-5). |
-| Upstream | [Set the color of a face](kernel-requests.md#set-the-color-of-a-face) |
+| Observed at | Kernel 0.2.0, where no verb set a color. Since 0.2.1 `annotate` does, and the kernel carries it through its edits (KA-5). |
+| Upstream | [Set the color of a face](kernel-requests.md#set-the-color-of-a-face), released. |
 | Code | `Part`, `Tx.followColors`, `Tx.setColors`, `groupFrom`, `ops.makeUnique`, `ops.explode`, `ops.boolean` |
 | Probe | `register row 7` |
 | Findings | ARCH-8, BUG-19, KA-4: paint is lost in Booleans, Explode and Follow Me. |
-| Retire when | [D018-1](../designs/D018-materials.md#work-items) moves paint onto the general rule of [ADR-0033](../decisions/0033-attribute-tables-and-one-object-envelope.md). A released verb that sets a color does not end it, because ADR-0033 keeps attributes in tables of our own. If the probe or the request's case reports such a verb, keep the code, and correct the probe and this entry. |
+| Retire when | [D018-1](../designs/D018-materials.md#work-items) moves paint onto the general rule of [ADR-0033](../decisions/0033-attribute-tables-and-one-object-envelope.md). `annotate` does not end it, because ADR-0033 keeps attributes in tables of our own. |
 | Status | Live |
 
 ## Workaround 8: A clone and a loaded model have histories of their own, of 50 steps
@@ -115,27 +119,27 @@ One known behavior has no workaround.
 | --- | --- |
 | Plumbline | Keeps its own undo list: at most 48 transactions, and 48 kernel steps per model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)), until D004-5 brings the limits of [ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
 | Kind | Missing option |
-| Observed at | Kernel 0.2.0 |
-| Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history) |
+| Observed at | Kernel 0.2.1, for a clone and a loaded model that are given no history. Both now take one, and Plumbline does not use that yet. |
+| Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history), released. |
 | Code | `history`, `UNDO_CAP`, `SHORT_CAP`, `longHistory`, `Tx`, `trimHistory`, `forgetHistory` |
 | Probe | `register row 8` |
 | Findings | ARCH-10. Fixed: ARCH-23, BUG-5, BUG-24. |
-| Retire when | `clone` and `loadModel` take a history, and [D004](../designs/D004-command-model.md) has replaced the list. |
+| Retire when | [D004](../designs/D004-command-model.md) has replaced the list. Until then the code stays, although `clone` and `loadModel` take a history. |
 | Status | Live |
 
 ## Workaround 9: `unite` refuses an empty model
 
 | | |
 | --- | --- |
-| Plumbline | Explode into an empty root puts the group's model in the root's place. |
+| Plumbline | Explode into an empty root put the group's model in the root's place. Now `insert` fills the root. |
 | Kind | Kernel design |
-| Observed at | Kernel 0.2.0. The refusal is `unsupported-input`. |
-| Upstream | No request, because one line avoids it: see [Not on the list](kernel-requests.md#not-on-the-list). |
-| Code | `ops.explode` |
-| Probe | `register row 9` |
+| Observed at | Kernel 0.2.0. The refusal is `unsupported-input`, and it is the same on 0.2.1. |
+| Upstream | No request, because `insert` avoids it: see [Not on the list](kernel-requests.md#not-on-the-list). |
+| Code | None left |
+| Probe | None left |
 | Findings | KA-18 |
 | Retire when | `unite` takes an empty model, or a released verb fills one. |
-| Status | Live |
+| Status | Retired at kernel 0.2.1 |
 
 ## Workaround 10: `move` takes only turns and shifts
 
@@ -143,7 +147,7 @@ One known behavior has no workaround.
 | --- | --- |
 | Plumbline | Applies every other matrix with `transformEntities`, to all faces and loose edges. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.0. The refusal is `not-rigid`. `transformEntities` refuses a mirror too. |
+| Observed at | Kernel 0.2.1. The refusal is `not-rigid`. `transformEntities` refuses a mirror too. |
 | Upstream | [Mirror geometry](kernel-requests.md#mirror-geometry) |
 | Code | `bake` |
 | Probe | `register row 10` |
@@ -154,19 +158,17 @@ One known behavior has no workaround.
 ## Upstream changes to watch
 
 [Kernel requests](kernel-requests.md) lists what Plumbline asks of the kernel's project, with a runnable case and the state of each request.
-On the kernel's `main` branch at `b2b1c86` of 31 December 2026, not yet released, these entries change:
+On the kernel's `main` branch at `e18df2a` of 1 January 2027, not yet released, one entry changes:
 
-- **1:** a push still leaves the solid open, but the later window cut succeeds. The kernel's guide there says to call `offset` with the mode `wall` instead.
-- **2, 3:** `sweep` has an option that keeps the profile where it is drawn, and takes a closed path.
-- **4:** the inset has an option, `miters: false`, that leaves out the corner edges.
-- **5:** a `point-touch` warning could replace the detection (KC-6).
-- **6, 7:** new functions `extract` and `insert` copy between models, and `annotate` sets a color.
-- **8:** `clone` and `loadModel` take a history.
-- **9:** `unite` still refuses an empty model, and `insert` fills one.
+- **10:** a verb `mirror` reflects bodies. A stretch still needs `transformEntities`.
 
-The probes run on that commit fail for entries 1, 3, 5 and 6, as they should.
-Those of entries 2, 4, 7, 8 and 9 still pass, because they do not use the new options and functions.
-The cases of the kernel requests notice entries 2, 7 and 8. Nothing notices entry 4 or 9, so read this list at the next upgrade.
+What 0.2.1 offers and Plumbline does not use yet:
+
+- **1:** the kernel's guide says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
+- **5:** the notice `point-touch` could replace the detection for a rectangle and a closed line (KC-6).
+- **8:** a history for `clone` and `loadModel`, which [D004-5](../designs/D004-command-model.md#work-items) can use.
+
+The probes of entries 2, 5, 6, 7 and 8 use the new options and functions, so each fails when one of them changes.
 
 ## How this register is kept
 
