@@ -17,7 +17,7 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D004](D004-command-model.md) | Command model: one write path, transactions, undo and events | 1 | Accepted | Every change to a document becomes a *command*: plain data, declared in one table and checked before it runs. |
 | [D005](D005-quality-engineering.md) | Quality engineering: tests, types, lint and CI | 0 to 1 | Accepted | Nothing reaches `main` without passing one required check, the *gate*, which runs on every pull request. |
 | [D006](D006-release-delivery.md) | Release, versioning and delivery | 0 to 2 | Accepted | Plumbline gets a release identity: a release version, a build stamp in the page and in saved files, a changelog, a license and complete third-party notices. |
-| [D007](D007-performance.md) | Performance architecture and budgets | 1 to 3 | Proposed | Plumbline gets performance budgets, a benchmark on two reference models, and one rule: work follows what changed, not the size of the document. |
+| [D007](D007-performance.md) | Performance architecture and budgets | 1 to 3 | Proposed | Plumbline gets performance budgets, a benchmark on two reference models, and one rule: work follows the change, not the document's size. |
 | [D008](D008-security-privacy.md) | Security and privacy | 0 to 2 | Proposed | Everything that reaches Plumbline from outside is untrusted, and one table names the check for each entry point. |
 | [D009](D009-errors-recovery.md) | Errors, messages and recovery | 1 | Accepted | Every message Plumbline shows gets a stable code, typed parameters and text in one catalog, and lengths appear in the document's units. |
 | | **Data** | | | |

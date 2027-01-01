@@ -30,8 +30,7 @@ The last column names the document that defines the term in full.
 | Instance path | The chain of instances from the root down to one placement. | [D010](designs/D010-document-model.md) |
 | Placement class | What an instance's matrix does to its definition: rigid, scaled, mirrored or stretched. | [D010](designs/D010-document-model.md) |
 | Component | What the user sees: a named definition whose copies always change together. | [D016](designs/D016-objects.md) |
-| Group | What the user sees: an object of its own. A copy of it is separated by its first edit. Today's "group" behaves as a component. | [D016](designs/D016-objects.md) |
-| Shared group | A group definition placed more than once, because no copy has been edited yet. | [D016](designs/D016-objects.md) |
+| Group | What the user sees: an object of its own. A copy of it is a group of its own. Today's "group" behaves as a component. | [D016](designs/D016-objects.md) |
 | Opening | A component that cuts its own hole in the flat wall it sits on, such as a window. | [D016](designs/D016-objects.md) |
 | Fragment | What is copied: a small document of its own, with the definitions, tags and materials it uses. | [D016](designs/D016-objects.md) |
 | Document object | Anything in a document that is not geometry: tag, material, scene, guide, section plane, annotation, schedule, sheet, placed view, comment, reference content. | [D010](designs/D010-document-model.md) |

@@ -89,7 +89,7 @@ interface Document {
 }
 interface Definition {
   id: Id
-  kind: "root" | "component" | "group"
+  kind: "root" | "component" | "group"   // a group is placed exactly once
   name?: string                          // components only
   version: Id                            // the current definition version
   faces: Record<string, Attributes>      // by kernel face id; today: Part.colors, under the key "paint"
@@ -188,9 +188,10 @@ type Source = string | { definition: Id; id: string }   // an id in the parent d
 ### Definition versions and document versions
 
 **A definition version is a random label that names content: the kernel model and its entity attributes.**
-A commit that changes either gives a new label, and undo and redo return to the labels they restore.
+A commit that changes either gives a new label.
+Undo and redo return to the labels they restore, with byte-equal content (8 of 8 times, measured).
 Equal labels mean equal content, which answers "did this change?" without a save (API-9).
-Kernel undo and redo restored byte-equal content, 8 of 8 times (measured).
+A copied group or a component made unique starts with its original's label, and equal content is kept, drawn and saved once.
 
 A document version is the document record as it was, labeled the same way, with one label per definition.
 Moving an instance changes the document version and no definition version (COLLAB-10).
@@ -202,13 +203,13 @@ Moving an instance changes the document version and no definition version (COLLA
 | Kind | Name | Lives until |
 | --- | --- | --- |
 | Component | On the definition, unique among components | A purge command removes it. It may have no instance. |
-| Group | On each instance | Its last instance is removed, in the same transaction. |
+| Group | On its instance | Its instance is removed, in the same transaction. |
 
-Copies of a group may share its definition (D016).
-No definition is dropped at save, and new names are chosen among those present (ARCH-24).
+A copied group gets new ids throughout, nested groups included. Components in it stay shared.
+No save drops a definition, and new names are chosen among those present (ARCH-24).
 A component name that repeats in a version 1 file gains a number.
 An instance made inside a definition is placed in it, never at the top (DATA-7).
-A version 1 file cannot hold kinds, nesting or document objects, so a flag hides them (D006-7) until D011 writes version 2.
+Version 1 files cannot hold kinds, nesting or document objects: a flag hides them (D006-7) until D011 writes version 2.
 
 ### Attributes and document objects
 
@@ -245,16 +246,15 @@ A detached anchor keeps its point, loses its `ref` and is named in the change re
 
 - **Rigid, or scaled** by one factor *s*: lengths, areas and volumes inside read times *s*, *s*² and *s*³.
 - **Mirrored:** edited like any other. Explode and Booleans are refused while they would have to mirror geometry.
-- **Stretched,** by the Scale tool's side grips, or skewed by a stretched parent: entered only once the stretch is applied.
+- **Stretched,** by the Scale tool's side grips, or skewed by a stretched parent.
 
-A stretch does not keep right angles.
-A push on a sloped face would come out skewed, and no correction makes it true (BUG-6).
-Entering a stretched instance applies the stretch to its definition, with `transformEntities` and as one undoable step, and leaves rotation, reflection and position in the matrix.
-Child instances and placed objects take the stretch in their matrices and points.
-An instance that shares its definition first gets its own.
+There a push on a sloped face would come out skewed, and no correction makes it true (BUG-6).
+Entering it applies the stretch to its definition, with `transformEntities` and as one undoable step. Rotation, reflection and position stay in the matrix.
+What is placed inside takes the stretch in its matrices and points.
+A copy of a component first gets its own.
 If undo restores the stretch, the session leaves the instance (D002).
 
-This replaces the warning of D001-10.
+This replaces D001-10's warning.
 On six small shapes the kernel applied 22 of 24 such maps with every id kept, and refused every mirror (measured).
 
 ### Invariants
@@ -264,11 +264,11 @@ On six small shapes the kernel applied 22 of 24 such maps with every id kept, an
 1. No id is used twice, and no instance places the root.
 2. Every `parent` and `definition` exists, and no definition contains itself or nests deeper than 32.
 3. A matrix is 16 finite numbers with the last row 0, 0, 0, 1, and does not flatten: its determinant is not zero.
-4. Every group definition has an instance, and component names are unique (from D010-5).
+4. Every group definition has exactly one instance, and component names are unique (from D010-5).
 5. Every face or edge with attributes exists, and a known key holds a valid value.
 6. Every stored reference carries the current definition version, or its anchor is detached.
 
-Assumption: 32 levels and 256 steps are ample.
+Assumption: 32 levels and 256 steps suffice.
 
 ## Decisions
 
@@ -333,3 +333,4 @@ The owner accepted both recommendations on 1 January 2027.
 | --- | --- | --- |
 | 2027-01-01 | Both open questions are marked as answered. Three sentences lost five words between them, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter wording changes no meaning. |
 | 2027-01-01 | The units are part of `doc`, and no longer of `state`. | A correction found while building D002-3. |
+| 2027-01-01 | A group is placed exactly once. A copy gets a definition of its own at once, and shares the stored content by its version label until one is edited. Before, copies shared the definition until the first edit. | The owner answered "yes change D010 and D016 as you suggest". [ADR-0042](../decisions/0042-a-group-is-placed-once.md). |

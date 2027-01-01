@@ -109,7 +109,7 @@ materialOf(document: Document, path: Id[], definition: Id, face: string): Materi
 
 The sample's posts have one color on every face, which would hide a new material on the copy.
 In such a case `paint` first moves the shared material from the faces to the component, in the same transaction.
-No copy looks different, so a shared group allows this without `separate`: one exception to [D016](D016-objects.md)'s core rule.
+No copy looks different.
 Otherwise, faces with a material of their own keep it, and the status line says how many.
 
 ### Paint survives every edit

@@ -11,10 +11,10 @@
 
 ## Summary
 
-Plumbline gets performance budgets, a benchmark on two reference models, and one rule: work follows what changed, not the size of the document.
+Plumbline gets performance budgets, a benchmark on two reference models, and one rule: work follows the change, not the document's size.
 The view keeps display buffers and a search index per definition, updated from each change message.
-A drag shows a cheap *stand-in* (an outline or a moved copy) at pointer rate, and the kernel's exact preview when that is affordable.
-The core moves to a worker, a second browser thread, if four measured criteria hold.
+A drag shows a cheap *stand-in* (an outline or a moved copy) at pointer rate, and the kernel's exact preview when affordable.
+The core moves to a worker, a second thread, if four measured criteria hold.
 Counts and sizes gate merges, and times gate releases.
 
 ## Problem
@@ -30,7 +30,7 @@ Counts and sizes gate merges, and times gate releases.
 ## Goals
 
 1. Every budget below holds at the House reference model before Phase 3 ends, except heap growth, which waits for the kernel. Building results are reported.
-2. In the client, a transition costs work in proportion to the records in its patches.
+2. A transition costs the client work in proportion to its patches.
 3. No House case holds the main thread longer than 50 ms, the kernel's own calls aside if the core stays on the page.
 4. Memory comes back when a definition or a document leaves.
 
@@ -41,7 +41,7 @@ Counts and sizes gate merges, and times gate releases.
 - How previews, highlights and shadows look: [D024](D024-visual-design-rendering.md). Stand-ins for new tools: [D015](D015-modeling-tools.md).
 - The format table and its loaders (IO-2): [D028](D028-interoperability.md).
 - Removing unused definitions (ARCH-24): D010-5. Kernel history depth (KA-15): D004-5.
-- Simplified display of distant parts, unless measurement shows a need.
+- Simplified display of distant parts, unless measured to be needed.
 
 ## Design
 
@@ -126,7 +126,7 @@ interface ViewStats {
 | Nightly run | Every case at both sizes, first use and warm | An issue is updated. A median 30% above the last ten runs is a miss. |
 | [D006](D006-release-delivery.md)'s release workflow | The tagged commit's report, made then if missing | A missed House budget stops the release. |
 
-A count over budget today is held at its present value until a work item lowers it.
+A count over budget today may not grow until a work item lowers it.
 
 ### Work follows the change
 
@@ -151,8 +151,9 @@ flowchart LR
 | Display buffers per definition | The ranges of the faces and edges a patch names | When the definition is removed or the document id changes |
 | Spatial index per definition | Rebuilt at idle; until then, what the patch named is tested one by one | The same |
 
-- The adapter's comparison (D003) took 2.8 ms when an undo re-emitted all 2,400 faces, beside a 71 ms frame. Measured for this design ([measurements](../reviews/2026-12/measurements.md)).
+- The adapter's comparison (D003) took 2.8 ms when an undo re-emitted all 2,400 faces, beside a 71 ms frame ([measured](../reviews/2026-12/measurements.md)).
 - The client drops a removed definition; the adapter keeps it for undo (BUG-15, PERF-7).
+- Equal copies of a group share one entry and its draw calls until one is edited (D010).
 - No module outside `client/view` reads a display buffer (ARCH-12).
 
 ### Picking and snapping
@@ -221,7 +222,7 @@ Not verified: both sides in one call, and instanced wide edges. Failing that, cu
 | Added time per transition | 5 ms at 2,400 flat faces | Missed: 5.3 to 157 ms |
 | Added memory, and added time to ready | A quarter of the heap budget; 100 ms | Met: 14 MB. Met on a quiet machine: 51 to 84 ms |
 
-The on-page core stays behind a flag for one release after the move.
+The on-page core stays behind a flag for one more release.
 
 ### Memory and history
 

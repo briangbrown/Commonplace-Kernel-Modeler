@@ -247,7 +247,7 @@ The export's options name the schedule, and `ExportInput` gains an optional `tab
 
 | Risk | Response |
 | --- | --- |
-| Not verified: following on curved faces, after Follow Me, and through Make Group, Explode and `separate`. | D019-2 tests each. What fails detaches, with the notice. |
+| Not verified: following on curved faces, after Follow Me, and through Make Group, Explode and Make Unique. | D019-2 tests each. What fails detaches, with the notice. |
 | Not verified: the cost of many curved faces, each a kernel call of its own. | The benchmark holds curved faces, and measuring stops for the next edit. |
 | Not verified: drawing hundreds of texts in the view. | D019-3 starts with a trial. Fallback: only those nearest the pointer. |
 

@@ -91,6 +91,8 @@ interface Geometry {
                                                   // the kernel's tolerances kept; problems come back as notices.
                                                   // checked: D008's runner has validated these records already
   save(def: Id): unknown                          // the kernel's saved form, for D011
+  copy(from: Id, to: Id): void                    // the same content and entity ids under a second id. The model is cloned
+                                                  // when either is first edited, and `from` keeps its history
   release(def: Id): void
   health(def: Id): { problems: { message: string; kind?: EntityRef["kind"]; id?: Id }[]; openBodies: Id[] }
                                                   // for D009; open as `bodies` in the read model tells it
@@ -380,3 +382,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | The moved faces and their lines are erased in one kernel call, or one after the other where the kernel refuses that. The second way refills more holes, and the new face can take the place of the pushed one. Their loose lines go along, because one that stays keeps the solid open (measured for D003-4). | Corrections found while building D003-4. |
 | 2027-01-01 | "The read model and its spike" holds the results of D003-5. They correct what is read again after an edit, the rule for a closed body at a seam, when a pick is approximate, when a number counts as changed, and the record of a sampled curve, which gains its middle. The review replaces the earlier measurements in Node. | Corrections found by the spike that this design asks for. |
 | 2027-01-01 | Kernel 0.2.1 ends rows 3, 4 and 9 of the register, so the interface no longer names them, and `insert` joins it. Rows 6 and 7 no longer describe a missing verb, so the sentence about their probes is gone. | Corrections found in the upgrade to kernel 0.2.1. |
+| 2027-01-01 | The interface gains `copy`, which Make Unique and a copied group use. The kernel model is cloned only when one of the two definitions is edited. | Follows from [ADR-0042](../decisions/0042-a-group-is-placed-once.md), the owner's "yes change D010 and D016 as you suggest". |
