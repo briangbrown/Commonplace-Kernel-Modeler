@@ -277,6 +277,8 @@ The last column names the document that defines the term in full.
 | Direction design | A design that fixes an approach and what earlier work must keep open. Its detail waits for a trigger. | [Standard](standards/documentation.md) |
 | Work item | One deliverable of a design, such as `D007-2`. It becomes one issue. | [Standard](standards/documentation.md) |
 | Decision record | One adopted rule, such as `ADR-0012`. | [Standard](standards/documentation.md) |
+| Living page | A document that describes the present and is kept true, such as this glossary. The standard also says "living document". | [Standard](standards/documentation.md) |
+| Truth pass | The work before a release in which every living page is compared with what is true, and corrected. One issue tracks it. | [D027](designs/D027-documentation-system.md) |
 | Phase | A stage of the roadmap that ends in a state worth shipping. | [D000](designs/D000-overview.md) |
 
 ## Words to avoid

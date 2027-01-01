@@ -186,8 +186,9 @@ It states the real undo limit as [D004](D004-command-model.md) leaves it (DOCS-1
 Assumption: D002 keeps its layer list as data.
 Phase 0 delivers `deploying.md`, and `upgrading-the-kernel.md` with D003's steps.
 D006 writes `releasing.md`.
-`deploying.md` records the rule the failed deployments lacked: a script reaches every branch that is built before a hosting setting names it.
-In a truth pass, someone confirms or corrects every hand-written living page, and one issue tracks it.
+`deploying.md` records the rule the failed deployments lacked: a script reaches every built branch before a hosting setting names it.
+A truth pass, tracked by one issue, confirms or corrects every hand-written living page.
+The documentation check fails when its form misses one.
 
 ### README, brief and review evidence
 

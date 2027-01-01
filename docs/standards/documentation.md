@@ -197,8 +197,9 @@ It is required on every pull request, and it fails when:
 - a merge left its marks in a document;
 - the [register of kernel workarounds](../architecture/kernel-workarounds.md), the code that it names and the probes disagree;
 - the [list of limitations](../limitations/README.md) and the tests that show them disagree;
+- the form `.github/ISSUE_TEMPLATE/truth-pass.yml` names no box for a living page, or names a page that is gone;
 - a word on its list of British spellings appears outside a review, or a file under `docs/` names a temporary folder;
-- a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands.
+- a document that describes the present names a path or an `npm run` script that does not exist, in its text or in a block of shell commands, or that form does.
 
 The tables of the designs index, the records index, the roadmap, the [coverage page](../designs/coverage.md) and the list of limitations repeat what designs, records, reviews and limitations say.
 Run `npm run update:docs` after changing a header, a summary, a work item or a limitation, and it rewrites them.
@@ -206,6 +207,9 @@ Three things in them are yours, and it keeps them: the order of work and the iss
 
 Mark a code block with its language, or with `text`: a block without one is read as shell commands.
 A file name written without its folder passes when any folder holds a file of that name, so write the path where it matters.
+
+Before each release, somebody compares every living page with what is true, box by box in that form ([Releasing](../runbooks/releasing.md#steps)).
+A new living page gets a box there, or a place in one.
 
 It warns, without failing, when a frozen document changes, other than the measurements of a review, and when a new decision record is already Accepted.
 

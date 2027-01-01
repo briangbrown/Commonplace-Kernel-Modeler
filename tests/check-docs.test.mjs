@@ -49,6 +49,7 @@ const RECORD = 'docs/decisions/9999-sample.md',
 const STANDARD = 'docs/standards/documentation.md';
 const RUNBOOK = 'docs/runbooks/deploying.md',
     LESSON = 'docs/lessons/0001-a-setting-named-a-missing-script.md';
+const TRUTH_PASS = '.github/ISSUE_TEMPLATE/truth-pass.yml';
 const REGISTER = 'docs/architecture/kernel-workarounds.md';
 const LIMITED = 'docs/limitations/live/explode-needs-closed-solids.md',
     LIMITS = 'docs/limitations/README.md',
@@ -267,6 +268,7 @@ const FAULTS = [
         () => '# New\n',
         'docs/README.md',
         /does not list docs\/standards\/new\.md/,
+        TRUTH_PASS, // no box names the new page either
     ],
     [
         'another status in the index',
@@ -621,6 +623,48 @@ const FAULTS = [
         ARCHITECTURE,
         /no file or folder tests\/\*\.gone\.mjs/,
     ],
+    [
+        'a living page without a box in the form of the truth pass',
+        TRUTH_PASS,
+        (t) => t.replace('docs/glossary.md: ', 'README.md: '),
+        TRUTH_PASS,
+        /no box names the living page docs\/glossary\.md/,
+    ],
+    [
+        'a box for a page that is gone',
+        TRUTH_PASS,
+        (t) => t.replace('"README.md: ', '"README.md, docs/gone.md: '),
+        TRUTH_PASS,
+        /docs\/gone\.md is no living page/,
+    ],
+    [
+        'a box for a folder without living pages',
+        TRUTH_PASS,
+        (t) => t.replace('"README.md: ', '"README.md, docs/limitations/retired/: '),
+        TRUTH_PASS,
+        /docs\/limitations\/retired\/ is no living page/,
+    ],
+    [
+        'a box that does not say what its page is compared with',
+        TRUTH_PASS,
+        (t) => t.replace('"README.md: ', '"README.md, docs/glossary.md"\n        - label: "README.md: '),
+        TRUTH_PASS,
+        /a box must be like/,
+    ],
+    [
+        'a box that compares its page with a file that is gone',
+        TRUTH_PASS,
+        (t) => t.replace('"README.md: ', '"README.md: the code in build/gone.mjs. '),
+        TRUTH_PASS,
+        /no file or folder build\/gone\.mjs$/,
+    ],
+    [
+        'a script that is gone in the form of the truth pass',
+        TRUTH_PASS,
+        (t) => t.replace('npm run update:docs', 'npm run gone'),
+        TRUTH_PASS,
+        /package\.json has no script "gone"/,
+    ],
 ];
 for (const [name, target, edit, where, message, also] of FAULTS)
     test(`fails on ${name}`, () => {
@@ -638,6 +682,17 @@ test('fails when a script or a file that a document names is renamed', () => {
     const errors = show(check().errors).join('\n');
     assert.match(errors, /^README\.md:\d+: package\.json has no script "check:docs"$/m);
     assert.match(errors, /^README\.md:\d+: no file or folder _headers$/m);
+});
+
+test('fails when a living page comes, goes, or loses the form of the truth pass', () => {
+    change('docs/runbooks/sample.md', () => '# Sample\n');
+    change('docs/runbooks/README.md', append('[Sample](sample.md)'));
+    fs.rmSync(file(ARCHITECTURE));
+    const errors = show(check().errors);
+    assert.ok(errors.includes(`${TRUTH_PASS}:1: no box names the living page docs/runbooks/sample.md`));
+    assert.ok(errors.some((e) => e.startsWith(TRUTH_PASS) && e.endsWith(`${ARCHITECTURE} is no living page`)));
+    fs.rmSync(file(TRUTH_PASS));
+    assert.ok(show(check().errors).includes(`${TRUTH_PASS}:1: no box names the living page README.md`));
 });
 
 test('fails without a template', () => {

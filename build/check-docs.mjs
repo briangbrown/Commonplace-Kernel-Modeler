@@ -46,6 +46,10 @@ const KINDS = ['Missing option', 'Kernel design', 'Gap'];
 const LIMIT = ['What you see', 'Cause', 'What to do instead', 'Test', 'Ended by'];
 // The files whose tests `npm test` runs, and so the gate
 const TESTS = /^tests\/(?:.*\.test\.mjs|scenarios\/[^/]+\.spec\.mjs)$/;
+const TRUTH_PASS = '.github/ISSUE_TEMPLATE/truth-pass.yml';
+// What the truth pass leaves out: documents that are frozen or changed by rules of their own, and templates.
+// Every other document is a living page, so a new one counts without a change here.
+const NOT_LIVING = [NUMBERED, REVIEW, TEMPLATE, /^docs\/lessons\/\d/, /^docs\/limitations\/retired\//];
 
 // Which row of the standard's table of limits holds for a file. The check fails on a row that is not here.
 const LIMITED = {
@@ -254,6 +258,8 @@ export function checkDocs(root, base) {
 
     checkRegister(docs, files, read, fail);
     checkLimitations(docs, files, read, fail);
+    const form = exists(TRUTH_PASS) ? read(TRUTH_PASS) : '';
+    checkTruthPass(docs, form, fail);
 
     // Limits
     const standard = 'docs/standards/documentation.md';
@@ -308,7 +314,12 @@ export function checkDocs(root, base) {
         const re = new RegExp(`^${pattern(path.posix.join(from, named))}`);
         return files.some((f) => re.test(f));
     };
-    for (const [file, { text }] of docs) {
+    // a box of the truth pass has no code style, so all of it is read as code, without the full stops of its sentences
+    const boxes = form.replace(
+        /^( *- label: )"(.*)"$/gm,
+        (_, label, box) => `${label}\`${box.replace(/`|\.(?= |$)/g, ' ')}\``,
+    );
+    for (const [file, { text }] of new Map(docs).set(TRUTH_PASS, { text: boxes })) {
         if (!present(file)) continue;
         for (const m of text.matchAll(/\bnpm (?:run )?((?<=run )[\w:-]+|test\b|start\b)/g))
             if (!Object.hasOwn(scripts, m[1]))
@@ -441,6 +452,24 @@ function checkLimitations(docs, files, read, fail) {
     for (const [mark, { name, file, line }] of marks)
         if (!named.has(mark))
             fail(file, line, `no entry ${name} in docs/limitations names the test below this comment`);
+}
+
+/** The form of the truth pass: its boxes name every living page, and nothing else. */
+function checkTruthPass(docs, form, fail) {
+    const living = [...docs.keys()].filter((f) => !NOT_LIVING.some((re) => re.test(f))),
+        named = new Set();
+    form.split('\n').forEach((text, i) => {
+        if (!/^ *- label:/.test(text)) return;
+        const [, pages] = text.match(/^ *- label: "([^":]+): [^"]+"$/) || [];
+        if (!pages) return fail(TRUTH_PASS, i + 1, 'a box must be like "docs/glossary.md: what it is compared with"');
+        for (const name of pages.split(', ')) {
+            // a folder stands for the pages directly in it
+            const found = living.filter((f) => f === name || `${path.posix.dirname(f)}/` === name);
+            if (!found.length) fail(TRUTH_PASS, i + 1, `${name} is no living page`);
+            for (const page of found) named.add(page);
+        }
+    });
+    for (const page of living) if (!named.has(page)) fail(TRUTH_PASS, 1, `no box names the living page ${page}`);
 }
 
 /** What a branch may change: an acceptance is nothing but status lines, and a frozen document only gets corrections. */
