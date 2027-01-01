@@ -483,7 +483,7 @@ class Tx {
         this.note(text);
         this.warned = true;
     }
-    /** Workaround 7: no verb sets face color, so carry colors along `became.faces`. */
+    /** Workaround 7: the colors are kept here, not in the kernel, so carry them along `became.faces`. */
     followColors(part, r) {
         const lines = r.became?.faces;
         if (!lines || !part.colors.size) return;
@@ -519,6 +519,22 @@ class Tx {
                 part.colors = before;
             },
         );
+    }
+    /**
+     * Like `followColors`, for the faces that `r` brought in from a model with `colors`, where `there` names the faces before.
+     * Such a face keeps its id, or has a line that names it where the part has used that id. A line that names a face of the
+     * part as well belongs to `followColors`.
+     */
+    takeColors(part, there, r, colors) {
+        const came = new Map(part.q.faceIds().flatMap((id) => (there.has(id) ? [] : [[id, id]])));
+        for (const { face, from, fromOther = from } of r.became.faces)
+            if (from.length > fromOther.length) came.delete(face);
+            else if (came.has(face)) came.set(face, from[0]);
+        this.setColors(part, (map) => {
+            for (const [face, was] of came)
+                if (colors.has(was)) map.set(face, colors.get(was));
+                else map.delete(face);
+        });
     }
     /** Take steps back, or make them again, in the order given. False when the kernel could not: then all are as they were. */
     walk(steps, back) {
@@ -892,7 +908,7 @@ async function eraseTogether(/** @type {Part['q']} */ q, faces, edges, erase) {
     }
 }
 
-/** Workaround 6: nothing copies geometry between models, so clone and erase everything else. */
+/** Workaround 6: `extract` keeps a corner where a line ended that stays behind, so clone and erase everything else. */
 async function isolate(model, faceIds, edgeIds = []) {
     const q = K.query(model);
     const keepF = new Set(faceIds);
@@ -905,6 +921,12 @@ async function isolate(model, faceIds, edgeIds = []) {
         async (ids) => must(await K.erase(model, { entityIds: ids }), 'Erase'),
     );
     return model;
+}
+
+/** Erase the points that no line reaches, with one call of `erase`. Nobody sees one, and each counts as a shape that is not closed. */
+async function erasePoints(/** @type {Part['q']} */ q, erase) {
+    const ids = q.bodies().flatMap((b) => (b.edgeIds.length ? [] : b.vertexIds));
+    if (ids.length) await erase(ids);
 }
 
 /**
@@ -1249,18 +1271,10 @@ const ops = {
             'Offset',
             async (tx, c) => {
                 warnUnevenInset(tx, c, c.part.q.face(faceId));
-                const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'inset', faceIds: [faceId], distance }));
-                // Workaround 4: erase the new edges that join an old corner to a new one.
-                const q = c.part.q,
-                    fresh = new Set(r.created?.vertices || []);
-                const corner = new Set();
-                for (const h of r.created?.halfEdges || []) {
-                    const id = q.edgeIdOf(h),
-                        e = id && q.edge(id);
-                    if (e && e.start && e.end && fresh.has(e.start) !== fresh.has(e.end)) corner.add(id);
-                }
-                if (corner.size) await tx.k(c.part, (m) => K.erase(m, { entityIds: [...corner] }));
-                const ids = (r.value?.ids || []).filter((id) => q.kindOf(id) === 'face');
+                const r = await tx.k(c.part, (m) =>
+                    K.offset(m, { mode: 'inset', faceIds: [faceId], distance }, { miters: false }),
+                );
+                const ids = (r.value?.ids || []).filter((id) => c.part.q.kindOf(id) === 'face');
                 if (ids.length) tx.selects = { faces: [ids[0]] };
                 return { ids };
             },
@@ -1477,33 +1491,25 @@ const ops = {
                 if (!bodies.length || !bodies.every((b) => b.closed))
                     throw new Refusal('Only groups that are closed solids can be exploded.');
                 const other = await bake(d.part.model.clone(), inst.matrix);
-                const root = doc.root;
-                // Workaround 9: `unite` refuses an empty model, so an empty root takes the group's model as its own.
+                const root = doc.root,
+                    there = new Set(root.q.faceIds());
+                let r;
                 if (!root.q.counts().faceCount && !root.q.counts().edgeCount) {
-                    const oldM = root.model,
-                        oldC = root.colors,
-                        colors = new Map(d.part.colors);
-                    tx.app(
-                        () => {
-                            root.model = other;
-                            root.colors = colors;
-                        },
-                        () => {
-                            root.model = oldM;
-                            root.colors = oldC;
-                        },
-                    );
+                    // `unite` refuses an empty model, and `insert` would keep a point that an erased line has left in it
+                    await erasePoints(root.q, (ids) => tx.k(root, (m) => K.erase(m, { entityIds: ids })));
+                    r = await tx.k(root, (m) => K.insert(m, { other }));
                 } else {
                     if (!root.q.bodies().every((b) => b.closed))
                         throw new Refusal(
                             'Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces and lines first.',
                         );
-                    const r = await tx.k(root, (m) => K.unite(m, { other }));
+                    r = await tx.k(root, (m) => K.unite(m, { other }));
                     if (changedNothing(r))
                         throw new Refusal(
                             `Nothing changed: “${d.name}” lies inside the model, so it adds nothing to it.`,
                         );
                 }
+                tx.takeColors(root, there, r, d.part.colors);
                 removeInstance(tx, inst);
                 tx.selects = {};
             },
@@ -1611,7 +1617,7 @@ const ops = {
     },
 };
 
-/* ── Follow Me: a profile swept along a flat, straight-edged path (workarounds 2 and 3) ── */
+/* ── Follow Me: a profile swept along a flat, straight-edged path (workaround 2) ── */
 
 /**
  * Order straight edges into one chain of local points. Returns { points, closed } or throws.
@@ -1650,7 +1656,10 @@ function chainPath(part, edgeIds) {
     return { points: order.map((id) => vec(q.position(id))), closed };
 }
 
-/** Remove points that lie on a straight run. */
+/**
+ * Remove points that lie on a straight run. Workaround 2: of a closed path also those that are less than a micrometer beside it,
+ * which `sweep` would refuse.
+ */
 function dropCollinear(points, closed) {
     const out = points.slice();
     for (let changed = true; changed; ) {
@@ -1662,7 +1671,9 @@ function dropCollinear(points, closed) {
                 c2 = out[(i + 1) % out.length];
             const d1 = b.clone().sub(a),
                 d2 = c2.clone().sub(b);
-            if (d1.clone().cross(d2).length() <= 1e-9 * Math.max(1e-9, d1.length() * d2.length()) && d1.dot(d2) > 0) {
+            const straight = 1e-9 * Math.max(1e-9, d1.length() * d2.length()),
+                nearly = closed ? 1e-6 * a.distanceTo(c2) : 0;
+            if (d1.clone().cross(d2).length() <= Math.max(straight, nearly) && d1.dot(d2) > 0) {
                 out.splice(i, 1);
                 changed = true;
                 break;
@@ -1699,6 +1710,9 @@ const NOT_SQUARE =
     'The profile is not square to the path. Draw it square to the edge of the path that is nearest to it.';
 const TOO_TIGHT =
     'The profile does not fit around this path, because the solid would run into itself. Draw the profile smaller, or nearer to the path.';
+
+const TOO_STRAIGHT =
+    'Follow Me cannot go round this path, because one of its corners is almost straight. Draw that side as one straight line, or bend it more.';
 
 /** The normal of the plane of a path, which must be flat. A straight path lies in many planes, and any will do. */
 function pathNormal(pts, closed, size) {
@@ -1791,20 +1805,17 @@ function outlinePoints(/** @type {Part['q']} */ q, faceId) {
  * Whether the solid of Follow Me holds the outline of the profile, where it was drawn and along its edge of the path. Each
  * lane is a point of the outline and the two ends of the line that it runs along that edge, from corner to corner. Near a
  * corner, the next edge can cover the drawn place, so only what lies outside is wrong there. Where the corner cuts the lane
- * off before that place, nothing is wrong either, if the profile is `abreast` of the edge and not past its end. The lane is
- * tested in each part that the `joins` make of it, because the kernel can turn one of the pieces that meet there and not the other.
+ * off before that place, nothing is wrong either, if the profile is `abreast` of the edge and not past its end.
  */
-function holdsProfile(/** @type {K.Model} */ model, lanes, joins, abreast) {
+function holdsProfile(/** @type {K.Model} */ model, lanes, abreast) {
     const q = K.query(model),
         at = (p) => q.classifyPointInBody(arr(p));
     return lanes.every(([p, a, b]) => {
         const d = b.clone().sub(a),
-            share = (x) => x.clone().sub(a).dot(d) / d.lengthSq(),
-            drawn = share(p);
-        const ends = [0, ...joins.map((j) => clamp(share(j), 0, 1)).sort((x, y) => x - y), 1];
+            drawn = p.clone().sub(a).dot(d) / d.lengthSq();
         return (
             ((abreast && (drawn < 0 || drawn > 1)) || ['on', 'in'].includes(at(p)))
-            && ends.slice(1).every((u, i) => at(a.clone().addScaledVector(d, (ends[i] + u) / 2)) === 'on')
+            && at(a.clone().lerp(b, 0.5)) === 'on'
         );
     });
 }
@@ -1814,50 +1825,6 @@ function hasSweptVolume(/** @type {K.Model} */ model, area, through, closed) {
     const length = through.reduce((sum, p, i) => sum + (i || closed ? p.distanceTo(through.at(i - 1)) : 0), 0);
     const volume = K.query(model).massProperties()?.volume ?? NaN;
     return Math.abs(volume - area * length) <= 1e-6 * area * length;
-}
-
-/**
- * How `sweep` holds a profile: the point that it puts on the path, and the axes that it turns along the path, level and up.
- * It takes them from the corners, or from 16 points an edge if one is curved, and from the first edge.
- * @returns {{ mean: THREE.Vector3, axes: THREE.Matrix4 }}
- */
-function profileHold(/** @type {Part['q']} */ q, faceId) {
-    const f = q.face(faceId),
-        ring = new Set(f.outline),
-        edges = f.edgeIds.map((id) => q.edge(id)).filter((e) => ring.has(e.start));
-    let points = f.outline.map((v) => vec(q.position(v))),
-        [from, to] = points;
-    if (edges.some((e) => e.curve !== 'line')) {
-        const [{ id, start }] = edges,
-            last = f.outline.at(-1);
-        from = vec(q.position(last));
-        to = vec(q.edgePointAt(id, (start === last ? 1 : 15) / 16));
-        points = points.concat(
-            edges.flatMap((e) => Array.from({ length: 15 }, (_, k) => vec(q.edgePointAt(e.id, (k + 1) / 16)))),
-        );
-    }
-    const mean = points.reduce((sum, p) => sum.add(p), new V3()).divideScalar(points.length);
-    const n = vec(f.normal),
-        level = to.clone().sub(from).projectOnPlane(n).normalize();
-    return { mean, axes: new M4().makeBasis(n, level, n.clone().cross(level)) };
-}
-
-/**
- * The solid of a profile, alone in its model, swept along the open path `run`. `turn` takes its edge of the path to the first of `run`.
- * Workaround 2: `sweep` places a profile in a way of its own, as `profileHold` says. Along X, that puts the first edge along Y. So
- * the profile is swept where this is the drawn way, and the solid is turned back. The profile waits `aside`, off the plane of the
- * path, because a path that touches its outline adds a corner to it.
- */
-async function sweptFrom(/** @type {K.Model} */ alone, profileFaceId, { mean, axes }, run, turn, aside) {
-    const model = alone.clone(),
-        back = turn.clone().multiply(axes).setPosition(run[0]),
-        there = back.clone().invert();
-    must(await K.move(model, { matrix: kmat(axes.clone().setPosition(mean.clone().sub(aside)).invert()) }), 'Move');
-    const line = must(await K.draw.line(model, { points: run.map((p) => arr(p.clone().applyMatrix4(there))) }), 'Path');
-    must(await K.sweep(model, { profileFaceId, pathEdgeIds: line.value.halfEdgeIds }), 'Follow Me');
-    must(await K.move(model, { matrix: kmat(back) }), 'Move');
-    if (run.length > 2) await squareEnd(model, run);
-    return model;
 }
 
 /**
@@ -1885,24 +1852,29 @@ async function squareEnd(/** @type {K.Model} */ model, run) {
 }
 
 /**
- * Two points on the run of a closed path, number `i`, that is clear of its corners for the longest stretch. All `lanes`, the
- * lines on which the corners of the profile go, run straight past both, and as far again on either side. `least` is the shortest
- * length that the kernel can tell from none.
+ * The solid of a profile, alone in its model, swept along `path`, which goes through the point `mean` of the profile. `sweep` starts
+ * at the end that is nearest to the profile, or on the run of a closed path. So the profile goes to the first point, or with `run`, the
+ * number of its run of a closed path, to the middle of that. `turn` makes it square to its run, and takes that run of an open path to
+ * the first. The path is drawn `aside`, off its plane, where it touches nothing, because a path that touches the outline adds a corner
+ * to it.
  */
-function clearStretch(path, lanes, dirs, least) {
-    const stretches = path.map((p, i) => {
-        const along = (corner) => corner.clone().sub(p).dot(dirs[i]),
-            next = (i + 1) % path.length;
-        return {
-            i,
-            start: Math.max(...lanes.map((lane) => along(lane[i]))),
-            end: Math.min(...lanes.map((lane) => along(lane[next]))),
-        };
-    });
-    const { i, start, end } = stretches.reduce((best, s) => (s.end - s.start > best.end - best.start ? s : best));
-    if (end - start <= least) throw new Refusal(TOO_TIGHT);
-    const at = (share) => path[i].clone().addScaledVector(dirs[i], start + share * (end - start));
-    return { i, from: at(1 / 3), to: at(2 / 3) };
+async function sweptAlong(/** @type {K.Model} */ model, profileFaceId, mean, path, run, turn, aside) {
+    // `isolate` leaves a point where the floor of a closed path ended inside the profile, and the solid would keep it
+    await erasePoints(K.query(model), async (ids) => must(await K.erase(model, { entityIds: ids }), 'Follow Me'));
+    const closed = run !== null,
+        start = closed ? path[run].clone().lerp(path[(run + 1) % path.length], 0.5) : path[0];
+    const back = new M4().makeTranslation(mean.clone().negate()),
+        there = new M4().makeTranslation(start).multiply(turn).multiply(back);
+    must(await K.move(model, { matrix: kmat(there) }), 'Move');
+    const points = path.map((p) => arr(p.clone().add(aside))),
+        line = must(await K.draw.line(model, { points, closed }), 'Path');
+    if (closed) must(await K.erase(model, { entityIds: line.created.faces }), 'Path');
+    const swept = await K.sweep(model, { profileFaceId, pathEdgeIds: line.value.halfEdgeIds }, { position: 'keep' });
+    // the one path of straight edges that it cannot take: a closed one with a bend of less than about 0.08 degrees
+    if (swept.error?.code === 'path-curve-kind') throw new Refusal(TOO_STRAIGHT);
+    must(swept, 'Follow Me');
+    if (!closed && path.length > 2) await squareEnd(model, path);
+    return model;
 }
 
 /**
@@ -1923,13 +1895,14 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
         n = drawn.length;
     if (closed && n < 3) throw new Refusal('The path is too short to follow.');
 
-    // read the profile alone, as `sweep` will see it: in the part, the path can add a corner to its outline
+    // read the profile alone: in the part, the path can add a corner to its outline
     const alone = await isolate(part.model.clone(), [profileFaceId]),
-        hold = profileHold(K.query(alone), profileFaceId);
+        outline = outlinePoints(K.query(alone), profileFaceId),
+        mean = outline.reduce((sum, p) => sum.add(p), new V3()).divideScalar(outline.length);
     const size = Math.max(...drawn.map((p) => p.distanceTo(drawn[0]))),
         least = 1e-6 * size;
     const normal = pathNormal(drawn, closed, size),
-        { pts, ...best } = standsOn(drawn, closed, size, hold.mean, vec(pf.normal));
+        { pts, ...best } = standsOn(drawn, closed, size, mean, vec(pf.normal));
 
     const dirs = pts.slice(0, closed ? n : -1).map((p, i) => pts[(i + 1) % n].clone().sub(p).normalize());
     const frames = dirs.map((d) => new M4().makeBasis(d, normal.clone().cross(d), normal));
@@ -1938,45 +1911,29 @@ async function followMeSolid(part, pathEdgeIds, profileFaceId) {
         const away = p.clone().sub(best.foot);
         return offsetPath(pts, closed, normal, away.dot(normal.clone().cross(dirs[best.i])), away.dot(normal));
     };
-    const outline = outlinePoints(q, profileFaceId),
-        lanes = outline.map(pathOf),
-        path = pathOf(hold.mean);
+    const lanes = outline.map(pathOf),
+        path = pathOf(mean);
     const flat = alone.clone();
     must(await K.move(flat, { matrix: kmat(frames[best.i].clone().setPosition(best.foot).invert()) }), 'Move');
     const { min, max } = K.query(flat).bounds(),
         sides = [min[1], max[1]].map((side) => offsetPath(pts, closed, normal, side, 0));
     if (meetsItself(sides[0], sides[1], dirs, closed, normal, least)) throw new Refusal(TOO_TIGHT);
 
-    const aside = normal.clone().multiplyScalar(3 * Math.max(...outline.map((p) => p.distanceTo(hold.mean))));
-    const swept = (run, i) =>
-        sweptFrom(
-            alone,
-            profileFaceId,
-            hold,
-            run,
-            frames[i].clone().multiply(frames[best.i].clone().transpose()),
-            aside,
-        );
-    let result,
-        joins = [];
-    if (closed) {
-        // Workaround 3: sweep refuses closed paths. So one sweep goes all the way round, from the second of two points on a
-        // straight stretch to the first, and a straight piece between them closes the ring, clear of every corner.
-        const { i, from, to } = clearStretch(path, lanes, dirs, least);
-        joins = [from, to];
-        result = await swept([to, ...path.slice(i + 1), ...path.slice(0, i + 1), from], i);
-        must(await K.unite(result, { other: await swept([from, to], i) }), 'Follow Me');
-    } else result = await swept(path, 0);
+    // a profile up to a degree off square is swept square to its run, and then tested where it was drawn
+    const square = new THREE.Quaternion().setFromUnitVectors(vec(pf.normal), dirs[best.i]),
+        first = closed ? new M4() : frames[0].clone().multiply(frames[best.i].clone().transpose()),
+        turn = first.multiply(new M4().makeRotationFromQuaternion(square)),
+        aside = normal.clone().multiplyScalar(3 * Math.max(...outline.map((p) => p.distanceTo(mean))));
+    const result = await sweptAlong(alone, profileFaceId, mean, path, closed ? best.i : null, turn, aside);
     if (K.validate(result).problems?.length)
         throw new Refusal('Follow Me could not make a clean solid along this path.');
 
     // The kernel's `ok` is no proof (KA-1, BUG-3): look where the solid is, and how large. What cannot be tested is refused too.
-    const abreast = Math.abs(hold.mean.clone().sub(best.foot).dot(dirs[best.i])) <= least;
+    const abreast = Math.abs(mean.clone().sub(best.foot).dot(dirs[best.i])) <= least;
     if (
         !holdsProfile(
             result,
             outline.map((p, k) => [p, lanes[k][best.i], lanes[k][(best.i + 1) % n]]),
-            joins,
             abreast,
         )
     ) {
@@ -2167,7 +2124,7 @@ const mats = {
 };
 
 /** Geometry buffers of one part, from one tessellation frame, with what snapping reads. */
-function buildGeo(part, frame = null, edgeFilter = null) {
+function buildGeo(part, frame = null) {
     frame ??= K.tessellate(part.model).frame({ curvature: false, faceDebug: false });
     let count = 0;
     for (const f of frame.faces) count += f.triangleVertexCount;
@@ -2203,7 +2160,7 @@ function buildGeo(part, frame = null, edgeFilter = null) {
         const p = e.points;
         for (let i = 0; i < p.length; i += 3) box.expandByPoint(new V3(p[i], p[i + 1], p[i + 2]));
         edges.set(e.id, { id: e.id, pts: p, curved: !!e.curved, soft: !!e.soft, startId: e.startId, endId: e.endId });
-        if (e.soft || (edgeFilter && !edgeFilter(e))) continue;
+        if (e.soft) continue;
         for (let i = 0; i + 5 < p.length; i += 3) seg.push(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]);
     }
     for (let i = 0; i < pos.length; i += 3) box.expandByPoint(new V3(pos[i], pos[i + 1], pos[i + 2]));
@@ -2483,8 +2440,8 @@ const polyLines = (pts, color, closed = true) =>
         .filter(Boolean);
 
 /** Draw a kernel frame (a dry run or a transform plan) in place of the context's own geometry. */
-function showPreviewFrame(frame, c, edgeFilter = null) {
-    const geo = buildGeo(c.part, frame, edgeFilter);
+function showPreviewFrame(frame, c) {
+    const geo = buildGeo(c.part, frame);
     setPlacementGeo(previewPl, geo, false);
     previewPl.g.matrix.copy(c.matrix);
     previewPl.g.visible = true;
@@ -4046,14 +4003,11 @@ tools.offset = {
             const r = await K.offset(
                 c.part.model,
                 { mode: 'inset', faceIds: [s.faceId], distance: s.d / s.scale },
-                { dryRun: true },
+                { dryRun: true, miters: false },
             );
             if (this.s !== s) return;
             previewSays(r);
-            if (!r.ok) return;
-            // Draw the ring only: hide the corner edges the commit will erase (workaround 4).
-            const fresh = new Set(r.created?.vertices || []);
-            showPreviewFrame(r.value.frame, c, (e) => fresh.has(e.startId) === fresh.has(e.endId));
+            if (r.ok) showPreviewFrame(r.value.frame, c);
         });
     },
     click(ev) {
@@ -6874,19 +6828,11 @@ async function buildSample() {
     const m = next.root.model,
         q = K.query(m);
     let r = must(await K.draw.rectangle(m, { corners: rect(0, 0, 16, 12, 0) }), 'Walls');
-    r = must(await K.offset(m, { mode: 'inset', faceIds: r.created.faces, distance: 0.5 * FT }), 'Walls');
-    const inner = r.value.ids[0],
-        fresh = new Set(r.created.vertices);
-    must(
-        await K.erase(m, {
-            entityIds: q.edgeIds().filter((id) => {
-                const e = q.edge(id);
-                return fresh.has(e.start) !== fresh.has(e.end);
-            }),
-        }),
+    r = must(
+        await K.offset(m, { mode: 'inset', faceIds: r.created.faces, distance: 0.5 * FT }, { miters: false }),
         'Walls',
     );
-    must(await K.erase(m, { entityIds: [inner] }), 'Walls');
+    must(await K.erase(m, { entityIds: [r.value.ids[0]] }), 'Walls');
     must(await K.offset(m, { mode: 'push', faceIds: [q.faceIds()[0]], distance: 8 * FT }), 'Walls');
     const opening = async (corners) => {
         const o = must(await K.draw.rectangle(m, { corners }), 'Opening');

@@ -14,8 +14,16 @@ Its last line says what happens to your work if the site has to go back to the r
 
 - When a newer version of Plumbline is there, a bar over the view says "Update available". Nothing else changes until you choose Reload. Your model is saved first, and where a reload would lose work, the bar says so and offers to save a file.
 
+### Changed
+
+- Plumbline uses version 0.2.1 of its geometry kernel, which refuses more damaged files when it opens them.
+- Follow Me takes a profile around a closed path whose sides are short for it, such as a star. It now refuses a closed path that has an almost straight corner, one that bends by less than a tenth of a degree, and says so.
+- An offset takes one of the steps that Undo goes back, where it took two.
+
 ### Fixed
 
+- What Follow Me makes counts as one solid, also where the path runs through the middle of the profile. A point that nobody sees could stay in it, and then Explode refused the group.
+- Explode keeps the paint of the group. It was lost when the model held something else outside its groups.
 - After an update, Back no longer opens a page that says that it could not start, or that mixes two versions. A page of 0.1.0 can still do so once, and Reload repairs it.
 
 ## 0.1.0 (2027-01-01)

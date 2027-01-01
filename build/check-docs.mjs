@@ -42,7 +42,7 @@ const WORKAROUND = [
     'Retire when',
     'Status',
 ];
-const KINDS = ['Missing option', 'Kernel design', 'Gap'];
+const KINDS = ['Missing option', 'Kernel design', 'Gap', 'Not used yet'];
 const LIMIT = ['What you see', 'Cause', 'What to do instead', 'Test', 'Ended by'];
 // The files whose tests `npm test` runs, and so the gate
 const TESTS = /^tests\/(?:.*\.test\.mjs|scenarios\/[^/]+\.spec\.mjs)$/;

@@ -209,20 +209,7 @@ test('paint of the second group is lost in a union, a subtraction and an interse
 });
 
 // Limitation: paint-is-lost-when-solids-combine
-test('Explode and Follow Me lose the paint', async () => {
-    const core = await createCore();
-    const first = await boxGroup(core, 0, 0, 4, 4, 4),
-        second = await boxGroup(core, 10, 0, 14, 4, 4);
-    for (const [instance, color] of [
-        [first, RED],
-        [second, GREEN],
-    ])
-        await ok(core.run('paint', { instances: [instance], color }));
-    await ok(core.run('explode', { instance: first }));
-    assert.deepEqual(paint(core), { [RED]: 6 }, 'kept, because the model was empty');
-    await ok(core.run('explode', { instance: second }));
-    assert.deepEqual(paint(core), { [RED]: 6, none: 6 });
-
+test('Follow Me loses the paint', async () => {
     const sweep = await createCore();
     await ok(sweep.run('line', { points: [ft(0, 0, 0), ft(10, 0, 0)] }));
     const path = sweep.edges().map((e) => e.id);

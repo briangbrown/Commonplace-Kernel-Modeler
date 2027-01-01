@@ -69,8 +69,8 @@ const FAULTS = [
     [
         'a type error',
         'src/app.js',
-        (code) => code.replace('K.sweep(', 'K.sweepAlong('),
-        /:\d+: TS\d+: Property 'sweepAlong' does not exist/,
+        (code) => code.replace('K.sweep(', 'K.swoop('),
+        /:\d+: TS\d+: Property 'swoop' does not exist/,
     ],
     [
         'a wrong name of three.js',
@@ -363,7 +363,7 @@ test('the list of functions over the limit has to be exact', () => {
 // with every function that is split.
 test('the list of functions over the limit does not grow', () => {
     const list = JSON.parse(fs.readFileSync(path.join(root, 'build/complexity.json'), 'utf8'));
-    assert.equal(Object.values(list).flat().length, 25);
+    assert.equal(Object.values(list).flat().length, 24);
 });
 
 test('a function in that list is named by the code around it', () => {

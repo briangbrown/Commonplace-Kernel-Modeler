@@ -49,6 +49,14 @@ async function profileAndPath(K, model) {
     return { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds };
 }
 
+/** The corners of an upright rectangle, a meter high, between two points on the ground. */
+const standing = ([x0, y0], [x1, y1]) => [
+    [x0, y0, 0],
+    [x1, y1, 0],
+    [x1, y1, 1],
+    [x0, y0, 1],
+];
+
 /* The verbs the application commits with: how each is called, and a call it must refuse. */
 const VERBS = {
     'draw.line': {
@@ -135,6 +143,12 @@ const VERBS = {
         run: (K, m, operands, options) => K.sweep(m, operands, options),
         refuse: (K, m, operands) => K.sweep(m, { ...operands, profileFaceId: 'nothing-has-this-id' }),
         code: 'unknown-face',
+    },
+    insert: {
+        prepare: (K) => box(K, 10, 0, 11, 1, 0, 1),
+        run: (K, m, other, options) => K.insert(m, { other }, options),
+        refuse: (K, m) => K.insert(m, { other: m }),
+        code: 'same-operand',
     },
 };
 
@@ -633,39 +647,104 @@ export const behavior = [
         },
     },
     {
-        name: 'sweep: a bent open path gives one closed solid with a mitered corner',
+        name: 'insert: fills an empty model, and names the faces that get a new id because the model has used the old one',
+        async run({ K }) {
+            const other = await box432(K),
+                faces = K.query(other).faceIds(),
+                before = text(K, other);
+            const fresh = newModel(K);
+            accepted(await K.insert(fresh, { other }), 'insert into a new model');
+            equal(K.query(fresh).faceIds(), faces, 'the ids in a new model');
+
+            // a clone keeps its ids, and so do the planes that an emptied model remembers
+            const used = other.clone(),
+                q = K.query(used);
+            accepted(await K.erase(used, { entityIds: [...q.faceIds(), ...q.edgeIds()] }), 'erasing everything');
+            equal(q.counts().faceCount, 0, 'faces of the emptied model');
+            const { became } = accepted(await K.insert(used, { other }), 'insert into the emptied model');
+            const was = new Map(became.faces.map((b) => [b.face, b.from[0]]));
+            equal(
+                q
+                    .faceIds()
+                    .map((id) => was.get(id) ?? id)
+                    .sort(),
+                [...faces].sort(),
+                'where each face came from',
+            );
+            for (const model of [fresh, used]) isBox(K, model, 'the box');
+            equal(text(K, other), before, 'the other model');
+        },
+    },
+    {
+        name: 'offset: an inset without miters leaves one ring and names the inner face first, in a dry run too',
+        async run({ K }) {
+            for (const distance of [0.5, -0.5]) {
+                const model = await sheet(K, 0, 0, 16, 12),
+                    q = K.query(model);
+                const operands = { mode: 'inset', faceIds: q.faceIds(), distance };
+                const dry = accepted(await K.offset(model, operands, { dryRun: true, miters: false }), 'a dry run');
+                equal(dry.value.frame.edges.length, 8, 'edges of the dry run');
+                const { value } = accepted(await K.offset(model, operands, { miters: false }), 'the inset');
+                equal([q.counts().faceCount, q.counts().edgeCount], [2, 8], 'faces and edges');
+                const inner = q.face(value.ids[0]),
+                    ring = q.face(q.faceIds().find((id) => id !== inner.id));
+                equal([inner.holes.length, ring.holes.length], [0, 1], 'holes of the two faces');
+                near(
+                    [inner.area, ring.area],
+                    distance > 0 ? [15 * 11, 16 * 12 - 15 * 11] : [16 * 12, 17 * 13 - 16 * 12],
+                    'the areas of the face inside and of the ring',
+                );
+            }
+        },
+    },
+    {
+        name: 'sweep: where the profile was drawn, from the end of the path that is nearest to it, with mitered corners',
         async run({ K }) {
             const model = newModel(K);
             const profile = accepted(
-                await K.draw.rectangle(model, {
-                    corners: [
-                        [-0.5, 0, -0.5],
-                        [0.5, 0, -0.5],
-                        [0.5, 0, 0.5],
-                        [-0.5, 0, 0.5],
-                    ],
-                }),
+                await K.draw.rectangle(model, { corners: standing([1, 0], [2, 0]) }),
                 'the profile',
             );
-            const path = accepted(
-                await K.draw.line(model, {
-                    points: [
-                        [0, 0, 0],
-                        [0, 10, 0],
-                        [10, 10, 0],
-                    ],
-                }),
-                'the path',
-            );
-            accepted(
-                await K.sweep(model, { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds }),
-                'sweep',
-            );
+            const points = [
+                [10, 10, 5],
+                [0, 10, 5],
+                [0, 0, 5],
+            ];
+            const path = accepted(await K.draw.line(model, { points }), 'the path').value.halfEdgeIds;
+            const operands = { profileFaceId: profile.created.faces[0], pathEdgeIds: path };
+            accepted(await K.sweep(model, operands, { position: 'keep' }), 'sweep');
             equal(summary(K, model), { faces: 10, edges: 20, vertices: 12, closed: [true], problems: 0 }, 'the solid');
             near(
                 [volume(K, model), extent(K, model)].flat(2),
-                [20, -0.5, 0, -0.5, 10, 10.5, 0.5],
-                'its volume and extent',
+                [17, 1, 0, 0, 10, 9, 1],
+                'its volume and extent, beside the path',
+            );
+        },
+    },
+    {
+        name: 'sweep: a closed path gives one ring, from the run that is nearest to the profile',
+        async run({ K }) {
+            const model = newModel(K);
+            const profile = accepted(
+                await K.draw.rectangle(model, { corners: standing([5, 8], [5, 9]) }),
+                'the profile',
+            );
+            const points = [
+                [0, 0, 5],
+                [0, 10, 5],
+                [10, 10, 5],
+                [10, 0, 5],
+            ];
+            const path = accepted(await K.draw.line(model, { points, closed: true }), 'the path');
+            accepted(await K.erase(model, { entityIds: path.created.faces }), 'erasing the face inside the path');
+            const operands = { profileFaceId: profile.created.faces[0], pathEdgeIds: path.value.halfEdgeIds };
+            accepted(await K.sweep(model, operands, { position: 'keep' }), 'sweep');
+            // four walls of four sides each: nothing is left of the place where the profile was
+            equal(summary(K, model), { faces: 16, edges: 32, vertices: 16, closed: [true], problems: 0 }, 'the ring');
+            near(
+                [volume(K, model), extent(K, model)].flat(2),
+                [28, 1, 1, 0, 9, 9, 1],
+                'its volume and extent, inside the path',
             );
         },
     },

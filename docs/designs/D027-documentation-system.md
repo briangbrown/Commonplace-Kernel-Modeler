@@ -92,7 +92,7 @@ A *probe* is a contract test that fails when the kernel stops needing the workar
 ```text
 ## Workaround 4: <the kernel behavior, in one sentence>
 Plumbline:   what the code does about it
-Kind:        missing option | kernel design | gap
+Kind:        missing option | kernel design | gap | not used yet
 Observed at: kernel 0.2.0
 Upstream:    the request in D003's list, or "by design"
 Code:        the functions that carry it

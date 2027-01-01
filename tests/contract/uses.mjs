@@ -213,9 +213,9 @@ export function recorded(kernel) {
                     // the kernel needs the model itself, so its own function is noted in place
                     const { clone } = made;
                     Object.defineProperty(made, 'clone', {
-                        value: () => {
+                        value: (...args) => {
                             called.add('Model.clone');
-                            return clone.call(made);
+                            return clone.apply(made, args);
                         },
                     });
                 }

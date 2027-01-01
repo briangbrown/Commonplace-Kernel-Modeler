@@ -374,9 +374,9 @@ const FAULTS = [
     [
         'a workaround in the code that the register lacks',
         REGISTER,
-        (t) => t.replace(/^## Workaround 9:[\s\S]*?(?=^## )/m, ''),
+        (t) => t.replace(/^## Workaround 10:[\s\S]*?(?=^## )/m, ''),
         'src/app.js',
-        /Workaround 9 has no live entry/,
+        /Workaround 10 has no live entry/,
     ],
     [
         'a workaround whose mark left the code',
@@ -402,9 +402,9 @@ const FAULTS = [
     [
         'a workaround in a function that was renamed',
         'src/app.js',
-        (t) => t.replace(/\bdropCollinear\b/g, 'withoutCollinear'),
+        (t) => t.replace(/\bsquareEnd\b/g, 'evenEnd'),
         REGISTER,
-        /the code defines no dropCollinear/,
+        /the code defines no squareEnd/,
     ],
     [
         'a workaround that is listed twice',

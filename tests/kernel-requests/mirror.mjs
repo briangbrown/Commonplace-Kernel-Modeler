@@ -1,5 +1,5 @@
 // No verb mirrors geometry.
-// Workaround register row 10.
+// Workaround register row 10. The kernel's `main` branch has such a verb, so there is nothing to file.
 //
 // Feature request: a verb that mirrors faces, edges and solids
 //
