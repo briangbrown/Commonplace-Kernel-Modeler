@@ -73,6 +73,7 @@ When it fails, the limit moved: correct the entry, or retire it, in the same pul
 They run on Playwright's test runner, in headless Chromium with software drawing.
 `playwright.config.mjs` holds the settings.
 `tests/scenarios/` holds one `*.spec.mjs` file per subject, and `app.mjs`, which they all use.
+`stored.mjs` holds what the tests of saving share, such as how to fill the browser's storage.
 Each test opens the application afresh with empty storage, so tests do not depend on each other and run side by side.
 They run on `dist/`, the site as it is deployed, and each run builds it first.
 `build/serve.mjs` serves it with the response headers of `_headers`, so every test runs under the content security policy.
@@ -107,6 +108,7 @@ test('a window cuts through a wall', async ({ app }) => {
 - Never wait a fixed time. Every action of `app` ends when the edit is made and drawn. `app.idle()` also waits for the autosave and for a point about to be remembered.
 - Two clicks at one place within 0.38 s are a double-click. Use `{ count: 2 }` when you mean one, and two different points when you do not.
 - A typed size takes its direction from the pointer. Point where nothing else snaps, or lock an axis.
+- `app.notices()` gives the notices over the viewport with their buttons, and `app.choose('Close')` clicks one. They lie over the top of the view: point below them.
 - `app.parts()` reads the saved model with the kernel, in Node, for a question that `app.model()` does not answer.
 
 ### What fails a run

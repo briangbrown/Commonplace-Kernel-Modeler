@@ -100,8 +100,9 @@ class Part {
 /** @typedef {{ id: string, name: string, part: Part }} Def */
 /**
  * The document: a root part, group definitions, and instances that place a definition by a matrix.
- * New and Open put another model in its place: `id` counts the models up in the order they came, and `by` is
- * 'new' or 'open'. Neither is saved with the model.
+ * New and Open put another model in its place: `id` counts the models up in the order they came, and `by` says
+ * what brought this one: 'new', 'open', 'restore' when the user took it from the browser's storage in the notice bar, or
+ * null for the model of the start. Neither is saved with the model.
  */
 const doc = { id: 0, by: null, root: new Part(), defs: /** @type {Map<string, Def>} */ (new Map()), insts: [] };
 let modelCount = 0;
@@ -168,10 +169,10 @@ let chain = Promise.resolve();
 let previewToken = 0;
 let afterEdit = null;   // called after every transaction, undo and redo once the test hook checks the document
 /**
- * What later sections do when the document changed, and when New or Open is about to put another model in its place.
+ * What later sections do when a transaction changed the document, also by undo or redo, and when New or Open is about to put another model in its place.
  * `left`: undo, redo, New, Open or the end of the edited group took away the state that the tools worked on.
  */
-const onDocument = { changed() {}, replacing() {}, left() {} };
+const onDocument = { changed(/** @type {Tx} */ _tx) {}, replacing() {}, left() {} };
 /**
  * Everything that touches a model runs here, one at a time.
  * @template T
@@ -202,6 +203,9 @@ class Tx {
         this.follows = null;  // the step that this one adds to, if a typed count made it
         this.left = false;    // it replaced the document, or removed the group being edited
         this.ran = false;   // a kernel verb changed a model, which ends that model's redo even if the change is taken back
+        /** @type {[number, number] | null} */
+        this.documents = null;   // the `id` of the document that it takes away and of the one that it brings, if it does
+        this.loadsStored = false;   // what it brings is the stored model, so there is nothing to write
     }
     /** Run a kernel verb on a part. A refusal throws, and the transaction is taken back. */
     async k(part, run) {
@@ -353,7 +357,7 @@ function transact(label, fn, { id = newId('t'), replaces = null, follows = null,
             clearPreview();
             syncView();
             if (tx.left) onDocument.left();
-            if (tx.steps.length || replaced) onDocument.changed(); // refused or not: what was taken back may differ from what was there
+            if (tx.steps.length || replaced) onDocument.changed(tx); // refused or not: what was taken back may differ from what was there
             afterEdit?.(label);
         }
     });
@@ -367,7 +371,7 @@ function undoAction() {
         const done = tx.undo(), lost = done ? null : forgetHistory();
         tx.id = newId('t');   // redo brings the step back, but not for the values typed after it
         if (done) history.redo.push(tx);
-        clearPreview(); syncView(); onDocument.left(); onDocument.changed();
+        clearPreview(); syncView(); onDocument.left(); onDocument.changed(tx);
         setStatus(lost ?? `Undo: ${tx.label}`, !done);
         afterEdit?.(`Undo ${tx.label}`);
         return done;
@@ -380,7 +384,7 @@ function redoAction() {
         if (!tx) { setStatus('Nothing to redo.'); return false; }
         const done = tx.redo(), lost = done ? null : forgetHistory();
         if (done) history.undo.push(tx);
-        clearPreview(); syncView(); onDocument.left(); onDocument.changed();
+        clearPreview(); syncView(); onDocument.left(); onDocument.changed(tx);
         setStatus(lost ?? `Redo: ${tx.label}`, !done);
         afterEdit?.(`Redo ${tx.label}`);
         return done;
@@ -727,14 +731,18 @@ const ops = {
             return { inst };
         });
     },
-    /** Replace the whole document, as one undoable step ("New" and "Open"), and set the units it was saved with. */
-    replaceDocument(label, next, units = null) {
+    /**
+     * Replace the whole document, as one undoable step ("New" and "Open"), and set the units it was saved with.
+     * `by` is what brings the model, for `doc.by`, and `also` adds steps to the transaction.
+     */
+    replaceDocument(label, next, { units = null, by = label.toLowerCase(), also = (/** @type {Tx} */ _tx) => {} } = {}) {
         return transact(label, async (tx) => {
-            const old = { ...doc }, edit = state.editInst, now = { ...next, id: ++modelCount, by: label.toLowerCase() };
-            tx.left = true;
+            const old = { ...doc }, edit = state.editInst, now = { ...next, id: ++modelCount, by };
+            tx.left = true; tx.documents = [old.id, now.id];
             tx.app(() => { onDocument.replacing(); Object.assign(doc, now); state.editInst = null; clearSelection(); },
                 () => { Object.assign(doc, old); state.editInst = edit; clearSelection(); });
             if (units) state.units = units; // only now: the model that goes was stored in its own
+            also(tx);
         }, { checked: true });
     },
 };
@@ -1545,7 +1553,15 @@ function setStatus(text, err = false) {
     const el = $('#status');
     el.textContent = text || ''; el.title = text || '';
     el.classList.toggle('err', !!err && !!text);
+    placeStatus();
 }
+/** A message too long for its place in the bar is shown whole, in a strip above it. That way nothing moves, and the view keeps its size. */
+function placeStatus() {
+    const el = $('#status');
+    el.classList.remove('long');
+    el.classList.toggle('long', !!el.textContent && el.scrollWidth > el.clientWidth);
+}
+window.addEventListener('resize', placeStatus);
 
 function setTool(id) {
     if (!tools[id]) return;
@@ -2555,6 +2571,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (k === 'Alt') { e.preventDefault(); activeTool().modifier?.(true); return; }
     if (k === 'Enter' && t?.tagName === 'A' && !state.typing) return; // opens the link that has the focus
+    if ((k === 'Enter' || k === ' ') && t?.closest?.('.notice') && !state.typing) return; // presses the button of a notice; D001-9 does it for every button
     if (k === 'Enter') { e.preventDefault(); applyTyped(); return; }
     if (state.typing) {
         if (k === 'Backspace') { e.preventDefault(); state.typing = state.typing.slice(0, -1); drawMeasure(); return; }
@@ -2595,7 +2612,7 @@ const PALETTE = [null, '#f5f1e8', '#d9d4c7', '#8a8f98', '#4a4f57', '#c96f4a', '#
 const commands = {
     'new': () => ops.replaceDocument('New', { root: new Part(), defs: new Map(), insts: [] }).then(() => { setStatus('New model. Undo brings the last one back.'); }),
     open: () => $('#file').click(),
-    save: () => download('model.plumbline.json', JSON.stringify(serializeDoc()), 'application/json'),
+    save: () => { download('model.plumbline.json', JSON.stringify(serializeDoc()), 'application/json'); work.delete(doc.id); },
     step: () => exportText('step').then((t) => t && download('model.step', t, 'model/step')),
     stl: () => exportText('stl').then((t) => t && download('model.stl', t, 'model/stl')),
     pdf: () => exportText('pdf').then((t) => t && download('flat-pattern.pdf', Uint8Array.from(t, (ch) => ch.charCodeAt(0) & 255), 'application/pdf')),
@@ -2667,6 +2684,30 @@ function buildInterface() {
         sw.appendChild(b);
     }
     drawSwatches();
+}
+/**
+ * Shows a notice in the bar over the viewport, or takes it away when `text` is empty. It stays until the code that
+ * shows it takes it away, because it tells of a state and not of an action. `key` names the notice: another text with
+ * the same key takes its place. `actions` are the buttons, each a label and what it does.
+ */
+function showNotice(key, text, actions = [], { news = false } = {}) {
+    let el = document.getElementById(`notice-${key}`);
+    if (!text) { el?.remove(); return; }
+    if (!el) {
+        el = document.createElement('div');
+        el.id = `notice-${key}`;
+        el.append(document.createElement('p'), document.createElement('div'));
+        $('#notices').append(el);
+    }
+    const [words, buttons] = el.children;
+    el.className = news ? 'notice news' : 'notice';
+    words.textContent = text;
+    // the same buttons stay, with the focus that one of them may have
+    if ([...buttons.children].map((b) => b.textContent).join('|') !== actions.map(([label]) => label).join('|')) {
+        buttons.replaceChildren(...actions.map(([label]) => textElement('button', label, 'tb')));
+    }
+    // not for the second click of a double-click: the first may have put another button there
+    for (const [i, [, act]] of actions.entries()) /** @type {HTMLElement} */ (buttons.children[i]).onclick = (e) => { if (e.detail < 2) act(); };
 }
 const drawSwatches = () => { for (const b of $$('.sw')) b.classList.toggle('on', (b.dataset.color || null) === state.paint); };
 function setTheme(v) {
@@ -2792,12 +2833,13 @@ function updatePanel() {
 /* ───────────────────────────── 12. Files ───────────────────────────── */
 
 /* The autosave rule (D001). The browser keeps one model, the stored model. A tab writes it only when
-   1. the tab is attached to it: it restored the stored model, or found none;
+   1. the tab is attached to it: it restored the stored model, or found none, or the user chose to keep this tab's model;
    2. the tab's document changed since its last write; and
    3. nobody else has written since: the stored model has the mark that this tab last read or wrote.
    A write that puts a later model in the place of an earlier one first copies the earlier one to the previous copy.
    If the copy fails, the write is not made. Nor is any later model written while one that New or Open replaced is not
-   stored with its last change. So no write takes the model that was last replaced out of storage. */
+   stored with its last change. So no write takes the model that was last replaced out of storage, unless the user
+   chooses to replace it without a copy. */
 
 const AUTOSAVE_KEY = 'plumbline.autosave.v1';           // the stored model as text, which every earlier build reads and writes
 const META_KEY = 'plumbline.autosave.v1.meta';          // { stamp, savedAt, size, checksum, previous: { savedAt, replacedBy } | null }
@@ -2808,22 +2850,63 @@ const saving = { state: 'detached', reason: null, savedAt: null };
 const WHY_UNSAVED = {
     link: 'it was opened from a link',
     otherTab: 'another tab has changed the stored model',
+    cleared: 'the stored model was removed from this browser',
     unreadable: 'your stored model could not be opened, and was left as it is',
+    noCopy: 'there is no room in this browser to keep a copy of the stored model as well, so nothing was changed',
     full: 'the browser’s storage is full',
     off: 'storage is off in this browser',
     error: 'the last attempt failed',
 };
-/** The stored model as this tab last read or wrote it: its mark, the `id` of that document (the earliest, if later ones have the same text), and whether it is empty. */
-const known = { mark: null, id: 0, empty: true };
+/**
+ * The stored model as this tab last read or wrote it: its mark, whether it is empty, and the `id` and the `by` of that document,
+ * the earliest one if later ones have the same text.
+ */
+const known = { mark: 'none', id: 0, by: null, empty: true };
 let changed = false;     // the document, since this tab last read or wrote the stored model
+/** The models that hold work of this tab which is in no file: the `id` of each, and the mark of its text when that was stored, or null if it changed since. */
+const work = new Map();
 let unstored = Infinity; // the `id` of the earliest model that was replaced before its last change could be stored
+let news = false;        // the stored model was restored, and nothing was written or closed since
 let autosaveTimer = 0;
 const attached = () => saving.state === 'saved' || saving.state === 'failed';
+const openedByLink = () => ['sample', 'empty'].some((p) => new URLSearchParams(location.search).has(p));
 
 function setSaving(state, reason = null) {
     Object.assign(saving, { state, reason });
-    const el = $('#unsaved');
-    el.textContent = el.title = reason ? `This tab is not saved automatically: ${WHY_UNSAVED[reason]}. Use Save to keep your work.` : '';
+    if (state !== 'saved') news = false;
+    showSaving();
+    if (refusedCopy) showRefusedCopy(); // another model may have taken its place
+}
+/** Shows the state of saving in the notice bar, with what the user can do about it. */
+function showSaving() {
+    const { state, reason, savedAt } = saving;
+    // on the edit queue, and only if what it was offered for is still so: a click can wait there behind another
+    const act = (label, does) => [label, () => enqueue(() => (saving.state === state && saving.reason === reason ? does() : null))];
+    const save = ['Save a file', commands.save], get = act('Download it', downloadStored);
+    const replace = act('Replace the stored model, keeping no copy', replaceStored);
+    const keep = (label) => [act(label, keepHere), ...(reason === 'noCopy' ? [replace] : [])]; // there may be room by now
+    const actions = {
+        saved: () => [...(PREVIOUS_KEY in localStorage ? [['Restore the previous model', restorePrevious]] : []), ['Close', closeNews]],
+        detached: () => [save, ...keep('Keep this model here')],
+        paused: () => reason === 'cleared' ? [save, ...keep('Keep this model here')] : [save, ...keep('Keep this copy'), ['Load the other', loadOther]],
+        unreadable: () => isEmpty() ? [get, ...keep('Start a new model')] : [save, ...keep('Keep this model here'), get],
+        // Where the stored model needs a copy first, it takes the place of the previous copy, so removing that one makes no room.
+        failed: () => [save, ...(reason !== 'full' ? [] : doc.id > unstored || replacedBy() ? [replace]
+            : PREVIOUS_KEY in localStorage ? [act('Remove the previous copy', removePrevious)] : [])],
+    };
+    if (state === 'saved' && !news) { showNotice('saving', ''); return; }
+    const restored = [`Restored your last model${isEmpty() ? ', an empty one' : ''}`, ago(savedAt)].filter(Boolean).join(', saved ');
+    showNotice('saving', state === 'saved' ? `${restored}.` : `This tab is not saved automatically: ${WHY_UNSAVED[reason]}.`, actions[state](), { news });
+}
+const closeNews = () => { news = false; showSaving(); };
+/** How long ago a moment was, in words, or '' when it is not known. */
+function ago(moment) {
+    const minutes = Math.floor((Date.now() - Date.parse(moment)) / 60_000);
+    if (Number.isNaN(minutes)) return '';
+    if (minutes < 1) return 'less than a minute ago';
+    /** @type {[number, Intl.RelativeTimeFormatUnit]} */
+    const [size, unit] = minutes < 60 ? [1, 'minute'] : minutes < 1440 ? [60, 'hour'] : [1440, 'day'];
+    return new Intl.RelativeTimeFormat('en').format(-Math.floor(minutes / size), unit);
 }
 const whyFailed = (e) => /quota/i.test(e.name) ? 'full' : e.name === 'SecurityError' ? 'off' : 'error';
 
@@ -2833,6 +2916,8 @@ function checksum(text) {
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
     return h >>> 0;
 }
+/** Tells one text from another, and is the mark of a stored text that has no record. */
+const markOf = (text, sum = checksum(text)) => `${text.length} ${sum}`;
 /**
  * The stored model, when it was saved, its mark, which every write with a record changes, and what is known of the previous copy:
  * null when there is none. The key of the copy decides that, because the record can be missing. Throws when storage is off.
@@ -2845,59 +2930,188 @@ function readStored() {
     if (!text) return { text: null, previous, savedAt: null, mark: 'none' };
     // An earlier build writes the text alone, so the record can be about a text that is no longer there.
     const sum = checksum(text), own = meta?.size === text.length && meta.checksum === sum;
-    return { text, previous, savedAt: own ? meta.savedAt : null, mark: own ? meta.stamp : `${text.length} ${sum}` };
+    return { text, previous, savedAt: own ? meta.savedAt : null, mark: own ? meta.stamp : markOf(text, sum) };
 }
-const isEmpty = () => !doc.insts.length && !doc.root.q.counts().vertexCount;
+const isEmpty = (/** @type {Pick<typeof doc, 'root' | 'insts'>} */ { root, insts } = doc) => !insts.length && !root.q.counts().vertexCount;
+/**
+ * What would take the place of the stored model if this tab wrote now, or null when that needs no previous copy:
+ * the stored model is empty, or an earlier state of this one. Undo goes back to an earlier model. The previous copy may
+ * be all that holds that one, so then nothing is copied, except when the stored model came from the previous copy itself.
+ */
+const replacedBy = () => known.empty || known.id === doc.id ? null : known.id < doc.id ? doc.by : known.by === 'restore' ? 'restore' : null;
 
+/**
+ * Writes the document as the stored model. If something replaces the one that is stored, that one is copied first.
+ * Throws when there is no room, and then both texts are as they were.
+ */
+function writeStored(text, stored, by) {
+    const sum = checksum(text), before = by && localStorage.getItem(PREVIOUS_KEY);
+    if (by) localStorage.setItem(PREVIOUS_KEY, stored.text);
+    const previous = by ? { savedAt: stored.savedAt, replacedBy: by } : stored.previous;
+    const meta = { stamp: crypto.getRandomValues(new Uint32Array(3)).join('-'), savedAt: new Date().toISOString(), size: text.length, checksum: sum, previous };
+    try { localStorage.setItem(AUTOSAVE_KEY, text); } catch (e) {
+        if (by) { if (before === null) localStorage.removeItem(PREVIOUS_KEY); else localStorage.setItem(PREVIOUS_KEY, before); }
+        throw e;
+    }
+    Object.assign(known, { mark: meta.stamp, id: doc.id, by: doc.by, empty: isEmpty() });
+    // Without its record the text is still the stored model, as if an earlier build had written it. The old record
+    // goes, because it can be about an earlier previous copy.
+    try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { known.mark = markOf(text, sum); localStorage.removeItem(META_KEY); }
+    news = false; saving.savedAt = meta.savedAt;
+    nowStored(markOf(text, sum));
+}
+/** The stored model is what this tab shows: the text with this mark. */
+function nowStored(mark) {
+    changed = false; unstored = Infinity;
+    if (work.has(doc.id)) work.set(doc.id, mark);
+    // the address of a link would open the link's model at the next visit, and not this one
+    if (openedByLink()) window.history.replaceState(null, '', location.pathname);
+    setSaving('saved');
+}
 /** Writes the document now if the rule allows it: when the timer ends, when the page is hidden or left, and before New and Open. */
 function autosaveNow() {
     clearTimeout(autosaveTimer); autosaveTimer = 0;
     if (!changed || !attached() || doc.id > unstored) return;
     try {
-        const text = JSON.stringify(serializeDoc()), sum = checksum(text), next = { id: doc.id, empty: isEmpty() };
+        const text = JSON.stringify(serializeDoc());
         const stored = readStored(); // only now, so that little time passes before the write
-        if (stored.mark !== known.mark) { setSaving('paused', 'otherTab'); return; }
-        if (text === stored.text) {
+        if (stored.mark !== known.mark) setSaving('paused', stored.text ? 'otherTab' : 'cleared');
+        else if (text === stored.text) {
             // Stored already. A write would give the same text a new mark, and no event tells another tab of that: its next write
             // would be refused. The next write here still copies this text, if the document replaced an earlier one that has it too.
-            known.id = Math.min(known.id, doc.id); changed = false; unstored = Infinity;
-            setSaving('saved');
-            return;
-        }
-        let previous = stored.previous;
-        // Undo goes back to an earlier model. The previous copy may be all that holds it, so then nothing is copied.
-        if (known.id < doc.id && !known.empty) {
-            localStorage.setItem(PREVIOUS_KEY, stored.text);
-            previous = { savedAt: stored.savedAt, replacedBy: doc.by };
-        }
-        const meta = { stamp: crypto.getRandomValues(new Uint32Array(3)).join('-'), savedAt: new Date().toISOString(), size: text.length, checksum: sum, previous };
-        localStorage.setItem(AUTOSAVE_KEY, text);
-        Object.assign(known, next, { mark: meta.stamp });
-        // Without its record the text is still the stored model, as if an earlier build had written it. The old record
-        // goes, because it can be about an earlier previous copy.
-        try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch { known.mark = `${text.length} ${sum}`; localStorage.removeItem(META_KEY); }
-        changed = false; unstored = Infinity; saving.savedAt = meta.savedAt;
-        setSaving('saved');
+            if (doc.id < known.id) Object.assign(known, { id: doc.id, by: doc.by });
+            known.empty = isEmpty(); // also after the user gave it up
+            nowStored(markOf(text));
+        } else writeStored(text, stored, replacedBy());
     } catch (e) { console.warn('Autosave failed.', e); setSaving('failed', whyFailed(e)); }
 }
-/** The document changed: write it soon, together with what changes until then. */
+/** There is something to write: do it soon, together with what changes until then. */
 function scheduleAutosave() {
     changed = true;
     if (attached() && !autosaveTimer) autosaveTimer = setTimeout(autosaveNow, 300);
+}
+/** A transaction changed the document, or undo or redo did. */
+function documentChanged(tx) {
+    // What New and Open bring is empty, or a file. A refused edit is in neither list, and leaves the model as it was.
+    if (!tx.documents && [history.undo, history.redo].some((list) => list.at(-1) === tx)) work.set(doc.id, null);
+    if (!tx.loadsStored) scheduleAutosave();
+    showSaving(); // some actions depend on the document
 }
 /** New or Open, or a redo of them, is about to replace the document: store it, or remember that it is not stored. */
 function autosaveReplaced() {
     autosaveNow();
     if (changed && attached() && !isEmpty()) unstored = Math.min(unstored, doc.id);
 }
-Object.assign(onDocument, { changed: scheduleAutosave, replacing: autosaveReplaced });
+Object.assign(onDocument, { changed: documentChanged, replacing: autosaveReplaced });
+/**
+ * Whether leaving would lose work of this tab: in the document, or in a model that undo or redo leads back to. What was
+ * stored once may be gone by now, because another tab or the user replaced or removed it.
+ */
+function losesWork() {
+    const within = [doc.id, ...[...history.undo, ...history.redo].flatMap((tx) => tx.documents ?? [])];
+    const unfiled = within.filter((id) => work.has(id)).map((id) => work.get(id));
+    if (!unfiled.length) return false;
+    let stored = [];
+    try { stored = [AUTOSAVE_KEY, PREVIOUS_KEY].map((key) => markOf(localStorage.getItem(key) ?? '')); } catch { /* storage is off: it holds nothing */ }
+    return unfiled.some((mark) => !stored.includes(mark));
+}
 window.addEventListener('pagehide', autosaveNow);
-window.addEventListener('beforeunload', autosaveNow);
-document.addEventListener('visibilitychange', () => { if (document.hidden) autosaveNow(); });
-// Another tab wrote the stored model or cleared storage: say so before more is drawn here.
-window.addEventListener('storage', (e) => {
-    if (attached() && (e.key === AUTOSAVE_KEY || e.key === null) && readStored().mark !== known.mark) setSaving('paused', 'otherTab');
+window.addEventListener('beforeunload', (e) => {
+    autosaveNow();
+    if (saving.state !== 'saved' && losesWork()) e.preventDefault(); // the browser asks whether to leave
 });
+document.addEventListener('visibilitychange', () => { if (document.hidden) autosaveNow(); });
+/** Another tab wrote the stored model, or somebody removed it: say so before more is drawn here. */
+function noticeOthers() {
+    if (saving.state === 'detached') return; // it has nothing to do with the stored model
+    try {
+        const { mark, text } = readStored();
+        if (saving.state === 'paused' || mark !== known.mark) setSaving('paused', text ? 'otherTab' : 'cleared');
+    } catch (e) { setSaving('failed', whyFailed(e)); }
+}
+window.addEventListener('storage', (e) => { if (e.key === AUTOSAVE_KEY || e.key === null) noticeOthers(); });
+
+/* What the user can choose in the notice bar. */
+
+const saySaved = () => { if (saving.state === 'saved') setStatus('This tab is saved automatically now.'); };
+/** This tab's model takes the place of the stored one, which becomes the previous copy. Without room for that, nothing changes. */
+async function keepHere() {
+    try {
+        const { text } = readStored(), { next } = text ? await readDoc(text) : {};
+        const stored = readStored(), mine = JSON.stringify(serializeDoc());
+        // One that cannot be read may hold anything. Only an empty model, or this very one, needs no copy.
+        if (!stored.text || stored.text === mine || (next && isEmpty(next) && stored.text === text)) { replaceStored(); return; }
+        writeStored(mine, stored, 'keep');
+        saySaved();
+    } catch (e) { console.warn('The model could not be kept.', e); setSaving(saving.state, whyFailed(e) === 'full' ? 'noCopy' : whyFailed(e)); }
+}
+/** The user gives up the stored model. If this write fails, the next ones need no copy of it either. */
+function replaceStored() {
+    try { if (!attached()) known.mark = readStored().mark; } catch (e) { setSaving('failed', whyFailed(e)); return; }
+    Object.assign(known, { id: doc.id, by: doc.by, empty: true }); // as good as empty: it needs no copy
+    saving.state = 'failed'; // attached, and about to try
+    changed = true; unstored = Infinity;
+    autosaveNow();
+    saySaved();
+}
+function removePrevious() {
+    localStorage.removeItem(PREVIOUS_KEY);
+    changed = true;
+    autosaveNow();
+    saySaved();
+}
+/** The text of the stored model as a file, for a build or a person that can read it. */
+function downloadStored() {
+    const { text } = readStored();
+    if (text) download('stored-model.plumbline.json', text, 'application/json');
+    else setStatus('The stored model was removed from this browser.', true);
+}
+/** The previous copy that could not be opened, as the notice bar offers it: its text, and the sentence that says why. */
+let refusedCopy = null;
+/** Offers that copy as a file, also when the browser no longer keeps it: then nothing else holds it. */
+function showRefusedCopy() {
+    const { text, why } = refusedCopy;
+    let kept = false;
+    try { kept = localStorage.getItem(PREVIOUS_KEY) === text; } catch { /* storage is off */ }
+    showNotice('previous', `${why} ${kept ? 'It was left as it is.' : 'This browser no longer keeps it, so this is the last chance to download it.'}`, [
+        ['Download it', () => download('previous-model.plumbline.json', text, 'application/json')],
+        ['Close', () => { refusedCopy = null; showNotice('previous', ''); }]]);
+}
+/** Opens the previous copy as one step. The model that was open becomes the previous copy, and undo changes them back. */
+async function restorePrevious() {
+    const text = localStorage.getItem(PREVIOUS_KEY);
+    closeNews();
+    if (!text) { setStatus('The previous model was removed from this browser.', true); return; }
+    const got = await enqueue(() => readDoc(text, (e) => sayStored(e, 'The previous model')));
+    if (got.refused) { refusedCopy = { text, why: got.refused }; showRefusedCopy(); return; }
+    openModel('Restore the previous model', got, 'Restored the previous model. Undo brings the last one back.', { by: 'restore' });
+}
+/**
+ * Opens the model that another tab stored, as one step, and attaches this tab to it. Nothing is written: that would
+ * pause the other tab. Undo brings this tab's model back and pauses the tab again, so its older model is not written
+ * over the newer one.
+ */
+async function loadOther() {
+    const stored = readStored();
+    if (!stored.text) { setSaving('paused', 'cleared'); return; }
+    const got = await enqueue(() => readDoc(stored.text, (e) => sayStored(e, 'The other model')));
+    if (saving.state !== 'paused') return; // the user chose something else meanwhile
+    if (got.refused) { known.mark = stored.mark; setStatus(got.refused, true); setSaving('unreadable', 'unreadable'); return; }
+    openModel('Load the other model', got, 'Loaded the model of the other tab. Undo brings yours back.', { by: 'restore', also(tx) {
+        let there = { state: 'saved', reason: null, savedAt: stored.savedAt, changed: false, unstored: Infinity,
+            known: { mark: stored.mark, id: doc.id, by: doc.by, empty: isEmpty() } };
+        const change = () => {
+            const here = { ...saving, changed, unstored, known: { ...known } };
+            ({ changed, unstored } = there);
+            Object.assign(known, there.known); saving.savedAt = there.savedAt;
+            setSaving(there.state, there.reason);
+            there = here;
+            noticeOthers(); // who may have written since
+        };
+        tx.app(change, change);
+        tx.loadsStored = true;
+    } });
+}
 
 /** Opens the stored model, if there is one. Returns what follows for saving, as `setSaving` takes it, and what to tell the user, as `setStatus` does. */
 async function restore() {
@@ -2905,7 +3119,7 @@ async function restore() {
     try { stored = readStored(); } catch (e) { console.warn('Storage could not be read.', e); return { outcome: ['failed', whyFailed(e)] }; }
     if (stored.text) {
         const { next, units, notes, refused } = await readDoc(stored.text, sayStored);
-        if (refused) return { outcome: ['unreadable', 'unreadable'], said: [refused, true] };
+        if (refused) { known.mark = stored.mark; return { outcome: ['unreadable', 'unreadable'], said: [refused, true] }; }
         replaceNow(next); showUnits(units);
         said = [['Restored your last model.', ...notes].join(' ')];
     }
@@ -2924,10 +3138,14 @@ function download(name, data, type) {
 function showUnits(units) { state.units = units; $('#units').value = units; }
 /** Open a document from a file or its text. A refused one changes nothing. */
 async function openText(source) {
-    const { next, units, notes, refused } = await enqueue(() => readDoc(source));
-    if (refused) { setStatus(refused, true); return null; }
-    const r = await ops.replaceDocument('Open', next, units);
-    if (r) { showUnits(units); zoomFit(); setStatus(['Opened.', ...notes].join(' ')); }
+    const got = await enqueue(() => readDoc(source));
+    if (got.refused) { setStatus(got.refused, true); return null; }
+    return openModel('Open', got, 'Opened.');
+}
+/** Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of `replaceDocument`. */
+async function openModel(label, /** @type {Awaited<ReturnType<typeof readDoc>>} */ { next, units, notes }, done, options = {}) {
+    const r = await ops.replaceDocument(label, next, { units, ...options });
+    if (r) { showUnits(units); zoomFit(); setStatus([done, ...notes].join(' ')); }
     return r;
 }
 
@@ -3087,18 +3305,19 @@ async function start() {
     buildInterface();
     resize();
     await K.loadKernel();
-    const params = new URLSearchParams(location.search);
     // A link must never replace the stored model, so a tab opened by one does not touch it.
-    const { outcome, said = [''] } = params.has('sample') || params.has('empty') ? { outcome: ['detached', 'link'] } : await restore();
+    const { outcome, said = [''] } = openedByLink() ? { outcome: ['detached', 'link'] } : await restore();
     const loaded = doc.id > 0; // restore() opened the stored model
-    if (!loaded && !params.has('empty') && outcome[0] !== 'unreadable') {
+    if (!loaded && !new URLSearchParams(location.search).has('empty') && outcome[0] !== 'unreadable') {
         try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
     }
     syncView();
     setView('iso');
     setTool('select');
     changed = false;
+    news = loaded;
     setSaving(...outcome);
+    setInterval(() => { if (news) showSaving(); }, 60_000); // the age it gives grows
     $('#loading').remove();
     setStatus(...said);
 }

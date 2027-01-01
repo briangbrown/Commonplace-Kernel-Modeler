@@ -71,7 +71,7 @@ The last column names the document that defines the term in full.
 | Lineage step | The lineage of one commit, folded into one record for each changed definition. It is read both ways, so a reference still resolves after an undo. | [D010](designs/D010-document-model.md) |
 | Marked version | A kept version that storage never thins: made at a file save or open, before a restore or replacement, or when migrated, issued or named. | [D012](designs/D012-storage.md) |
 | Stored model | The one model the browser keeps, until D012's document storage takes its place. The next visit restores it. | [D001](designs/D001-stabilization.md) |
-| Previous copy | The stored model that New or Open last replaced, kept beside the one that replaced it. Never an empty model. | [D001](designs/D001-stabilization.md) |
+| Previous copy | The stored model that was last replaced, by New, Open or a choice in the notice bar, kept beside the one that replaced it. Never an empty model. | [D001](designs/D001-stabilization.md) |
 
 ## Changing a document
 

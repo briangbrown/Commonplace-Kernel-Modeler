@@ -12,6 +12,7 @@
     "interface.spec.mjs": 4,
     "licenses.spec.mjs": 3,
     "moving.spec.mjs": 2,
+    "notices.spec.mjs": 44,
     "paint.spec.mjs": 3,
     "reader.spec.mjs": 24,
     "saving.spec.mjs": 27,

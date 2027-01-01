@@ -11,6 +11,10 @@ This will be release 0.1.0, the first with a number.
 
 ### Added
 
+- A bar over the view says when a tab is not saved in the browser, why, and what you can do: save a file, keep this model, load the one of another tab, or make room. It stays until the tab is saved again, in a narrow window too.
+- After a reload, "Restore the previous model" brings back the model that New or Open replaced. Undo changes the two back.
+- A stored model that cannot be opened can be downloaded as a file.
+- The browser asks before you leave a tab if something you drew in it is saved nowhere.
 - PNG, beside the other exports, saves a picture of the view as it looks when nothing is selected.
 - The page names its release, commit and kernel at the bottom of the panel on the right. Saved files name them too, so a problem can be traced to one build.
 - The original modeler stays at [/v0/](https://cpk-model.pages.dev/v0/). It never changes.
@@ -30,14 +34,14 @@ This will be release 0.1.0, the first with a number.
 - A line, a measurement or a drag of the Eraser that was begun before an undo, New or Open is not continued after it.
 - After an undo, Follow Me asks for the path again. It used to keep a path that was gone, and then said that it was curved.
 - When a part of Plumbline does not load, the page says so and offers to load it again. It used to stay on "Loading the kernel…" without a word.
+- The line at the bottom that says what an edit did, or why it was refused, shows in narrow windows too, and long messages show whole.
 - A color in a file could put content of its own into the page. Now only a color is accepted as paint.
 
 ### Changed
 
 - A saved file holds the model and not the steps that led to it, so it is smaller. The place of an erased face, and of an erased line that divided or closed a face, can still be in it. Saving a model that did not change gives the same file again, byte for byte.
 - A count such as `5x` or `/5` is for the copy just made. After another edit it is refused.
-- A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps.
-- A tab that is not autosaved says so at the bottom of the window, with the reason.
+- A tab opened by the link `?sample` or `?empty` is no longer autosaved. It never replaces the model that the browser keeps, unless you choose "Keep this model here".
 - An edit that would reach more than 1,000,000 km from the origin is refused, because a model that large could not be opened again.
 - In a model that was opened or restored, and in most groups, 42 steps can be undone. A new model keeps 48.
 

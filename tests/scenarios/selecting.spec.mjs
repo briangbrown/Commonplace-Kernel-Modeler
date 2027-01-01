@@ -5,9 +5,10 @@ test('drag right selects what is inside; drag left what is crossed', async ({ ap
     await app.open();
     await app.box(6, 4, 3);
     await app.view('top');
+    // from below the notice that this tab is not saved
     const view = await page.locator('#view').boundingBox(),
         x0 = view.x + 12,
-        y0 = view.y + 12,
+        y0 = view.y + 60,
         x1 = view.x + view.width - 12,
         y1 = view.y + view.height - 12;
     /** @type {(from: [number, number], to: [number, number]) => Promise<any>} */

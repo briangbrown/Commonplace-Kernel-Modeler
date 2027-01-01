@@ -36,6 +36,6 @@ const STORED = {
 
 /** The sentence for a refusal or a notice of the reader. */
 export const say = ({ code, data, kernel }) => WORDS[code](data, kernel);
-/** The sentence for a refusal of the model that the browser keeps. */
-export const sayStored = ({ code, data }) =>
-    `Your last model was not opened: ${STORED[code]?.(data) ?? 'it is damaged'}.`;
+/** The sentence for a refusal of a model that the browser keeps, which `name` says. */
+export const sayStored = ({ code, data }, name = 'Your last model') =>
+    `${name} was not opened: ${STORED[code]?.(data) ?? 'it is damaged'}.`;

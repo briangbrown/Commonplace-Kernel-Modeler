@@ -67,12 +67,13 @@ plumbline.autosave.v1.meta       {
     stamp,                       random, new at each write
     savedAt,
     size, checksum,              of the text: reveals a write by an older cached build
-    previous: { savedAt, replacedBy: "new" | "open" | "keep" } | null
+    previous: { savedAt, replacedBy: "new" | "open" | "keep" | "restore" } | null
 }
 plumbline.autosave.v1.previous   the one model last replaced; never an empty one
 
 Order of a write: the previous copy, the text, the record.
 Undo of New or Open copies nothing: the previous copy may be all that holds the model it goes back to.
+Restoring the previous model, and undoing that, changes the two texts over.
 A model replaced while its last change could not be stored blocks later writes, until undo returns to it.
 ```
 
@@ -82,7 +83,7 @@ A model replaced while its last change could not be stored blocks later writes, 
 | --- | --- | --- |
 | Saved | After a restore, the age of the copy | Restore the previous model, if kept |
 | Detached | Opened from a link; not autosaved | Save a file. Keep this model here. |
-| Paused | Changed in another tab | Save a file. Keep this copy. Load the other. |
+| Paused | Changed or removed elsewhere | Save a file. Keep this copy. Load the other. |
 | Unreadable | Could not be opened; left untouched | Download it. Start a new model. |
 | Failed | Storage is full or off (BUG-7) | Save a file. Remove the previous copy. Replace the stored model, keeping no copy. |
 
@@ -225,3 +226,4 @@ The owner accepted the recommendation on 31 December 2026.
 | 2026-12-31 | The list is trimmed after each transaction, not before: the next one starts from the same 42 steps, and a refused edit shortens nothing. An edit refused after a kernel step also clears the redo list, because the kernel would redo the refused step instead. Three rows are shorter, to stay within the word limit. | Corrections found while building D001-5. |
 | 2026-12-31 | The sketch of the storage keys gives the order of the writes, and says that Undo of New or Open copies nothing, and that a model whose last change was not stored blocks later writes. Either write would overwrite the earlier model before it is stored. | A correction found while building and reviewing D001-2. |
 | 2026-12-31 | The transaction, not the tool, keeps the definition and the edit context. A correction keeps the id of the edit it replaces, so the next value finds it after a refusal. A count such as `5x` needs its copy to be the newest step. | Details settled while building D001-6. |
+| 2026-12-31 | `replacedBy` can also be `"restore"`, and the notice bar's action "Restore the previous model" changes the two kept models over, as its undo does. A stored model that was removed from the browser also pauses a tab. The notice bar shows an action only when it can change something, and offers the replacement without a copy, beside "Keep", in any state where a copy did not fit. Once something is drawn beside a model that could not be opened, "Save a file" and "Keep this model here" take the place of "Start a new model". Unsaved changes are those of this tab that are in no file and no longer in storage, in any model that undo leads back to. | Corrections found while building D001-3. |
