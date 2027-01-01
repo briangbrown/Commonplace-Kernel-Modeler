@@ -765,12 +765,14 @@ test('warns, without failing, about a frozen document and a record that starts o
     change(DESIGN, append('A correction.'));
     change(RECORD, (t) => t.replace('## Decision\n', '## Decision\n\nA correction.\n'));
     change('docs/reviews/2026-12/reports/KA.md', append('A correction.'));
+    change(LESSON, append('A correction.'));
     change('docs/decisions/9998-new.md', () => fromTemplate('decisions', '9998', 'Accepted'));
     update();
     assert.deepEqual(warned(), [
         'docs/decisions/9998-new.md: the record is new and already Accepted',
         `${RECORD}: the document is frozen`,
         `${DESIGN}: the document is frozen`,
+        `${LESSON}: the document is frozen`,
         'docs/reviews/2026-12/reports/KA.md: the document is frozen',
     ]);
 });

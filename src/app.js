@@ -892,6 +892,8 @@ const must = (r, what) => {
     return r;
 };
 
+/** The shapes of a model. Workaround 11: a file of a version before 0.1.1 can hold points that nobody sees, which are none. */
+const shapesOf = (/** @type {Part['q']} */ q) => q.bodies().filter((b) => b.edgeIds.length);
 /**
  * Workaround 11: erase the points that no line reaches, with one call of `erase`. The kernel leaves one where an erased line went
  * through an erased face. Nobody sees it, but it counts as a shape that is not closed.
@@ -1502,15 +1504,16 @@ const ops = {
                 await bake(other, inst.matrix);
                 const root = doc.root,
                     there = new Set(root.q.faceIds());
+                // before the first step in the model, which ends what can be redone
+                if (!shapesOf(root.q).every((b) => b.closed))
+                    throw new Refusal(
+                        'Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces and lines first.',
+                    );
                 await erasePoints(root.q, (ids) => tx.k(root, (m) => K.erase(m, { entityIds: ids })));
                 let r;
                 if (!root.q.bodies().length) {
                     r = await tx.k(root, (m) => K.insert(m, { other })); // `unite` refuses an empty model
                 } else {
-                    if (!root.q.bodies().every((b) => b.closed))
-                        throw new Refusal(
-                            'Explode unites the group with the model, and the model must be closed solids for that. Group or erase its loose faces and lines first.',
-                        );
                     r = await tx.k(root, (m) => K.unite(m, { other }));
                     if (changedNothing(r))
                         throw new Refusal(
@@ -3058,9 +3061,9 @@ function placeStatus() {
     el.classList.toggle('long', !!el.textContent && el.scrollWidth > el.clientWidth);
 }
 window.addEventListener('resize', placeStatus);
-/** Says how a preview went, unless the line still says why the text in the box was refused. */
-function previewSays(r) {
-    if (!measure.refused) setStatus(r.ok ? '' : r.error?.message, !r.ok);
+/** What a preview says, such as why the edit would be refused. Not while the line still says why the text in the box was. */
+function previewSays(text, error = false) {
+    if (!measure.refused) setStatus(text, error);
 }
 
 function setTool(id) {
@@ -3182,12 +3185,12 @@ function previewTransform(target, world) {
                 { bend: 'fold' },
             );
             if (plan.ok === false) {
-                setStatus(plan.message, true);
+                previewSays(plan.message, true);
                 return;
             }
             if (plan.preview) {
                 showPreviewFrame(K.tessellate(plan.preview).frame({ curvature: false, faceDebug: false }), c);
-                setStatus(plan.note || '');
+                previewSays(plan.note || '');
             }
         });
 }
@@ -3867,7 +3870,7 @@ tools.push = {
             );
             if (this.s !== s) return;
             if (r.ok) showPreviewFrame(r.value.frame, c);
-            previewSays(r);
+            previewSays(r.ok ? '' : r.error?.message, !r.ok);
         });
     },
     click(ev) {
@@ -4012,7 +4015,7 @@ tools.offset = {
                 { dryRun: true, miters: false },
             );
             if (this.s !== s) return;
-            previewSays(r);
+            previewSays(r.ok ? '' : r.error?.message, !r.ok);
             if (r.ok) showPreviewFrame(r.value.frame, c);
         });
     },
@@ -5592,8 +5595,6 @@ function keepDoubleClicks(/** @type {HTMLElement} */ side) {
     side.addEventListener('dblclick', keep, true);
 }
 
-/** The shapes of a model. Workaround 11: a file of a version before 0.1.1 can hold points that nobody sees, which are none. */
-const shapesOf = (/** @type {Part['q']} */ q) => q.bodies().filter((b) => b.edgeIds.length);
 /** @param {Part} part */
 const volumeOf = (part) => {
     const q = part.q,

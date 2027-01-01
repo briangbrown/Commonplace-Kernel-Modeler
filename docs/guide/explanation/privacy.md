@@ -16,8 +16,8 @@ Today Plumbline has no feature that sends anything.
 
 | Kept | Until |
 | --- | --- |
-| The model you worked on last, when it was saved, and its size | The next change replaces it |
-| The previous copy: the model that New, Open or a choice of yours replaced last | The next one that is replaced |
+| The model you worked on last, when it was saved, its size, and two marks that tell one saved state from another | The next change replaces it |
+| The previous copy: the model that New, Open or a choice of yours replaced last, when it was saved, and what replaced it | The next one that is replaced |
 | Your unit and your theme | You change them |
 
 Plumbline sets no cookies.

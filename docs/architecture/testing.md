@@ -52,6 +52,9 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/smoke.test.mjs`, `tests/release.test.mjs` | That the smoke test and the release check find each fault, what the move of the live site pushes, and what the release workflow and the rulesets must contain. `smoke.spec.mjs` tests what the smoke test sees in the browser. |
 | `tests/workflows.test.mjs` | What every workflow on GitHub must keep to, that the container for development has the same version of Node, and what the workflow Pictures saves |
 | `tests/dependencies.test.mjs` | That every package, action and container image has one exact version, that the lockfile takes each package from npm's registry, and that the update bot groups its pull requests and stays within what the kernel accepts |
+| `tests/reader.test.mjs` | That the strict reader opens every saved file in `tests/fixtures/`, and refuses a file with one thing wrong, with the right code and place |
+| `tests/runner.test.mjs` | That the worker which tries a file also makes the display of each part before it says that the part is done |
+| `tests/kernel-requests.test.mjs` | That each [kernel request](kernel-requests.md) has a case, and that its state is true for the installed kernel |
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json`. And that the limits of the engines are those that the documents name. |
 | `tests/check-code.test.mjs`, `tests/structure.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code, layers and documents find each fault put into a copy |
@@ -158,7 +161,7 @@ The seed in it gives the whole sequence only at its commit.
 | --- | --- |
 | `random-edits` | Plays new seeds for ten minutes, counted up from the number of the run |
 | `quarantine` | Runs the tests in quarantine |
-| `defects` | Runs every browser test on each copy with a [seeded defect](#seeded-defects), shared by eleven machines |
+| `defects` | Runs every browser test on each copy with a [seeded defect](#seeded-defects), shared by twelve machines |
 | `firefox`, `webkit` | Run every browser test in [that engine](#firefox-and-webkit) |
 | `tell` | Tells of a failure |
 
@@ -251,7 +254,7 @@ test('a window cuts through a wall', async ({ app }) => {
 - For the core set, add `{ tag: '@core' }` after the title, and raise `core` in `count.json` too.
 - Never wait a fixed time. Every action of `app` ends when the edit is made and drawn. `app.idle()` also waits for the autosave and for a point about to be remembered.
 - A click, a wait for the page and an expectation that waits, such as `expect.poll`, fail after 20 seconds. So a broken application fails a test soon, and does not hang it, and a slow machine fails none.
-- Two clicks at one place within 0.38 s are a double-click. Use `{ count: 2 }` when you mean one, and two different points when you do not.
+- Plumbline takes two clicks at one place within 0.38 s for a double-click. Use `{ count: 2 }` when you mean one. Two calls of `app.click()` never make one, because the second waits.
 - A typed size takes its direction from the pointer. Point where nothing else snaps, or lock an axis.
 - `app.notices()` gives the notices over the viewport with their buttons, and `app.choose('Close')` clicks one. They lie over the top of the view: point below them.
 - `app.parts()` reads the saved model with the kernel, in Node, for a question that `app.model()` does not answer.
@@ -345,6 +348,8 @@ The set-up functions of `app.mjs`, such as `app.box()`, use `run` too: a scenari
 | A refused edit records nothing | No pointer names a face that does not exist |
 | The test hook answers with copies | It tests the hook itself |
 | Paint is written `#rrggbb` | The interface offers no other value |
+| Four scenarios in `undo-integrity.spec.mjs` | They test undo and what a push leaves behind, not how the push is made, and name the face that they push by its id |
+| A refused edit is no work that a tab could lose | The refused line ends farther away than a file can hold |
 
 ## Pictures
 
@@ -419,8 +424,8 @@ Besides what fails the gate, it fails in these cases:
 | `this copy could not be built` | The build fails with this defect. Change what the defect writes. |
 | `stopped before these were tested` | The job ended early. Its log says why. |
 
-`--part 2/11` takes every eleventh copy, from the second, as the second of the eleven machines does.
-With more than 22 copies, add a machine in `nightly.yml`: each has 66 minutes, for two copies.
+`--part 2/12` takes every twelfth copy, from the second, as the second of the twelve machines does.
+With more than 24 copies, add a machine in `nightly.yml`: each has 66 minutes, for two copies.
 On a computer that is busy with other work, add `--workers 2`, and `--minutes 40` for more time.
 
 To add one, append an entry, and its `id` to the list in `tests/defects.test.mjs`, which keeps it from being lost.

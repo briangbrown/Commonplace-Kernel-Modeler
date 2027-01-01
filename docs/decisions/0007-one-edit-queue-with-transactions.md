@@ -39,6 +39,6 @@ The rule excludes these, and the reasons are inferred.
 
 ## In the code
 
-- `src/app.js`: `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction` and `redoAction`. All 18 functions of `ops` commit through `transact`.
+- `src/app.js`: `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction` and `redoAction`. All functions of `ops` commit through `transact`.
 - Since D001-7, an error of the display no longer fails an edit ([ADR-0029](0029-drawing-never-undoes-an-edit.md)).
 - `tests/scenarios/history.spec.mjs` undoes and redoes every step, and checks that a refused edit records nothing.

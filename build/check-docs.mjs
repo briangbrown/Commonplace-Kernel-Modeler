@@ -27,6 +27,7 @@ import {
 const TEMPLATE = /\/TEMPLATE\.md$/;
 const NUMBERED = /^docs\/(?:designs|decisions)\/(?!(?:README|TEMPLATE)\.md$|coverage\.md$)/;
 const REVIEW = /^docs\/reviews\/[^/]+\//;
+const LESSON = /^docs\/lessons\/\d{4}-/;
 const MEASUREMENTS = /^docs\/reviews\/[^/]+\/measurements\.md$/;
 const DESIGN_STATUS = /^(Draft|Proposed|Accepted|Implemented|Superseded|Rejected)$/;
 const RECORD_STATUS = /^(Proposed|Accepted|Rejected)$|^(Superseded|Accepted, in part superseded) by \[?ADR-\d{4}\b/;
@@ -528,7 +529,7 @@ function checkChanges(root, base, { fail, warn }) {
             && withoutStatus(old) !== withoutStatus(now);
         const adopted = RECORD.test(file) && !/^Proposed/.test(status(old)) && frozenPart(old) !== frozenPart(now);
         // a measurement made later is added to the measurements of its review
-        const published = REVIEW.test(file) && !MEASUREMENTS.test(file);
+        const published = LESSON.test(file) || (REVIEW.test(file) && !MEASUREMENTS.test(file));
         if (published || finished || adopted)
             warn(file, 1, 'the document is frozen: only a typing error may be corrected');
     }

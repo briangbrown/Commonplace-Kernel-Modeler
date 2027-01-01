@@ -42,7 +42,7 @@ This record supersedes [ADR-0007](0007-one-edit-queue-with-transactions.md).
 ## In the code
 
 - Not yet built: the queue rules and D6 (D004-1), commands (D004-2), draft and journal (D004-3), events (D004-4), the limit (D004-5), remote changes (D032-7).
-- Until then `src/app.js` follows ADR-0007: `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction` and `redoAction`. All 18 functions of `ops` commit through `transact`, which D004-8 removes.
+- Until then `src/app.js` follows ADR-0007: `enqueue`, `requestPreview`, `Tx`, `transact`, `undoAction` and `redoAction`. All functions of `ops` commit through `transact`, which D004-8 removes.
 - It already has one queue, takes back refused edits, and looks up targets when the edit runs (`targetsOf`).
 - But `Tx.app` stores functions, and any commit cancels every preview. Autosave reads outside the queue, and `savedText` gives it nothing during an edit.
 - Tests: `tests/core/rollback.test.mjs` and `tests/core/targets.test.mjs`.

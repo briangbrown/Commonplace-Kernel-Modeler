@@ -129,3 +129,18 @@ test('a group of release 0.1.0 that holds a point that nobody sees can be explod
     for (const _ of groups) await ok(core.undo());
     assert.equal(core.save(), opened);
 });
+
+test('a refused Explode leaves what can be redone, also in a model that holds a point that nobody sees', async () => {
+    const core = await createCore(),
+        file = frozen.find((f) => f.name === 'unseen-points.json');
+    await ok(core.open(readFileSync(file.path, 'utf8')));
+    for (const x of [20, 30]) await ok(core.run('line', { points: level(x, 0, x + 5, 5), closed: true }));
+    await ok(core.undo());
+    const before = core.save(),
+        history = core.history(),
+        r = await core.run('explode', { instance: core.read().instances[0].id });
+    assert.match(r.message, /^Explode unites the group with the model, and the model must be closed solids for that\./);
+    assert.equal(core.save(), before);
+    assert.deepEqual(core.history(), history);
+    await ok(core.redo());
+});

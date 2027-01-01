@@ -1,6 +1,6 @@
 // Tests the tests: each seeded defect must fail the tests named for it (D005).
 //   node tests/defects/run.mjs [<id> …]                     runs the tests named for each, as every pull request does
-//   node tests/defects/run.mjs --whole [--part 2/11] [--workers 2] [<id> …]  runs every browser test on each, as the nightly run does
+//   node tests/defects/run.mjs --whole [--part 2/12] [--workers 2] [<id> …]  runs every browser test on each, as the nightly run does
 // --minutes 5 sets after how long the tests of one copy are stopped.
 // With --whole, the copy `unbroken` comes first, which has no defect: a test that fails there proves nothing elsewhere.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
@@ -160,13 +160,13 @@ async function trial(defect, whole, limits) {
     }
 }
 
-/** The defects that the command line names. `--part 2/11` takes every eleventh, from the second. */
+/** The defects that the command line names. `--part 2/12` takes every twelfth, from the second. */
 function choose(ids, whole, part) {
     const all = whole ? [UNBROKEN, ...DEFECTS] : DEFECTS,
         chosen = ids.length ? all.filter((d) => ids.includes(d.id)) : all;
     if (chosen.length !== (ids.length || all.length)) throw new Error(`Unknown defect among: ${ids.join(', ')}`);
     const [, number, parts] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(part) ?? [];
-    if (!(Number(number) <= Number(parts))) throw new Error(`--part takes a part such as 2/11, and not ${part}`);
+    if (!(Number(number) <= Number(parts))) throw new Error(`--part takes a part such as 2/12, and not ${part}`);
     return chosen.filter((_, i) => i % Number(parts) === Number(number) - 1);
 }
 

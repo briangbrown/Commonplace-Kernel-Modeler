@@ -31,7 +31,7 @@ Models are saved to files of your own, and exported as STEP, STL, flat patterns 
 - **Lock an axis** with an arrow key: Right is red, Left is green, Up is blue. Down unlocks. Holding Shift keeps the axis you are on.
 - **Look around:** the wheel zooms toward the cursor, a middle or right drag orbits, and Shift with it pans. On touch, one finger uses the tool, which acts when it lifts, and two orbit and zoom.
 - **Edit a group** with a double-click. Copies share one definition, so editing one edits all. Escape leaves.
-- **Undo** with Ctrl+Z and redo with Ctrl+Y: up to 48 steps, or 42 on a model that was opened or restored. Some edits, such as an offset, count as two. New and Open can be undone too, until the page is closed.
+- **Undo** with Ctrl+Z and redo with Ctrl+Y: up to 48 steps, or 42 on a model that was opened or restored. Some pushes count as two steps. New and Open can be undone too, until the page is closed.
 
 ## Where your work is kept
 

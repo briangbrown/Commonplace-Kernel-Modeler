@@ -49,6 +49,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `.github/dependabot.yml`, `tests/dependencies.test.mjs` | What GitHub's update bot opens pull requests for ([Adding and updating dependencies](../runbooks/updating-dependencies.md)). The test demands one exact version of each package, action and container image, npm's registry as the source of each package, the bot's groups and schedule, and that the bot stays within what the kernel accepts. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/check-code.test.mjs`, `tests/structure.test.mjs` | Tests of the check of the code, with faults put into a copy of it, and of the check of the layers, with one violation at a time in a made-up tree. Run in Node. |
+| `tests/names.test.mjs`, `tests/runner.test.mjs`, `tests/defects.test.mjs` | Tests of how the build names files by their content, of the worker that tries documents, and of the seeded defects and their runner. Run in Node. |
 | `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node on the installed packages, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
@@ -59,11 +60,11 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/quarantine.json`, `tests/quarantine.mjs`, `tests/run-node.mjs`, `tests/quarantine.test.mjs` | The list of unreliable tests, its check and its run, the run of the Node tests without them, and their test: [Quarantine](testing.md#quarantine). |
 | `build/nightly-issue.mjs`, `tests/nightly-issue.test.mjs` | Tells of a failed [nightly run](testing.md#the-nightly-run) in one issue, and its test. |
 | `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
-| `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release and for a new kernel, with the entry that `describe.mjs` prints and one more in `tests/scenarios/count.json`, and never change one. `resaved-by-0.1.6.json` is what an older kernel made of one of them. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. A new limit always needs a file, which must open when that limit is out of the way. |
+| `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release and for a new kernel, with the entry that `describe.mjs` prints for `manifest.json`, and one more for `reader.spec.mjs` in `tests/scenarios/count.json`. Never change one. `resaved-by-0.1.6.json` is what an older kernel made of one of them. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. A new limit always needs a file, which must open when that limit is out of the way. |
 
 ## The fourteen sections of app.js
 
-References mostly point to earlier sections; 35 of 969 point to later ones (ARCH, Appendix A).
+References mostly point to earlier sections: in the December 2026 review, 35 of 969 pointed to later ones (ARCH, Appendix A).
 Importing the module builds the scene and attaches listeners, so it cannot load without a page.
 Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the three functions they call in later sections (`setStatus`, `clearPreview`, `syncView`) and for the browser's `reportError`.
 A section that is renamed, moved or given a new call to a later section needs a change in `tests/core/seam.mjs` too.
@@ -196,6 +197,7 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 | `push` | A push that started from a solid, or that raised walls, left a solid (`openAfterPush`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | Warned, with the way out: neighbors that stayed joined, or a loose line |
 
 `push` first makes an open result rare: when the whole body lies in one plane, `clearBeside` moves the other faces, and the loose lines on them, into a group, which the status line names ([workaround 1](kernel-workarounds.md#workaround-1-a-push-leaves-the-solid-open-beside-another-flat-face)).
+Of any other open body it moves only the faces that fill a hole of the pushed face.
 Inside a group they leave every copy of it, so each copy gets the new group in its place.
 
 A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).
@@ -245,7 +247,7 @@ A newer panel takes the place of these notes.
 
 ### The size and the density of the view
 
-`resize` is the one place that reads the size of the view from the page.
+`resize` reads the size of the view from the page. Besides it only `exportPicture` does, to refuse a view that is too small.
 It gives the size to the camera, to the canvas and to `viewSize`, which picking and snapping use.
 A `ResizeObserver` calls it when the size changes.
 `watchDensity` calls it when the window goes to a screen of another density, because that changes no size.
@@ -274,7 +276,7 @@ None waits behind a question about an earlier one: that is taken as answered wit
 | --- | --- |
 | The trial takes a second | The notice bar says how many parts are done, with the button Cancel |
 | Cancel | The worker ends. The status line says that the document was not opened. |
-| No part is done for 30 seconds | The worker ends, and the bar offers to try for 5 minutes |
+| No part is loaded or done for 30 seconds | The worker ends, and the bar offers to try for 5 minutes |
 | The worker breaks down after it began | The status line says that checking the document failed. The page does not read it. |
 | No worker can begin | The bar asks whether the page may read the document all the same. The page never does so by itself. |
 
@@ -397,21 +399,21 @@ All state is global to the module, and whoever changes it must call the refresh 
 | `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`; `syncView` for `geo` |
 | `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
-| `state`, `measure` | Units, tool, edited group, axis locks, paint, typed text; what the measurements box shows, and whether the text in it was refused | Sections 5, 6, 9 to 12 and 14 |
-| `selection` | Sets of face ids, edge ids and instances | Sections 5, 6, 9 to 11 and 14 |
+| `state`, `measure` | Units, tool, edited group, axis locks, paint, typed text; what the measurements box shows, and whether the text in it was refused | Sections 4, 5, 9 to 12 and 14 |
+| `selection` | Sets of face ids, edge ids and instances | Sections 4 to 6, 9 to 11 and 14 |
 | `cam` | Eye position and direction. `camBasis.last` holds the three directions that follow from it, until it turns. | Section 7 |
 | `viewSize` | Width and height of the view, in CSS pixels | `resize` |
 | `slowRows` | The rows of the panel that are still to be worked out | `updatePanel`, `fillSlowRows` |
 | `placements` | What is drawn, by instance id | `syncView` |
 | `remembered`, `dwell` | Points kept for alignment | Section 8 |
-| `pointer` | The press, the camera drag, and the fingers on the glass | Section 10 |
+| `pointer` | The press and the count of presses, the camera drag, and the fingers on the glass | Section 10; `beginsNothing` |
 | Fields on tools | The gesture in progress; in Push/Pull, Move and Rotate the last edit, for typed values; in Follow Me the path | Each tool; `resetTools` |
 | `BUILD` | The build that the page names, or null in a development copy. `serializeDoc` puts it into each saved document. | Nothing: it is read from the page at the start |
 | `saving`, `known`, `changed`, `unstored` | The state of saving in this tab; the stored model as the tab last read or wrote it; whether the document changed since; the earliest model replaced before it was stored | Section 12; `start` |
 | `work`, `restored`, `news` | The models with work that is in no saved file, and the text each was stored as; the models that came from storage and were not saved as a file since; whether the notice bar still tells of the model restored at the start | Section 12; `commands.save`; `start` |
 | `documentQueue`, `noAnswer` | The end of the queue of documents that are being opened; what takes the question about one away | Section 12 |
 | `erased` | Whether this browser's data was erased since this tab last stored its model or loaded another tab's | `stopSaving`; `nowStored`; `loadOther` |
-| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `writeStored`, `removePrevious`; `savePrefs`; `emptyStorage` |
+| `localStorage` | The three keys of [autosave](#autosave), and `plumbline.prefs` (units, theme) | `writeStored`, `removePrevious`; `savePrefs`; `emptyStorage`, and the listener of `erasing` in the other tabs |
 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
 So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
@@ -627,7 +629,7 @@ Every other file has a fixed name, and the browser asks each time whether it cha
 So a page, old or new, asks for the files of its own build and never gets those of another: not on a reload, not on Back, and not for a part that it loads later.
 
 - **A source names another file** with `content-hash` in the place of the hash, as `src/hosts/browser/runner.js` does with its worker, and so does the bundler. `withHashes` puts the hash there, which is as long, so nothing on the line moves and the source maps stay right.
-- **The hash covers** the text of the file, its source map and every file that it leads to. A file that changes renames those that lead to it, and no other. The commit stands in `index.html` alone, so a commit that changes no file renames none.
+- **The hash covers** the text of the file, its source map and every file that it leads to. A file that changes renames those that lead to it, and no other. The commit stands in `index.html` and `dist/build.json` alone, whose names stay, so a commit that changes no other file renames none.
 - **A tool or a test finds a file** with `fileNamed`, which looks it up in `dist/build.json`.
 - **Exactly one `Cache-Control` for each address.** The host joins the values of two rules, so the rule for `/assets/*` in `_headers` first takes the general one away, with a line that begins with `!`.
 - **An answer that is no file is never kept.** The host sends its page for unknown addresses with `no-store`, and `build/serve.mjs` does the same. The smoke test asks for an unknown address below `/assets/` too.
@@ -677,8 +679,8 @@ It has no Web Bluetooth there, so the warning is harmless.
 
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
-- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, 20 of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit. An entry may move to another file with its function, and a test holds the number of entries, so the list only shrinks.
-- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts` and `boot.ts`, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
+- **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, most of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit. An entry may move to another file with its function, and a test holds the number of entries, so the list only shrinks.
+- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts`, `boot.ts` and `update.ts`, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 
 ## Layers

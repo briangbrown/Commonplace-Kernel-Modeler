@@ -21,7 +21,7 @@ Every exporter receives the same materials from one function.
 
 Today a paint is one hex color, kept in `Part.colors`, a map from face id to color beside each kernel model.
 
-- **It gets lost.** `Tx.followColors` reads only the receiving model's map. A union of two painted boxes left the second box's face white, Explode lost all 6 colors, and Follow Me gave 0 of 16 painted faces (ARCH-8, BUG-19, KA-4).
+- **It gets lost.** `Tx.followColors` reads only the receiving model's map. A union of two painted boxes left the second box's face white, and Follow Me gave 0 of 16 painted faces (ARCH-8, BUG-19, KA-4). Explode lost all 6 too, until January 2027.
 - **It reaches no output.** STEP files have no color, although the kernel's writer can carry one (DATA-8, IO-13, IO-3).
 - **It paints every copy.** Painting one of the sample's four posts painted all four (FEAT-21).
 - **It says little.** There are eleven fixed colors, without a name, opacity or picture. Glass is an opaque panel, and nothing can report "area of brick" (FEAT-14, VIS-26).

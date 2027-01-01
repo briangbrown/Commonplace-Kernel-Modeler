@@ -66,13 +66,13 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
-  # Every browser test on each copy of the application with a seeded defect, and on one without, shared by eleven machines.
+  # Every browser test on each copy of the application with a seeded defect, and on one without, shared by twelve machines.
   # Each has two copies, and the runner stops the tests of a copy after 30 minutes.
   defects:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     runs-on: ubuntu-24.04
     timeout-minutes: 66
     # The outputs of one name would replace each other, so each part has its own.
@@ -88,6 +88,7 @@ jobs:
       report_9: ${{ steps.play.outputs.report_9 }}
       report_10: ${{ steps.play.outputs.report_10 }}
       report_11: ${{ steps.play.outputs.report_11 }}
+      report_12: ${{ steps.play.outputs.report_12 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,7 +100,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - id: play
-        run: node tests/defects/run.mjs --whole --part ${{ matrix.part }}/11
+        run: node tests/defects/run.mjs --whole --part ${{ matrix.part }}/12
 
   # Every browser test in the two other engines. The gate runs the core set there.
   firefox:

@@ -21,7 +21,7 @@ Write each answer into the pull request.
 | License | `npm view <name> license`. Shipped code: one that `build/libraries.mjs` allows. Any other needs a [decision record](../decisions/README.md) first, then a place in that list. A tool: any open-source license. |
 | Upkeep | `npm view <name> time` ends with a version of the last two years. If not, say why the package is small, finished and ours to own. |
 | Current line | `npm view <name> deprecated` prints nothing, and its readme does not say "maintenance". Name the major version. |
-| Cost | `npm view <name> dependencies` lists what comes along: check those too. After step 2 and `npm run build:site`, the size that the command below prints stays within [D007's budget](../designs/D007-performance.md#reference-models-and-budgets) for compressed code. `_headers` stays as it is, unless [D008](../designs/D008-security-privacy.md) agrees. |
+| Cost | `npm view <name> dependencies` lists what comes along: check those too. Say how much the compressed size below grows, after step 2 and `npm run build:site`, and why that is worth it: [D007's budget](../designs/D007-performance.md#reference-models-and-budgets) for compressed code is used up. `_headers` stays as it is, unless [D008](../designs/D008-security-privacy.md) agrees. |
 
 The compressed size of the code, in bytes:
 
@@ -61,7 +61,7 @@ Take a kernel that accepts them, or ask for one.
 
 The bot does not watch these:
 
-- Node: change `.node-version`, which GitHub and the host read.
+- Node: change `.node-version`, which GitHub and the host read, and the same version in `.devcontainer/devcontainer.json`.
 - `kernel-floor`, the older kernel that only a test loads.
 - The [container](working-in-a-container.md#when-something-in-it-changes) to work in.
 
