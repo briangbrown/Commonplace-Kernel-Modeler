@@ -4,6 +4,7 @@
 import { test as base, expect } from '@playwright/test';
 import * as K from '@commonplace-technologies/kernel';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { serve } from '../../build/serve.mjs';
 import { skippedBrowserTest } from '../quarantine.mjs';
@@ -396,9 +397,36 @@ export function sizeOf(parts) {
     return { volume, box: boxOf(corners), corners };
 }
 
+/** Runs in every page before its own scripts. It reports what broke the policy, and the contacts that are no request. */
+function reportFromPage() {
+    document.addEventListener('securitypolicyviolation', (e) =>
+        reportViolation(`${e.effectiveDirective}: ${e.blockedURI || 'inline'}`),
+    );
+    // These go past the proxy of the fixture `elsewhere`, so that a page makes one is the finding.
+    for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport'])
+        window[name] &&= new Proxy(window[name], {
+            construct(type, args) {
+                reportViolation(`contact: ${name}`);
+                return new type(...args);
+            },
+        });
+    // This browser ignores hints such as `preconnect`, and others obey them. The policy allows them.
+    const links = document.getElementsByTagName('link'),
+        known = new Set(['']); // a link without an address
+    new MutationObserver(() => {
+        for (const { rel, href } of links) {
+            if (known.has(href)) continue;
+            known.add(href);
+            const { protocol, host } = new URL(href);
+            if (protocol !== 'data:' && host !== location.host) reportViolation(`contact: ${href} (${rel})`);
+        }
+    }).observe(document, { subtree: true, childList: true, attributeFilter: ['href'] });
+}
+
 /** @typedef {import('@playwright/test').PlaywrightTestArgs & import('@playwright/test').PlaywrightTestOptions} PageArgs */
 /** @typedef {import('@playwright/test').PlaywrightWorkerArgs & import('@playwright/test').PlaywrightWorkerOptions} WorkerArgs */
-/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void }, { root: string, address: string }, PageArgs, WorkerArgs>} */
+/** @typedef {{ contact: (target: string) => void, proxy: { server: string, bypass: string } }} Elsewhere */
+/** @type {import('@playwright/test').Fixtures<{ app: App, violations: string[], quarantine: void }, { root: string, address: string, elsewhere: Elsewhere }, PageArgs, WorkerArgs>} */
 const fixtures = {
     root: [null, { option: true, scope: 'worker' }],
     address: [
@@ -410,23 +438,51 @@ const fixtures = {
         },
         { scope: 'worker' },
     ],
-    // What any page of a scenario did against the content security policy. A scenario that ends with an entry here fails.
+    // Stands for every other site: a proxy that answers nothing and tells what it was asked. It also sees what Playwright
+    // does not report: sockets, what a shared worker asks for, and what a page sends while it is left.
+    elsewhere: [
+        async ({ address }, use) => {
+            const server = http.createServer((request, response) => {
+                witness.contact(request.url);
+                response.writeHead(502).end();
+            });
+            server.on('connect', (request, socket) => {
+                witness.contact(request.url);
+                socket.on('error', () => {}).end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+            });
+            await new Promise((done) => server.listen(0, '127.0.0.1', done));
+            const witness = {
+                contact: (_target) => {},
+                proxy: { server: `http://127.0.0.1:${server.address().port}`, bypass: new URL(address).hostname },
+            };
+            await use(witness);
+            server.close();
+            server.closeAllConnections();
+        },
+        { scope: 'worker' },
+    ],
+    proxy: ({ elsewhere }, use) => use(elsewhere.proxy),
+    // What any page of a scenario did against the content security policy, and each contact with another site, which the
+    // policy does not always stop. A scenario that ends with an entry here fails.
     violations: [
-        async ({ context }, use) => {
-            const found = [];
+        async ({ context, address, elsewhere }, use) => {
+            const found = [],
+                own = new URL(address).host;
+            const contact = (url) => {
+                if (!/^(blob|data):/.test(url) && new URL(url).host !== own) found.push(`contact: ${url}`);
+            };
             await context.exposeBinding('reportViolation', (_, text) => found.push(text));
-            await context.addInitScript(() =>
-                document.addEventListener('securitypolicyviolation', (e) =>
-                    reportViolation(`${e.effectiveDirective}: ${e.blockedURI || 'inline'}`),
-                ),
-            );
+            await context.addInitScript(reportFromPage);
             context.on('console', (m) => {
                 if (/content security policy/i.test(m.text())) found.push(m.text());
             });
+            context.on('request', (r) => contact(r.url()));
+            elsewhere.contact = (target) => found.push(`contact: ${target}`);
             await use(found);
             // what a page has reported arrives before its answer to this
-            for (const page of context.pages()) await page.evaluate(() => {});
-            expect(found, 'nothing against the content security policy').toEqual([]);
+            for (const page of context.pages())
+                await page.evaluate(() => {}).catch((e) => found.push(`a page did not answer: ${e.message}`));
+            expect(found, 'nothing against the content security policy, and no contact with another site').toEqual([]);
         },
         { auto: true },
     ],

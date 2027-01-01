@@ -18,6 +18,7 @@
     "paint.spec.mjs": 3,
     "reader.spec.mjs": 24,
     "saving.spec.mjs": 27,
+    "security.spec.mjs": 3,
     "selecting.spec.mjs": 3,
     "smoke.spec.mjs": 9,
     "solids.spec.mjs": 3,

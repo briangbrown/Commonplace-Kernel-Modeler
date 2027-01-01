@@ -9,6 +9,7 @@ function sameVolumeAndBounds(a, b) {
     );
 }
 
+// Limitation: step-holds-no-names-or-colors
 test('STEP reads back as nine closed solids, with the volume and bounds of the model', async ({ app }) => {
     await app.open('?sample');
     const file = await app.download('step');

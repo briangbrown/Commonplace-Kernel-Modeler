@@ -50,7 +50,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/quarantine.json`, `tests/quarantine.mjs`, `tests/run-node.mjs`, `tests/quarantine.test.mjs` | The list of unreliable tests, its check and its run, the run of the Node tests without them, and their test: [Quarantine](testing.md#quarantine). |
 | `build/nightly-issue.mjs`, `tests/nightly-issue.test.mjs` | Tells of a failed [nightly run](testing.md#the-nightly-run) in one issue, and its test. |
 | `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
-| `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release and for a new kernel, with the entry that `describe.mjs` prints and one more in `tests/scenarios/count.json`, and never change one. `resaved-by-0.1.6.json` is what an older kernel made of one of them. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. |
+| `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release and for a new kernel, with the entry that `describe.mjs` prints and one more in `tests/scenarios/count.json`, and never change one. `resaved-by-0.1.6.json` is what an older kernel made of one of them. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. A new limit always needs a file, which must open when that limit is out of the way. |
 
 ## The fourteen sections of app.js
 
@@ -393,11 +393,12 @@ The policy lets the page load scripts and styles, and fetch data, only from its 
 `index.html` repeats it in a `<meta>` element before anything that loads, for a host that sends no headers.
 `frame-ancestors` is in the header alone, because an element cannot hold it.
 `tests/site.test.mjs` fails when the two differ, and when a header differs from the text it stores.
+It also fails when there is server code for the host to run, because the host sends none of the headers with an answer of such code.
 
 - **Styles stand in `app.css`.** A `<style>` element or a `style` attribute has no effect. A script may set `element.style`.
 - **No picture loads**, not even one from the site: the icons are drawn in the page. Downloads need no exception.
 - **The page is built from elements and text.** The policy does not stop markup that only shows a false interface, so `textElement` and `append` take the place of `innerHTML`, and `npm run check:code` refuses that and its relatives.
-- **A browser test in which the page breaks the policy fails.**
+- **A browser test in which the page breaks the policy fails.** So does one in which it contacts another site, because the policy does not stop every way to do that: it lets a link open one.
 
 An exception goes to the one address that needs it, and gets a decision record.
 Chromium on Linux warns that it does not know `bluetooth` in `Permissions-Policy`.
