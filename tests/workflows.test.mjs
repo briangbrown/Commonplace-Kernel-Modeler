@@ -79,6 +79,30 @@ test('each action has one version in all workflows, pinned by its commit', () =>
     assert.deepEqual(actions, [...new Set(actions)]);
 });
 
+test('a job that is shared runs every part, and each part of the same number', () => {
+    for (const { id, text } of JOBS.filter((job) => job.text.includes('matrix.part'))) {
+        const parts = /^ {8}part: \[(.*)\]$/m.exec(text)[1].split(', ').map(Number),
+            shares = [...text.matchAll(/\$\{\{ matrix\.part \}\}\/(\d+)/g)].map(([, of]) => Number(of));
+        assert.deepEqual([parts, shares], [parts.map((_, i) => i + 1), [parts.length]], id);
+    }
+});
+
+test('every job of the nightly run is told of when it fails, with the report of each of its parts', () => {
+    const { tell, ...jobs } = jobsOf('nightly');
+    assert.deepEqual(/^ {4}needs: \[(.*)\]$/m.exec(tell)[1].split(', '), Object.keys(jobs));
+    for (const [name, text] of Object.entries(jobs)) {
+        const parts = /^ {8}part: \[(.*)\]$/m.exec(text)?.[1].split(', '),
+            reports = parts ? parts.map((part) => `report_${part}`) : ['report'],
+            given = [...text.matchAll(/^ {6}(\w+): \$\{\{ steps\.(\w+)\.outputs\.(\w+) \}\}$/gm)];
+        assert.deepEqual(
+            given.map(([, output, step, from]) => [output, step, from]),
+            reports.map((report) => [report, 'play', report]),
+            name,
+        );
+        assert.match(text, /^ {6}- id: play$/m, name);
+    }
+});
+
 // ---- The workflow Pictures
 
 const folders = [];

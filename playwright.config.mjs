@@ -26,6 +26,8 @@ export default defineConfig({
         // The folder that is served: the site as it is deployed, or a copy of the sources with a seeded defect.
         root: path.resolve(import.meta.dirname, process.env.PLUMBLINE_ROOT || 'dist'),
         launchOptions: { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] },
+        // What a click or a wait needs is there within seconds, or never. Without this it would hang until the test's own time is over.
+        actionTimeout: 20_000,
         trace: 'retain-on-failure',
         screenshot: 'only-on-failure',
     },

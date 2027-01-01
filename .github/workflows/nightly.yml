@@ -1,5 +1,5 @@
 # Every night, on `main`: what takes too long for a pull request, and the tests in quarantine. It blocks nothing.
-# A failure is told in one issue (D005). A new job gives a `report` and is added to `needs` of the job `tell`.
+# A failure is told in one issue (D005). A new job gives a `report`, or one for each of its parts, and is added to `needs` of the job `tell`.
 name: Nightly
 
 on:
@@ -66,10 +66,45 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
 
+  # Every browser test on each copy of the application with a seeded defect, and on one without, shared by eleven machines.
+  # Each has two copies, and the runner stops the tests of a copy after 18 minutes.
+  defects:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    # The outputs of one name would replace each other, so each part has its own.
+    outputs:
+      report_1: ${{ steps.play.outputs.report_1 }}
+      report_2: ${{ steps.play.outputs.report_2 }}
+      report_3: ${{ steps.play.outputs.report_3 }}
+      report_4: ${{ steps.play.outputs.report_4 }}
+      report_5: ${{ steps.play.outputs.report_5 }}
+      report_6: ${{ steps.play.outputs.report_6 }}
+      report_7: ${{ steps.play.outputs.report_7 }}
+      report_8: ${{ steps.play.outputs.report_8 }}
+      report_9: ${{ steps.play.outputs.report_9 }}
+      report_10: ${{ steps.play.outputs.report_10 }}
+      report_11: ${{ steps.play.outputs.report_11 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - id: play
+        run: node tests/defects/run.mjs --whole --part ${{ matrix.part }}/11
+
   # The only job that may write, and it runs no test and installs nothing.
   tell:
     if: always()
-    needs: [random-edits, quarantine]
+    needs: [random-edits, quarantine, defects]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

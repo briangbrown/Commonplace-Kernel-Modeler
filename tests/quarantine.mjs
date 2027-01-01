@@ -49,7 +49,7 @@ const PLAYWRIGHT = ['node_modules/@playwright/test/cli.js', 'test'];
 const nodeTest = ({ file, title }) => [`--test-name-pattern=${exactly([title])}`, file];
 
 /** Every browser test, as its file and title. */
-function listBrowserTests(root) {
+export function listBrowserTests(root) {
     const { stdout } = node(root, [...PLAYWRIGHT, '--list', '--reporter=json', '--project=full']);
     const titles = (suite) => [...(suite.specs ?? []).map((s) => s.title), ...(suite.suites ?? []).flatMap(titles)];
     const { config, suites } = JSON.parse(stdout);

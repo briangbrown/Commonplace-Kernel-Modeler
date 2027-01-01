@@ -13,7 +13,7 @@ This is a living document: a change that makes a statement here untrue also chan
 | `node tests/random/run.mjs 17` | Plays the [random edits](#random-edits) of seed 17, and shortens them when they fail. It takes a stored sequence too. |
 | `node tests/quarantine.mjs` | Runs the tests in quarantine, and no other. |
 | `npm run test:browser` | Runs every browser test, and checks that none was lost. |
-| `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. |
+| `npm run test:defects` | Breaks a copy of the application in known ways, and demands that the tests notice each. `node tests/defects/run.mjs undo-throws` runs one. With `--whole` every browser test runs on each copy, which takes hours on one machine. |
 | `npx playwright test groups` | Runs the browser tests of one file, `groups.spec.mjs`. |
 | `npx playwright test -g "wheel"` | Runs the browser tests whose title matches. |
 | `npx playwright show-trace <trace.zip>` | Opens the trace of a failed test. |
@@ -49,6 +49,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json` |
 | `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
+| `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
 | `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
@@ -108,13 +109,22 @@ The seed in it gives the whole sequence only at its commit.
 ## The nightly run
 
 `.github/workflows/nightly.yml` runs every night on `main`, and by hand from the Actions page.
-It plays new seeds for ten minutes, counted up from the number of the run, and the tests in quarantine.
+
+| Job | What it does |
+| --- | --- |
+| `random-edits` | Plays new seeds for ten minutes, counted up from the number of the run |
+| `quarantine` | Runs the tests in quarantine |
+| `defects` | Runs every browser test on each copy with a [seeded defect](#seeded-defects), shared by eleven machines |
+| `tell` | Tells of a failure |
+
 It blocks nothing.
 A failure is told in one issue, "The nightly run failed": `build/nightly-issue.mjs` opens it, or adds a comment while it is open.
 The shortened sequences are kept with the run, as the artifact `failed-sequences`.
 
 To add a job, give it an output `report`, which `tell()` in that script writes, and add the job to `needs` of the job `tell`.
-A report over 6,000 characters is cut, and with more than ten failed jobs all share 60,000.
+A job that runs in parts gives one output for each part, `report_1` and so on.
+A part that passed gives an empty one, so the issue can name a part that gave none.
+A report over 6,000 characters is cut, and more than ten reports share 60,000 characters equally.
 Only `tell` may write issues, and it runs no test.
 
 ## Quarantine
@@ -170,6 +180,7 @@ test('a window cuts through a wall', async ({ app }) => {
 - The title and the text given to `expect` say in plain words what must be true. The report shows them.
 - For the core set, add `{ tag: '@core' }` after the title, and raise `core` in `count.json` too.
 - Never wait a fixed time. Every action of `app` ends when the edit is made and drawn. `app.idle()` also waits for the autosave and for a point about to be remembered.
+- A click or a wait for the page fails after 20 seconds, and a notice button that `app.choose()` does not find after 5. So a broken application fails a test at once, and does not hang it.
 - Two clicks at one place within 0.38 s are a double-click. Use `{ count: 2 }` when you mean one, and two different points when you do not.
 - A typed size takes its direction from the pointer. Point where nothing else snaps, or lock an axis.
 - `app.notices()` gives the notices over the viewport with their buttons, and `app.choose('Close')` clicks one. They lie over the top of the view: point below them.
@@ -296,9 +307,27 @@ To try the comparison there, set `CI=1` and put pictures of your own in the fold
 ## Seeded defects
 
 `tests/defects/defects.mjs` lists ways to break the application that the tests once missed.
-For each one, `run.mjs` makes the change in a copy, runs the tests named for it, and demands that an expectation of each fails.
+For each one, `run.mjs` makes the change in a copy, builds the site there, runs the tests named for it, and demands that an expectation of each fails.
 A test that fails on the way to its expectation, for example because the page did not start, does not count.
+The gate does this on every pull request, and stops the job after 8 minutes.
+
+The nightly run plays every browser test on each copy, with `--whole`.
+The log lists which other tests notice each defect.
+Besides what fails the gate, it fails in these cases:
+
+| The report says | What to do |
+| --- | --- |
+| `these tests hung until their time was over` | The defect made a test wait for something that never came. Let it check what it waits for, so that it fails at once and says why. |
+| `these tests fail without a defect`, of the copy `unbroken` | This copy has no defect, so the test is unreliable or needs something that a copy lacks. Repair it first: it proves nothing on the other copies. |
+| `Timed out waiting` | The tests of one copy took more than 18 minutes, so some never ran. See which tests became slow, or raise `WHOLE` in `run.mjs` and the time of the job. |
+| `this copy could not be built` | The build fails with this defect. Change what the defect writes. |
+| `stopped before these were tested` | The job ended early. Its log says why. |
+
+`--part 2/11` takes every eleventh copy, from the second, as the second of the eleven machines does.
+With more than 22 copies, add a machine in `nightly.yml`: each has 42 minutes, for two copies.
+On a computer that is busy with other work, add `--workers 2`, and `--minutes 40` for more time.
 
 To add one, append an entry.
-`find` must occur exactly once in `file`, and `caughtBy` holds test titles.
-When a change moves that text, the job fails as stale: update `find` in the same pull request.
+`find` must occur exactly once in `file`, and each title in `caughtBy` names exactly one test.
+`npm run test:node` checks both in seconds.
+When a change moves that text, the defect is stale and fails both jobs: update `find` in the same pull request.
