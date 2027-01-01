@@ -1,13 +1,13 @@
 // Seeded defects: ways to break the app that the browser tests once missed (D005).
 // `run.mjs` makes each change in a scratch copy and demands that the tests named here fail.
 //
-//   id        never reused
+//   id        never reused. The first twelve are the review's, and stay (tests/defects.test.mjs)
 //   title     the behavior it breaks
 //   finding   where it was found
 //   file      the source file it changes
 //   find      must occur exactly once in that file, or the defect is stale
 //   replace   what stands there instead
-//   caughtBy  the titles of the tests in `tests/scenarios` that must fail
+//   caughtBy  the titles of the tests in `tests/scenarios` that must fail. Each title names one test
 export const DEFECTS = [
     {
         id: 'undo-throws',
@@ -151,5 +151,55 @@ export const DEFECTS = [
         find: 'function undoAction() {',
         replace: "function undoAction() { window.open('https://example.invalid/');",
         caughtBy: ['copy a group, 4x, then undo and redo every step'],
+    },
+    {
+        id: 'autosave-dead',
+        title: 'An edit is never stored in the browser',
+        finding: 'D005-6',
+        file: 'app.js',
+        find: 'if (!tx.loadsStored) scheduleAutosave();',
+        replace: '',
+        caughtBy: ['reload: the model comes back unchanged'],
+    },
+    {
+        id: 'replaced-without-a-copy',
+        title: 'New and Open take the stored model away and keep no copy of it',
+        finding: 'D005-6',
+        file: 'app.js',
+        find: 'if (by) localStorage.setItem(PREVIOUS_KEY, stored.text);',
+        replace: '',
+        caughtBy: [
+            'New keeps the model it replaces as the previous copy, with the last change before it',
+            'Open keeps the model it replaces as the previous copy, in the units it had',
+        ],
+    },
+    {
+        id: 'tabs-overwrite',
+        title: 'A tab writes over a stored model that something else has changed since',
+        finding: 'D005-6',
+        file: 'app.js',
+        find: "if (stored.mark !== known.mark) setSaving('paused'",
+        replace: "if (false) setSaving('paused'",
+        caughtBy: ['a write by an earlier build, which stores the text alone, is noticed even at the same length'],
+    },
+    {
+        id: 'unsaved-untold',
+        title: 'A tab that is not saved does not say so',
+        finding: 'D005-6',
+        file: 'app.js',
+        find: "if (state === 'saved' && !news) {",
+        replace: 'if (!news) {',
+        caughtBy: ['a tab says when storage is off'],
+    },
+    {
+        id: 'erasing-leaves-the-model',
+        title: 'Erasing this browser’s data leaves the model and the settings',
+        finding: 'D005-6',
+        file: 'app.js',
+        find: 'async () => localStorage.clear(),',
+        replace: 'async () => {},',
+        caughtBy: [
+            'after erasing, nothing is stored, a second tab opened by a link writes nothing back, and the next start is a first visit',
+        ],
     },
 ];

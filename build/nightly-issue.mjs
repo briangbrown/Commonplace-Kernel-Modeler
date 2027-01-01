@@ -1,6 +1,7 @@
 // Tells of a nightly run that failed, in one issue (D005): it opens the issue, or adds a comment while it is open.
 // The last job of .github/workflows/nightly.yml runs it, with the results of the jobs before it in NEEDS,
-// as { job: { result, outputs: { report } } }, and a token whose only right to write is to issues.
+// as { job: { result, outputs: { report } } }, and a token whose only right to write is to issues. Each part of a job that
+// runs in parts has an output of its own, `report_1` and so on, because the outputs of one name replace each other.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -14,10 +15,10 @@ const TOGETHER = 60_000;
 const CUT = '\n... The rest was cut. The log of the job has it.';
 const cut = (text, most) => (text.length > most ? text.slice(0, most - CUT.length) + CUT : text);
 
-/** Gives the report of a job to the job that writes the issue. As JSON it is one line, whatever it holds. */
-export function tell(report) {
+/** Gives the report of a job to the job that writes the issue, as its output `name`. As JSON it is one line, whatever it holds. */
+export function tell(report, name = 'report') {
     const file = process.env.GITHUB_OUTPUT;
-    if (file) fs.appendFileSync(file, `report=${JSON.stringify(cut(report, LONGEST))}\n`);
+    if (file) fs.appendFileSync(file, `${name}=${JSON.stringify(cut(report, LONGEST))}\n`);
 }
 
 const need = (name) => {
@@ -51,6 +52,15 @@ async function openIssue() {
     }
 }
 
+/** What a job reported: one text, or one for each of its parts. A part that passed gives an empty one, and a part that was stopped or broke down gives none. */
+const reportsOf = (outputs) =>
+    Object.entries(outputs ?? {}).flatMap(([name, value]) => {
+        const [found, part] = /^report(?:_(\d+))?$/.exec(name) ?? [];
+        if (!found) return [];
+        if (!value) return part ? [`Part ${part} gave no report. Its log says more.`] : [];
+        return JSON.parse(value) || [];
+    });
+
 /** A block in which nothing is read as markup, whatever the text holds. */
 function block(text) {
     const runs = text.match(/`+/g) ?? [],
@@ -64,8 +74,10 @@ async function main() {
         console.log('Every job of the nightly run passed.');
         return;
     }
-    const jobs = failed.map(([name, { result, outputs }]) => {
-        const report = cut(JSON.parse(outputs?.report || '""'), TOGETHER / failed.length);
+    const found = failed.map(([name, { result, outputs }]) => ({ name, result, reports: reportsOf(outputs) })),
+        room = Math.floor(TOGETHER / Math.max(1, found.flatMap(({ reports }) => reports).length));
+    const jobs = found.map(({ name, result, reports }) => {
+        const report = reports.map((text) => cut(text, room)).join('\n');
         return `**${name}**: ${result}${report ? `\n\n${block(report)}` : ', without a report. Its log says more.'}`;
     });
     const run = `${need('GITHUB_SERVER_URL')}/${need('GITHUB_REPOSITORY')}/actions/runs/${need('GITHUB_RUN_ID')}`;

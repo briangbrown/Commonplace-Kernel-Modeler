@@ -78,6 +78,37 @@ test('the first failure opens an issue, with each report as plain text', async (
     assert.ok(!body.includes('quarantine'), body);
 });
 
+test('a job that runs in parts is told of with the report of each part that failed', async (t) => {
+    // as GitHub hands them over: a part that passed reports nothing, and a part that broke down has no report at all
+    const outputs = {
+        report_1: '""',
+        report_2: JSON.stringify('door: open'),
+        report_3: '',
+        report_10: JSON.stringify('bell: dead'),
+    };
+    const [{ body }] = (await run(t, { defects: { result: 'failure', outputs } })).written;
+    assert.ok(
+        body.endsWith(
+            '**defects**: failure\n\n```text\ndoor: open\nPart 3 gave no report. Its log says more.\nbell: dead\n```',
+        ),
+        body,
+    );
+});
+
+test('each part is told of, however long the others are, and whatever else failed', async (t) => {
+    const long = (name) => JSON.stringify(`${name}: open\n${'x'.repeat(5_900)}`),
+        names = Array.from({ length: 12 }, (_, i) => `door-${i + 1}`);
+    const needs = {
+        'random-edits': { result: 'failure', outputs: { report: long('seed') } },
+        defects: {
+            result: 'failure',
+            outputs: Object.fromEntries(names.map((name, i) => [`report_${i + 1}`, long(name)])),
+        },
+    };
+    const [{ body }] = (await run(t, needs)).written;
+    for (const name of ['seed', ...names]) assert.ok(body.includes(`${name}: open\n`), name);
+});
+
 test('a later failure adds a comment to the issue that is open', async (t) => {
     const issues = [
         ...Array(100).fill({ number: 1, title: 'Another', user: BOT }),

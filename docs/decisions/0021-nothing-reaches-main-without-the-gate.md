@@ -45,5 +45,5 @@ Merging decides nothing that is the owner's to decide: accepting a design or a r
 
 - `.github/workflows/ci.yml`: its last job, `gate`, passes only if every other job did.
 - `.github/rulesets/main.json`: the rules for `main`, with an empty list of who may bypass them. In force since 31 December 2026.
-- `tests/defects/`: the seeded defects and their runner, a job of the gate. The nightly run of the whole suite against them: not yet built (D005-6).
+- `tests/defects/`: the seeded defects and their runner. The gate runs the tests named for each, and `.github/workflows/nightly.yml` the whole suite against each.
 - `tests/quarantine.json`: the list of unreliable tests. `tests/quarantine.mjs` checks it, and runs them for `.github/workflows/nightly.yml`.

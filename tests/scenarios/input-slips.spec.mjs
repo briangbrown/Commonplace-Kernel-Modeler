@@ -351,11 +351,7 @@ for (const { what, act } of [
     { what: 'the window is left with Ctrl down', act: (page) => page.evaluate(() => dispatchEvent(new Event('blur'))) },
     {
         what: 'Ctrl+S saves a file',
-        act: async (page) => {
-            const file = page.waitForEvent('download');
-            await page.keyboard.press('s');
-            await file;
-        },
+        act: async (page, app) => expect(await app.download(() => page.keyboard.press('s')), 'the file').not.toBeNull(),
     },
 ])
     test(`a move stays a move when ${what}, and copies when Ctrl was tapped before`, async ({ app, page }) => {
@@ -364,7 +360,7 @@ for (const { what, act } of [
         await app.hover([6, 0, 1]);
         const during = async () => {
             await page.keyboard.down('Control');
-            await act(page);
+            await act(page, app);
             await page.keyboard.up('Control');
             return app.status();
         };

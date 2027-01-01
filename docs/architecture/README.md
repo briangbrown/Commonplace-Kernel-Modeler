@@ -481,7 +481,7 @@ The notice bar offers that model as a file, and a way to [store new work](#the-s
 | `npm run format` | Formats the code, except `app.js` |
 | `npm run check:docs` | Checks the documents against the [documentation standard](../standards/documentation.md) |
 | `npm run update:docs` | Runs `build/doc-tables.mjs`: rewrites the tables of the designs index, the records index, the roadmap, the coverage page and the list of limitations |
-| `npm test` | Runs `tests/run-node.mjs`: every `*.test.mjs` file under `tests/` in Node, without the tests in quarantine (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document, the operations and the random edits). Then it runs the browser tests in headless Chromium, also without them |
+| `npm test` | Runs `tests/run-node.mjs`: every `*.test.mjs` file under `tests/` in Node, without the tests in quarantine (`dist/`, the license rule, the checks of code and documents, the use of the test hook, the seeded defects and their runner, the files of the review, the kernel contract, the kernel requests, the kernel of the floor, the strict reader, the document, the operations and the random edits). Then it runs the browser tests in headless Chromium, also without them |
 | `npm run test:defects` | Runs the browser tests named for each broken copy of the application |
 | `npm run contract:update` | Runs `tests/contract/update.mjs`: stores the names and refusal codes of the installed kernel |
 
@@ -491,7 +491,7 @@ The host builds each push with `npm run build:site` and serves `dist/` ([ADR-001
 The branch `release` is the live site, `v0` is the original version, and every other branch gets a preview address ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
 `.github/workflows/ci.yml` runs the build, the checks of code and documents and the tests on every pull request and on `main`.
 Its last job, `gate`, passes only if all the others did.
-`.github/workflows/nightly.yml` plays new random edits and the tests in quarantine every night on `main`. It blocks nothing, and [tells of a failure in one issue](testing.md#the-nightly-run).
+`.github/workflows/nightly.yml` plays new random edits, the tests in quarantine and every browser test on each broken copy every night on `main`. It blocks nothing, and [tells of a failure in one issue](testing.md#the-nightly-run).
 `.github/workflows/pictures.yml` is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
 Only three jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares four things:

@@ -183,7 +183,9 @@ export class App {
     }
     /** Clicks a button of the notices over the viewport by its label. */
     async choose(label) {
-        await this.page.locator('#notices').getByRole('button', { name: label, exact: true }).click();
+        const button = this.page.locator('#notices').getByRole('button', { name: label, exact: true });
+        await expect(button, `a notice offers “${label}”`).toBeVisible();
+        await button.click();
         await this.drawn();
     }
     /** What a command, or another action such as `() => app.choose('Save a file')`, downloads, or null when nothing arrives. */

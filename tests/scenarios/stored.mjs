@@ -73,7 +73,7 @@ export async function asks({ page }) {
             done(d.type() === 'beforeunload');
         }),
     );
-    const closed = page.waitForEvent('close').then(
+    const closed = page.waitForEvent('close', { timeout: 0 }).then(
         () => false,
         () => false,
     );

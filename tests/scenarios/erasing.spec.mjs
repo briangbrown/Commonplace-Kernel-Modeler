@@ -44,10 +44,26 @@ async function useAll(tab) {
     await tab.idle();
 }
 
+/** Keeps a change of the tab about to be written, as an init script: its autosave, which waits 300 ms, waits on until storage is empty. */
+function writeLate() {
+    const start = window.setTimeout;
+    window.setTimeout = /** @type {any} */ (
+        (act, delay, ...more) => {
+            if (delay !== 300) return start(act, delay, ...more);
+            const id = setInterval(() => {
+                if (localStorage.length) return;
+                clearInterval(id);
+                act();
+            }, delay);
+            return id;
+        }
+    );
+}
 /** The second tab, by what it has to do with the stored model when the first one erases. */
 const SECOND = {
     'that is saved': (tab) => tab.open(''),
     'with a change about to be written': async (tab) => {
+        await tab.page.addInitScript(writeLate); // written between the last question and its answer, it would stop the erasing
         await tab.open('');
         await line(tab, 8);
     },
@@ -351,7 +367,10 @@ test('erasing says so when storage is off, and when the browser does not erase e
         () =>
             new Promise((done) => {
                 const request = indexedDB.open('held open');
-                request.onsuccess = () => done(null);
+                request.onsuccess = () => {
+                    window.held = request.result; // the browser closes a connection that nothing refers to, and erases it then
+                    done(null);
+                };
             }),
     );
     await app.command('erase-data');
