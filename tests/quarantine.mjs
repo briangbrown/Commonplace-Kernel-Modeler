@@ -53,7 +53,9 @@ export function listBrowserTests(root) {
     const { stdout } = node(root, [...PLAYWRIGHT, '--list', '--reporter=json', '--project=full']);
     const titles = (suite) => [...(suite.specs ?? []).map((s) => s.title), ...(suite.suites ?? []).flatMap(titles)];
     const { config, suites } = JSON.parse(stdout);
-    const name = (file) => path.relative(root, path.join(config.rootDir, file)).replaceAll(path.sep, '/');
+    // Playwright names the real folder, and `root` can lead there through a link, as a Mac's temporary folder does.
+    const real = fs.realpathSync(root),
+        name = (file) => path.relative(real, path.join(config.rootDir, file)).replaceAll(path.sep, '/');
     return suites.flatMap((s) => titles(s).map((title) => ({ file: name(s.file), title })));
 }
 const RESULT = /^( *)(?:not )?ok \d+ - (.*)\n *---\n(?:.*\n)*? *type: '(\w+)'/gm;

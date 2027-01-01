@@ -76,6 +76,14 @@ test('a browser test in quarantine is skipped and counted, and one like it is no
     assert.match(lost.out, /plain\.spec\.mjs has 3 tests, and count\.json says 4/);
 });
 
+test('a browser test is found in a folder behind a link, too', () => {
+    const link = `${copy}-link`;
+    after(() => fs.rmSync(link));
+    fs.symlinkSync(copy, link, 'junction');
+    quarantine(shaky);
+    assert.deepEqual(checkQuarantine(link), []);
+});
+
 test('any other test that does not run fails the count, as before', () => {
     const source = fs.readFileSync(path.join(copy, SPEC), 'utf8');
     quarantine(shaky);
