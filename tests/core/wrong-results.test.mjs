@@ -1,8 +1,9 @@
-// What would be wrong is refused or flagged (D001-10): Follow Me, a push beside a flat face, and work in a stretched group.
-// The cases are those of the findings BUG-3, BUG-16, KA-1, BUG-9 and BUG-6.
+// Follow Me keeps a profile as it was drawn (D015-1). What would be wrong is refused or flagged (D001-10): Follow Me, a push
+// beside a flat face, and work in a stretched group.
+// The cases are those of the findings BUG-3, BUG-16, KA-1, BUG-9 and BUG-6, and of the table in D015.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { K } from '../../vendor.js';
+import { K, THREE } from '../../vendor.js';
 import { box, boxGroup, FT, faceToward, ft, ft3, level, ok, UP, volumeOf } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
@@ -11,6 +12,7 @@ import { createCore } from './seam.mjs';
 
 const TURNED = /^Follow Me would turn or move this profile/,
     CORNER = /^Follow Me would get a corner of this path wrong/,
+    TIGHT = /^The profile does not fit around this path/,
     SLANTED = /^The profile is not square to the path/;
 
 const inside = (outline, x, y) => {
@@ -41,26 +43,34 @@ const runsOf = (path, closed) =>
         return { from, length, along: [(to[0] - from[0]) / length, (to[1] - from[1]) / length] };
     });
 const at = ({ from, along: [x, y] }, far, side, up) => [from[0] + far * x + side * y, from[1] + far * y - side * x, up];
-/** The length of a path with right angles, moved to the right by `side`: a turn to the right makes it shorter by twice that. */
+/** The length of a path moved to the right by `side`: a corner changes it by twice that, times the tangent of half the turn. */
 function lengthBeside(runs, closed, side) {
     return runs.reduce((sum, { length, along: [x, y] }, i) => {
         const [u, v] = i || closed ? runs.at(i - 1).along : [x, y];
-        return sum + length + 2 * side * (u * y - v * x);
+        return sum + length + (2 * side * (u * y - v * x)) / (1 + u * x + v * y);
     }, 0);
 }
 
+/** Where the plane of the path lies in space: a point that was drawn level, moved there. */
+const level3 = (p) => p,
+    upright = ([x, y, z]) => [x, -z, y],
+    side = ([x, y, z]) => [z, y, -x],
+    tilted = (p) => new THREE.Vector3(...p).applyAxisAngle(new THREE.Vector3(1, 2, 3).normalize(), 1).toArray();
+
 /**
- * Draws a path and a profile in feet, `far` along its first run, and runs Follow Me. Answers with its message when it
+ * Draws a path and a profile in feet, `far` along its first run or run number `on`, and runs Follow Me. Answers with its message when it
  * refuses, 'right' when the solid is right, and otherwise with what is wrong. The judge shares no code with the checks of
  * the application: it compares a section half-way along every run with the profile, and the volume.
  */
-async function follow(path, profile, { closed = false, far = 0 } = {}) {
-    const core = await createCore(),
-        runs = runsOf(path, closed);
-    await ok(core.run('line', { points: path.map(([x, y]) => ft(x, y, 0)), closed }));
-    await ok(core.run('line', { points: profile.map((p) => ft(...at(runs[0], far, p[0], p[1]))), closed: true }));
+async function follow(path, profile, { closed = false, far = 0, on = 0, pose = level3, kernel = K } = {}) {
+    const core = await createCore({ kernel }),
+        runs = runsOf(path, closed),
+        up = ft(...pose([0, 0, 1])).map((v) => v / FT),
+        placed = (...p) => ft(...pose(at(...p)));
+    await ok(core.run('line', { points: path.map(([x, y]) => ft(...pose([x, y, 0]))), closed }));
+    await ok(core.run('line', { points: profile.map((p) => placed(runs[on], far, p[0], p[1])), closed: true }));
     // drawing the profile can split the path, and turn a face over
-    const face = core.faces().find((f) => Math.abs(f.normal[2]) < 0.5),
+    const face = core.faces().find((f) => Math.abs(f.normal.reduce((sum, v, i) => sum + v * up[i], 0)) < 0.5),
         floor = core.faces().find((f) => f !== face && f.id !== face.id),
         edges = floor?.edges ?? core.edges().flatMap(({ id }) => (face.edges.includes(id) ? [] : [id]));
     const before = core.save(),
@@ -79,7 +89,7 @@ async function follow(path, profile, { closed = false, far = 0 } = {}) {
     const wrong = (cell, run) => {
         const side = low[0] + (((cell % 10) - 1.57) / 7) * (high[0] - low[0]),
             up = low[1] + ((Math.floor(cell / 10) - 1.43) / 7) * (high[1] - low[1]);
-        const [x, y, z] = ft(...at(run, run.length / 2, side, up));
+        const [x, y, z] = placed(run, run.length / 2, side, up);
         return (q.classifyPointInBody([x, y, z]) === 'in') !== inside(profile, side, up);
     };
     return runs.some((run) => GRID.some((cell) => wrong(cell, run))) ? 'a section is not the profile' : 'right';
@@ -90,7 +100,7 @@ async function tally(cases) {
     const count = {};
     for (const [path, profile, options] of cases) {
         const answer = await follow(path, profile, options),
-            key = [TURNED, CORNER, SLANTED].find((m) => m.test(answer))?.source ?? answer;
+            key = [TURNED, CORNER, SLANTED, TIGHT].find((m) => m.test(answer))?.source ?? answer;
         count[key] = (count[key] ?? 0) + 1;
     }
     return count;
@@ -162,33 +172,222 @@ const casesOf = (profile) =>
 
 // Limitation: follow-me-refuses-most-profiles
 test('Follow Me turns, mirrors or moves no profile: the 216 cases of KA-1', async () => {
-    const { square, ...others } = KA1;
-    assert.deepEqual(await tally(casesOf(square)), { right: 48 });
-    // ten of the thirty pass through the path in the middle of an edge: they came out moved while the mean counted that point
-    assert.deepEqual(await tally(Object.values(others).flatMap(casesOf)), { right: 30, [TURNED.source]: 138 });
+    assert.deepEqual(await tally(Object.values(KA1).flatMap(casesOf)), { right: 216 });
 });
 
+/** The 210 outlines of BUG-3. Each hangs its profile under its first edge. */
+const BUG3 = [];
+for (let a = 8; a <= 16; a += 2)
+    for (let b = 6; b <= 12; b += 2)
+        for (let c = 4; c < a - 2; c += 2)
+            for (let d = 2; d < b - 1; d += 2)
+                BUG3.push([
+                    [0, 0],
+                    [a, 0],
+                    [a, b],
+                    [c, b],
+                    [c, d],
+                    [0, d],
+                ]);
+const under = (profile, size = 1) => profile.map(([x, y]) => [x * size, -y * size]);
+
 test('Follow Me spoils no corner of a closed path: the 210 outlines of BUG-3', async () => {
-    const cases = [];
-    for (let a = 8; a <= 16; a += 2)
-        for (let b = 6; b <= 12; b += 2)
-            for (let c = 4; c < a - 2; c += 2)
-                for (let d = 2; d < b - 1; d += 2)
-                    cases.push([
-                        [
-                            [0, 0],
-                            [a, 0],
-                            [a, b],
-                            [c, b],
-                            [c, d],
-                            [0, d],
-                        ],
-                        SQUARE.map(([x, y]) => [x, -y]),
-                        { closed: true, far: 2 },
-                    ]);
-    const { right, [TURNED.source]: turned, [CORNER.source]: corner, ...refused } = await tally(cases);
-    // the kernel itself refuses the last six
-    assert.deepEqual([right, turned + corner, Object.values(refused)], [124, 80, [6]]);
+    const cases = BUG3.map((path) => [path, under(SQUARE), { closed: true, far: 2 }]);
+    assert.deepEqual(await tally(cases), { right: 210 });
+});
+
+/** Two moldings a foot wide and high, which no turn and no mirror leaves as they are. */
+const ANGLE = [
+        [0, 0],
+        [1, 0],
+        [1, 0.4],
+        [0.5, 0.4],
+        [0.5, 1],
+        [0, 1],
+    ],
+    WEDGE = [
+        [0, 0],
+        [1, 0],
+        [0.7, 0.6],
+        [0, 1],
+    ];
+/** One of the ways to draw one of the moldings, another for each number. */
+const molding = (k) => {
+    const ways = everyStart(k % 2 ? WEDGE : ANGLE);
+    return ways[(k >> 1) % ways.length];
+};
+
+test('Follow Me takes a molding around every thirtieth outline of BUG-3', async () => {
+    const cases = BUG3.filter((_, i) => i % 30 === 0).map((path, k) => [
+        path,
+        under(molding(k), k % 3 ? 1 : 0.5),
+        { closed: true, far: 2 },
+    ]);
+    assert.deepEqual(await tally(cases), { right: 7 });
+});
+
+test('Follow Me keeps a molding on a path that stands up or leans', async () => {
+    const turn = Math.PI / 9,
+        rolled = (profile) =>
+            profile.map(([x, y]) => [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)]),
+        zigzag = [
+            [0, 0],
+            [0, 20],
+            [20, 40],
+            [20, 60],
+        ];
+    let k = 0;
+    const cases = [level3, upright, side, tilted].flatMap((pose) =>
+        [...KA1_PATHS, zigzag].map((path) => {
+            k += 1;
+            const profile = k % 3 ? rolled(molding(k)) : molding(k);
+            return [path, BESIDE(profile, k % 2 ? 0 : -6), { pose, far: k % 4 < 2 ? 0 : 10 }];
+        }),
+    );
+    assert.deepEqual(await tally(cases), { right: 16 });
+});
+
+test('Follow Me takes a molding around a gable, a triangle and a hexagon, and refuses a notch too narrow for it', async () => {
+    const [x, y] = [6 * Math.cos(Math.PI / 3), 6 * Math.sin(Math.PI / 3)];
+    const outlines = {
+        gable: [
+            [0, 0],
+            [12, 0],
+            [12, 8],
+            [6, 12],
+            [0, 8],
+        ],
+        triangle: [
+            [0, 0],
+            [12, 0],
+            [6, 9],
+        ],
+        hexagon: [
+            [-x, -y],
+            [x, -y],
+            [6, 0],
+            [x, y],
+            [-x, y],
+            [-6, 0],
+        ],
+        notch: [
+            [0, 0],
+            [12, 0],
+            [12, 8],
+            [7, 8],
+            [7, 5],
+            [5, 5],
+            [5, 8],
+            [0, 8],
+        ],
+    };
+    /** An outline with its molding outside or inside. Each case takes the next molding and the next pose. */
+    let k = 0;
+    const around = (path, side) => {
+        const pose = [level3, upright, tilted][k % 3],
+            profile = molding(k).map(([x, y]) => [x * side, y]);
+        k += 1;
+        return [path, profile, { closed: true, far: (path[1][0] - path[0][0]) * (k % 2 ? 0.5 : 0.1), pose }];
+    };
+    const { notch, ...others } = outlines;
+    const cases = [
+        ...Object.values(others).map((path) => around(path, 1)),
+        ...Object.values(outlines).map((path) => around(path, -1)),
+    ];
+    assert.deepEqual(await tally(cases), { right: 7 });
+    // outside, the notch is two feet wide, and the molding takes one on either side
+    assert.deepEqual(await tally([around(notch, 1)]), { [TIGHT.source]: 1 });
+});
+
+test('Follow Me refuses a path that is too tight for the profile', async () => {
+    const within = { closed: true, far: 3 },
+        loop = (width) => [
+            [0, 0],
+            [6, 0],
+            [6, width],
+            [0, width],
+        ],
+        // two rooms, and a corridor between them
+        rooms = (width) => [
+            [0, 0],
+            [6, 0],
+            [6, 4],
+            [10, 4],
+            [10, 0],
+            [16, 0],
+            [16, 8 + width],
+            [10, 8 + width],
+            [10, 4 + width],
+            [6, 4 + width],
+            [6, 8 + width],
+            [0, 8 + width],
+        ],
+        inner = SQUARE.map(([x, y]) => [-x, y]);
+    assert.match(await follow(loop(1.5), inner, within), TIGHT);
+    assert.equal(await follow(loop(2.5), inner, within), 'right');
+    // no run is too short here, but the two walls of the corridor meet
+    assert.equal(await follow(rooms(3), inner, within), 'right');
+    for (const width of [2, 1.5, 0.9]) assert.match(await follow(rooms(width), inner, within), TIGHT, `${width}'`);
+});
+
+test('Follow Me refuses a path that comes back beside itself, where the solid would run through itself', async () => {
+    const inward = (profile, size = 1) => profile.map(([x, y]) => [-x * size, y * size]),
+        back = (gap) => [
+            [0, 0],
+            [12, 0],
+            [12, 10],
+            [0, 10],
+            [0, gap],
+            [10, gap],
+        ];
+    // the volume of such a solid is right, and so is the run that has the profile
+    assert.match(await follow(back(0.5), inward(ANGLE), { on: 1, far: 5 }), TIGHT);
+    assert.equal(await follow(back(2.5), inward(ANGLE), { on: 1, far: 5 }), 'right');
+    const diamond = [
+            [0.65, 0],
+            [1.3, 0.65],
+            [0.65, 1.3],
+            [0, 0.65],
+        ],
+        within = [
+            [11, -9],
+            [11, -1],
+            [0, -1],
+            [0, -10],
+            [12, -10],
+            [12, 0],
+            [0, 0],
+        ];
+    assert.match(await follow(within, diamond, { on: 1, far: 5 }), TIGHT);
+});
+
+test('Follow Me refuses a closed path that has no stretch clear of corners for the profile', async () => {
+    const star = Array.from({ length: 8 }, (_, i) => {
+        const out = i % 2 ? 3.6 : 6;
+        return [out * Math.cos((i * Math.PI) / 4), out * Math.sin((i * Math.PI) / 4)];
+    });
+    const sill = [
+        [0, 0],
+        [-3.5, 0],
+        [-0.2, 0.8],
+        [-0.1, 0.9],
+        [0, 1],
+    ];
+    assert.match(await follow(star, sill, { closed: true, on: 1, far: 2 }), TIGHT);
+    assert.equal(await follow(star, under(sill, -0.5), { closed: true, on: 1, far: 2 }), 'right');
+});
+
+test('Follow Me keeps a profile square at both ends of a path that is nearly straight', async () => {
+    for (const bend of [0.005, 0.01, 0.1])
+        for (const far of [0, 10]) {
+            const path = [
+                [0, 0],
+                [10, 0],
+                [20, bend],
+            ];
+            for (const profile of [SQUARE, ANGLE])
+                assert.equal(await follow(path, profile, { far }), 'right', `${bend}' at ${far}'`);
+        }
 });
 
 const ROOM = [
@@ -203,23 +402,51 @@ const ROOM = [
         [20, 10],
     ];
 
-test('Follow Me turns no half of a solid that it makes in two halves', async () => {
-    // turned about its diagonal, an angle with equal legs has the same volume, and the same place in the other half
-    const angle = [
-        [0, 0],
-        [0.5, 0],
-        [0.5, 0.25],
-        [0.25, 0.25],
-        [0.25, 0.5],
-        [0, 0.5],
-    ];
+/** An angle with equal legs. Turned about its diagonal, it has the same volume, and the same place in another piece. */
+const EQUAL_ANGLE = [
+    [0, 0],
+    [0.5, 0],
+    [0.5, 0.25],
+    [0.25, 0.25],
+    [0.25, 0.5],
+    [0, 0.5],
+];
+
+test('Follow Me turns no piece of a solid that it makes in two pieces', async () => {
     for (const [path, options] of /** @type {[number[][], object][]} */ ([
         [ROOM, { closed: true, far: 6 }],
         [BEND, { far: 8 }],
     ]))
-        assert.deepEqual(await tally(everyStart(angle).map((outline) => [path, outline, options])), {
-            [TURNED.source]: 12,
+        assert.deepEqual(await tally(everyStart(EQUAL_ANGLE).map((outline) => [path, outline, options])), {
+            right: 12,
         });
+});
+
+/** A kernel whose `sweep` turns the profile on the paths that `where` names: drawn again, its outline starts at the next corner. */
+const turning = (where) => ({
+    ...K,
+    sweep: async (model, { profileFaceId, pathEdgeIds }) => {
+        const q = K.query(model),
+            { outline, edgeIds } = q.face(profileFaceId),
+            points = outline.map((v) => q.position(v));
+        if (!where(pathEdgeIds)) return K.sweep(model, { profileFaceId, pathEdgeIds });
+        await K.erase(model, { entityIds: [profileFaceId, ...edgeIds] });
+        const { created } = await K.draw.line(model, { points, closed: true });
+        return K.sweep(model, { profileFaceId: created.faces[0], pathEdgeIds });
+    },
+});
+
+test('Follow Me refuses a solid that the kernel turned, whole or in one of its two pieces', async () => {
+    const whole = turning(() => true),
+        long = turning((path) => path.length > 1),
+        short = turning((path) => path.length === 1);
+    for (const [path, options] of /** @type {[number[][], object][]} */ ([
+        [BEND, { far: 8, kernel: whole }],
+        [KA1_PATHS[0], { far: 8, kernel: whole }],
+        [ROOM, { closed: true, far: 6, kernel: long }],
+        [ROOM, { closed: true, far: 6, kernel: short }],
+    ]))
+        assert.match(await follow(path, EQUAL_ANGLE, options), TURNED);
 });
 
 test('Follow Me keeps a right solid whose profile was drawn near a corner', async () => {
@@ -242,6 +469,9 @@ test('Follow Me keeps a right solid whose profile was drawn near a corner', asyn
                 `${size}', ${share}`,
             );
     assert.equal(await follow(plan, within(0.5), { closed, far: 0.4 }), 'right', 'beside an inner corner');
+    // where the miter cuts off the inner side of a molding, and the run beside it is lower there
+    const rising = WEDGE.map(([x, y]) => [x - 1, y]);
+    assert.equal(await follow(ROOM, rising, { closed, far: 0.7 }), 'right');
     // past the end of its run, where the run beside it goes on
     assert.equal(await follow(ROOM, SQUARE, { closed, far: -0.5 }), 'right');
     // and where there is nothing: the solid would not be where the profile is
@@ -259,9 +489,16 @@ test('a slanted profile is refused, and says how to draw it: BUG-16', async () =
         const path = core.faces().find((f) => f.id === roof).edges;
         assert.match((await core.run('followMe', { path, profile })).message, SLANTED, `${degrees}°`);
     }
+    // and not that it is too large, where it is that too
+    const core = await createCore();
+    await ok(core.run('line', { points: level(0, 0, 12, 8), closed: true }));
+    const path = core.faces()[0].edges,
+        points = [ft(4, 0, 0), ft(4, 0, 1), ft(9, 5, 1), ft(9, 5, 0)];
+    const [profile] = (await ok(core.run('line', { points, closed: true }))).faces;
+    assert.match((await core.run('followMe', { path, profile })).message, SLANTED);
 });
 
-test('Follow Me keeps or refuses what the 426 cases do not hold', async () => {
+test('Follow Me keeps what the 426 cases do not hold', async () => {
     const channel = [
             [0, 0],
             [2, 0],
@@ -284,18 +521,10 @@ test('Follow Me keeps or refuses what the 426 cases do not hold', async () => {
         ];
     for (const profile of [channel, groovedBoard]) {
         // on a straight path, the mirror image has the same volume, and holds the corners of the profile on its end
-        const count = await tally(
-            everyStart(BESIDE(profile, 6)).map((outline) => [
-                [
-                    [0, 0],
-                    [0, 20],
-                ],
-                outline,
-            ]),
-        );
-        assert.deepEqual(Object.keys(count).sort(), [TURNED.source, 'right']);
+        const cases = everyStart(BESIDE(profile, 6)).map((outline) => [KA1_PATHS[0], outline]);
+        assert.deepEqual(await tally(cases), { right: cases.length });
     }
-    // a 6" fascia on a gable: what is missing at the apex is less than a thousandth of the volume
+    // a 6" fascia on a gable: where it was missing at the apex, that was less than a thousandth of the volume
     const gable = [
         [0, 0],
         [24, 0],
@@ -303,47 +532,90 @@ test('Follow Me keeps or refuses what the 426 cases do not hold', async () => {
         [12, 24],
         [0, 16],
     ];
-    assert.match(
-        await follow(
-            gable,
-            BESIDE(SQUARE, 0).map(([x, y]) => [x / 2, -y / 2]),
-            { closed: true, far: 12 },
-        ),
-        CORNER,
-    );
+    assert.equal(await follow(gable, under(SQUARE, 0.5), { closed: true, far: 12 }), 'right');
     // next to a bend of an open path
+    const centered = SQUARE.map(([x, y]) => [x - 0.5, y - 0.5]);
     for (const far of [9.5, 9.75])
-        assert.notEqual(
+        assert.equal(
             await follow(
                 [
                     [0, 0],
                     [10, 0],
                     [10, 8],
                 ],
-                SQUARE.map(([x, y]) => [x - 0.5, y - 0.5]),
+                centered,
                 { far },
             ),
             'right',
         );
 });
 
-test('Follow Me refuses a round profile that it would move aside', async () => {
-    const core = await createCore();
-    await ok(core.run('line', { points: [ft(0, 0, 0), ft(0, 20, 0)] }));
-    const path = core.edges().map((e) => e.id);
-    const { faces } = await ok(core.run('circle', { center: ft(3, 0, 0), radius: FT, normal: [0, 1, 0] }));
-    assert.match((await core.run('followMe', { path, profile: faces[0] })).message, TURNED);
+test('Follow Me keeps a round rail and a cove where they were drawn', async () => {
+    // three feet beside the path, which is 36' long there when it is open, and 64' when it is closed
+    const rail = (core) => core.run('circle', { center: ft(6, -3, 0), radius: FT, normal: [1, 0, 0] });
+    const cove = async (core) => {
+        await ok(core.run('line', { points: [ft(6, -3, 1), ft(6, -3, 0), ft(6, -4, 0)] }));
+        const bulge = ft(6, -3 - Math.SQRT1_2, Math.SQRT1_2);
+        return core.run('arc', { start: ft(6, -3, 1), end: ft(6, -4, 0), bulge });
+    };
+    for (const [path, closed, draw, low, volume] of /** @type {[number[][], boolean, Function, number, number][]} */ ([
+        [BEND, false, rail, -1, 36 * Math.PI],
+        // the centroid of a quarter circle is 4 / (3 pi) of its radius away from its straight sides
+        [ROOM, true, cove, 0, (64 + (8 * 4) / (3 * Math.PI)) * (Math.PI / 4)],
+    ])) {
+        const core = await createCore();
+        await ok(core.run('line', { points: path.map(([x, y]) => ft(x, y, 0)), closed }));
+        const around = core.edges().map((e) => e.id);
+        await ok(draw(core));
+        const profile = core.faces().find((f) => Math.abs(f.normal[0]) > 0.5).id;
+        const { instance } = await ok(core.run('followMe', { path: around, profile }));
+        const { definition } = core.read().instances.find((i) => i.id === instance),
+            { bounds, volume: made } = core.read().definitions.find((d) => d.id === definition);
+        assert.ok(Math.abs(ft3(made) / volume - 1) < 1e-6, `${ft3(made)}, not ${volume}`);
+        const reach = [bounds.min[1], bounds.min[2], bounds.max[2]];
+        assert.deepEqual(
+            reach.map((v) => +(v / FT).toFixed(6) + 0),
+            [-4, low, 1],
+        );
+    }
 });
 
-test('Follow Me refuses what the kernel cannot measure', async () => {
-    for (const blind of [{ massProperties: () => null }, { classifyPointInBody: () => 'unknown' }]) {
+test('Follow Me in a group puts the solid where the profile was drawn, and takes one undo', async () => {
+    const core = await createCore();
+    const [face] = (await ok(core.run('rectangle', { corners: level(0, 0, 12, 8) }))).faces;
+    const { instance: inside } = await ok(core.run('makeGroup', { faces: [face] }));
+    const quarter = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, ...ft(30, 5, 2), 1];
+    await ok(core.run('transform', { instances: [inside], matrix: quarter }));
+    // beside the middle of its first edge, which now stands at x = 30'
+    await ok(core.run('line', { points: WEDGE.map(([x, y]) => ft(30 + x, 11, 2 + y)), closed: true, inside }));
+    const group = core.read().instances[0],
+        [profile, roof] = core.faces(group.definition).sort((a, b) => Math.abs(b.normal[0]) - Math.abs(a.normal[0]));
+    const before = core.save();
+    const { instance } = await ok(core.run('followMe', { path: roof.edges, profile: profile.id, inside }));
+    const made = core.read().instances.find((i) => i.id === instance),
+        solid = core.read().definitions.find((d) => d.id === made.definition);
+    assert.deepEqual(made.matrix, group.matrix);
+    const { area, side: out } = sizeOf(WEDGE);
+    assert.ok(Math.abs(ft3(solid.volume) - area * (40 + 8 * out)) < 1e-6);
+    assert.deepEqual(core.history().undo.at(-1), 'Follow Me');
+    await ok(core.undo());
+    assert.deepEqual(core.save(), before);
+});
+
+test('Follow Me refuses what the kernel cannot measure, or finds a problem in', async () => {
+    for (const blind of [
+        { massProperties: () => null },
+        { classifyPointInBody: () => 'unknown' },
+        { problems: [{}] },
+    ]) {
         let blinded = false;
         const query = (model) => {
             const q = K.query(model);
             if (blinded) Object.assign(q, blind);
             return q;
         };
-        const core = await createCore({ kernel: { ...K, query } });
+        const validate = (model) => (blinded && blind.problems ? { problems: blind.problems } : K.validate(model));
+        const core = await createCore({ kernel: { ...K, query, validate } });
         await ok(core.run('line', { points: [ft(0, 0, 0), ft(0, 20, 0)] }));
         const path = core.edges().map((e) => e.id);
         const { faces } = await ok(
@@ -352,7 +624,7 @@ test('Follow Me refuses what the kernel cannot measure', async () => {
         blinded = true;
         const { message } = await core.run('followMe', { path, profile: faces[0] });
         blinded = false;
-        assert.match(message, /^Follow Me would/);
+        assert.match(message, blind.problems ? /^Follow Me could not make a clean solid/ : /^Follow Me would/);
         assert.deepEqual(core.read().instances, []);
         await ok(core.run('followMe', { path, profile: faces[0] }));
     }

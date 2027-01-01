@@ -77,7 +77,8 @@ test('Follow Me without a path says what to do', async ({ app }) => {
     expect(await app.status()).toMatch(/Select the path first/);
 });
 
-test('a profile that would come out turned is refused, and keeps its place and its path', async ({ app }) => {
+/** Draws a molding with a sloped top, and a path around one corner that starts at `x`, and selects the path. */
+async function moldingAndPath(app, x) {
     await app.open();
     await app.lines([
         [
@@ -88,7 +89,7 @@ test('a profile that would come out turned is refused, and keeps its place and i
             [0, 0, 0],
         ],
         [
-            [0, 0, 0],
+            [x, 0, 0],
             [10, 0, 0],
             [10, 6, 0],
         ],
@@ -97,11 +98,32 @@ test('a profile that would come out turned is refused, and keeps its place and i
     await app.click([5, 0, 0]);
     await app.click([10, 3, 0], { hold: 'Shift' });
     await app.press('w');
+}
+
+test('a molding with a sloped top goes around a corner as it was drawn', async ({ app }) => {
+    await moldingAndPath(app, 0);
+    await app.click([0, 0.5, 1]);
+    const { groups } = await app.model(),
+        { undo } = await app.session();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ solids: 1, open: 0 });
+    // 4 ft² along 10' and 6', and 10" nearer to the inside of the corner
+    expect(groups[0].volume).toBeCloseTo(4 * (16 - 5 / 3), 2);
+    expect(groups[0].box.map((v) => +v.toFixed(6) + 0)).toEqual([0, 0, 0, 10, 6, 3]);
+    const { q } = (await app.parts())[1],
+        where = (p) => q.classifyPointInBody(p.map((c) => c * FT));
+    expect(where([5, 0.2, 2.6]), 'the high side is at the path').toBe('in');
+    expect(where([5, 1.8, 1.4]), 'the low side is away from it').toBe('out');
+    expect(undo, 'after the two lines').toBe(3);
+});
+
+test('a profile that would come out moved is refused, and keeps its place and its path', async ({ app }) => {
+    await moldingAndPath(app, 2);
     const before = await app.contents();
     await app.click([0, 0.5, 1]);
     const { status, undo } = await app.session();
     expect(status.text).toMatch(
-        /^Follow Me would turn or move this profile, so it made nothing\. Draw an upright square/,
+        /^Follow Me would turn or move this profile, so it made nothing\. Draw the profile at the path/,
     );
     expect([status.error, undo], 'the two lines are the only steps').toEqual([true, 2]);
     expect(await app.contents()).toEqual(before);

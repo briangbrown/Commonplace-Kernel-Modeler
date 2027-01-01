@@ -7,7 +7,6 @@
     "ops > transform > transact",
     "chainPath",
     "dropCollinear",
-    "followMeSolid",
     "buildGeo",
     "localSnap",
     "edgesNear",

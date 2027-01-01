@@ -35,6 +35,7 @@ Its last line says what happens to your work if the site has to go back to the r
 - Walls in the sun are lighter than walls in the shade. It was the other way round, because part of the light came from the side and not from above.
 - The view stays sharp when you move the window to another screen or zoom the browser. It used to stay blurred until a reload.
 - In a large model, an edit shows before its volume is worked out, and the drawing tools follow the pointer faster.
+- Follow Me keeps a profile as you drew it, such as a molding, a gutter or a round rail, along open and closed paths with straight edges. It used to refuse most profiles that are not square, and some closed paths. It still refuses, with a message, a profile that has a hole, is not square to its path, stands past its end, or is too large for its corners and gaps.
 
 ## 0.1.0 (2027-01-01)
 

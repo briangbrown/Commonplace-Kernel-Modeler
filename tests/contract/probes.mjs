@@ -160,6 +160,102 @@ export const probes = [
             [1, 1],
             'the height of the long side',
         );
+
+        // what the workaround relies on: along X, the first edge of the outline lies along Y
+        const along = newModel(K);
+        const turned = accepted(
+            await K.draw.line(along, {
+                points: [
+                    [0, 0, 9],
+                    [0, 4, 9],
+                    [0, 1, 11],
+                    [0, 0, 11],
+                ],
+                closed: true,
+            }),
+            'the profile along X',
+        );
+        const face = K.query(along).face(turned.created.faces[0]),
+            corners = face.outline.map((id) => K.query(along).position(id).slice(1));
+        equal(face.normal, [1, 0, 0], 'the way it looks');
+        const [[fromY, fromZ], [toY, toZ]] = corners,
+            length = Math.hypot(toY - fromY, toZ - fromZ),
+            [c, s] = [(toY - fromY) / length, (toZ - fromZ) / length];
+        const held = corners.map(([y, z]) => [c * (y - 1.25) + s * (z - 10), c * (z - 10) - s * (y - 1.25)]);
+        const ahead = accepted(
+            await K.draw.line(along, {
+                points: [
+                    [0, 0, 0],
+                    [10, 0, 0],
+                ],
+            }),
+            'the path along X',
+        );
+        accepted(
+            await K.sweep(along, { profileFaceId: turned.created.faces[0], pathEdgeIds: ahead.value.halfEdgeIds }),
+            'sweep along X',
+        );
+        near(
+            K.query(along)
+                .vertexIds()
+                .map((id) => K.query(along).position(id))
+                .filter((p) => p[0] < 1)
+                .map(([, y, z]) => [y, z])
+                .sort((a, b) => a[0] - b[0]),
+            held.sort((a, b) => a[0] - b[0]),
+            'the corners along X',
+        );
+
+        // and for a curved outline, here a half circle: the mean of 16 points an edge, and the line to the first of them
+        const curved = newModel(K),
+            [left, right] = [
+                [0, 0, 9],
+                [0, 2, 9],
+            ];
+        accepted(await K.draw.line(curved, { points: [left, right] }), 'the straight side');
+        accepted(await K.draw.arc(curved, { start: right, end: left, through: [0, 1, 10] }), 'the arc');
+        const [round] = K.query(curved).faceIds(),
+            last = K.query(curved).position(K.query(curved).face(round).outline.at(-1));
+        equal(last, right, 'the corner from which the first edge starts');
+        const nearly = accepted(
+            await K.draw.line(curved, {
+                points: [
+                    [0, 0, 0],
+                    [10, 0, 0],
+                    [20, 0.01, 0],
+                ],
+            }),
+            'the path with a slight bend',
+        );
+        accepted(
+            await K.sweep(curved, { profileFaceId: round, pathEdgeIds: nearly.value.halfEdgeIds }),
+            'sweep of a half circle',
+        );
+        const ends = K.query(curved)
+                .vertexIds()
+                .map((id) => K.query(curved).position(id)),
+            high = 1 / Math.tan(Math.PI / 32) / 32, // how high the mean is above the straight side
+            [cos, sin] = [-Math.sin(Math.PI / 32), Math.cos(Math.PI / 32)];
+        near(
+            ends
+                .filter((p) => p[0] < 1)
+                .map(([, y, z]) => [y, z])
+                .sort((a, b) => a[0] - b[0]),
+            [
+                [-1, -high],
+                [1, -high],
+                [0, 1 - high],
+            ]
+                .map(([y, z]) => [cos * y + sin * z, cos * z - sin * y])
+                .sort((a, b) => a[0] - b[0]),
+            'the corners of the half circle, and the top of its arc',
+        );
+        // the last end should be square to the last run, and is square to the one before
+        near(
+            ends.filter((p) => p[0] > 11).map((p) => p[0]),
+            [20, 20, 20],
+            'the last end after a slight bend',
+        );
     }),
 
     probe(3, 'sweep refuses a closed path', async ({ K }) => {
@@ -197,45 +293,49 @@ export const probes = [
         );
         equal(text(K, model), before, 'the model');
 
-        // what the workaround relies on: two open halves that meet face to face unite into one ring
-        const halves = [];
-        for (const y of [10, 0]) {
-            const half = newModel(K);
+        // what the workaround relies on: a sweep that stops short of its start and a straight piece unite into one ring
+        const pieces = [];
+        for (const points of [
+            [
+                [0, 6, 0],
+                [0, 10, 0],
+                [10, 10, 0],
+                [10, 0, 0],
+                [0, 0, 0],
+                [0, 4, 0],
+            ],
+            [
+                [0, 4, 0],
+                [0, 6, 0],
+            ],
+        ]) {
+            const piece = newModel(K);
             const across = accepted(
-                await K.draw.rectangle(half, {
+                await K.draw.rectangle(piece, {
                     corners: [
-                        [-0.5, 5, -0.5],
-                        [0.5, 5, -0.5],
-                        [0.5, 5, 0.5],
-                        [-0.5, 5, 0.5],
+                        [-0.5, 5, 7.5],
+                        [0.5, 5, 7.5],
+                        [0.5, 5, 8.5],
+                        [-0.5, 5, 8.5],
                     ],
                 }),
                 'the profile',
             );
-            const run = accepted(
-                await K.draw.line(half, {
-                    points: [
-                        [0, 5, 0],
-                        [0, y, 0],
-                        [10, y, 0],
-                        [10, 5, 0],
-                    ],
-                }),
-                'half the path',
-            );
+            const run = accepted(await K.draw.line(piece, { points }), 'a part of the path');
             accepted(
-                await K.sweep(half, { profileFaceId: across.created.faces[0], pathEdgeIds: run.value.halfEdgeIds }),
-                'sweep along half the path',
+                await K.sweep(piece, { profileFaceId: across.created.faces[0], pathEdgeIds: run.value.halfEdgeIds }),
+                'sweep along a part of the path',
             );
-            halves.push(half);
+            pieces.push(piece);
         }
-        accepted(await K.unite(halves[0], { other: halves[1] }), 'uniting the halves');
+        accepted(await K.unite(pieces[0], { other: pieces[1] }), 'uniting the pieces');
+        // four walls of four sides each: nothing is left of the joins
         equal(
-            [summary(K, halves[0]).closed, summary(K, halves[0]).problems],
-            [[true], 0],
-            'bodies and problems of the ring',
+            [summary(K, pieces[0]).faces, summary(K, pieces[0]).closed, summary(K, pieces[0]).problems],
+            [16, [true], 0],
+            'faces, bodies and problems of the ring',
         );
-        near(volume(K, halves[0]), 40, 'the volume of the ring');
+        near(volume(K, pieces[0]), 40, 'the volume of the ring');
     }),
 
     probe(4, 'an inset adds edges from the old corners to the new ones', async ({ K }) => {

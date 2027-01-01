@@ -66,14 +66,14 @@ That works on 0.2.0 already: for register row 1's ring, with the floor in place 
 ### Sweep a profile where it is drawn
 
 A molding must stay beside the edge it follows, and `sweep` centers it on the path and may turn or mirror it (KA-1).
-Plumbline shifts the path first, which corrects the position only.
+Plumbline sweeps in a turned position, where the kernel's way gives the drawn one, and turns the solid back.
 On `main`, the option `position: 'keep'` sweeps the profile where it is.
 An L-shaped profile stayed in place there in 72 of 72 runs: every start and winding of its outline, on three straight or bent paths, touching the path and beside it.
 
 ### Sweep along a closed path
 
 A cornice runs around a whole roof.
-Plumbline sweeps two halves and unites them, which goes wrong near a corner (BUG-3).
+Plumbline sweeps nearly all the way round, closes the ring with a short straight piece, and unites the two.
 
 ### Sweep along an upright arc
 
