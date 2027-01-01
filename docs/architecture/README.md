@@ -164,6 +164,14 @@ After a drag of more than 6 px, the release ends the step that the press began.
 
 Select and Eraser learn of a finger when it lands, because they change nothing before it lifts, and their `cancel` takes everything back.
 
+**Double-clicks.** `pressOf` counts the presses that one tool gets within 380 ms and 6 px, and gives the number with each click.
+A drag that ends a step is no click: it goes to the tool as a first one, and the press after it is a first one again.
+In Push/Pull and Offset the second click ends the step that the first one began, with the tool's last distance, or with nothing when there is none (`repeatDistance`).
+How far the pointer moved between the two does not count.
+When the first click ended a step, the second begins no other.
+A click that found no face to begin on does not count, so a quick one after it is a first one (`beginsNothing`).
+A refused distance is not repeated: the one before it is.
+
 **Typed values.** `state.typing` is the text in the measurements box, and null when nothing is being typed.
 Each tool says with `takes()` whether its step takes a value, and a digit at any other moment is refused.
 After a refused digit the value is empty from the start, so that Delete cannot erase the selection under somebody who believes to be typing.
@@ -218,7 +226,7 @@ Selection holds bare ids: they mean something only together with the edit contex
 So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
 Section 9 also sets it as `onDocument.left`, which section 4 calls after undo, redo, New, Open, and an edit that removes the group being edited.
 After any edit, `syncView` also calls `changed` of the active tool: Scale finds its grips again.
-Push/Pull keeps its last distance, which is only a number, for a double-click to repeat.
+Push/Pull and Offset keep their last distance, which is only a number, for a double-click to repeat.
 
 ## The saved document
 
