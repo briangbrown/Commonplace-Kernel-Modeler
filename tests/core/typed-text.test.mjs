@@ -5,7 +5,7 @@ import test from 'node:test';
 import { FT, IN } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
-const { typed, formatLength } = await createCore();
+const { typed, formatLength, formatArea, formatVolume } = await createCore();
 const UNITS = ['ftin', 'm', 'mm'];
 const near = (a, b) => (a === null || b === null ? a === b : Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)));
 
@@ -184,6 +184,22 @@ test('a length of up to 10 km is read, and a longer one refused', () => {
     for (const text of ['10000.01m', '-10001m']) assert.match(refusal('length', text, 'mm'), /longer than 10 km/);
 });
 
+test('a size follows the unit setting, is not zero, and is below zero only where it gives a direction', () => {
+    for (const [units, size, like] of /** @type {[string, number, string][]} */ ([
+        ['ftin', 5 * IN, `12'-6"`],
+        ['m', 5, '2.4'],
+        ['mm', 0.005, '2400'],
+    ])) {
+        const small = (text) => `“${text}” is too small: a size is at least 0.001 mm. Type, for example, ${like}.`;
+        assert.ok(near(value('size', '5', units), size), units);
+        assert.ok(near(value('size', '−5', units, true), -size), units);
+        assert.equal(refusal('size', '−5', units), small('-5'));
+        for (const signed of [false, true]) assert.equal(refusal('size', '0.0009mm', units, signed), small('0.0009mm'));
+        assert.equal(refusal('size', '−0', units, true), small('-0'));
+        assert.ok(near(value('size', '0.0011mm', units), 0.0000011), units);
+    }
+});
+
 /** @type {[string, string, (number | null)[], boolean?][]} The text, the setting, the sizes, and whether the language has decimal commas. */
 const PAIRS = [
     ['8,10', 'm', [8, 10]],
@@ -275,6 +291,17 @@ test('a negative length is printed with its decimal, and what rounds to zero wit
     assert.deepEqual(
         [-0.00001, -2.5 * IN].map((m) => formatLength(m, 'ftin')),
         ['0"', '-2 1/2"'],
+    );
+});
+
+test('an area and a volume are printed in feet, or in meters for both metric settings', () => {
+    assert.deepEqual(
+        UNITS.map((units) => [formatArea(18 * FT ** 2, units), formatVolume(72 * FT ** 3, units)]),
+        [
+            ['18.00 ft²', '72.00 ft³'],
+            ['1.672 m²', '2.039 m³'],
+            ['1.672 m²', '2.039 m³'],
+        ],
     );
 });
 

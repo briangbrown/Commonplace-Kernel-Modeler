@@ -40,7 +40,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 
 | Files | What they test |
 | --- | --- |
-| `tests/core/` | The document, the units, undo and the operations of `app.js` |
+| `tests/core/` | The document, the units, undo and the operations of `app.js`. `seam.test.mjs` also lists the names that this code may take from the page and from the later sections. |
 | `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
 | `tests/models.test.mjs` | The [model library](#the-model-library): no saved model got worse |
 | `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |
@@ -53,13 +53,13 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/hook.test.mjs` | That the browser tests use only the test hook |
 | `tests/count.test.mjs` | That no browser test was lost: it lists them, and compares each file with `tests/scenarios/count.json`. And that the limits of the engines are those that the documents name. |
 | `tests/check-code.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code and documents find each fault put into a copy |
-| `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
+| `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) is still there, fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
 | `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
 | `tests/coverage.test.mjs` | That the [coverage report](#coverage) finds what ran at its place in the sources, a built script included |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
 The tests in `tests/core/` reach the application only through `createCore()` in `tests/core/seam.mjs`, the *seam*.
-It loads sections 1 to 5 and 13 of `app.js` without a page, and hands out plain data.
+It loads sections 1 to 5 and 13 of `app.js` without a page, with what `app.js` imports, and hands out plain data.
 D002-5 will make it return the real core, and these tests stay as they are.
 
 ```js
@@ -420,7 +420,7 @@ Besides what fails the gate, it fails in these cases:
 With more than 22 copies, add a machine in `nightly.yml`: each has 66 minutes, for two copies.
 On a computer that is busy with other work, add `--workers 2`, and `--minutes 40` for more time.
 
-To add one, append an entry.
+To add one, append an entry, and its `id` to the list in `tests/defects.test.mjs`, which keeps it from being lost.
 `find` must occur exactly once in `file`, and each title in `caughtBy` names exactly one test.
 `npm run test:node` checks both in seconds.
 When a change moves that text, the defect is stale and fails both jobs: update `find` in the same pull request.

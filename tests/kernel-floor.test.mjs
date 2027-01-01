@@ -48,6 +48,7 @@ test('the oldest kernel that a file asks for reads everything that this one save
 });
 
 test('the kernel saves nothing beside the members that Plumbline knows', () => {
+    assert.ok(saves.length, 'the documents were saved with the kernel that notes it');
     none(
         unlistedMembers(saves),
         'Find out what it holds. If a file needs it, `recordsOf` in app.js and the reader must keep it. Then add it to SAVED in tests/contract/floor.mjs.',

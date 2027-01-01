@@ -55,6 +55,38 @@ test('subtract one group from another', async ({ app }) => {
     expect(m.groups[0], 'closed, no problems').toMatchObject({ solids: 1, open: 0 });
 });
 
+test('the button Make group groups what is selected, as the key G does', async ({ app, page }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('Control+a');
+    await page.click('[data-tool="group"]');
+    await app.drawn();
+    const { groups, faces } = await app.model();
+    expect([groups.length, groups[0]?.volume.toFixed(2), faces]).toEqual([1, '72.00', 0]);
+});
+
+test('Paint colors a whole group, and the Eraser takes it whole', async ({ app }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('Control+a', 'g', 'Escape', 'b');
+    await app.click([3, 2, 3]);
+    const [, { colors }] = await app.parts();
+    expect([...colors.values()], 'its six faces').toEqual(Array(6).fill('#c96f4a'));
+    await app.press('e');
+    await app.click([3, 2, 3]);
+    expect((await app.model()).groups).toEqual([]);
+});
+
+test('with nothing selected, Move takes the group under the pointer', async ({ app }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    await app.press('Control+a', 'g', 'Escape', 'm');
+    await app.click([6, 0, 3]);
+    await app.click([6, 4, 3]);
+    const { groups } = await app.model();
+    expect(groups.map((g) => g.box.map((c) => +c.toFixed(3)))).toEqual([[0, 4, 0, 6, 8, 3]]);
+});
+
 test('an action refused at its second step is taken back whole', async ({ app }) => {
     await app.open('?sample');
     // Intersect first gives a shared post its own definition, then finds no overlap with the roof

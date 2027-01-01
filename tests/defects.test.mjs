@@ -11,8 +11,11 @@ import { occurrences } from './defects/run.mjs';
 import { listBrowserTests } from './quarantine.mjs';
 
 const root = path.join(import.meta.dirname, '..');
-/** The broken copies that the December 2026 review slipped past the tests of that time. */
-const OF_THE_REVIEW = [
+/**
+ * A defect that went with the code that it breaks would leave no trace, so they are listed here too: add each new one. Take one
+ * out only when what it breaks is gone on purpose. The first twelve are those of the December 2026 review, and always stay.
+ */
+const KEPT = [
     'undo-throws',
     'refusal-keeps-earlier-steps',
     'downloads-dead',
@@ -25,15 +28,23 @@ const OF_THE_REVIEW = [
     'rotate-snap-dead',
     'mouse-camera-dead',
     'nothing-drawn',
+    'back-faces-white',
+    'shadows-lost',
+    'another-site',
+    'autosave-dead',
+    'replaced-without-a-copy',
+    'tabs-overwrite',
+    'unsaved-untold',
+    'erasing-leaves-the-model',
+    'untried-document',
 ];
 
-test('the twelve defects of the review are all kept, and no id stands for two', () => {
-    const ids = DEFECTS.map((d) => d.id);
+test('every seeded defect is kept, and no id stands for two', () => {
     assert.deepEqual(
-        OF_THE_REVIEW.filter((id) => !ids.includes(id)),
-        [],
+        DEFECTS.map((d) => d.id).sort(),
+        [...KEPT].sort(),
+        'update a defect whose code moved, and keep it; add a new one to KEPT',
     );
-    assert.deepEqual(ids, [...new Set(ids)]);
 });
 
 test('the text that a defect changes occurs once in its file, and each test named for it exists once', () => {

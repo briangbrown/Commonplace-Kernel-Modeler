@@ -32,6 +32,54 @@ test('the wheel zooms toward the cursor', { tag: '@core' }, async ({ app }) => {
     expect(moved(await app.screenOf(other), before[1]), 'and shrinks back').toBeLessThan(1);
 });
 
+test('a wheel that counts in lines zooms as far as one that counts in pixels', async ({ app, page }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    const { x, y } = await app.at([3, 2, 3]);
+    // Playwright's wheel counts in pixels. Firefox counts in lines, 3 for a notch.
+    const turned = async (init) => {
+        await app.view('iso');
+        await page.evaluate((o) => document.querySelector('#view canvas').dispatchEvent(new WheelEvent('wheel', o)), {
+            clientX: x,
+            clientY: y,
+            cancelable: true,
+            ...init,
+        });
+        await app.drawn();
+        return app.screenOf([0, 0, 0]);
+    };
+    const still = await turned({ deltaMode: 0, deltaY: 0 }),
+        pixels = await turned({ deltaMode: 0, deltaY: -99 });
+    expect(moved(pixels, still), 'it zooms').toBeGreaterThan(20);
+    expect(await turned({ deltaMode: 1, deltaY: -3 })).toEqual(pixels);
+});
+
+test('each view button shows the model from the side that it names', async ({ app }) => {
+    await app.open();
+    await app.box(6, 4, 3);
+    const center = [3, 2, 1.5];
+    /** Where the red, green and blue axes point on the screen. One that points at the user, or away, has no direction there. */
+    const axes = async () => {
+        const [from, ...to] = await app.screens([center, [4, 2, 1.5], [3, 3, 1.5], [3, 2, 2.5]]);
+        return to.map(({ x, y }) => {
+            const across = Math.abs(x - from.x) < 1 ? '' : x > from.x ? 'right' : 'left',
+                up = Math.abs(y - from.y) < 1 ? '' : y < from.y ? 'up' : 'down';
+            return [across, up].filter(Boolean).join(' and ');
+        });
+    };
+    for (const [name, red, green, blue] of [
+        ['front', 'right', '', 'up'],
+        ['right', '', 'right', 'up'],
+        ['back', 'left', '', 'up'],
+        ['left', '', 'left', 'up'],
+        ['top', 'right', 'up', ''],
+        ['iso', 'right and down', 'right and up', 'up'],
+    ]) {
+        await app.command(`view-${name}`);
+        expect(await axes(), name).toEqual([red, green, blue]);
+    }
+});
+
 test('a middle-drag turns the camera', async ({ app }) => {
     await app.open('?sample');
     const [green, up] = await directions(app),
@@ -83,6 +131,65 @@ test('two fingers orbit and zoom the camera', { tag: '@touch' }, async ({ app, p
     await app.drawn();
     expect(Math.abs((await directions(app))[1].y - up.y), 'orbit').toBeGreaterThan(165);
     expect(await size(), 'zoom').toBeGreaterThan(1.2 * height);
+});
+
+/** Slides one finger from a point of the model, by pixels, and leaves it on the glass. The page gets the last move with what comes next. */
+async function slide(app, touch, from, dx, dy) {
+    const { x, y } = await app.at(from);
+    await touch('touchStart', [[x, y]]);
+    for (let i = 1; i <= 5; i++) await touch('touchMove', [[x + (i * dx) / 5, y + (i * dy) / 5]]);
+    return [x + dx, y + dy];
+}
+
+test('one finger turns the view with Orbit and slides it with Pan, until it lifts or is taken away', {
+    tag: '@touch',
+}, async ({ app, page }) => {
+    await app.open('?sample');
+    const touch = await touching(page),
+        pivot = await app.at(ROOF),
+        before = await directions(app);
+    await app.press('o');
+    await slide(app, touch, ROOF, 90, 30);
+    await touch('touchEnd', []);
+    await app.drawn();
+    const turned = await directions(app);
+    expect(Math.abs(turned[0].x - before[0].x), 'Orbit turns it sideways').toBeGreaterThan(210);
+    expect(Math.abs(turned[1].y - before[1].y), 'and in height').toBeGreaterThan(165);
+    expect(moved(await app.screenOf(ROOF), pivot), 'about the point under the finger').toBeLessThan(1);
+    await app.hover([4, 2, 10]);
+    expect(await directions(app), 'the mouse moves, and no finger is down').toEqual(turned);
+
+    await app.press('h');
+    await slide(app, touch, ROOF, 80, 20);
+    await touch('touchCancel', []);
+    await app.drawn();
+    const slid = await app.screenOf(ROOF);
+    expect([slid.x - pivot.x, slid.y - pivot.y].map(Math.round), 'Pan takes the point along').toEqual([80, 20]);
+    expect(moved((await directions(app))[0], turned[0]), 'without a turn').toBeLessThan(0.01);
+    await app.hover([4, 2, 10]);
+    expect(await app.screenOf(ROOF), 'the system took the finger away').toEqual(slid);
+});
+
+test('a second finger beside the one that turns the view zooms, and both lifted end it', {
+    tag: '@touch',
+}, async ({ app, page }) => {
+    await app.open('?sample');
+    const touch = await touching(page);
+    const size = async () => moved(await app.screenOf([0, 0, 0]), await app.screenOf([0, 0, 8]));
+    const height = await size();
+    await app.press('o');
+    const [x, y] = await slide(app, touch, ROOF, 30, 10);
+    for (const apart of [60, 80, 100, 120])
+        await touch('touchMove', [
+            [x, y],
+            [x + apart, y],
+        ]);
+    await touch('touchEnd', []);
+    await app.drawn();
+    expect(await size(), 'twice as far apart').toBeGreaterThan(1.2 * height);
+    const after = await directions(app);
+    await app.hover([4, 2, 10]);
+    expect(await directions(app), 'the mouse moves, and no finger is down').toEqual(after);
 });
 
 test('one finger uses the tool (tap selects the roof)', { tag: '@touch' }, async ({ app, page }) => {

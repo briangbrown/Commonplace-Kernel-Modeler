@@ -1,7 +1,7 @@
 // Seeded defects: ways to break the app that the browser tests once missed (D005).
 // `run.mjs` makes each change in a scratch copy and demands that the tests named here fail.
 //
-//   id        never reused. The first twelve are the review's, and stay (tests/defects.test.mjs)
+//   id        never reused, and also in the list in tests/defects.test.mjs, so that none is lost
 //   title     the behavior it breaks
 //   finding   where it was found
 //   file      the source file it changes
