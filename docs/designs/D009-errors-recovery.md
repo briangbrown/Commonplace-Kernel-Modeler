@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Proposed |
+| Status | Accepted |
 | Area | Foundations |
 | Phase | 1 |
 | Depends on | D001, D002, D003, D004, D005, D006, D010, D011, D013 |

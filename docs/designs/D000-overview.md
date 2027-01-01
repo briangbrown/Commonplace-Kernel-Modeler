@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Proposed |
+| Status | Accepted |
 | Area | Overview |
 | Addresses | [2026-12 application review](../reviews/2026-12/README.md), all 18 reports |
 | Sub-designs | D001 to D033, listed in [The designs](#the-designs) |

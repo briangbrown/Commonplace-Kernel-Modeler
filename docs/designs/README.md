@@ -9,19 +9,19 @@ A design's work items are its issues. Progress is tracked there, not here.
 
 | ID | Design | Phase | Status | Proposes |
 | --- | --- | --- | --- | --- |
-| [D000](D000-overview.md) | Overview: product direction and target architecture | All | Proposed | Plumbline works: an architect can draw, push, pull, snap and type exact sizes, and the geometry is exact. |
+| [D000](D000-overview.md) | Overview: product direction and target architecture | All | Accepted | Plumbline works: an architect can draw, push, pull, snap and type exact sizes, and the geometry is exact. |
 | | **Foundations** | | | |
 | [D001](D001-stabilization.md) | Stabilization: protect the user's work and fix known defects | 0 | Accepted | Plumbline first fixes what loses work, corrupts an edit or stops a newcomer. |
-| [D002](D002-architecture.md) | Code architecture: modules, layering, language and build | 1 | Proposed | Plumbline's one 2,784-line module becomes typed modules in layers, checked in CI against one list. |
+| [D002](D002-architecture.md) | Code architecture: modules, layering, language and build | 1 | Accepted | Plumbline's one 2,784-line module becomes typed modules in layers, checked in CI against one list. |
 | [D003](D003-kernel-boundary.md) | Kernel boundary: adapter, contract tests and upgrades | 0 to 1 | Accepted | One module, the adapter, holds every kernel call and exchanges only plain data with the rest of Plumbline. |
-| [D004](D004-command-model.md) | Command model: one write path, transactions, undo and events | 1 | Proposed | Every change to a document becomes a *command*: plain data, declared in one table and checked before it runs. |
+| [D004](D004-command-model.md) | Command model: one write path, transactions, undo and events | 1 | Accepted | Every change to a document becomes a *command*: plain data, declared in one table and checked before it runs. |
 | [D005](D005-quality-engineering.md) | Quality engineering: tests, types, lint and CI | 0 to 1 | Accepted | Nothing reaches `main` without passing one required check, the *gate*, which runs on every pull request. |
 | [D006](D006-release-delivery.md) | Release, versioning and delivery | 0 to 2 | Accepted | Plumbline gets a release identity: a release version, a build stamp in the page and in saved files, a changelog, a license and complete third-party notices. |
 | [D007](D007-performance.md) | Performance architecture and budgets | 1 to 3 | Proposed | Plumbline gets performance budgets, a benchmark on two reference models, and one rule: work follows what changed, not the size of the document. |
 | [D008](D008-security-privacy.md) | Security and privacy | 0 to 2 | Proposed | Everything that reaches Plumbline from outside is untrusted, and one table names the check for each entry point. |
-| [D009](D009-errors-recovery.md) | Errors, messages and recovery | 1 | Proposed | Every message Plumbline shows gets a stable code, typed parameters and text in one catalog, and lengths appear in the document's units. |
+| [D009](D009-errors-recovery.md) | Errors, messages and recovery | 1 | Accepted | Every message Plumbline shows gets a stable code, typed parameters and text in one catalog, and lengths appear in the document's units. |
 | | **Data** | | | |
-| [D010](D010-document-model.md) | Document model | 1 to 2 | Proposed | A document becomes plain data: identity, settings, definitions, instances and document objects, with the kernel's models held beside it by the adapter. |
+| [D010](D010-document-model.md) | Document model | 1 to 2 | Accepted | A document becomes plain data: identity, settings, definitions, instances and document objects, with the kernel's models held beside it by the adapter. |
 | [D011](D011-file-format.md) | File format: strict reader, schema, container and compatibility | 0 to 2 | Proposed | One strict reader stands between every outside document and Plumbline: it yields a whole, checked document, or refuses with a code and changes nothing. |
 | [D012](D012-storage.md) | Storage: documents, autosave and local history | 2 | Proposed | The single autosave slot becomes a library of documents in the browser's database. |
 | | **Modeling** | | | |
