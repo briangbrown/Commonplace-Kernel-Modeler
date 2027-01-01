@@ -720,17 +720,16 @@ for (const [times, asked, where] of /** @type {[number, boolean, string][]} */ (
         expect(await asks(tab)).toBe(asked);
     });
 
-test('a refused edit is no work: leaving the empty model does not ask', async ({ app }) => {
+test('a direct edit that is refused is no work: leaving the empty model does not ask', async ({ app }) => {
     await app.open('?empty');
     const tab = await app.another();
     await tab.open('?empty');
     await tab.command('new');
-    await tab.press('l');
-    await tab.click([0, 0, 0]);
-    await tab.press('ArrowRight');
-    await tab.type('1000000001m');
-    expect((await tab.session()).status.error, 'it is refused').toBe(true);
-    await tab.press('Escape');
+    const far = [
+        [0, 0, 0],
+        [2e9, 0, 0],
+    ];
+    expect(await tab.run('line', { points: far }), 'farther than a file can hold').toMatchObject({ ok: false });
     expect(await asks(tab)).toBe(false);
 });
 

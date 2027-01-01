@@ -27,7 +27,7 @@ Models are saved to files of your own, and exported as STEP, STL, flat patterns 
 | Z | Zoom to fit | G | Make group |
 
 - **Draw** with click, move, click, or press, drag, release.
-- **Type** a size once a shape or an edit is begun, then Enter: `12'6"`, `5' 3 1/2"`, `8,10`, `2.4m` or `300mm`. A bare number is in inches, meters or millimeters, by the unit setting. After a push, a move or a turn, a typed size corrects it, until the next edit, an undo, or entering or leaving a group.
+- **Type** a size once a shape or edit is begun, then Enter: `12'-6"`, `3m 20cm`, `2,4m`, or `8x10` for two sizes. Bare numbers are inches, meters or millimeters, as set. Refused text stays in the box until Escape. After a push, move or turn, a typed size corrects it, until the next edit, undo, or entering or leaving a group.
 - **Lock an axis** with an arrow key: Right is red, Left is green, Up is blue. Down unlocks. Holding Shift keeps the axis you are on.
 - **Look around:** the wheel zooms toward the cursor, a middle or right drag orbits, and Shift with it pans. On touch, one finger uses the tool, which acts when it lifts, and two orbit and zoom.
 - **Edit a group** with a double-click. Copies share one definition, so editing one edits all. Escape leaves.

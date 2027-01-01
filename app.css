@@ -118,6 +118,7 @@ select.tb { border-color: var(--line); background: var(--panel-2); padding: 3px 
 #vcb { width: 150px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel-2);
   font-family: var(--mono); font-size: 12px; min-height: 24px; white-space: nowrap; overflow: hidden; }
 #vcb.typing { border-color: var(--accent); background: var(--bg); }
+#vcb.refused { border-color: var(--danger); color: var(--danger); }
 @media (max-width: 760px) {
   #app { grid-template-columns: auto 1fr 0; }
   #side { display: none; }

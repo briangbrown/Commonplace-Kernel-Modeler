@@ -23,6 +23,8 @@ const NAMES = [
     'state',
     'Part',
     'parseLength',
+    'parsePair',
+    'parseNumber',
     'formatLength',
     'doc',
     'defOf',
@@ -234,6 +236,15 @@ export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'ut
         };
     }
 
+    function typed(read) {
+        try {
+            return { value: read() };
+        } catch (e) {
+            if (!(e instanceof app.Refusal)) throw e;
+            return { refused: e.message };
+        }
+    }
+
     return {
         /**
          * Run one operation. `inside` names the instance whose definition is edited; without it, that is the root.
@@ -318,7 +329,12 @@ export async function createCore({ kernel = K, source = fs.readFileSync(APP, 'ut
         },
         openSample: () => result(async () => ops.replaceDocument('Sample', await app.buildSample())),
 
-        parseLength: app.parseLength,
+        /** What a typed text means: `{ value }`, or `{ refused }` with the message. A length and a pair are in meters. */
+        typed: {
+            length: (text, units) => typed(() => app.parseLength(text, units)),
+            pair: (text, units, comma = false) => typed(() => app.parsePair(text, units, comma)),
+            number: (text) => typed(() => app.parseNumber(text, 'an angle', '22.5')),
+        },
         formatLength: app.formatLength,
     };
 }
