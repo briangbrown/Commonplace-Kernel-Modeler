@@ -15,7 +15,9 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [The browser keeps only one model](live/one-model-in-the-browser.md) | Save every model that you want to keep as a file, and work in one tab. |
 | [Paint is lost when solids are combined](live/paint-is-lost-when-solids-combine.md) | Combine the solids first, then paint. |
 | [Painting one copy of a group paints them all](live/paint-reaches-every-copy.md) | Select the copy and press Make unique before you paint it. |
+| [The title inside a PDF keeps only plain English letters](live/pdf-title-loses-letters.md) | Give the file a name that says what it holds. |
 | [A shape that touches a solid only at a corner becomes a group](live/shape-at-a-corner-becomes-a-group.md) | Double-click the group to go on with the shape, for example to push it up. |
+| [A STEP file holds no names and no colors](live/step-holds-no-names-or-colors.md) | Send a picture of the painted model beside the file, and name the parts in the other program. |
 | [Undo goes back 48 steps at most](live/undo-reaches-48-steps.md) | Save a file before a long change that you may want to take back. |
 
 Three things are not in this list:

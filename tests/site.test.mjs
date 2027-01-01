@@ -99,12 +99,20 @@ test('the site sends these headers, and no others, with every response (D008)', 
 
 test('the page carries the policy of the headers, before it loads anything (D008)', () => {
   const [, sent] = /^ {2}Content-Security-Policy: (.+)$/m.exec(read('_headers')) ?? [];
-  const page = read('index.html'),
-    copy = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(page);
-  assert.ok(sent && copy, 'both are there');
+  // The browser must meet it as the second element of the head: anything above it loads without it, and inside a comment or
+  // another element it has no effect.
+  const [, copy] =
+    /^<!doctype html>\s*<html lang="en">\s*<head>\s*<meta charset="utf-8">\s*<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(
+      read('index.html').replace(/<!--[\s\S]*?-->/g, ''),
+    ) ?? [];
+  assert.ok(sent && copy, 'both are there, and the copy is the first thing after the encoding');
   // a <meta> element cannot hold this rule, and a browser would complain about it
-  assert.equal(`${copy[1]}; frame-ancestors 'none'`, sent);
-  assert.ok(copy.index < page.search(/<(?:link|script|style|img)\b/), 'what stands before it is loaded without it');
+  assert.equal(`${copy}; frame-ancestors 'none'`, sent);
+});
+
+test('no server code answers in place of the files, because the host sends none of the headers with it (ADR-0003)', () => {
+  // the host runs this folder beside the site, and `_worker.js` inside it, which the test of build.json would find
+  assert.ok(!fs.existsSync(path.join(root, 'functions')), 'functions/');
 });
 
 test('no package runs a program of its own when it is installed (D008)', () => {

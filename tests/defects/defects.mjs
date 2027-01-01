@@ -143,4 +143,13 @@ export const DEFECTS = [
         replace: 'renderer.shadowMap.enabled = false;',
         caughtBy: ['a solid casts its shadow on the ground, and one part of a building on another'],
     },
+    {
+        id: 'another-site',
+        title: 'Undo opens a page of another site, which the security policy does not stop',
+        finding: 'SEC-14',
+        file: 'app.js',
+        find: 'function undoAction() {',
+        replace: "function undoAction() { window.open('https://example.invalid/');",
+        caughtBy: ['copy a group, 4x, then undo and redo every step'],
+    },
 ];

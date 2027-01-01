@@ -241,7 +241,7 @@ A test file that would reveal an unfixed weakness is replaced by a harmless stan
 
 | Rule | Test | D005 job |
 | --- | --- | --- |
-| Policy, no contact | The headers equal a stored text. A violation or a request to another origin fails any scenario. | `browser` |
+| Policy, no contact | Headers equal a stored text. A violation or a request to another origin fails any scenario. | `node`, `browser` |
 | Limits | One refusal fixture per limit and range. | `node` |
 | Names | Quotes, line breaks and format codes in names leave page and exports intact. | `browser` |
 | Runner | Cancel and silence each stop a job that never ends. | `browser` |

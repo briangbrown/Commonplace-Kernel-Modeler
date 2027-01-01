@@ -141,7 +141,7 @@ They run on Playwright's test runner, in headless Chromium with software drawing
 Each test opens the application afresh with empty storage, so tests do not depend on each other and run side by side.
 They run on `dist/`, the site as it is deployed, and each run builds it first.
 `build/serve.mjs` serves it with the response headers of `_headers`, so every test runs under the content security policy.
-The fixture `violations` in `app.mjs` lists what any page of a test did against it.
+The fixture `violations` in `app.mjs` lists what any page of a test did against it, and each contact with another site.
 
 The **core set** is every test with the tag `@core`: one for each tool, in `tools.spec.mjs`, and the keyboard, the wheel, the focus, saving, opening and restoring.
 
@@ -214,6 +214,7 @@ A recording holds positions, times and keys, and nothing else.
 | --- | --- |
 | An error on the page, thrown or written to the console | `app.finish()`, after every test |
 | Anything that the content security policy blocked | The fixture `violations`, after every test |
+| A contact with another site: a request, a socket, a link element that names one, or the start of a connection of another kind | The same, with the fixture `elsewhere`: a proxy on this computer that stands for every other site |
 | A problem that the kernel's `validate` finds after any edit, undo or redo | `app.finish()` |
 | A point that the pointer cannot reach on the canvas, by its coordinates | `app.at()` |
 | A command line that matches no test | The runner, and `selection.mjs` when only one of several files is missing |

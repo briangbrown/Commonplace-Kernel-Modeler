@@ -1,5 +1,5 @@
 // The files that the reader's tests share: real ones that must open for good, and hand-made ones that it refuses.
-import { mkdtempSync, readdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -37,10 +37,7 @@ export function oversized() {
         write(at);
         made.push({ name, path: at, code: 'file.too-large', data: { limit, most } });
     };
-    add('bytes.json', 'bytes', 2 ** 27, (at) => {
-        writeFileSync(at, '{"app":"plumbline"');
-        truncateSync(at, 2 ** 27 + 1);
-    });
+    add('bytes.json', 'bytes', 2 ** 27, (at) => writeFileSync(at, documentOf(1, 1).padEnd(2 ** 27 + 1)));
     add('groups.json', 'definitions', 10_000, (at) => writeFileSync(at, documentOf(10_001, 1)));
     add('placements.json', 'instances', 100_000, (at) => writeFileSync(at, documentOf(1, 100_001)));
     return Object.assign(made, { remove: () => rmSync(folder, { recursive: true, force: true }) });

@@ -67,7 +67,7 @@ test('each file with one thing wrong is refused, with its code and the place', a
 const OUTSIDE = {
     arc: { center: [0, 0], normal: [0, 0, 2], refAxis: [1, 1, 0], radius: 0, startAngle: '0' },
     ellipse: { center: [0, 0, 0, 0], axisU: [0, 0, 0], axisV: [0, 0, 0], startAngle: '0' },
-    plane: { normal: [0, 0, 2], offset: '0' },
+    plane: { normal: [0, 0, 1.00001], offset: '0' },
     line: { point: [0, 0], direction: [0, 0, 2] },
 };
 test('a curve or a surface record with a member out of its range is refused', async () => {
@@ -140,6 +140,29 @@ test('a file that the browser cannot read to its end is refused as damaged', asy
             },
         };
     assert.equal((await read(broken, options)).error.code, 'file.damaged');
+});
+
+test('each limit has a file that it alone stops: without that limit, the same file opens as it is', async () => {
+    const large = oversized(),
+        met = new Set();
+    after(() => large.remove());
+    /** What the reader answers for a file, and the limit that it refused it for, or cut a name to. */
+    const judged = async (path, limits = LIMITS) => {
+        const { ok, error, notices } = {
+            error: null,
+            ...(await read(await fs.openAsBlob(path), { ...options, limits })),
+        };
+        const cut = notices.some((n) => n.code === 'file.name-cut') ? 'nameLength' : null;
+        return { ok, limit: error?.data.limit ?? cut };
+    };
+    for (const { name, path } of [...frozen, ...refused, ...large]) {
+        const { limit } = await judged(path);
+        if (!limit) continue;
+        met.add(limit);
+        const without = { ...LIMITS, [limit]: Number.POSITIVE_INFINITY };
+        assert.deepEqual(await judged(path, without), { ok: true, limit: null }, `${name} without ${limit}`);
+    }
+    assert.deepEqual([...met].sort(), Object.keys(LIMITS).sort(), 'a new limit needs a file in tests/fixtures');
 });
 
 test('a document at its limits opens', async () => {
