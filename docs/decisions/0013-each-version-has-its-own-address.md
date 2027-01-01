@@ -44,4 +44,4 @@ D1 replaces the sentence "A push to `main` goes live" in [ADR-0012](0012-static-
 - `.github/rulesets/v0.json`: the rule that keeps anyone from changing or deleting the branch `v0`. In force since 31 December 2026.
 - `build/site.mjs` copies both `_redirects` and `404.html`. `tests/site.test.mjs` fails if a version opens on the live site's own origin.
 - `.github/workflows/release.yml` and `build/release.mjs`: they check a tag, create the branch of the minor release that it replaces, and move `release`. The hosting service writes the dot in a branch's name as a hyphen: `v0-1.cpk-model.pages.dev`.
-- `.github/rulesets/release.json`, `tags.json` and `versions.json`: the rules for `release`, for the tags, and for D4 on every branch such as `v0.1`. In force once the owner has imported them.
+- `.github/rulesets/release.json`, `tags.json` and `versions.json`: the rules for `release`, for the tags, and for D4 on every branch such as `v0.1`. In force since 1 January 2027.

@@ -9,12 +9,7 @@ This is a living document.
 - The live site has to go back.
 
 The live site moves only when the owner has approved it, in words ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
-
-## Once, before the first release
-
-The owner imports the files of `.github/rulesets/`: Settings, Rules, Rulesets, New ruleset, Import a ruleset.
-All five are active since 1 January 2027.
-They guard against slips, [not against somebody who can push](../architecture/README.md#build-and-deployment).
+[Rules](../architecture/README.md#build-and-deployment) guard its branches and tags against slips.
 
 ## Steps
 
@@ -27,7 +22,7 @@ They guard against slips, [not against somebody who can push](../architecture/RE
 2. **Check its commit by hand,** with the table below. The commit's check Cloudflare Pages links to a preview that never changes. Write the results into the pull request.
 3. **Get the owner's approval** for this commit. Meanwhile, merge no change to `.github/workflows/`: GitHub could refuse the move.
 4. **Check the commit:** `git fetch --tags origin`, `git switch --detach <commit>`, `node build/release.mjs release v0.1.1`. It prints "v0.1.1 can go live", or why not.
-5. **Tag it:** `git tag v0.1.1`, then `git push origin v0.1.1`. A tag can never be moved or deleted.
+5. **Tag it:** `git tag v0.1.1`, then `git push origin v0.1.1`. Or the owner publishes a release on GitHub with this tag, and the commit as Target, never `main`. A tag can never be moved or deleted.
 6. **Watch the workflow Release** under Actions. `release` checks again, `move` moves the branch and publishes the notes, and `smoke` compares the live site with the build. All three are green.
 
 ## Checks by hand
@@ -57,7 +52,7 @@ A design adds its row when its feature ships.
 | `release` | Nothing has moved. Correct `main`, and tag the next number. If a branch is in the way, the owner removes it, then runs the job again. |
 | `move`, because GitHub refused the push | The owner runs the `git push` from the log, then the failed jobs again. Not verified: this can happen when no branch has the commit's workflow files any more. |
 | `smoke`: the commit did not come | See [Deploying](deploying.md#when-a-deployment-fails). Then run the failed job again. |
-| `smoke`: differences | What is live was not tested. Go back, then look for the cause. |
+| `smoke`: differences | What is live was not tested. Go back, then look for the cause. For `v0.1.0`, first run the failed job again: its check waits too little. |
 
 ## Undo
 

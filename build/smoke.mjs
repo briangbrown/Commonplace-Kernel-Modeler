@@ -2,7 +2,8 @@
 //   node build/smoke.mjs <address> [<build.json>]
 // Run `npm run build:site` on the commit first. The list is dist/build.json unless another is named, and `_headers` and
 // `_redirects` are read beside it. It waits until the address serves that commit, then compares every listed file, the
-// headers, the redirects and the page for an unknown address, and starts the page in Chromium. It names every difference.
+// headers, the redirects and the page for an unknown address, and starts the page in Chromium. While the host may still be
+// switching over, it compares again. It names every difference that stays.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { rulesOf } from './serve.mjs';
 
 const WAIT = 10 * 60_000, // for the host's own build, which starts when this one does
+    SETTLE = 3 * 60_000, // for the host to switch over everywhere, after its first answer with the new files
     EVERY = 10_000,
     ANSWER = 60_000; // for one file, or for the page to start
 const UNKNOWN = '/smoke-test/no-such-page';
@@ -207,18 +209,42 @@ export async function startFaults(page, base, build, time = ANSWER) {
     return faults;
 }
 
+/**
+ * The differences that stay. The host does not switch over everywhere at once: for some seconds one answer has the new files,
+ * and the next one the old files and headers (the release of 0.1.0). So everything is compared again until nothing differs,
+ * or until `settle` is over. `look` takes the served list and answers with the differences.
+ */
+export async function lastingFaults(base, commit, look, options = {}) {
+    const { wait = WAIT, settle = SETTLE, every = EVERY, say = console.log } = options;
+    let { text } = await awaitCommit(base, commit, { wait, every, say });
+    for (const end = Date.now() + settle; ; ) {
+        const faults = await look(text);
+        if (!faults.length || Date.now() + every > end) return faults;
+        say(
+            `${faults.length} differences, the first: ${faults[0]}. The host may be switching over, so they are compared again.`,
+        );
+        await pause(every);
+        ({ text } = await awaitCommit(base, commit, { wait: settle, every, say }));
+    }
+}
+
 async function main([address, listFile = 'dist/build.json']) {
     const base = new URL(address);
     if (base.href !== `${base.origin}/`) throw new Error(`${address} is not the address of a site`);
     const build = JSON.parse(fs.readFileSync(listFile, 'utf8'));
-    const { text } = await awaitCommit(base, build.commit);
-    const faults = await servedFaults(base, listFile, text);
 
     const { chromium } = await import('@playwright/test'),
         { default: config } = await import('../playwright.config.mjs');
     const browser = await chromium.launch(config.use.launchOptions);
+    let faults;
     try {
-        faults.push(...(await startFaults(await browser.newPage(), base, build)));
+        faults = await lastingFaults(base, build.commit, async (text) => {
+            const found = await servedFaults(base, listFile, text),
+                page = await browser.newPage(); // with a storage and a cache of its own
+            found.push(...(await startFaults(page, base, build)));
+            await page.close();
+            return found;
+        });
     } finally {
         await browser.close();
     }
