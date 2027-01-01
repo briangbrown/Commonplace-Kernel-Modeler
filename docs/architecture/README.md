@@ -17,7 +17,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `index.html` | The page, a copy of the [content security policy](#content-security-policy), and the icons of the tools, in a template that `app.js` copies them from. It loads `app.css` and `boot.js`. |
 | `app.css` | All styles of the page. |
 | `boot.js` | Loads `app.js`. When that fails, it shows a message with a Reload button in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. |
-| `app.js` | The application: one module of about 3,100 lines. |
+| `app.js` | The application: one module of about 3,500 lines. |
 | `core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `vendor.js`, `vendor.js.LEGAL.txt` | The bundle of the kernel, its STEP writer, three.js and the schema library zod, and the license comments esbuild found. Built and committed. |
 | `THIRD-PARTY-NOTICES.txt` | The name, version, license text and own notices of every package in the bundle. The page links to it. Built and committed. |
@@ -53,15 +53,15 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 
 References mostly point to earlier sections; 35 of 969 point to later ones (ARCH, Appendix A).
 Importing the module builds the renderer and attaches listeners, so it cannot load without a page.
-Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the three functions they call in later sections (`setStatus`, `clearPreview`, `syncView`).
+Sections 1 to 5 and 13 can: the Node tests find them by the numbered banners and stand in for the three functions they call in later sections (`setStatus`, `clearPreview`, `syncView`) and for the browser's `reportError`.
 A section that is renamed, moved or given a new call to a later section needs a change in `tests/core/seam.mjs` too.
 
 | Section | What it holds | Main functions |
 | --- | --- | --- |
 | 1 Small helpers | Constants, vectors, ids, the `state` object | `newId`, `Refusal` |
 | 2 Units | Reading and writing lengths | `parseLength`, `formatLength` |
-| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `ctx`, `toLocal`, `recordsOf`, `serializeDoc`, `readDoc` |
-| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `trimHistory`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `recordsOf`, `serializeDoc`, `readDoc` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
 | 5 Operations | The selection and the 18 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
@@ -80,16 +80,16 @@ This is Push/Pull; the other modeling tools commit the same way.
 1. The `pointerdown` handler makes a plain event with `evOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture.
 2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs.
 3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `ops.push`.
-4. `ops.push` reads the edit context with `ctx()`, before anything is queued, and calls `transact`.
-5. `transact` cancels waiting previews and puts the work on the queue with `enqueue`.
-6. On the queue, `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
+4. `ops.push` calls `transact` and names its targets: here one face.
+5. `transact` notes the edit context with `ctx()` and the number of the model, cancels waiting previews, and puts the work on the queue with `enqueue`.
+6. On the queue, `targetsOf` finds the context and the targets again, or refuses the action ([below](#targets)). Then `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
 7. If all steps succeed, `refuseUnreadable` looks at the numbers of every model that the action made or changed, and of every placement. One that the strict reader would refuse, such as a corner more than 1,000,000 km away, refuses the action: what is made here must open again.
 8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The status line says so when the list got shorter.
 9. If the action is refused, `Tx.undo` takes back the earlier steps, the status line shows the message, and the operation resolves to `null`.
-10. Either way, `clearPreview` and `syncView` run. `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
+10. Either way, `show` runs `clearPreview` and `syncView` ([below](#an-error-of-the-display)). `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel.
 11. If the document may have changed, `onDocument.changed` runs. Section 12 sets it to `documentChanged`, which notes the work and starts an autosave 300 ms later.
 
-Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `syncView`, `onDocument.left` and `onDocument.changed`.
+Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, then call `show`, which also calls `onDocument.left`, and `onDocument.changed`.
 If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
 
 Every transaction has an `id` and the edit context it was made in.
@@ -107,6 +107,39 @@ A kernel step ends a model's redo for good, even if it is taken back.
 So if the correction ran one before it was refused, the replaced operation runs again, and what it makes gets new ids.
 For the same reason, any edit refused after a kernel step empties the redo list, and the status line says so.
 
+### Targets
+
+An action can wait on the queue behind others, for example while a large file is read or a picture is made.
+Meanwhile an undo, New, Open, a Delete or Make unique can change what it is for.
+So every operation hands its targets to `transact`: `faces`, other entities of the edit context as `ids`, and instances as `insts`.
+`targetsOf` checks them in one place, just before the operation's function runs.
+
+| What changed since the action was asked for | What happens |
+| --- | --- |
+| New or Open, or an undo or redo of them, put another model in place | Refused |
+| The group being edited, or an instance, is gone | Refused |
+| One of the faces or other entities is gone | Refused, even if others are left |
+| The group was given a definition of its own | The edit goes to that one |
+| The user entered or left a group | Nothing: the edit belongs to the context in which it was asked for, and leaves the selection in the new one alone |
+
+The function gets the context as its second argument and never calls `ctx()` itself.
+What it wants selected it puts in `tx.selects`, and `transact` selects that after the edit is made, so a refusal leaves the selection as it was.
+A test in `tests/core/targets.test.mjs` fails when an operation has no case there.
+Placements are checked at the end, by the reader's own rules: `refuseUnreadable` calls `recordProblem` and `ruleProblem` of `core/formats/`.
+
+### An error of the display
+
+An edit is finished before it is shown, so nothing that goes wrong in `show` changes its answer.
+`syncView` leaves out the definitions that it cannot draw, draws the others, and answers with the errors.
+`show` hands each one to the browser's `reportError`, so `errors()` of the test hook has it, and tells `onDocument.shown` whether everything was drawn.
+Section 11 sets that hook to show a notice in the [notice bar](#the-state-of-saving-and-what-the-user-can-do), with the button Save a file.
+The notice stays until `show` runs again without an error, after the next edit, undo or redo or when a group is entered or left.
+The status line keeps what the edit itself has to say.
+An STL export is refused then, because it is made from what is drawn.
+`syncView({ strict: true })` throws the first error instead, for a document that is only kept if it can be shown.
+
+### The limits of the undo list
+
 The limits are 48 transactions and 48 kernel steps on one model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)).
 
 ## State
@@ -117,7 +150,7 @@ All state is global to the module, and whoever changes it must call the refresh 
 | --- | --- | --- |
 | `doc` | The root part, a map of definitions, a flat list of instances, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `replaceNow` at start |
 | `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`, `ops.explode`; `syncView` for `geo` |
-| `history` | Undo and redo lists of transactions | Section 4; `replaceNow` |
+| `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
 | `state` | Units, tool, edited group, axis locks, paint, typed text | Sections 5, 6, 9 to 12 and 14 |
 | `selection` | Sets of face ids, edge ids and instances | Sections 5, 6, 9 to 11 and 14 |
@@ -134,11 +167,14 @@ All state is global to the module, and whoever changes it must call the refresh 
 Selection holds bare ids: they mean something only together with the edit context (ARCH-7).
 So do the fields on tools, and `resetTools` makes every tool forget them when the user enters or leaves a group.
 Section 9 also sets it as `onDocument.left`, which section 4 calls after undo, redo, New, Open, and an edit that removes the group being edited.
+After any edit, `syncView` also calls `changed` of the active tool: Scale finds its grips again.
 Push/Pull keeps its last distance, which is only a number, for a double-click to repeat.
 
 ## The saved document
 
-`serializeDoc` makes the text of Save and of autosave.
+`savedText` makes every text that is saved or stored, from what `serializeDoc` collects.
+In the middle of an edit it gives `null`, so only what an edit, an undo or a redo ended with is ever stored.
+Save waits for its turn on the edit queue, as the exports do.
 Of each kernel model it keeps the records and their format (`recordsOf`), and leaves out what else the kernel's `saveModel` gives: a stamp that is new at each call, the edits since the model was loaded, and the tolerances, which Plumbline never sets and the reader never applies.
 
 So the text lists no steps, and one build gives the same text for an unchanged document: at a second save, after undo and redo, and after the text was opened again.
@@ -174,6 +210,9 @@ The record only adds when it was saved and what replaced it, and can lack both, 
 `readStored` gives the stored model a mark: its stamp, or its size and checksum when the record is about another text.
 The first release writes the text alone, with a new kernel stamp in it each time, so that is how its writes are noticed.
 `known` holds the mark this tab last read or wrote, and a write is made only while the two are equal.
+In the middle of an edit nothing is written, and the timer starts again.
+If the page is left at that moment, the stored model stays as it was last written: the edit in progress is lost, and any change of the last 300 ms before it.
+Today the kernel finishes each edit before the browser can run a timer or leave the page, so this needs an edit that waits for something else.
 A document whose text is stored already is not written again: the new mark would stop another tab from saving, although the model is the same.
 
 A write that puts a later model in the place of an earlier one copies the earlier one first, then writes the text, then the record.

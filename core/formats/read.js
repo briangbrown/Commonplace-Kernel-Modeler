@@ -114,7 +114,7 @@ function paint(colors, mesh, note) {
 }
 
 /** A name within the limit, never cut inside a character. */
-function shortened(name, limit, note) {
+export function shortened(name, limit, note = (_code, _level, _data) => {}) {
     const short = name.slice(0, limit).replace(/[\ud800-\udbff]$/, '');
     if (short !== name) note('file.name-cut', 'warning', { limit });
     return short;

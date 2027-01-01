@@ -2,8 +2,9 @@
 // All geometry is made and edited by @commonplace-technologies/kernel; this file is
 // the host around it: document, undo, display, inference, tools and interface.
 import { K, KERNEL_FLOOR, KERNEL_RELEASE, writeStep, THREE, LineSegments2, LineSegmentsGeometry, LineMaterial, z } from './vendor.js';
-import { LIMITS, read } from './core/formats/read.js';
+import { LIMITS, read, shortened } from './core/formats/read.js';
 import { recordProblem } from './core/formats/records.js';
+import { ruleProblem } from './core/formats/version-1.js';
 import { say, sayStored } from './core/formats/messages.js';
 
 /** The build of this page, which the site build writes into it (D006), or null in a development copy. */
@@ -108,11 +109,9 @@ const doc = { id: 0, by: null, root: new Part(), defs: /** @type {Map<string, De
 let modelCount = 0;
 
 const defOf = (inst) => doc.defs.get(inst.defId);
-function ctx() {
-    const i = state.editInst;
-    if (i && doc.insts.includes(i)) return { part: defOf(i).part, matrix: i.matrix, inst: i };
-    return { part: doc.root, matrix: IDENT, inst: null };
-}
+/** The edit context of a group instance, or of the model itself. */
+const contextIn = (inst) => inst ? { part: defOf(inst).part, matrix: inst.matrix, inst } : { part: doc.root, matrix: IDENT, inst: null };
+const ctx = () => contextIn(doc.insts.includes(state.editInst) ? state.editInst : null);
 const ctxInv = (c) => new M4().copy(c.matrix).invert();
 const toLocal = (c, p) => arr(p.clone().applyMatrix4(ctxInv(c)));
 /** The length in the context's frame that a world length along a local direction is. */
@@ -171,8 +170,9 @@ let afterEdit = null;   // called after every transaction, undo and redo once th
 /**
  * What later sections do when a transaction changed the document, also by undo or redo, and when New or Open is about to put another model in its place.
  * `left`: undo, redo, New, Open or the end of the edited group took away the state that the tools worked on.
+ * `shown`: the document was drawn, whole or with a part missing.
  */
-const onDocument = { changed(/** @type {Tx} */ _tx) {}, replacing() {}, left() {} };
+const onDocument = { changed(/** @type {Tx} */ _tx) {}, replacing() {}, left() {}, shown(/** @type {boolean} */ _whole) {} };
 /**
  * Everything that touches a model runs here, one at a time.
  * @template T
@@ -193,15 +193,22 @@ const UNDO_CAP = 48;    // transactions, and kernel steps on one model
 const SHORT_CAP = 42;   // kernel steps on a clone or a loaded model: the steps of a refused transaction still fit in its 50 (ADR-0023)
 const history = { undo: [], redo: [] };
 
+/** @type {Tx | null} */
+let running = null;   // the transaction that runs now
+/** The document as the text of a save, or null in the middle of an edit: only what an edit, undo or redo ended with is saved. */
+const savedText = () => running?.begun ? null : JSON.stringify(serializeDoc());
+
 /** One user action: kernel steps and app changes that undo and redo together. `fn` makes them. */
 class Tx {
     constructor(label, fn, id, at) {
         this.label = label; this.fn = fn; this.steps = []; this.notes = [];
         this.id = id;         // names the edit for the typed values after it: a correction keeps it, and undo ends it
-        this.at = at;         // the edit context in which the edit was asked for
+        this.at = at;         // the edit context in which the edit was asked for, as `targetsOf` finds it
         this.value = null;    // what `fn` returned
         this.follows = null;  // the step that this one adds to, if a typed count made it
-        this.left = false;    // it replaced the document, or removed the group being edited
+        this.selects = null;  // what is selected once it is done: { faces, insts }, either of which can be missing
+        this.left = false;    // it replaced the document
+        this.begun = false;   // it changed something, so the document is between two states until it ends
         this.ran = false;   // a kernel verb changed a model, which ends that model's redo even if the change is taken back
         /** @type {[number, number] | null} */
         this.documents = null;   // the `id` of the document that it takes away and of the one that it brings, if it does
@@ -210,6 +217,7 @@ class Tx {
     /** Run a kernel verb on a part. A refusal throws, and the transaction is taken back. */
     async k(part, run) {
         const model = part.model;
+        this.begun = true;
         const r = await run(model);
         if (!r || !r.ok) throw new Refusal(r?.error?.message || 'The kernel refused this edit.');
         this.steps.push({ model });
@@ -218,7 +226,7 @@ class Tx {
         return r;
     }
     /** An app change with its inverse. */
-    app(redo, undo) { redo(); this.steps.push({ redo, undo }); }
+    app(redo, undo) { redo(); this.begun = true; this.steps.push({ redo, undo }); }
     note(text) { if (!this.notes.includes(text)) this.notes.push(text); }
     /** Workaround 7: no verb sets face color, so carry colors along `became.faces`. */
     followColors(part, r) {
@@ -263,7 +271,7 @@ class Tx {
     async restore(kernelRedo) {
         if (kernelRedo && this.redo()) return true;
         this.steps = []; history.redo.length = 0;
-        try { this.value = await this.fn(this); return true; }
+        try { this.value = await this.fn(this, this.at); return true; }
         catch (e) { console.error(e); if (!this.undo()) forgetHistory(); return false; }
     }
 }
@@ -288,8 +296,23 @@ function forgetHistory() {
 /** The newest step, if it is one that a typed value is for (`ids`) and was made in the edit context `at`, where the value was typed. */
 function newestFor(ids, at) {
     const newest = history.undo.at(-1);
-    if (ids.includes(newest?.id) && newest.at.part === at.part && newest.at.inst === at.inst) return newest;
+    if (ids.includes(newest?.id) && newest.at.inst === at.inst) return newest;   // no edit came between them, so the group still has the same definition
     throw new Refusal('That value changed nothing: the edit it was for was refused, undone or followed by another.');
+}
+
+/**
+ * The edit context that an action was asked for in, as it is now that the action runs: others ran since, and can have
+ * given the group another definition. Refused when the model is another one (`model` is the `doc.id` from then), or when
+ * the group, or a face, an entity or an instance that the action is for, is gone. Its tools found them in what was shown.
+ */
+function targetsOf(at, model, { faces, ids, insts }) {
+    if (doc.id !== model) throw new Refusal('Another model was opened meanwhile, so that changed nothing.');
+    const there = new Set(doc.insts);
+    if ([...insts, ...(at.inst ? [at.inst] : [])].some((i) => !there.has(i))) throw new Refusal('That group no longer exists.');
+    const c = contextIn(at.inst), q = c.part.q;
+    if (faces.some((id) => q.kindOf(id) !== 'face')) throw new Refusal('That face is no longer there.');
+    if (ids.some((id) => !q.kindOf(id))) throw new Refusal('What you chose is no longer there.');
+    return c;
 }
 
 /**
@@ -299,64 +322,85 @@ function newestFor(ids, at) {
 function refuseUnreadable(tx, had) {
     const changed = new Set(tx.steps.map((s) => s.model));
     const defs = models().filter((m) => changed.has(m) || !had.has(m)).map((m) => ({ mesh: recordsOf(m) }));
-    const found = recordProblem({ defs, insts: doc.insts.map((i) => ({ matrix: i.matrix.elements })) }, LIMITS);
+    const insts = doc.insts.map((i) => ({ id: i.id, defId: i.defId, matrix: i.matrix.elements }));
+    const found = recordProblem({ defs, insts }, LIMITS);
     if (found) throw new Refusal(found.limit === 'magnitude'
         ? `That reaches more than ${(LIMITS.magnitude / 1000).toLocaleString('en-US')} km from the origin. A model that large could not be opened again.`
         : 'The result could not be opened again after it was saved.');
+    const placed = ruleProblem({ root: { colors: [] }, defs: [...doc.defs.keys()].map((id) => ({ id, colors: [] })), insts });
+    if (placed) throw new Refusal('That would leave a group without a usable size or place. It could not be opened again.');
+}
+
+/**
+ * Show what the document holds after an edit, undo or redo, or in another edit context. Nothing that goes wrong here
+ * changes the outcome of the edit (API-20): every error is reported, and `onDocument.shown` hears whether there was none.
+ * `left`: the tools' state is over, as `onDocument.left` says. So it is when the group being edited is gone.
+ */
+function show(left = false) {
+    if (state.editInst && !doc.insts.includes(state.editInst)) { state.editInst = null; clearSelection(); left = true; }
+    const failed = [];
+    for (const step of [clearPreview, syncView, ...(left ? [onDocument.left] : [])]) {
+        try { failed.push(...(/** @type {unknown[]} */ (step()) ?? [])); } catch (e) { failed.push(e); }
+    }
+    for (const e of failed) reportError(e);
+    onDocument.shown(!failed.length);
 }
 
 /**
  * Run one user action as a transaction on the queue. Resolves to what `fn` returns,
  * or to null when a step was refused (the steps before it are undone and the message shown).
  *
+ * The action is for what was there when it was asked for, and others can run before it. So it names its targets, and is
+ * refused when one is gone: `faces` and other entities, `ids`, of the edit context, and `insts`. `fn(tx, c)` takes the
+ * context from `c`, and never from `ctx()`: the user can have entered another group since.
+ *
  * A typed value names the edit it is for by its `id`. With `replaces`, this transaction takes the place of that edit
  * and its id, and the edit returns if this one is refused. With `follows`, a list of ids, it adds a step to one of those
  * edits, which `fn` finds in `tx.follows`. Both need that edit to be the newest step, made in the edit context this one
  * is asked for in. Only the queue can tell: at the key press that edit may still wait there, and others behind it.
  *
- * `checked`: the document that the action puts in place came through the reader, or is empty.
+ * `whole`: the action puts another document in place, which came through the reader or is empty. It has no target.
  */
-function transact(label, fn, { id = newId('t'), replaces = null, follows = null, checked = false } = {}) {
+function transact(label, fn, { id = newId('t'), replaces = null, follows = null, whole = false, faces = [], ids = [], insts = [] } = {}) {
     previewToken++;
-    const at = ctx();
+    const at = ctx(), model = doc.id;
     return enqueue(async () => {
         const held = history.undo.length, tx = new Tx(label, fn, replaces ?? id, at);
-        const say = (words, err) => {
-            const left = history.undo.length;
-            if (left && left < held) words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
-            setStatus(words.join(' '), err);
-        };
-        let replaced = null;
+        let replaced = null, refusal = null;
+        running = tx;
         try {
             if (follows) tx.follows = newestFor(follows, at);
             if (replaces) {
                 if (!newestFor([replaces], at).undo()) throw new Refusal(forgetHistory());
                 replaced = history.undo.pop();
+                tx.begun = true;
             }
-            const had = new Set(models()), out = await fn(tx);
+            if (!whole) tx.at = targetsOf(at, model, { faces, ids, insts });
+            const had = new Set(models()), out = await fn(tx, tx.at);
             tx.value = out;
             if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
-            if (!checked) refuseUnreadable(tx, had);
+            if (!whole) refuseUnreadable(tx, had);
             if (tx.steps.length) { history.undo.push(tx); history.redo.length = 0; trimHistory(); }
-            say(tx.notes, false);
+            if (tx.selects && ctx().inst === tx.at.inst) select(tx.selects);
             return out === undefined ? true : out;
         } catch (e) {
             if (!(e instanceof Refusal)) console.error(e);
-            const words = [e instanceof Refusal ? e.message : `Something went wrong: ${e.message}`];
+            refusal = [e instanceof Refusal ? e.message : `Something went wrong: ${e.message}`];
             const redoable = history.redo.length;
-            if (!tx.undo()) words.push(forgetHistory());
+            if (!tx.undo()) refusal.push(forgetHistory());
             else {
                 if (tx.ran) history.redo.length = 0;   // the kernel would redo a step of this one
                 if (replaced && await replaced.restore(!tx.ran)) history.undo.push(replaced);
-                else if (replaced) words.push('The step it was to replace could not be made again.');
-                if (history.redo.length < redoable) words.push('What you had undone can no longer be redone.');
+                else if (replaced) refusal.push('The step it was to replace could not be made again.');
+                if (history.redo.length < redoable) refusal.push('What you had undone can no longer be redone.');
             }
-            say(words, true);
             return null;
         } finally {
-            clearPreview();
-            syncView();
-            if (tx.left) onDocument.left();
+            running = null;
+            show(tx.left);
+            const words = refusal ?? [...tx.notes], left = history.undo.length;
+            if (left && left < held) words.push(`The undo list was shortened: it goes back ${left} step${left > 1 ? 's' : ''} now.`);
+            setStatus(words.join(' '), !!refusal);
             if (tx.steps.length || replaced) onDocument.changed(tx); // refused or not: what was taken back may differ from what was there
             afterEdit?.(label);
         }
@@ -371,7 +415,7 @@ function undoAction() {
         const done = tx.undo(), lost = done ? null : forgetHistory();
         tx.id = newId('t');   // redo brings the step back, but not for the values typed after it
         if (done) history.redo.push(tx);
-        clearPreview(); syncView(); onDocument.left(); onDocument.changed(tx);
+        show(true); onDocument.changed(tx);
         setStatus(lost ?? `Undo: ${tx.label}`, !done);
         afterEdit?.(`Undo ${tx.label}`);
         return done;
@@ -384,7 +428,7 @@ function redoAction() {
         if (!tx) { setStatus('Nothing to redo.'); return false; }
         const done = tx.redo(), lost = done ? null : forgetHistory();
         if (done) history.undo.push(tx);
-        clearPreview(); syncView(); onDocument.left(); onDocument.changed(tx);
+        show(true); onDocument.changed(tx);
         setStatus(lost ?? `Redo: ${tx.label}`, !done);
         afterEdit?.(`Redo ${tx.label}`);
         return done;
@@ -395,6 +439,8 @@ function redoAction() {
 
 const selection = { faces: new Set(), edges: new Set(), insts: new Set() };
 function clearSelection() { selection.faces.clear(); selection.edges.clear(); selection.insts.clear(); }
+/** Select faces and instances, and nothing else. An operation leaves that to its transaction, in `tx.selects`. */
+function select({ faces = [], insts = [] }) { clearSelection(); for (const f of faces) selection.faces.add(f); for (const i of insts) selection.insts.add(i); }
 const selectionEmpty = () => !selection.faces.size && !selection.edges.size && !selection.insts.size;
 
 function addInstance(tx, defId, matrix) {
@@ -405,10 +451,7 @@ function addInstance(tx, defId, matrix) {
 function removeInstance(tx, inst) {
     const at = doc.insts.indexOf(inst);
     if (at < 0) return;
-    const wasEdit = state.editInst === inst;
-    if (wasEdit) tx.left = true;
-    tx.app(() => { doc.insts.splice(doc.insts.indexOf(inst), 1); if (wasEdit) state.editInst = null; },
-        () => { doc.insts.splice(Math.min(at, doc.insts.length), 0, inst); });
+    tx.app(() => { doc.insts.splice(doc.insts.indexOf(inst), 1); }, () => { doc.insts.splice(Math.min(at, doc.insts.length), 0, inst); });
 }
 function addDef(tx, name, part) {
     const def = { id: newId('d'), name, part };
@@ -418,7 +461,10 @@ function addDef(tx, name, part) {
 function uniqueName(base) {
     const names = new Set([...doc.defs.values()].map((d) => d.name));
     if (!names.has(base)) return base;
-    for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
+    for (let i = 2; ; i++) {
+        const end = ` ${i}`, name = shortened(base, LIMITS.nameLength - end.length) + end;
+        if (!names.has(name)) return name;
+    }
 }
 
 const must = (r, what) => { if (!r || !r.ok) throw new Refusal(r?.error?.message || `${what} was refused.`); return r; };
@@ -502,16 +548,14 @@ async function drawShape(tx, c, name, draw) {
 const ops = {
     /** A line through world points. Resolves to { faces, halfEdgeIds }. */
     line(points, closed = false) {
-        const c = ctx();
-        return transact('Line', async (tx) => {
+        return transact('Line', async (tx, c) => {
             const r = await tx.k(c.part, (m) => K.draw.line(m, { points: points.map((p) => toLocal(c, p)), closed }));
             return { faces: r.created?.faces || [], halfEdgeIds: r.value?.halfEdgeIds || [] };
         });
     },
     /** A closed chain that made no face (corner contact): take its edges back and draw it as a group. */
     closeChainAsGroup(points, halfEdgeIds) {
-        const c = ctx();
-        return transact('Line', async (tx) => {
+        return transact('Line', async (tx, c) => {
             const q = c.part.q;
             const ids = [...new Set(halfEdgeIds.map((e) => q.edgeIdOf(e)).filter((e) => e && q.edge(e)?.wire))];
             if (ids.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: ids }));
@@ -522,16 +566,14 @@ const ops = {
             const inst = addInstance(tx, def.id, c.matrix);
             tx.note('The outline only touched the model at a corner, so it was drawn in its own group.');
             return { inst };
-        });
+        }, { ids: halfEdgeIds.slice(-1) });   // the line that closed it: the ones before can have been split since
     },
     rectangle(corners) {
-        const c = ctx();
-        return transact('Rectangle', (tx) => drawShape(tx, c, 'Rectangle',
+        return transact('Rectangle', (tx, c) => drawShape(tx, c, 'Rectangle',
             (m) => K.draw.rectangle(m, { corners: corners.map((p) => toLocal(c, p)) })));
     },
     circle(center, radius, normal, hostFaceId = null) {
-        const c = ctx();
-        return transact('Circle', (tx) => {
+        return transact('Circle', (tx, c) => {
             const inv = ctxInv(c);
             const n = arr(normal.clone().transformDirection(inv));
             const params = { center: toLocal(c, center), radius: localLength(c, radius, null), normal: n };
@@ -541,8 +583,7 @@ const ops = {
         });
     },
     arc(start, end, bulge) {
-        const c = ctx();
-        return transact('Arc', async (tx) => {
+        return transact('Arc', async (tx, c) => {
             const r = await tx.k(c.part, (m) => K.draw.arcTwoPoint(m, { start: toLocal(c, start), end: toLocal(c, end), bulge: toLocal(c, bulge) }));
             return { faces: r.created?.faces || [] };
         });
@@ -552,11 +593,9 @@ const ops = {
      * a typed distance depends on the edits before it. It must answer the same when the push runs again.
      */
     push(faceId, distance, opts = {}) {
-        const c = ctx();
-        return transact('Push/Pull', async (tx) => {
+        return transact('Push/Pull', async (tx, c) => {
             const q = c.part.q;
             const f = q.face(faceId);
-            if (!f) throw new Refusal('That face is no longer there.');
             // Workaround 1: walls beside a floor stay open. Move the floor into its own group first,
             // and all floors into one group: that is one kernel step, however many there are.
             if (f.flat && f.holes.length && !q.bodyOf(faceId)?.closed) {
@@ -577,12 +616,11 @@ const ops = {
             const by = typeof distance === 'function' ? distance() : distance;
             const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance: by }));
             return { ids: r.value?.ids || [] };
-        }, opts);
+        }, { ...opts, faces: [faceId] });
     },
-    /** Offset a face's outline inside it (negative: outside), leaving one ring. */
+    /** Offset a face's outline inside it (negative: outside), leaving one ring, and select the face that it made. */
     inset(faceId, distance, opts = {}) {
-        const c = ctx();
-        return transact('Offset', async (tx) => {
+        return transact('Offset', async (tx, c) => {
             const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'inset', faceIds: [faceId], distance }));
             // Workaround 4: erase the new edges that join an old corner to a new one.
             const q = c.part.q, fresh = new Set(r.created?.vertices || []);
@@ -592,26 +630,27 @@ const ops = {
                 if (e && e.start && e.end && fresh.has(e.start) !== fresh.has(e.end)) corner.add(id);
             }
             if (corner.size) await tx.k(c.part, (m) => K.erase(m, { entityIds: [...corner] }));
-            return { ids: (r.value?.ids || []).filter((id) => q.kindOf(id) === 'face') };
-        }, opts);
+            const ids = (r.value?.ids || []).filter((id) => q.kindOf(id) === 'face');
+            if (ids.length) tx.selects = { faces: [ids[0]] };
+            return { ids };
+        }, { ...opts, faces: [faceId] });
     },
     /**
      * Move, rotate or scale by a world matrix, or a function that gives it, as for `push`. `target` is { ids } (faces,
      * edges, vertices of the context) and/or { insts }. With `copy`, instances are copied and loose geometry becomes a group.
      */
     transform(label, target, by, { copy = false, id = undefined, replaces = null } = {}) {
-        const c = ctx();
-        return transact(label, async (tx) => {
+        const ids = target.ids || [], insts = target.insts || [];
+        return transact(label, async (tx, c) => {
             const world = typeof by === 'function' ? by() : by;
             const made = [], bases = [];
-            for (const inst of target.insts || []) {
+            for (const inst of insts) {
                 if (copy) { bases.push({ defId: inst.defId, matrix: inst.matrix.clone() }); made.push(addInstance(tx, inst.defId, world.clone().multiply(inst.matrix))); }
                 else {
                     const before = inst.matrix.clone(), after = world.clone().multiply(inst.matrix);
                     tx.app(() => { inst.matrix.copy(after); }, () => { inst.matrix.copy(before); });
                 }
             }
-            const ids = (target.ids || []).filter((id) => c.part.q.kindOf(id));
             if (ids.length) {
                 if (copy) {
                     const q = c.part.q;
@@ -627,7 +666,7 @@ const ops = {
                 }
             }
             return { made, bases };
-        }, { id, replaces });
+        }, { id, replaces, ids, insts });
     },
     /** Replace the copies that the step in `opts.follows` made with `count` copies, each placed by `matrixAt(k)`, k from 1. */
     arrayCopies(label, count, matrixAt, opts) {
@@ -640,34 +679,29 @@ const ops = {
         }, opts);
     },
     erase(ids, insts = []) {
-        const c = ctx();
-        return transact('Erase', async (tx) => {
+        return transact('Erase', async (tx, c) => {
             for (const inst of insts) removeInstance(tx, inst);
-            const q = c.part.q;
-            const live = ids.filter((id) => q.kindOf(id));
-            if (live.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: live }));
-        });
+            if (ids.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: ids }));
+        }, { ids, insts });
     },
     /** Paint faces and whole groups with a color, written #rrggbb, or with none. */
     paint(faceIds, color, insts = []) {
-        const c = ctx();
-        return transact('Paint', async (tx) => {
+        return transact('Paint', async (tx, c) => {
             if (color && !/^#[0-9a-f]{6}$/i.test(color)) throw new Refusal('Paint is a color written as #rrggbb, or nothing.');
             const set = (part, ids) => tx.setColors(part, (map) => { for (const id of ids) { if (color) map.set(id, color); else map.delete(id); } });
             if (faceIds.length) set(c.part, faceIds);
             for (const inst of insts) { const p = defOf(inst).part; set(p, p.q.faceIds()); }
-        });
+        }, { faces: faceIds, insts });
     },
     makeGroup() {
-        const c = ctx();
-        if (c.inst) { setStatus('Groups inside groups are not supported. Leave this group first.', true); return Promise.resolve(null); }
+        if (ctx().inst) { setStatus('Groups inside groups are not supported. Leave this group first.', true); return Promise.resolve(null); }
         const faces = [...selection.faces], edges = [...selection.edges];
         if (!faces.length && !edges.length) { setStatus('Select faces or edges to group first.', true); return Promise.resolve(null); }
-        return transact('Make group', async (tx) => {
+        return transact('Make group', async (tx, c) => {
             const inst = await groupFrom(tx, c, faces, edges, 'Group');
-            clearSelection(); selection.insts.add(inst);
+            tx.selects = { insts: [inst] };
             return { inst };
-        });
+        }, { faces, ids: edges });
     },
     makeUnique(inst) {
         return transact('Make unique', async (tx) => {
@@ -676,12 +710,14 @@ const ops = {
             const nd = addDef(tx, uniqueName(d.name), new Part(d.part.model.clone(), new Map(d.part.colors)));
             const old = inst.defId;
             tx.app(() => { inst.defId = nd.id; }, () => { inst.defId = old; });
-        });
+        }, { insts: [inst] });
     },
     rename(inst, name) {
-        const d = defOf(inst), old = d.name;
-        if (!name || name === old) return Promise.resolve(null);
-        return transact('Rename group', async (tx) => { tx.app(() => { d.name = name; }, () => { d.name = old; }); });
+        return transact('Rename group', async (tx) => {
+            const d = defOf(inst), old = d.name;
+            const short = shortened(name, LIMITS.nameLength, (code, _level, data) => tx.note(say({ code, data, kernel: undefined })));
+            if (short && short !== old) tx.app(() => { d.name = short; }, () => { d.name = old; });
+        }, { insts: [inst] });
     },
     /** Explode: unite the group's solid into the model. Closed solids only. */
     explode(inst) {
@@ -700,8 +736,8 @@ const ops = {
                 await tx.k(root, (m) => K.unite(m, { other }));
             }
             removeInstance(tx, inst);
-            clearSelection();
-        });
+            tx.selects = {};
+        }, { insts: [inst] });
     },
     /** unite | subtract | intersect: the second group acts on the first, which keeps the result. */
     boolean(kind, a, b) {
@@ -716,34 +752,33 @@ const ops = {
             const other = await bake(defOf(b).part.model.clone(), new M4().copy(a.matrix).invert().multiply(b.matrix));
             await tx.k(defOf(a).part, (m) => K[kind](m, { other }));
             removeInstance(tx, b);
-            clearSelection(); selection.insts.add(a);
-        });
+            tx.selects = { insts: [a] };
+        }, { insts: [a, b] });
     },
     followMe(path, profileFaceId) {
-        const c = ctx();
-        return transact('Follow Me', async (tx) => {
+        return transact('Follow Me', async (tx, c) => {
             const model = await followMeSolid(c.part, path, profileFaceId);
             const def = addDef(tx, uniqueName('Follow Me'), new Part(model));
             const inst = addInstance(tx, def.id, c.matrix);
             await eraseLoose(tx, c.part, [profileFaceId], []);
-            clearSelection();
-            if (!c.inst) selection.insts.add(inst);
+            tx.selects = { insts: c.inst ? [] : [inst] };
             return { inst };
-        });
+        }, { faces: [profileFaceId], ids: path });
     },
     /**
-     * Replace the whole document, as one undoable step ("New" and "Open"), and set the units it was saved with.
+     * Replace the whole document, as one undoable step ("New" and "Open"), set the units it was saved with, and say `notes`.
      * `by` is what brings the model, for `doc.by`, and `also` adds steps to the transaction.
      */
-    replaceDocument(label, next, { units = null, by = label.toLowerCase(), also = (/** @type {Tx} */ _tx) => {} } = {}) {
+    replaceDocument(label, next, { units = null, notes = [], by = label.toLowerCase(), also = (/** @type {Tx} */ _tx) => {} } = {}) {
         return transact(label, async (tx) => {
             const old = { ...doc }, edit = state.editInst, now = { ...next, id: ++modelCount, by };
             tx.left = true; tx.documents = [old.id, now.id];
             tx.app(() => { onDocument.replacing(); Object.assign(doc, now); state.editInst = null; clearSelection(); },
                 () => { Object.assign(doc, old); state.editInst = edit; clearSelection(); });
             if (units) state.units = units; // only now: the model that goes was stored in its own
+            for (const text of notes) tx.note(text);
             also(tx);
-        }, { checked: true });
+        }, { whole: true });
     },
 };
 
@@ -757,7 +792,7 @@ function chainPath(part, edgeIds) {
     const q = part.q;
     const edges = [...new Set(edgeIds.map((e) => q.edgeIdOf(e)))].map((id) => ({ id, e: q.edge(id) }));
     if (!edges.length) throw new Refusal('Select the path first: edges, or a face for its outline.');
-    if (edges.some((x) => !x.e || x.e.curve !== 'line')) throw new Refusal('Follow Me follows straight edges only; this path has a curved edge.');
+    if (edges.some((x) => x.e.curve !== 'line')) throw new Refusal('Follow Me follows straight edges only; this path has a curved edge.');
     const at = new Map();
     for (const x of edges) for (const v of [x.e.start, x.e.end]) { if (!at.has(v)) at.set(v, []); at.get(v).push(x); }
     if ([...at.values()].some((l) => l.length > 2)) throw new Refusal('The path branches. Select one run of edges.');
@@ -1194,13 +1229,32 @@ function clearPreview() {
     requestRender();
 }
 
-/** Bring what is drawn in line with the document. Called after every commit, undo and redo. */
-function syncView() {
-    if (state.editInst && !doc.insts.includes(state.editInst)) state.editInst = null;
+/** What is drawn for a part that cannot be drawn: nothing, so that the rest of the view has something to read. */
+const buildNothing = (part) => Object.assign(buildGeo(part, { faces: [], edges: [] }), { undrawn: true });
+/** Drop the selected ids that no longer exist. */
+function dropGone() {
+    const c = ctx(), q = c.part.q;
+    for (const id of [...selection.faces]) if (q.kindOf(id) !== 'face') selection.faces.delete(id);
+    for (const id of [...selection.edges]) if (q.kindOf(id) !== 'edge') selection.edges.delete(id);
+    for (const i of [...selection.insts]) if (!doc.insts.includes(i) || c.inst) selection.insts.delete(i);
+}
+/**
+ * Bring what is drawn in line with the document. `show` calls it after every commit, undo and redo.
+ * What cannot be drawn is skipped, and its errors are the answer. With `strict`, the first error is thrown: for a
+ * document that is only kept if it can be shown.
+ */
+function syncView({ strict = false } = {}) {
+    const failed = [];
+    const attempt = (work) => { try { work(); } catch (e) { if (strict) throw e; failed.push(e); } };
     const c = ctx();
     const parts = new Set([doc.root, ...doc.insts.map((i) => defOf(i).part)]);
     const old = [];
-    for (const p of parts) { if (p.geo) old.push(p.geo); p.geo = buildGeo(p); }
+    for (const p of parts) {
+        if (p.geo) old.push(p.geo);
+        p.geo = null;
+        attempt(() => { p.geo = buildGeo(p); });
+        p.geo ??= buildNothing(p);
+    }
     const want = new Map([['root', null], ...doc.insts.map((i) => /** @type {const} */ ([i.id, i]))]);
     for (const [key, pl] of placements) if (!want.has(key)) { scene.remove(pl.g); placements.delete(key); }
     for (const [key, inst] of want) {
@@ -1213,16 +1267,9 @@ function syncView() {
         setPlacementGeo(pl, pl.part.geo, !!c.inst && c.inst !== inst);
     }
     for (const g of old) g.dispose();
-    // drop selected ids that no longer exist
-    const q = c.part.q;
-    for (const id of [...selection.faces]) if (q.kindOf(id) !== 'face') selection.faces.delete(id);
-    for (const id of [...selection.edges]) if (q.kindOf(id) !== 'edge') selection.edges.delete(id);
-    for (const i of [...selection.insts]) if (!doc.insts.includes(i) || c.inst) selection.insts.delete(i);
-    setHover(null);
-    updateSelectionOverlay();
-    fitShadow();
-    updatePanel();
+    for (const step of [dropGone, () => setHover(null), updateSelectionOverlay, fitShadow, updatePanel, () => activeTool()?.changed?.()]) attempt(step);
     requestRender();
+    return failed;
 }
 
 function worldBox() {
@@ -1589,7 +1636,8 @@ onDocument.left = resetTools;
 
 function enterGroup(inst) {
     activeTool()?.cancel?.();
-    state.editInst = inst; clearSelection(); syncView(); resetTools();
+    state.editInst = inst; clearSelection();
+    show(true);
     setStatus(`Editing “${defOf(inst).name}”. Every copy changes with it. Press Esc when done.`);
 }
 function exitGroup() {
@@ -1598,7 +1646,7 @@ function exitGroup() {
     activeTool()?.cancel?.();
     state.editInst = null; clearSelection();
     if (doc.insts.includes(inst)) selection.insts.add(inst);
-    syncView(); resetTools(); setStatus('');
+    show(true); setStatus('');
 }
 
 /** What is under the cursor: an edge or face of the context, or (outside a group) a group instance. */
@@ -2104,7 +2152,7 @@ tools.offset = {
         const s = this.s;
         this.s = null;
         if (!s || Math.abs(d) < 1e-6) { clearPreview(); return; }
-        ops.inset(s.faceId, d / s.scale).then((r) => { if (r?.ids?.length) { clearSelection(); selection.faces.add(r.ids[0]); updateSelectionOverlay(); updatePanel(); } });
+        ops.inset(s.faceId, d / s.scale);
     },
     value(text) {
         const len = parseLength(text);
@@ -2354,7 +2402,7 @@ tools.scale = {
         const g = this.s.grip, target = this.target;
         this.s = null;
         if (Math.abs(f - 1) < 1e-9) { clearPreview(); this.layout(); return; }
-        ops.transform('Scale', target, this.matrix(g, f)).then(() => { if (state.tool === 'scale') this.refresh(); });
+        ops.transform('Scale', target, this.matrix(g, f));
     },
     value(text) {
         const f = parseFloat(text);
@@ -2362,6 +2410,8 @@ tools.scale = {
         this.commit(f);
         return true;
     },
+    /** The view was drawn anew: an edit can have taken the target away, or changed its size. */
+    changed() { this.s = null; this.refresh(); },
     reset() { this.s = null; if (state.tool === 'scale') this.refresh(); },
     cancel() { this.s = null; clearPreview(); this.layout(); },
 };
@@ -2383,12 +2433,16 @@ tools.follow = {
     },
     move(ev) { const e = pickEntity(ev.x, ev.y, { edges: false }); setHover(e?.kind === 'face' ? e.id : null); },
     click(ev) {
-        if (!this.path?.length) { this.activate(); return; }
+        const q = ctx().part.q;
+        if (!this.path?.length || !this.path.every((id) => q.kindOf(id))) { this.activate(); return; }   // none was chosen, or it was erased
         const e = pickEntity(ev.x, ev.y, { edges: false });
         if (e?.kind !== 'face') { setStatus('Click the profile face.', true); return; }
         const path = this.path;
         this.path = null; this.waiting = path;
-        ops.followMe(path, e.id).then((r) => { if (r) setTool('select'); else if (this.waiting === path) this.path ??= path; });   // unless another was chosen meanwhile
+        ops.followMe(path, e.id).then((r) => {
+            if (this.waiting !== path || this.path) return;   // another was chosen meanwhile
+            if (!r) this.path = path; else if (state.tool === 'follow') setTool('select');
+        });
     },
     forget() { this.path = this.waiting = null; },
     cancel() { setHover(null); },
@@ -2610,9 +2664,9 @@ window.addEventListener('blur', () => { state.shiftAxis = null; });
 const PALETTE = [null, '#f5f1e8', '#d9d4c7', '#8a8f98', '#4a4f57', '#c96f4a', '#a8482e', '#d9b25f', '#c9a27a', '#7a8f5a', '#4f7a8a', '#9cc3d5'];
 
 const commands = {
-    'new': () => ops.replaceDocument('New', { root: new Part(), defs: new Map(), insts: [] }).then(() => { setStatus('New model. Undo brings the last one back.'); }),
+    'new': () => ops.replaceDocument('New', { root: new Part(), defs: new Map(), insts: [] }, { notes: ['New model. Undo brings the last one back.'] }),
     open: () => $('#file').click(),
-    save: () => { download('model.plumbline.json', JSON.stringify(serializeDoc()), 'application/json'); work.delete(doc.id); },
+    save: () => enqueue(() => { download('model.plumbline.json', savedText(), 'application/json'); work.delete(doc.id); }),
     step: () => exportText('step').then((t) => t && download('model.step', t, 'model/step')),
     stl: () => exportText('stl').then((t) => t && download('model.stl', t, 'model/stl')),
     pdf: () => exportText('pdf').then((t) => t && download('flat-pattern.pdf', Uint8Array.from(t, (ch) => ch.charCodeAt(0) & 255), 'application/pdf')),
@@ -2709,6 +2763,8 @@ function showNotice(key, text, actions = [], { news = false } = {}) {
     // not for the second click of a double-click: the first may have put another button there
     for (const [i, [, act]] of actions.entries()) /** @type {HTMLElement} */ (buttons.children[i]).onclick = (e) => { if (e.detail < 2) act(); };
 }
+/** Until the whole model is drawn again, the bar says that a part of it is missing from the view. */
+onDocument.shown = (whole) => showNotice('undrawn', whole ? '' : 'Part of the model could not be shown. It is still there: save it, then reload the page.', [['Save a file', commands.save]]);
 const drawSwatches = () => { for (const b of $$('.sw')) b.classList.toggle('on', (b.dataset.color || null) === state.paint); };
 function setTheme(v) {
     if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
@@ -2973,7 +3029,8 @@ function autosaveNow() {
     clearTimeout(autosaveTimer); autosaveTimer = 0;
     if (!changed || !attached() || doc.id > unstored) return;
     try {
-        const text = JSON.stringify(serializeDoc());
+        const text = savedText();
+        if (text === null) { scheduleAutosave(); return; } // an edit is half done. If the page is going, the last write stands.
         const stored = readStored(); // only now, so that little time passes before the write
         if (stored.mark !== known.mark) setSaving('paused', stored.text ? 'otherTab' : 'cleared');
         else if (text === stored.text) {
@@ -3038,7 +3095,7 @@ const saySaved = () => { if (saving.state === 'saved') setStatus('This tab is sa
 async function keepHere() {
     try {
         const { text } = readStored(), { next } = text ? await readDoc(text) : {};
-        const stored = readStored(), mine = JSON.stringify(serializeDoc());
+        const stored = readStored(), mine = savedText();
         // One that cannot be read may hold anything. Only an empty model, or this very one, needs no copy.
         if (!stored.text || stored.text === mine || (next && isEmpty(next) && stored.text === text)) { replaceStored(); return; }
         writeStored(mine, stored, 'keep');
@@ -3144,8 +3201,8 @@ async function openText(source) {
 }
 /** Puts a document that was read in place of the open one, shows the whole of it, and says `done`. The options are those of `replaceDocument`. */
 async function openModel(label, /** @type {Awaited<ReturnType<typeof readDoc>>} */ { next, units, notes }, done, options = {}) {
-    const r = await ops.replaceDocument(label, next, { units, ...options });
-    if (r) { showUnits(units); zoomFit(); setStatus([done, ...notes].join(' ')); }
+    const r = await ops.replaceDocument(label, next, { units, notes: [done, ...notes], ...options });
+    if (r) { showUnits(units); zoomFit(); }
     return r;
 }
 
@@ -3166,6 +3223,7 @@ function exportText(kind) {
                 const out = ['solid plumbline'], a = new V3(), b = new V3(), c = new V3(), n = new V3();
                 for (const pl of placements.values()) {
                     const p = pl.part?.geo?.pos; if (!p) continue;
+                    if (pl.part.geo.undrawn) throw new Refusal('Part of the model could not be shown, and the STL file would lack it. Save the model instead.');
                     const flip = pl.matrix.determinant() < 0;
                     for (let i = 0; i + 8 < p.length; i += 9) {
                         a.set(p[i], p[i + 1], p[i + 2]).applyMatrix4(pl.matrix).multiplyScalar(1000);
@@ -3311,7 +3369,7 @@ async function start() {
     if (!loaded && !new URLSearchParams(location.search).has('empty') && outcome[0] !== 'unreadable') {
         try { replaceNow(await buildSample()); } catch (e) { console.error(e); setStatus('The sample building could not be built.', true); }
     }
-    syncView();
+    show();
     setView('iso');
     setTool('select');
     changed = false;
@@ -3390,7 +3448,7 @@ const testHook = {
     },
     run: async (name, args) => Object.hasOwn(RUNNABLE, name) ? resultOf(RUNNABLE[name](args)) : { ok: false, error: { message: `No operation is called “${name}”.` } },
     open: (file) => resultOf(openText(typeof file === 'string' ? file : new TextDecoder().decode(file))),
-    save: () => enqueue(() => JSON.stringify(serializeDoc())),
+    save: () => enqueue(savedText),
     async export(format) {
         const made = format === 'png' ? await exportPicture() : ['step', 'stl', 'pdf'].includes(format) ? await exportText(format) : null;
         if (made === null) throw new Error(`Export to ${format} failed. ${$('#status').textContent}`);

@@ -23,8 +23,8 @@ export const DEFECTS = [
         title: 'A refused action no longer takes back its earlier steps',
         finding: 'OPS-2',
         file: 'app.js',
-        find: 'if (!tx.undo()) words.push(forgetHistory());',
-        replace: 'if (false) words.push(forgetHistory());',
+        find: 'if (!tx.undo()) refusal.push(forgetHistory());',
+        replace: 'if (false) refusal.push(forgetHistory());',
         caughtBy: ['an action refused at its second step is taken back whole'],
     },
     {
