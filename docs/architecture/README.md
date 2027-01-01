@@ -66,7 +66,7 @@ A section that is renamed, moved or given a new call to a later section needs a 
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `ctx`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `show`, `transact`, `undoAction`, `redoAction`, `onDocument` |
-| 5 Operations | The selection and the 18 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `openAfterPush`, `followMeSolid` |
+| 5 Operations | The selection and the 18 document operations | `ops`, `refuseUnshown`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
 | 6 Display | Scene, buffers, overlays, redraw | `makeRenderer`, `buildGeo`, `worldSnap`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
@@ -171,6 +171,9 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 | --- | --- | --- |
 | `followMe` | The profile is within a degree of square to the path. Its corners, and three points of each edge, lie on the solid along their edge of the path, on both sides of the place where two halves join, and none lies outside where it was drawn (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
 | `push` | A push that started from a solid, or that raised walls, left a solid (`openAfterPush`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | Warned, with the way out: neighbors that stayed joined, or a loose line |
+
+`push` first makes an open result rare: when the whole body lies in one plane, `clearBeside` moves the other faces, and the loose lines on them, into a group, which the status line names ([workaround 1](kernel-workarounds.md#workaround-1-a-push-leaves-the-solid-open-beside-another-flat-face)).
+Inside a group they leave every copy of it, so each copy gets the new group in its place.
 
 A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).
 Its geometry is edited in the shape from before the stretch, until [D010-9](../designs/D010-document-model.md#work-items).

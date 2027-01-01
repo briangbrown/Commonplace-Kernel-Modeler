@@ -11,17 +11,17 @@ The last two answer refusals that the review recorded (KA-18, KA-10), confirmed 
 One known behavior has no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
 
-## Workaround 1: A push of a ring leaves its walls open when a flat face fills the hole
+## Workaround 1: A push leaves the solid open beside another flat face
 
 | | |
 | --- | --- |
-| Plumbline | Moves the inner faces into one group first, in one kernel step. The sample building erases its inner face instead. |
+| Plumbline | Moves the other faces, and the loose lines on them, into one group first when the whole body lies in one plane ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)). Of any other open body, only the faces that fill a hole. The sample building erases its inner face instead. |
 | Kind | Gap |
 | Observed at | Kernel 0.2.0. A later window cut is refused with `cannot-build`. |
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
-| Code | `ops.push`, `buildSample` |
+| Code | `facesBeside`, `clearBeside`, `ops.push`, `buildSample` |
 | Probe | `register row 1` |
-| Findings | BUG-9: a divided floor is missed, and the user is warned. Fixed: BUG-24. |
+| Findings | BUG-9: with a face out of the plane, the solid can stay open, and the user is warned. Fixed: BUG-9 in one plane, BUG-24. |
 | Retire when | Such a push gives a closed solid by itself, or Plumbline pushes with a mode of `offset` that closes it. |
 | Status | Live |
 
@@ -85,11 +85,11 @@ One known behavior has no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Clones the model, erases the rest, then erases the selection from the original. |
+| Plumbline | Clones the model, erases the rest, then erases the selection from the original. Each time faces and lines go in one call, because a line that goes last makes the kernel fill the hole that it crossed. Where the kernel refuses that call, the faces go first. |
 | Kind | Gap |
 | Observed at | Kernel 0.2.0, for sheets, wires and a part of a model. |
 | Upstream | [Copy faces and edges between models](kernel-requests.md#copy-faces-and-edges-between-models) |
-| Code | `isolate`, `groupFrom`, `eraseLoose`, `followMeSolid` |
+| Code | `isolate`, `groupFrom`, `eraseTogether`, `eraseLoose`, `followMeSolid` |
 | Probe | `register row 6` |
 | Findings | API-18: clones keep their ids. |
 | Retire when | A released verb copies faces and edges into another model. |

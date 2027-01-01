@@ -248,8 +248,8 @@ If the kernel only misbehaves differently, it corrects probe and row.
 
 **Decision: before a push, the faces that lie in the pushed face's plane move into their own group (BUG-9).**
 Today such a push returns `ok` with no notice, an open body and volume 0 (measured).
-The rule applies when every face of the pushed face's body lies in one plane.
-The others are copied to a new definition and erased, again whenever a hole refills, then the push runs.
+The rule applies when every face of its body lies in one plane.
+With their loose lines, the others are copied to a new definition and erased, again whenever a hole refills, then the push runs.
 All six cases tried ended closed.
 A notice names the new group, and D001-10's warning stays for other open results.
 
@@ -370,3 +370,4 @@ The owner accepted both recommendations on 31 December 2026.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2026-12-31 | Both open questions are marked as answered. "Upstream requests" says that a channel to the maintainers exists, where it was an assumption. One sentence lost three words, to stay within the word limit. | The owner answered "Build all of it", which accepts the recommendations, and said that the channel exists (owner decision 5). |
+| 2027-01-01 | The moved faces and their lines are erased in one kernel call, or one after the other where the kernel refuses that. The second way refills more holes, and the new face can take the place of the pushed one. Their loose lines go along, because one that stays keeps the solid open (measured for D003-4). | Corrections found while building D003-4. |
