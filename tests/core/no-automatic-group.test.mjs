@@ -302,10 +302,11 @@ test('a door that is wider than a raised strip of floor behind it takes nothing 
 test('while walls are pulled up, the view shows them with their floor, as the pull leaves them', async () => {
     const core = await walls(0, ACROSS),
         face = over(core, ...WALL, 0).id,
-        shown = await core.preview({ face, distance: 9 * FT });
+        { lines, ...shown } = await core.preview({ face, distance: 9 * FT });
     await ok(core.run('push', { face, distance: 9 * FT }));
     const [{ counts, solids, volume, problems }] = core.read().definitions;
     assert.deepEqual(shown, { counts, solids, volume, problems, paint: [] });
+    assert.equal(lines.length, counts.edgeCount);
 });
 
 // ── A shape that touches a solid at one corner ──
@@ -599,7 +600,7 @@ test('what Follow Me makes is refused when it does not become a part of the soli
     }
 });
 
-test('what the kernel refuses to join is refused with what to do', async () => {
+test('a profile on a solid, which runs along the flat face in front of it, is joined to both', async () => {
     const core = await createCore();
     await rectangle(core, [
         [0, -6, 0],
@@ -612,18 +613,20 @@ test('what the kernel refuses to join is refused with what to do', async () => {
         [4, 0, 0],
     ]);
     await raise(core, [2, 2], 0, 8);
-    // the pipe would lie on the flat face in front of the box
+    // the beam lies on the flat face in front of the box
     const path = [
         [1.5, 0, 0.5],
         [1.5, -3, 0.5],
     ];
     await rectangle(core, square(1, 0));
     await line(core, path);
-    const before = model(core),
-        r = await follow(core, path, square(1, 0));
-    assert.equal(r.ok, false);
-    assert.match(r.message, /^Follow Me could not join .* Draw the profile a little off the solid/);
-    assert.deepEqual(model(core), before);
+    const r = await follow(core, path, square(1, 0));
+    assert.deepEqual([r.ok, r.message], [true, '']);
+    const { solids, volume, problems } = core.read().definitions[0];
+    assert.deepEqual([solids, ft3(volume), problems], [1, 4 * 4 * 8 + 3, 0]);
+    // the beam stands in the flat face, which a line from it to the edge divides no more than one line can
+    const front = core.faces().filter((f) => f.outline.every((p) => Math.abs(p[2]) < 1e-9) && f.normal[2] > 0.5);
+    assert.deepEqual([front.length, front[0].outline.length], [1, 8]);
 });
 
 const RIM = [

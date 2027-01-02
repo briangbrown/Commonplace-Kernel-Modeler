@@ -31,7 +31,7 @@ This record supersedes ADR-0020.
 - A plan of rooms is pulled up room by room, in any order, and stays one solid.
 - Where faces merge, the new one takes the color of the face that was pushed last. If that face has no paint, the color of the other one stays. [ADR-0045](0045-the-largest-face-decides.md) changes that when it is built.
 - A push beside other faces takes several kernel calls, and the kernel needs longer for `wall` and `unite` than for `push` in a large shape.
-- After a push beside both a solid and a flat face, the flat face [is not joined to the solid](../limitations/live/flat-face-comes-loose.md) until it is pulled too, because no verb of the kernel joins the two.
+- After a push beside both a solid and a flat face, the flat face [is not joined to the solid](../limitations/retired/flat-face-comes-loose.md) until it is pulled too, because no verb of the kernel joins the two.
 - Three more workarounds have to be kept: for solids that touch along a line, for curved lines at one height, and for the lines that a cut leaves on a flat face.
 
 ## Rejected alternatives

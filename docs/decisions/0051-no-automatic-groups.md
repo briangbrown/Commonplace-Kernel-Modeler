@@ -32,7 +32,7 @@ D3 and D5 replace two rules of the [founding brief](../reviews/2026-12/founding-
 - A floor can be divided and pulled up at any time, without opening a group first.
 - What Follow Me makes can touch loose shapes beside it. G makes it a group while it is selected.
 - Files of earlier releases keep their groups, and those releases open the new files.
-- The kernel refuses [a union beside a wall at the height of the floor](../limitations/live/joining-on-a-floor-is-refused.md), because two faces would lie on each other.
+- The kernel refuses [a union beside a wall at the height of the floor](../limitations/retired/joining-on-a-floor-is-refused.md), because two faces would lie on each other.
 - Solids on one flat ground meet that limit too, now that the ground gets a hole for each of them.
 - Pulling up walls around many floors takes longer: a preview of 64 rooms about 0.4 s, where it took 0.15 s.
 
@@ -45,4 +45,5 @@ D3 and D5 replace two rules of the [founding brief](../reviews/2026-12/founding-
 
 - `src/app.js`: `closedFaces` and `sheetsIn` tell a floor from a solid (D3), `drawBeside` draws the corner shape and `drawAround` the one around solids (D5), `joinSwept` and `putBeside` place what Follow Me makes (D6).
 - `bringIn` puts copies of loose shapes into a model, for `ops.transform` and `ops.arrayCopies` (D4).
-- `tests/core/no-automatic-group.test.mjs`, `tests/core/closed-part.test.mjs`, `tests/core/loose-copies.test.mjs`.
+- `uniteOnFaces` and `joinFlat` join a solid to the floor on which it stands, for Union, Explode, Push/Pull and Follow Me (D3).
+- `tests/core/no-automatic-group.test.mjs`, `tests/core/closed-part.test.mjs`, `tests/core/loose-copies.test.mjs`, `tests/core/joining.test.mjs`.

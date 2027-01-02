@@ -141,7 +141,7 @@ for (const [
 ] of /** @type {[string, string, number[], number, number, number][]} */ ([
     ['Subtract of a box across a wall', 'subtract', [4, -1, 8, 0.5, 6], 1, 297 - 12, 247],
     ['Subtract of a box that stands on the floor', 'subtract', [8, 4, 10, 6, 4], 1, 297, 247],
-    ['Union with a box that stands free on the floor', 'unite', [8, 4, 10, 6, 4], 2, 297 + 16, 247 + 4], // its own bottom lies on the floor
+    ['Union with a box that stands free on the floor', 'unite', [8, 4, 10, 6, 4], 2, 297 + 16, 247], // its bottom takes the place of a piece
     ['Union with a box at the outside of a wall', 'unite', [4, -4, 8, 0, 4], 1, 297 + 64, 247],
     ['Intersect with a box across a wall', 'intersect', [4, -1, 8, 0.5, 6], 1, 12, 0],
 ]))

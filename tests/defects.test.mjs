@@ -44,6 +44,7 @@ const KEPT = [
     'push-preview-plain',
     'floor-taken-for-a-wall',
     'copy-lies-on-the-wall',
+    'floor-not-joined',
 ];
 
 test('every seeded defect is kept, and no id stands for two', () => {

@@ -190,35 +190,29 @@ test('Union, Subtract and Intersect refuse a group that is only an open shape, u
 });
 
 // Limitation: joining-on-a-floor-is-refused
-test('Union refuses a box that stands on the floor of a room and goes through a wall, until the floor is out of the way', async () => {
-    const core = await createCore();
-    const other = await boxGroup(core, -2, 4, 3, 6, 2);
-    await ok(core.run('rectangle', { corners: level(0, 0, 10, 10) }));
-    await ok(core.run('inset', { face: core.faces()[0].id, distance: FT }));
-    const ring = core.faces().find((f) => f.holes.length);
-    await ok(core.run('push', { face: ring.id, distance: 3 * FT * Math.sign(ring.normal[2]) }));
-    const room = await group(core),
-        before = core.read();
-    const refused = await core.run('boolean', { kind: 'unite', instance: room, other });
-    const advice =
-        /^The bottom of one solid would lie on a flat face beside the other.* Erase that face, try again, then draw it again\.$/;
-    assert.deepEqual([refused.ok, core.read()], [false, before]);
-    assert.match(refused.message, advice);
-    // Explode unites with what is loose, so it says the same
-    await ok(core.run('explode', { instance: room }));
-    assert.match((await core.run('explode', { instance: other })).message, advice);
-    await ok(core.undo());
-
-    // without its floor the walls take the box: 36 × 3, and 5 × 2 × 2 without the piece of 1 × 2 × 2 that is in the wall
-    const inside = core.read().instances.find((i) => i.id === room).definition;
-    const isFloor = (f) => f.outline.every(([x, y, z]) => Math.abs(z) < 1e-6 && Math.min(x, y) > 0.9 * FT);
-    const faces = core
-        .faces(inside)
-        .filter((f) => isFloor(f) && !f.holes.length)
-        .map((f) => f.id);
-    await ok(core.run('erase', { entities: faces, inside: room }));
-    await ok(core.run('boolean', { kind: 'unite', instance: room, other }));
-    assert.equal(shape(core, room).volume, 108 + 20 - 4);
+test('Union and Explode join a box that stands on the floor of a room and goes through a wall', async () => {
+    for (const way of ['unite', 'explode']) {
+        const core = await createCore(),
+            other = await boxGroup(core, -2, 4, 3, 6, 2);
+        await ok(core.run('rectangle', { corners: level(0, 0, 10, 10) }));
+        await ok(core.run('inset', { face: core.faces()[0].id, distance: FT }));
+        const ring = core.faces().find((f) => f.holes.length);
+        await ok(core.run('push', { face: ring.id, distance: 3 * FT * Math.sign(ring.normal[2]) }));
+        const room = way === 'unite' ? await group(core) : undefined,
+            where = () => core.read().instances.find((i) => i.id === room)?.definition,
+            isFloor = (f) => f.normal[2] > 0.5 && f.outline.every(([x, , z]) => Math.abs(z) < 1e-6 && x > 0.9 * FT);
+        await ok(
+            room
+                ? core.run('boolean', { kind: 'unite', instance: room, other })
+                : core.run('explode', { instance: other }),
+        );
+        // 36 × 3, and 5 × 2 × 2 without the piece of 1 × 2 × 2 that is in the wall. The floor has no free line, so it counts as closed.
+        assert.deepEqual([shape(core, room).volume, shape(core, room).closed], [108 + 20 - 4, [true]], way);
+        assert.equal(core.faces(where()).filter(isFloor).length, 1, way);
+        // a line from the box to the wall divides the floor
+        await ok(core.run('line', { points: [ft(3, 5, 0), ft(9, 5, 0)], inside: room }));
+        assert.equal(core.faces(where()).filter(isFloor).length, 2, way);
+    }
 });
 
 // Limitation: curve-at-a-corner-makes-no-face
@@ -302,7 +296,7 @@ test('a line up from the edge of a lone face turns the face over, and it still p
 });
 
 // Limitation: flat-face-comes-loose
-test('a flat face beside a part that is pulled next to a solid stays behind when the solid moves, until it is pulled too', async () => {
+test('a flat face beside a part that is pulled next to a solid stays joined to it, and goes along when the solid moves', async () => {
     const core = await createCore(),
         /** The face on the ground of one of three rooms in a row, which begins at x. */
         room = (x) =>
@@ -314,15 +308,18 @@ test('a flat face beside a part that is pulled next to a solid stays behind when
         pull = ({ id, normal }) => ok(core.run('push', { face: id, distance: 8 * FT * Math.sign(normal[2]) }));
     await ok(core.run('rectangle', { corners: level(0, 0, 15, 10) }));
     for (const x of [5, 10]) await ok(core.run('line', { points: [ft(x, 0, 0), ft(x, 10, 0)] }));
+    const flat = room(10).id;
     await pull(room(0));
     await pull(room(5));
-    assert.deepEqual(shape(core), { faces: 7, volume: 800, closed: [true, false] });
-    const flat = room(10),
-        solid = core.faces().flatMap((f) => (f.id === flat.id ? [] : [f.id]));
-    await ok(core.run('transform', { entities: solid, matrix: moveBy(0, 0, 1) }));
-    assert.deepEqual(room(10), flat);
+    assert.deepEqual(shape(core), { faces: 7, volume: 800, closed: [false] });
+    const solid = core.faces().flatMap((f) => (f.id === flat ? [] : [f.id]));
+    await ok(core.run('transform', { entities: solid, matrix: moveBy(-1, 0, 0) }));
+    // it is one foot wider, and still the same face
+    const wide = core.faces().find((f) => f.id === flat);
+    assert.deepEqual([...new Set(wide.outline.map(([x]) => Number((x / FT).toFixed(6))))].sort(), [15, 9]);
+    assert.deepEqual(shape(core), { faces: 7, volume: 800, closed: [false] });
     await ok(core.undo());
-    await pull(flat);
+    await pull(room(10));
     assert.deepEqual(shape(core), { faces: 6, volume: 1200, closed: [true] });
 });
 

@@ -42,7 +42,9 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Divide the face that a face lands on](#divide-the-face-that-a-face-lands-on) | Ready to file | None known | 17 | [`face-onto-a-face`](../../tests/kernel-requests/face-onto-a-face.mjs) |
 | [Erase without filling an opening](#erase-without-filling-an-opening) | Ready to file | None known | 18 | [`erase-fills-an-opening`](../../tests/kernel-requests/erase-fills-an-opening.mjs) |
 | [Make a face around a solid](#make-a-face-around-a-solid) | Ready to file | None known | 5 | [`outline-around-a-solid`](../../tests/kernel-requests/outline-around-a-solid.mjs) |
-| [Unite a solid that stands on a floor at a wall](#unite-a-solid-that-stands-on-a-floor-at-a-wall) | Ready to file | None known | None | [`unite-beside-a-floor`](../../tests/kernel-requests/unite-beside-a-floor.mjs) |
+| [Unite a solid that stands on a floor at a wall](#unite-a-solid-that-stands-on-a-floor-at-a-wall) | Ready to file | None known | 19 | [`unite-beside-a-floor`](../../tests/kernel-requests/unite-beside-a-floor.mjs) |
+| [Join a flat face to a solid that is united beside it](#join-a-flat-face-to-a-solid-that-is-united-beside-it) | Ready to file | None known | 20 | [`unite-joins-no-face`](../../tests/kernel-requests/unite-joins-no-face.mjs) |
+| [Cut at the right place where an edge is cut more than twice](#cut-at-the-right-place-where-an-edge-is-cut-more-than-twice) | Ready to file | None known | 21 | [`subtract-misplaces-corner`](../../tests/kernel-requests/subtract-misplaces-corner.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
 | [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
 | [Release old display records](#release-old-display-records) | Built upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
@@ -60,10 +62,10 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Built upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 | [Save and load as typed arrays](#save-and-load-as-typed-arrays) | Ready to file | None known | None | [`save-as-arrays`](../../tests/kernel-requests/save-as-arrays.mjs) |
 
-Thirty-four of the 36 cases were run on 0.2.2: the six marked Released are closed, and the other 28 are open.
+Thirty-six of the 38 cases were run on 0.2.2: the six marked Released are closed, and the other 30 are open.
 The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
-All but `unite-with-a-line`, `face-onto-a-face`, `erase-fills-an-opening`, `outline-around-a-solid` and `unite-beside-a-floor` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
+All but `unite-with-a-line`, `face-onto-a-face`, `erase-fills-an-opening`, `outline-around-a-solid`, `unite-beside-a-floor`, `unite-joins-no-face` and `subtract-misplaces-corner` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
 Twelve of those that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
@@ -206,8 +208,21 @@ Plumbline ties the outline to the house with two lines and erases them, which ta
 
 Walls stand around a floor, and a solid on that floor touches or crosses a wall.
 `unite` refuses it, because the bottom of the solid would lie on the floor.
-Plumbline has no way around it yet: [the limit](../limitations/live/joining-on-a-floor-is-refused.md) says what a user can do.
+Plumbline cuts the place of the solid out of the floor and the walls first ([register row 19](kernel-workarounds.md#workaround-19-unite-refuses-a-solid-that-stands-on-a-flat-face-at-a-wall)), which takes most of the time of Explode in a large plan.
 `unite` could take away the piece of the open face that the solid covers, as it does with two faces of solids.
+
+### Join a flat face to a solid that is united beside it
+
+A box is exploded onto the floor of a room, or the middle one of three rooms is pulled up beside a flat one.
+`unite` leaves the edge of the flat face and that of the solid as two edges in one place.
+So a line from the solid across the flat face divides nothing, and the face stays behind when the solid moves.
+Plumbline moves the face a little away and back, which joins it ([register row 20](kernel-workarounds.md#workaround-20-unite-joins-no-flat-face-to-the-new-solid)).
+
+### Cut at the right place where an edge is cut more than twice
+
+Two columns stand on a floor at one wall, and their places are cut out of the floor in one step.
+`subtract` puts one corner of the floor beside the second column, more than a foot off in a room of 21 feet, and answers `ok`.
+Plumbline compares every line of the floor after such a cut, and cuts again in another way ([register row 21](kernel-workarounds.md#workaround-21-subtract-puts-a-corner-of-a-flat-face-in-the-wrong-place)).
 
 ### Set the color of a face
 

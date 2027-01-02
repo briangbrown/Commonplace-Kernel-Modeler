@@ -1,0 +1,72 @@
+{
+  "seed": 80095,
+  "commit": "e5e598b47ea1f99a6897da7e9eeb9c20cd467714",
+  "failure": {
+    "check": "loose point",
+    "kind": "rectangle",
+    "step": 7,
+    "message": "a group holds a point that no line reaches"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[12, 24, 0], [19, 24, 0], [19, 33, 0], [12, 33, 0]]
+    },
+    {
+      "do": "inset",
+      "face": {
+        "at": [15.5, 28.5, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 0.5
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [12.25, 28.5, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 4
+    },
+    {
+      "do": "circle",
+      "on": {
+        "at": [12, 28.5, 2],
+        "toward": [-1, 0, 0]
+      },
+      "center": [0.5, 0.625],
+      "radius": 0.2
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -0.5
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [12.25, 28.5, 4],
+        "toward": [0, 0, 1]
+      }
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [15.5, 24, 2],
+        "toward": [0, -1, 0]
+      },
+      "distance": -0.5,
+      "inside": [12.25, 28.5, 2]
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [19, 28.5, 2],
+        "toward": [1, 0, 0]
+      },
+      "from": [0, 0.75],
+      "to": [0.625, 0.875],
+      "inside": [12.25, 28.5, 2]
+    }
+  ]
+}

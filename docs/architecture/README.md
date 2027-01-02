@@ -237,6 +237,7 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 | --- | --- | --- |
 | `followMe` | The profile has no hole and is within a degree of square to the path. No two runs of it meet beside each other (`meetsItself`): the other tests cannot see that. Its corners, and three points of each edge, lie on the solid along their edge of the path, and none lies outside where it was drawn, unless a corner cuts it off there (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
 | `followMe` from a face of a solid | Adding to the solid, or cutting a groove into it, changes its volume by no more than what was swept, and adding leaves no more solids than before (`joinSwept`). The kernel names no problem. | Refused |
+| `explode`, `boolean` for a union | Each solid that was given is a part of what is there afterwards (`isLost`). Beside flat faces the volume and the area of the flat faces are what both models had together (`uniteOnFaces`). | Refused |
 | `push` | A push that started from a solid, or that raised walls, left the pushed face in a solid, and no more solids than it should (`isSolidAt`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | The next way of `waysToPush` is tried. After the last one, warned |
 
 `push` has three ways ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)), and `waysToPush` puts the likeliest first, by what the face has at its edges.
@@ -246,6 +247,15 @@ The faces beside it stay where they are, and the preview makes the same push on 
 Afterwards the lines go that the push left and nobody drew: curved ones between two faces at one height (`joinLevel`), and the end of a cut on a flat face (`eraseMarks`).
 The pushed face keeps its color, also where it became one with another.
 The faces that fill a hole of the pushed face stay too: a floor stays joined to the walls around it ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
+
+A solid that stands on a flat face, such as the floor of a room, is united in four steps (`uniteOnFaces`, for Explode, Union and Follow Me):
+
+1. What the other solids fill already is cut out of it, and its place is cut out of them and of the flat faces ([workarounds 19](kernel-workarounds.md#workaround-19-unite-refuses-a-solid-that-stands-on-a-flat-face-at-a-wall) and [21](kernel-workarounds.md#workaround-21-subtract-puts-a-corner-of-a-flat-face-in-the-wrong-place)).
+2. `unite` fills that place.
+3. The flat faces that end at the new solid go a little away from their plane and back, because the kernel joins only what moves (`joinFlat`, [workaround 20](kernel-workarounds.md#workaround-20-unite-joins-no-flat-face-to-the-new-solid)). A push ends with this step too, and its preview leaves it out.
+4. Lines of the second model on a flat face that both have are drawn on the one that stays.
+
+The faces and lines that were there keep their ids, so the paint and the selection stay.
 
 Loose shapes come into a model at a place through `bringIn`: the copies of Move and Rotate, their counts, and open faces that are moved onto something ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
 `piecesOf` takes them out of a model first, all solids as one piece and each open body as another.
