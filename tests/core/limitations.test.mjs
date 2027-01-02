@@ -35,6 +35,130 @@ async function outlineWithArc(core) {
     return (await ok(core.run('arc', { start: ft(8, 5, 0), end: ft(4, 4, 0), bulge: ft(5.5, 6, 0) }))).faces;
 }
 
+// Limitation: arched-shape-on-a-single-face
+test('a shape deleted from an arched wall takes a single face along, and leaves a solid whole', async () => {
+    for (const isSolid of [false, true]) {
+        const core = await createCore();
+        await ok(core.run('line', { points: [ft(0, 0, 5), ft(0, 0, 0), ft(10, 0, 0), ft(10, 0, 5)] }));
+        await ok(core.run('arc', { start: ft(10, 0, 5), end: ft(0, 0, 5), bulge: ft(5, 0, 8) }));
+        const wall = core.faces()[0];
+        // away from the side on which the window is drawn
+        if (isSolid) await ok(core.run('push', { face: wall.id, distance: 3 * FT * -wall.normal[1] }));
+        const whole = shape(core),
+            [x0, x1, low, high] = [3, 7, 2, 5];
+        const corners = [ft(x0, 0, low), ft(x1, 0, low), ft(x1, 0, high), ft(x0, 0, high)];
+        const { faces } = await ok(core.run('rectangle', { corners })),
+            window = core.faces().find((f) => faces.includes(f.id) && f.outline.every((p) => p[2] > FT));
+        assert.equal(shape(core).faces, whole.faces + 1);
+        await ok(core.run('erase', { entities: [window.id, ...window.edges] }));
+        assert.deepEqual(shape(core), isSolid ? whole : { faces: 0, volume: null, closed: [false] });
+    }
+});
+
+/** Erases a face with its outline, as a double click and Delete do. */
+async function eraseWithOutline(core, face) {
+    const { edges } = core.faces().find((f) => f.id === face);
+    await ok(core.run('erase', { entities: [face, ...edges] }));
+}
+const upright = (x0, x1, low, high) => [ft(x0, 0, low), ft(x1, 0, low), ft(x1, 0, high), ft(x0, 0, high)];
+
+/** Walls with a shape that take the wall along: how each is drawn, and a line that ends on a straight side of what has the arc. */
+const ARCHED = {
+    'an arched door on a single face': {
+        wall: (core) => ok(core.run('rectangle', { corners: upright(0, 10, 0, 8) })),
+        async shape(core) {
+            await ok(core.run('line', { points: [ft(3, 0, 4), ft(3, 0, 1), ft(6, 0, 1), ft(6, 0, 4)] }));
+            return ok(core.run('arc', { start: ft(6, 0, 4), end: ft(3, 0, 4), bulge: ft(4.5, 0, 5.5) }));
+        },
+        line: [ft(3, 0, 2), ft(2, 0, 2)],
+    },
+    'a window on an arched single face': {
+        async wall(core) {
+            await ok(core.run('line', { points: [ft(0, 0, 5), ft(0, 0, 0), ft(10, 0, 0), ft(10, 0, 5)] }));
+            await ok(core.run('arc', { start: ft(10, 0, 5), end: ft(0, 0, 5), bulge: ft(5, 0, 8) }));
+        },
+        shape: (core) => ok(core.run('rectangle', { corners: upright(3, 7, 1, 4) })),
+        line: [ft(0, 0, 2), ft(-1, 0, 2)],
+    },
+    'a rectangle over the edge of a round recess in a solid': {
+        async wall(core) {
+            await box(core, 0, 0, 10, 10, 8);
+            const { id: face, normal } = faceToward(core, [0, -1, 0]),
+                { faces } = await ok(core.run('circle', { center: ft(5, 0, 4), radius: 1.5 * FT, normal, face }));
+            await ok(core.run('push', { face: faces[0], distance: -0.5 * FT }));
+        },
+        shape: (core) => ok(core.run('rectangle', { corners: upright(1, 4, 3.5, 4.5) })),
+        line: [ft(1, 0, 4), ft(0.5, 0, 4)],
+    },
+};
+// Limitation: arched-shape-on-a-single-face
+test('an arched shape takes the wall along, unless a line ends on a side of it', async () => {
+    const isOn = (p, q) => Math.hypot(p[0] - q[0], p[2] - q[2]) < 1e-6;
+    for (const [name, { wall, shape: draw, line }] of Object.entries(ARCHED))
+        for (const withLine of [false, true]) {
+            const core = await createCore(),
+                /** How many faces there are that hold a corner of the wall, on the ground at its left end. */
+                walls = () => core.faces().filter((f) => f.outline.some((p) => isOn(p, [0, 0, 0]))).length;
+            await wall(core);
+            const before = walls();
+            await draw(core);
+            const drawn = core
+                .faces()
+                .find(
+                    (f) => f.outline.length === 4 && f.outline.every((p) => Math.abs(p[1]) < 1e-6 && p[2] > 0.9 * FT),
+                );
+            if (withLine) await ok(core.run('line', { points: line }));
+            await eraseWithOutline(core, drawn.id);
+            if (withLine) {
+                const end = line[1];
+                await ok(
+                    core.run('erase', {
+                        entities: [core.edges().find((e) => [e.start, e.end].some((p) => isOn(p, end))).id],
+                    }),
+                );
+            }
+            assert.equal(walls(), withLine ? before : before - 1, name);
+        }
+});
+
+const circleOnFront = async (core, x, z) => {
+    const { id: face, normal } = faceToward(core, [0, -1, 0]);
+    return ok(core.run('circle', { center: ft(x, 0, z), radius: FT, normal, face }));
+};
+/** What is drawn on the front of a box before the circle that takes it along, and after it. */
+const IN_ITS_WAY = {
+    'a circle': { before: (core) => circleOnFront(core, 6, 6) },
+    'a line that ends on the front': {
+        before: (core) => ok(core.run('line', { points: [ft(0, 0, 4.5), ft(9, 0, 4.5)] })),
+    },
+    'a window': { after: (core) => ok(core.run('rectangle', { corners: upright(7, 9, 2, 6) })) },
+};
+// Limitation: arched-shape-on-a-single-face
+test('a circle that something touches or crosses takes the side of a solid along, unless a line ends on it', async () => {
+    const far = ft(4.9, 0, 3.2);
+    /** How many of the walls are left that have the lower left corner of the front. */
+    async function wallsLeft(/** @type {{ before?: any, after?: any }} */ { before, after }, withLine) {
+        const core = await createCore();
+        await box(core, 0, 0, 10, 10, 8);
+        await before?.(core);
+        const { faces } = await circleOnFront(core, 6, 4);
+        await after?.(core);
+        if (withLine) await ok(core.run('line', { points: [ft(5.4, 0, 3.2), far] }));
+        await eraseWithOutline(core, faces[0]);
+        if (withLine) {
+            const line = core
+                .edges()
+                .find((e) => [e.start, e.end].some((p) => Math.hypot(...p.map((v, i) => v - far[i])) < 1e-6));
+            await ok(core.run('erase', { entities: [line.id] }));
+        }
+        return core.faces().filter((f) => f.outline.some((p) => Math.hypot(...p) < 1e-6)).length;
+    }
+    for (const [name, way] of Object.entries(IN_ITS_WAY)) {
+        assert.equal(await wallsLeft(way, false), 2, name);
+        assert.equal(await wallsLeft(way, true), 3, name);
+    }
+});
+
 // Limitation: combining-needs-solids
 test('Union, Subtract and Intersect refuse a group that is only an open shape, until it is closed', async () => {
     const core = await createCore();

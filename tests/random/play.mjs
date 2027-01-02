@@ -3,6 +3,7 @@
 // undone and made again, and the document is saved and opened. States are compared by shape, never by id (KC-14).
 import { model } from '../core/helpers.mjs';
 import { createCore } from '../core/seam.mjs';
+import { wrongAfterErase } from './erased.mjs';
 import { make, Table } from './steps.mjs';
 
 /** The core, which reads a state only once: reading takes longer than most edits. */
@@ -208,6 +209,15 @@ class Watch {
     }
 }
 
+/** What the step was to erase is gone, and nothing else. */
+function checkErased(watch, table) {
+    for (const { definition, was, gone } of table.erases) {
+        const wrong = wrongAfterErase(was, gone, table.part(definition));
+        if (wrong)
+            throw watch.failure('leftover', `${definition === 'root' ? 'In the model' : 'In the group'}: ${wrong}`);
+    }
+}
+
 const isWalk = (step) => step.do === 'undo' || step.do === 'redo';
 
 /** One step and its checks. Answers what became of it. */
@@ -223,6 +233,7 @@ async function advance(table, watch, step) {
     let changed = false;
     if (r.ok) changed = watch.made(before, step.do === 'correct', r.message);
     else watch.refused(before, r.message);
+    if (r.ok) checkErased(watch, table);
     if (r.ok && step.do === 'reopen')
         watch.same(watch.states[watch.at - 1], 'reopen', 'A model that is opened again should be the same');
     watch.valid();

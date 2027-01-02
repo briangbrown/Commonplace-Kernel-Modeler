@@ -33,6 +33,11 @@ export class Table {
         this.drawn = null; // the newest face, for the face 'last'
         this.pushed = null; // the newest edit when that was a push, for `correct`
         this.group = null; // the group in which the step edits
+        this.erases = []; // what the step takes from a part: its definition, what it had, and the ids that are to go
+    }
+    /** The faces and lines of a definition. */
+    part(definition) {
+        return { faces: this.core.faces(definition), edges: this.core.edges(definition) };
     }
     face(target) {
         if (target !== 'last') return faceAt(this.core, this.group, meters(target.at), target.toward);
@@ -55,6 +60,30 @@ export class Table {
     }
     run(name, args) {
         return this.core.run(name, { ...args, inside: this.group?.id });
+    }
+    erase(entities) {
+        const definition = this.group?.definition ?? 'root';
+        this.erases = [{ definition, was: this.part(definition), gone: new Set(entities) }];
+        return this.run('erase', { entities });
+    }
+    /** Makes a group of faces and lines. It keeps them and nothing else, and the model keeps nothing that only they had. */
+    async makeGroup(faces, edges) {
+        const was = this.part('root'),
+            taken = new Set([
+                ...faces,
+                ...edges,
+                ...was.faces.filter((f) => faces.includes(f.id)).flatMap((f) => f.edges),
+            ]),
+            stays = new Set(was.faces.filter((f) => !taken.has(f.id)).flatMap((f) => f.edges)),
+            r = await this.run('makeGroup', { faces, edges });
+        if (!r.ok) return r;
+        const { definition } = this.core.read().instances.find((i) => i.id === r.value.instance),
+            others = [...was.faces, ...was.edges].map((x) => x.id).filter((id) => !taken.has(id));
+        this.erases = [
+            { definition: 'root', was, gone: new Set([...taken].filter((id) => !stays.has(id))) },
+            { definition, was, gone: new Set(others) },
+        ];
+        return r;
     }
     /** Edits what the step names, unless one of these things is gone. */
     edit(name, step, args) {
@@ -121,11 +150,19 @@ const MAKE = {
     move: (t, step) => t.transform(step, MOVE(...meters(step.by))),
     turn: (t, step) => t.transform(step, about(meters(step.about), turn(step.axis, step.degrees))),
     scale: (t, step) => t.transform(step, about(meters(step.about), SCALE(...step.by))),
-    erase: (t, step) => t.edit('erase', step),
+    // with `outline`, as a double click selects a face
+    erase(t, step) {
+        if (step.groups) return t.edit('erase', step);
+        const [faces, edges] = [t.faces(step.faces), t.edges(step.edges)];
+        if (!faces || !edges) return GONE;
+        const around = step.outline ? t.part(t.group?.definition).faces.filter((f) => faces.includes(f.id)) : [];
+        return t.erase([...new Set([...faces, ...edges, ...around.flatMap((f) => f.edges)])]);
+    },
     paint: (t, step) => t.edit('paint', step, { color: step.color }),
-    makeGroup(t, { connectedTo }) {
-        const face = t.face(connectedTo);
-        return face ? t.run('makeGroup', { faces: connected(facesOf(t.core, null), face) }) : GONE;
+    makeGroup(t, { connectedTo, edges = [] }) {
+        const [face, lines] = [connectedTo && t.face(connectedTo), t.edges(edges)];
+        if (!lines || (connectedTo && !face)) return GONE;
+        return t.makeGroup(face ? connected(facesOf(t.core, null), face) : [], lines);
     },
     makeUnique: (t, step) => onGroup(t, step, (instance) => t.run('makeUnique', { instance })),
     rename: (t, step) => onGroup(t, step, (instance) => t.run('rename', { instance, name: step.name })),
@@ -152,6 +189,7 @@ function onGroup(t, { group }, run) {
 /** Makes a step. Answers what the operation answered, or that the thing is gone. */
 export async function make(t, step) {
     t.group = step.inside ? groupAt(t.core, meters(step.inside)) : null;
+    t.erases = [];
     if (step.inside && !t.group) return GONE;
     const before = t.pushed;
     if (step.do !== 'correct') t.pushed = null;

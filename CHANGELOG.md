@@ -14,6 +14,9 @@ Its last line says what happens to your work if the site has to go back to the r
 
 - A selected face shows its own color between small blue dots. Its pale blue tint looked like the back of a face.
 - Offset no longer selects the face that it makes. What is selected stays marked while you drag, as long as it is still there.
+- Deleting a shape that you drew on a wall, such as a window or a door, leaves the wall whole, with its own paint. A double click on the shape and then Delete could take the whole wall along. It still does when the shape takes up a whole side of the wall where no other face meets it, when it is as wide and as high as the wall itself, and [in two cases with an arc or a circle](docs/limitations/live/arched-shape-on-a-single-face.md).
+- Delete takes every line that you selected, and no other. Where several faces met, some lines could stay, and a neighboring one could go.
+- A group holds only what you selected. Some lines of a neighboring shape could come along.
 
 ## 0.1.1 (2027-01-01)
 

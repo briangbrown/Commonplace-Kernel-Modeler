@@ -1,0 +1,38 @@
+{
+  "seed": null,
+  "commit": "9204d8d60ecb8c00f49e6a356a022532ee1d4ea5",
+  "failure": {
+    "check": "leftover",
+    "kind": "erase",
+    "step": 3,
+    "message": "In the model: The line [1.981, 7.315, 0.000] to [1.124, 7.315, 0.000] went along, and nobody named it"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[2, 24, 0], [6.5, 24, 0], [6.5, 29, 0], [2, 29, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [2.25, 26.5, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 2
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [4.25, 24, 2.75],
+        "toward": [0, -1, 0]
+      },
+      "from": [0, 0],
+      "to": [0.375, 0.5]
+    },
+    {
+      "do": "erase",
+      "faces": ["last"],
+      "outline": true
+    }
+  ]
+}

@@ -13,9 +13,8 @@ import { difference, differenceAfterUndo, play } from './random/play.mjs';
 const ROOT = path.join(import.meta.dirname, '..'),
     COMMAND = 'tests/random/run.mjs',
     STORED = 'tests/sequences';
-// Twenty short ones that together make every kind of edit. Six of them meet one that is refused after its first step.
-// The last three were chosen for what the others miss: BROKEN holds it.
-const SEEDS = [24, 25, 27, 29, 30, 31, 32, 40, 43, 45, 47, 48, 50, 57, 58, 94, 98, 1042, 1044, 1082];
+// Twenty short ones that together make every kind of edit, and notice each fault in BROKEN. The last three alone do that.
+const SEEDS = [19, 51, 53, 59, 75, 87, 94, 105, 118, 135, 140, 146, 157, 161, 165, 172, 176, 9, 40, 57];
 
 const played = new Map();
 async function playSeed(seed) {
@@ -119,6 +118,11 @@ const BROKEN = {
         'doc.insts.splice(Math.min(at, doc.insts.length), 0, inst);',
         'doc.insts.push(inst);',
         'undo',
+    ],
+    'Delete takes a face along with a shape that was drawn on it': [
+        'stays = new Set(merged.flatMap((plane) => [...plane.faces, ...(taken.has(plane) ? plane.bounds : [])]));',
+        'stays = new Set();',
+        'leftover',
     ],
     'undo keeps the colors that an edit carried to new faces': [
         '                part.colors = before;\n            },\n        );\n    }\n    setColors(',

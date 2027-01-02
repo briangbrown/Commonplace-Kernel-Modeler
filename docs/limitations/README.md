@@ -5,6 +5,7 @@ Each entry links to a page with the cause, and with the work that will end the l
 
 | What does not work | What to do instead |
 | --- | --- |
+| [Deleting a shape can take the wall along, if an arc or a circle is involved](live/arched-shape-on-a-single-face.md) | Undo. Then draw a short line away from the circle, or from a straight side of what has the arc, the shape or the wall. Delete the shape, and delete the line. |
 | [A busy tab can close without asking in Safari and Firefox](live/busy-tab-closes-without-asking.md) | Save a file before you close a tab that says it is not saved. |
 | [Union, Subtract and Intersect need a solid in both groups](live/combining-needs-solids.md) | Close the open shape first. Double-click its group, then push its flat face into a solid, or draw the face that is missing. |
 | [Copied faces and lines become a group](live/copied-faces-become-a-group.md) | Draw each outline on the wall itself. |

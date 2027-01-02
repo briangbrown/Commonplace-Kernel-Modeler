@@ -316,6 +316,7 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
                 const f = q.face(id);
                 return {
                     id,
+                    flat: f.flat && !!f.normal, // one without an area has no normal
                     normal: f.normal,
                     outline: at(f.outline),
                     holes: f.holes.map(at),
@@ -328,7 +329,14 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
             const { q } = part(definition);
             return q.edgeIds().map((id) => {
                 const e = q.edge(id);
-                return { id, start: q.position(e.start), end: q.position(e.end), curve: e.curve, wire: e.wire };
+                return {
+                    id,
+                    start: q.position(e.start),
+                    middle: q.edgePointAt(id, 0.5),
+                    end: q.position(e.end),
+                    curve: e.curve,
+                    wire: e.wire,
+                };
             });
         },
 

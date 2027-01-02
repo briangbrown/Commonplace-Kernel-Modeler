@@ -77,10 +77,7 @@ test('every live entry of the workaround register has a probe', () => {
         .slice(1)
         .filter((entry) => !/^\| Status \| Retired\b/m.test(entry));
     const rows = entries.map((entry) => Number(entry.match(/\d+/)[0]));
-    assert.deepEqual(
-        probes.map((p) => p.row),
-        rows,
-    );
+    assert.deepEqual([...new Set(probes.map((p) => p.row))], rows);
 });
 
 // Runs after the cases, because node:test runs the tests of a file in order.

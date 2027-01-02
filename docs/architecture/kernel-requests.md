@@ -31,6 +31,10 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Released | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
 | [Extract a face without the corners of other lines](#extract-a-face-without-the-corners-of-other-lines) | Open upstream | [1797](https://github.com/commonplace-technologies/kernel/issues/1797) | 6 | [`extract-keeps-corner`](../../tests/kernel-requests/extract-keeps-corner.mjs) |
 | [Erase faces that cross without leaving a point](#erase-faces-that-cross-without-leaving-a-point) | Open upstream | [1794](https://github.com/commonplace-technologies/kernel/issues/1794) | 11 | [`erase-leaves-point`](../../tests/kernel-requests/erase-leaves-point.mjs) |
+| [Push without leaving a point](#push-without-leaving-a-point) | Ready to file | None known | 11 | [`push-leaves-point`](../../tests/kernel-requests/push-leaves-point.mjs) |
+| [Erase every line that is named](#erase-every-line-that-is-named) | Ready to file | None known | 12 | [`erase-keeps-line`](../../tests/kernel-requests/erase-keeps-line.mjs) |
+| [Erase nothing that is not named](#erase-nothing-that-is-not-named) | Ready to file | None known | 12 | [`erase-takes-more`](../../tests/kernel-requests/erase-takes-more.mjs) |
+| [Erase a line in a face that has an arc](#erase-a-line-in-a-face-that-has-an-arc) | Ready to file | None known | None | [`erase-takes-arched-face`](../../tests/kernel-requests/erase-takes-arched-face.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
 | [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
 | [Release old display records](#release-old-display-records) | Open upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
@@ -45,7 +49,7 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Open upstream | [1798](https://github.com/commonplace-technologies/kernel/issues/1798) | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Open upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 
-Nineteen of the 21 cases were run on 0.2.1: the six marked Released are closed, and the other 13 are open.
+Twenty-three of the 25 cases were run on 0.2.1: the six marked Released are closed, and the other 17 are open.
 The two of the MCP server were run by hand, with its newest release 0.2.0 on kernel 0.2.1 and with the kernel's `main` branch at `f4a0990` of 1 January 2027, and are open on both.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
@@ -104,6 +108,38 @@ Erasing two faces that go through each other must leave nothing.
 Today one point stays, where a side of one met the inside of the other.
 Nobody sees it, but it counts as a body that is not closed, so a closed box beside it was no solid to Plumbline, and Explode refused it.
 Erasing the lines one after another leaves no such point.
+
+### Push without leaving a point
+
+A floor can reach into the corner of a box that has lost a side.
+Pushed up past the top of that box, the floor becomes a solid that takes the corner in.
+Its upper end stays as a point that no line reaches, and counts as a body that is not closed.
+
+### Erase every line that is named
+
+One call of `erase` with every face and every line of a shape must leave nothing.
+Today a line stays where three faces met, as at the foot of a wall across a room.
+The answer is `ok`, and the line has another id, so the application cannot tell without looking.
+Plumbline makes a group by erasing everything else from a copy, so a group held lines of the shape beside it ([register row 12](kernel-workarounds.md#workaround-12-erase-leaves-named-lines-and-takes-things-that-nobody-named)).
+
+### Erase nothing that is not named
+
+While `erase` works, it makes one face of two, and one line of two in a row, under the id of either.
+When that id was named, the other goes along.
+So a window that is erased with its outline took the wall along, and a door did not.
+Of two rectangles side by side, erasing one takes the bottom line of the other.
+Plumbline no longer names a face that becomes one with a face that stays, and erases lines in an order in which none is joined to one that stays.
+
+### Erase a line in a face that has an arc
+
+A shape that was drawn on a wall must go without the wall.
+The kernel leaves no face at all, in every order of the lines that was tried, when one of the two faces has four sides of which one is an arc.
+An arched door on a wall that is a single face is such a case, and so are a window on an arched wall and a rectangle over the edge of a round recess, which takes the side of a solid along.
+On the plane z = 0 an arched wall stays, and so does one that is a side of a solid.
+Where a circle lies over a rectangle the order counts, and Plumbline erases the arcs last and together.
+A circle takes the side of a solid along too, when a rectangle that was drawn after it touches it where its line begins and ends, when it was drawn over a line that runs from a side of this face and ends on it, or when another circle touches it.
+Whether these have one cause is not known.
+Plumbline does nothing against the rest, so it is a [known limit](../limitations/live/arched-shape-on-a-single-face.md).
 
 ### Set the color of a face
 

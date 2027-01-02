@@ -274,8 +274,25 @@ const PHRASES = {
             const face = p.side(t);
             p.add(
                 p.chance(0.5)
-                    ? { do: 'erase', faces: [face] }
+                    ? { do: 'erase', faces: [face], outline: p.chance(0.5) }
                     : { do: 'erase', edges: [[...face.at.slice(0, 2), t.z + t.h]] },
+            );
+        },
+    },
+    'group a line': {
+        weight: 1,
+        for: 'loose',
+        make(p, t) {
+            p.add({ do: 'makeGroup', edges: [[...p.side(t).at.slice(0, 2), t.z + t.h]] });
+        },
+    },
+    'take back a shape': {
+        weight: 3,
+        for: 'loose',
+        make(p, t) {
+            p.add(
+                { do: 'rectangle', on: p.chance(0.3) ? top(t) : p.side(t), ...spot(p, 8) },
+                { do: 'erase', faces: ['last'], outline: true },
             );
         },
     },
