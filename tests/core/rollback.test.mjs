@@ -53,11 +53,11 @@ test('refused at the second step: loose edges erased, then their outline makes n
     const core = await createCore();
     const chain = async (points) => ({ points, edges: (await ok(core.run('line', { points }))).edges });
     const flat = await chain([ft(0, 0, 0), ft(4, 0, 0), ft(4, 4, 0), ft(0, 4, 0)]);
-    await ok(core.run('closeChainAsGroup', flat));
-    assert.equal(core.edges().length, 0);
+    await ok(core.run('closeChain', flat));
+    assert.deepEqual([core.faces().length, core.edges().length], [1, 4]);
     await ok(core.undo());
     const bent = await chain([ft(10, 0, 0), ft(14, 0, 0), ft(14, 4, 0), ft(10, 4, 3)]);
-    await takenBack(core, () => core.run('closeChainAsGroup', bent), /not flat/);
+    await takenBack(core, () => core.run('closeChain', bent), /not flat/);
 });
 
 // Limitation: intersect-needs-an-overlap
@@ -99,7 +99,7 @@ test('refused at the third step: two groups moved, then the kernel refuses to fl
     );
 });
 
-test('refused after a step in the kernel: the floor moved to a group, then the kernel refuses the push', async () => {
+test('refused after a step in the kernel: the walls around a floor are pushed up, and then they reach too far', async () => {
     const core = await createCore();
     const {
         faces: [floor],
@@ -109,16 +109,13 @@ test('refused after a step in the kernel: the floor moved to a group, then the k
     const ring = core.faces().find((f) => f.holes.length).id;
     const push = (distance) => core.run('push', { face: ring, distance });
     await ok(push(9 * FT));
-    assert.deepEqual(
-        core.read().instances.map((i) => i.name),
-        ['Floor'],
-    );
+    assert.equal(ft3(core.read().definitions[0].volume).toFixed(2), '297.00');
     await ok(core.undo());
     assert.equal(core.history().redo.length, 1);
     await takenBack(
         core,
-        () => push(1e-6),
-        /a distance other than zero\. What you had undone can no longer be redone\.$/,
+        () => push(2e9),
+        /^That reaches more than .* What you had undone can no longer be redone\.$/,
         { endsRedo: true },
     );
 });

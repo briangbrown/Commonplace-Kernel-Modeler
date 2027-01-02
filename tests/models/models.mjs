@@ -36,7 +36,7 @@ const copy = async (core, instance, matrix) =>
 /** What a model holds, and the edits that draw it. */
 export const models = {
     'walls-with-openings': {
-        holds: 'Walls from an offset ring, with a window and a door, and their floor in a group',
+        holds: 'Walls from an offset ring, with a window and a door, around their floor',
         async draw(core) {
             const ring = await walls(core);
             await ok(core.run('push', { face: ring, distance: 9 * FT }));
@@ -73,7 +73,7 @@ export const models = {
         },
     },
     'rectangle-at-a-corner': {
-        holds: 'A box, and a rectangle that touches it at one corner, in a group of its own',
+        holds: 'A box, and a rectangle that touches it at one corner',
         async draw(core) {
             await box(core, 0, 0, 4, 4, 4);
             await ok(core.run('rectangle', { corners: level(4, 4, 8, 8) }));
@@ -93,7 +93,7 @@ export const models = {
         draw: (core) => ok(core.openSample()),
     },
     'walls-around-a-divided-floor': {
-        holds: 'Walls around a floor of two rooms, one painted: the rooms share a group, so that the walls close',
+        holds: 'Walls around a floor of two rooms, one painted, which stay in their place',
         async draw(core) {
             const ring = await walls(core, async () => {
                 const { faces } = await ok(core.run('line', { points: [ft(10, 0.5, 0), ft(10, 13.5, 0)] }));

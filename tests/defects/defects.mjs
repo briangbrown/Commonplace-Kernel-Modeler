@@ -256,6 +256,15 @@ export const DEFECTS = [
         ],
     },
     {
+        id: 'floor-taken-for-a-wall',
+        title: 'The floor inside walls counts as a face of the solid that the walls are',
+        finding: 'ADR-0051',
+        file: 'src/app.js',
+        find: 'sheets = sheetsIn(q, left, facesOn, body.edgeIds);',
+        replace: 'sheets = [];',
+        caughtBy: ['walls from an offset ring around a floor, then a window and a door, and the floor is raised'],
+    },
+    {
         id: 'push-preview-plain',
         title: 'Push/Pull shows the plain push of the kernel while it is dragged',
         finding: 'BUG-9',

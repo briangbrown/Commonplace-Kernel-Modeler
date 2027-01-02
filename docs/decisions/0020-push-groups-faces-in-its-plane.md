@@ -34,4 +34,4 @@ Closing the base afterwards does not help, because the other half stays attached
 
 ## In the code
 
-- Removed with [ADR-0050](0050-a-push-keeps-the-faces-beside-it.md). Only a floor inside a ring still moves into a group of its own: `clearFloor` in `src/app.js`.
+- Removed with [ADR-0050](0050-a-push-keeps-the-faces-beside-it.md). The floor inside a ring followed with [ADR-0051](0051-no-automatic-groups.md).

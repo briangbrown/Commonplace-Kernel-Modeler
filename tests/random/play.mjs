@@ -67,7 +67,7 @@ function hangingLines({ faces }) {
 /** How much of a volume may come and go with a hanging line: its last digits, because it is summed along the outlines. */
 const ROUNDING = 1e-12;
 /** The steps that can find everything as they would make it. Any other that is accepted changes the model. */
-const MAY_DO_NOTHING = new Set(['line', 'rectangle', 'circle', 'arc', 'closeChainAsGroup', 'makeUnique', 'paint']);
+const MAY_DO_NOTHING = new Set(['line', 'rectangle', 'circle', 'arc', 'closeChain', 'makeUnique', 'paint']);
 
 /** Two states of a part, without the hanging lines that only one of them has. */
 function withoutLostLines(a, b) {

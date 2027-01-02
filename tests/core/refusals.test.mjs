@@ -69,7 +69,7 @@ test('each operation names the verb that it runs, and its edit', async () => {
     const far = 'geometry.too-far';
     for (const [name, options, verb, code = far, on = core] of /** @type {[string, any, string, string?, any?][]} */ ([
         ['line', { points: [ft(9, 9, 0), ft(9, 8, 0)] }, 'draw.line'],
-        ['closeChainAsGroup', { points, edges }, 'erase'],
+        ['closeChain', { points, edges }, 'erase'],
         ['rectangle', { corners: level(40, 0, 42, 2) }, 'draw.rectangle'],
         ['circle', { center: ft(40, 0, 0), radius: FT, normal: UP }, 'draw.circle'],
         ['arc', { start: ft(40, 0, 0), end: ft(42, 0, 0), bulge: ft(41, 1, 0) }, 'draw.arcTwoPoint'],

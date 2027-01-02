@@ -38,6 +38,9 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Unite a solid between two that touch along a line](#unite-a-solid-between-two-that-touch-along-a-line) | Ready to file | None known | 13 | [`unite-loses-solid`](../../tests/kernel-requests/unite-loses-solid.mjs) |
 | [Unite takes curved lines too](#unite-takes-curved-lines-too) | Ready to file | None known | 14 | [`unite-keeps-circle`](../../tests/kernel-requests/unite-keeps-circle.mjs) |
 | [Cut through a wall without marks on the floor](#cut-through-a-wall-without-marks-on-the-floor) | Ready to file | None known | 15 | [`push-marks-floor`](../../tests/kernel-requests/push-marks-floor.mjs) |
+| [Unite a solid that a loose line goes through](#unite-a-solid-that-a-loose-line-goes-through) | Ready to file | None known | 16 | [`unite-with-a-line`](../../tests/kernel-requests/unite-with-a-line.mjs) |
+| [Make a face around a solid](#make-a-face-around-a-solid) | Ready to file | None known | 5 | [`outline-around-a-solid`](../../tests/kernel-requests/outline-around-a-solid.mjs) |
+| [Unite a solid that stands on a floor at a wall](#unite-a-solid-that-stands-on-a-floor-at-a-wall) | Ready to file | None known | None | [`unite-beside-a-floor`](../../tests/kernel-requests/unite-beside-a-floor.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
 | [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
 | [Release old display records](#release-old-display-records) | Built upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
@@ -55,11 +58,11 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Built upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 | [Save and load as typed arrays](#save-and-load-as-typed-arrays) | Ready to file | None known | None | [`save-as-arrays`](../../tests/kernel-requests/save-as-arrays.mjs) |
 
-Twenty-nine of the 31 cases were run on 0.2.2: the six marked Released are closed, and the other 23 are open.
+Thirty-two of the 34 cases were run on 0.2.2: the six marked Released are closed, and the other 26 are open.
 The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
-All 31 were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
-Twelve of the 25 that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
+All but `unite-with-a-line`, `outline-around-a-solid` and `unite-beside-a-floor` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
+Twelve of those that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
 **Not verified:** the upstream issues themselves, which were not read here.
@@ -169,7 +172,27 @@ Plumbline erases it ([register row 14](kernel-workarounds.md#workaround-14-a-cur
 
 A door is pushed through a wall that stands on a floor.
 The floor behind the wall keeps the end of the kernel's cutter as three lines, which divide it, and a later push of it misses that strip or is refused.
-Plumbline erases these lines after every push ([register row 15](kernel-workarounds.md#workaround-15-a-cut-down-to-a-flat-face-leaves-lines-on-it)).
+The same end cuts into a step behind the wall that is narrower than the door, and takes more away than the door holds.
+Plumbline erases these lines after every push, and makes a cut that took too much in another way ([register row 15](kernel-workarounds.md#workaround-15-a-cut-down-to-a-flat-face-leaves-lines-on-it)).
+
+### Unite a solid that a loose line goes through
+
+A pipe starts on a wall, and the line that Follow Me takes as its path goes through the middle of it.
+`unite` then answers `ok`, and leaves the pipe a body of its own.
+Plumbline takes the line away first, and draws it again ([register row 16](kernel-workarounds.md#workaround-16-unite-leaves-a-solid-apart-when-a-loose-line-goes-through-it)).
+
+### Make a face around a solid
+
+A garden is drawn around a house that stands already.
+`draw` makes no face for it, though it makes one with a hole when the garden is drawn first.
+Plumbline ties the outline to the house with two lines and erases them, which takes seconds with many houses and cannot be done at a round one ([register row 5](kernel-workarounds.md#workaround-5-a-closed-outline-makes-no-face-at-the-corner-of-a-solid-or-around-one)).
+
+### Unite a solid that stands on a floor at a wall
+
+Walls stand around a floor, and a solid on that floor touches or crosses a wall.
+`unite` refuses it, because the bottom of the solid would lie on the floor.
+Plumbline has no way around it yet: [the limit](../limitations/live/joining-on-a-floor-is-refused.md) says what a user can do.
+`unite` could take away the piece of the open face that the solid covers, as it does with two faces of solids.
 
 ### Set the color of a face
 

@@ -39,8 +39,8 @@ const BROKEN = [
     {
         what: 'walls that do not close around their floor',
         // their bottom is missing, as after the kernel's push beside other faces
-        find: 'await pushFace(tx, c.part, faceId, by, !!moved)',
-        replace: `await pushFace(tx, c.part, faceId, by, !!moved).then(async (made) => {
+        find: 'await pushFace(tx, c.part, faceId, by)',
+        replace: `await pushFace(tx, c.part, faceId, by).then(async (made) => {
             const { q } = c.part,
                 bottom = q.faceIds().filter((id) => q.face(id).outline.every((v) => !q.position(v)[2]));
             await tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: bottom }));
@@ -48,7 +48,7 @@ const BROKEN = [
         })`,
         model: 'walls-around-a-divided-floor',
         worse: [
-            /^shapes: 1 closed and 1 open in the record, now 0 closed and 2 open$/,
+            /^shapes: 1 closed and 0 open in the record, now 0 closed and 1 open$/,
             /^volume in m³: 8\.41.* now 0$/,
         ],
     },

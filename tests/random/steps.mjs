@@ -120,9 +120,9 @@ const MAKE = {
         return face ? t.run('line', { points: pointsOn(face, [from, to]).points }) : GONE;
     },
     // an outline drawn before, edge by edge
-    closeChainAsGroup(t, { points }) {
+    closeChain(t, { points }) {
         const edges = t.edges(points.map((p, i) => p.map((v, k) => (v + points[(i + 1) % points.length][k]) / 2)));
-        return t.run('closeChainAsGroup', { points: points.map(meters), edges: edges ?? [] });
+        return t.run('closeChain', { points: points.map(meters), edges: edges ?? [] });
     },
     async push(t, step) {
         const face = t.face(step.face);

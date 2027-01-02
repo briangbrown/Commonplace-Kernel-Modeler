@@ -202,7 +202,7 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
     const replace = (label, next) => edit.replaceDocument(label, next, { fits() {} });
     const operations = {
         line: (a) => edit.line(points(a.points), a.closed),
-        closeChainAsGroup: (a) => edit.closeChainAsGroup(points(a.points), a.edges),
+        closeChain: (a) => edit.closeChain(points(a.points), a.edges),
         rectangle: (a) => edit.rectangle(points(a.corners), a.face),
         circle: (a) => edit.circle(vec(a.center), a.radius, vec(a.normal), a.face),
         arc: (a) => edit.arc(vec(a.start), vec(a.end), vec(a.bulge)),

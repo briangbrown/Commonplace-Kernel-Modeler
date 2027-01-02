@@ -44,7 +44,7 @@ const CALLS = [
     { op: 'arc', call: () => ({ start: ft(50, 0, 0), end: ft(54, 0, 0), bulge: ft(52, 1, 0) }) },
     // typed-values.test.mjs has its other targets
     { op: 'arrayCopies', call: () => ({ matrices: [moveBy(0, 50, 0)], follows: 'copy' }), gone: GONE.edit },
-    { op: 'closeChainAsGroup', on: 'edges', call: ({ edges }) => ({ points: OPEN, edges }), gone: GONE.chosen },
+    { op: 'closeChain', on: 'edges', call: ({ edges }) => ({ points: OPEN, edges }), gone: GONE.chosen },
     { op: 'push', on: 'top', call: ({ top }) => ({ face: top, distance: FT }), gone: GONE.face },
     { op: 'inset', on: 'top', call: ({ top }) => ({ face: top, distance: FT }), gone: GONE.face },
     { op: 'transform', on: 'a', call: ({ a }) => ({ instances: [a], matrix: moveBy(1, 0, 0) }), gone: GONE.group },

@@ -108,7 +108,7 @@ A record may improve, and never regress.
 | Number | Rule |
 | --- | --- |
 | Problems that `validate` names, faces and edges that are not drawn | May only become fewer |
-| Solids and open shapes | An open shape may become a solid. Otherwise both stay. |
+| Solids and open shapes, as the kernel counts them: a solid with a flat face or a line on it is open | An open shape may become a solid. Otherwise both stay. |
 | Groups and copies | Stay |
 | Places: the name of each placed group or copy, and the box around it | Stay, as the bounds do. So a copy inside the whole that moved is noticed. |
 | Paint: for each group and color the number of faces, their area and the middle of them | Stays. So a color that went to another face is noticed. |

@@ -189,6 +189,38 @@ test('Union, Subtract and Intersect refuse a group that is only an open shape, u
         }
 });
 
+// Limitation: joining-on-a-floor-is-refused
+test('Union refuses a box that stands on the floor of a room and goes through a wall, until the floor is out of the way', async () => {
+    const core = await createCore();
+    const other = await boxGroup(core, -2, 4, 3, 6, 2);
+    await ok(core.run('rectangle', { corners: level(0, 0, 10, 10) }));
+    await ok(core.run('inset', { face: core.faces()[0].id, distance: FT }));
+    const ring = core.faces().find((f) => f.holes.length);
+    await ok(core.run('push', { face: ring.id, distance: 3 * FT * Math.sign(ring.normal[2]) }));
+    const room = await group(core),
+        before = core.read();
+    const refused = await core.run('boolean', { kind: 'unite', instance: room, other });
+    const advice =
+        /^The bottom of one solid would lie on a flat face beside the other.* Erase that face, try again, then draw it again\.$/;
+    assert.deepEqual([refused.ok, core.read()], [false, before]);
+    assert.match(refused.message, advice);
+    // Explode unites with what is loose, so it says the same
+    await ok(core.run('explode', { instance: room }));
+    assert.match((await core.run('explode', { instance: other })).message, advice);
+    await ok(core.undo());
+
+    // without its floor the walls take the box: 36 × 3, and 5 × 2 × 2 without the piece of 1 × 2 × 2 that is in the wall
+    const inside = core.read().instances.find((i) => i.id === room).definition;
+    const isFloor = (f) => f.outline.every(([x, y, z]) => Math.abs(z) < 1e-6 && Math.min(x, y) > 0.9 * FT);
+    const faces = core
+        .faces(inside)
+        .filter((f) => isFloor(f) && !f.holes.length)
+        .map((f) => f.id);
+    await ok(core.run('erase', { entities: faces, inside: room }));
+    await ok(core.run('boolean', { kind: 'unite', instance: room, other }));
+    assert.equal(shape(core, room).volume, 108 + 20 - 4);
+});
+
 // Limitation: copied-faces-become-a-group
 test('a copied window outline is a group of its own, and pushing it leaves the wall whole', async () => {
     const core = await createCore();
@@ -219,6 +251,26 @@ test('an outline closed with an arc makes a face on its own, and none at the cor
     assert.deepEqual(shape(core), { faces: 6, volume: 64, closed: [false] });
     await eraseLines(core);
     assert.deepEqual(shape(core).closed, [true]);
+});
+
+// Limitation: shape-around-a-round-solid-covers-it
+test('a rectangle around a round solid gets no hole for it, unless it is drawn first', async () => {
+    const holes = [];
+    for (const isFirst of [false, true]) {
+        const core = await createCore(),
+            ground = () => core.run('rectangle', { corners: level(0, 0, 20, 20) });
+        if (isFirst) await ok(ground());
+        const { faces } = await ok(core.run('circle', { center: ft(10, 10, 0), radius: 3 * FT, normal: UP })),
+            [face] = core.faces().filter((f) => f.id === faces[0]);
+        await ok(core.run('push', { face: face.id, distance: 4 * FT * face.normal[2] }));
+        if (!isFirst) await ok(ground());
+        const flat = core.faces().find((f) => f.outline.length === 4 && f.outline.every((p) => Math.abs(p[2]) < 1e-6));
+        holes.push(flat.holes.length);
+        // either way it can be pulled up around the solid: 400, and the 3' of the solid above it
+        await ok(core.run('push', { face: flat.id, distance: FT * Math.sign(flat.normal[2]) }));
+        assert.ok(Math.abs(shape(core).volume - 400 - 27 * Math.PI) < 0.1, `${shape(core).volume}`);
+    }
+    assert.deepEqual(holes, [0, 1]);
 });
 
 // Limitation: explode-needs-closed-solids
@@ -328,7 +380,10 @@ test('Follow Me refuses a profile that is slanted, past the end of its path, too
         [[across(6, 0, 6.1, -1)], /^The profile is not square to the path/],
         [[across(-3, 0, -3, -1)], /not past its end/],
         [[across(6, 0, 6, 5)], /^The profile does not fit around this path/],
-        [[across(6, 0, 6, -1), hole], /^Follow Me takes no profile with a hole yet/],
+        [
+            [across(6, 0, 6, -1), hole],
+            /^Follow Me takes no profile with a hole yet.* draw the hole on the end of what that made/,
+        ],
         [[across(6, 0, 6, -1)], /^$/],
     ])) {
         const core = await createCore();
@@ -356,6 +411,47 @@ test('paint of the second group is lost in a union, a subtraction and an interse
         await ok(core.run('boolean', { kind, instance: first, other: second }));
         assert.deepEqual(paint(core, first), left, kind);
     }
+});
+
+// Limitation: follow-me-needs-a-fitting-profile
+test('a pipe is made by following its outline, and then its hole on the end of that', async () => {
+    const core = await createCore(),
+        upright = (from, to) => [ft(0, from, from), ft(0, to, from), ft(0, to, to), ft(0, from, to)];
+    await ok(core.run('line', { points: [ft(0, 1, 1), ft(10, 1, 1)] }));
+    for (const [from, to] of [
+        [0, 2],
+        [0.5, 1.5],
+    ]) {
+        const { faces } = await ok(core.run('rectangle', { corners: upright(from, to) })),
+            path = core.edges().filter((e) => e.wire);
+        await ok(core.run('followMe', { path: path.map((e) => e.id), profile: faces[0] }));
+    }
+    const { volume, solids, problems } = core.read().definitions.find((d) => d.id === 'root');
+    assert.deepEqual([Number(ft3(volume).toFixed(6)), solids, problems, core.read().instances.length], [30, 1, 0, 0]);
+});
+
+// Limitation: follow-me-needs-a-fitting-profile
+test('a pipe around a closed path is made of two groups with Subtract', async () => {
+    const core = await createCore(),
+        made = [];
+    for (const [from, to] of [
+        [0, 2],
+        [0.5, 1.5],
+    ]) {
+        await ok(core.run('line', { points: level(0, 0, 12, 8), closed: true }));
+        const points = [ft(6, -from, from), ft(6, -to, from), ft(6, -to, to), ft(6, -from, to)],
+            { faces } = await ok(core.run('rectangle', { corners: points })),
+            path = core.faces().find((f) => f.id !== faces[0]).edges; // the rectangle can divide one of them
+        await ok(core.run('followMe', { path, profile: faces[0] }));
+        made.push(await group(core));
+    }
+    // a frame of 2 by 2 and one of 1 by 1 in its middle
+    assert.deepEqual(
+        made.map((instance) => shape(core, instance).volume),
+        [192, 48],
+    );
+    await ok(core.run('boolean', { kind: 'subtract', instance: made[0], other: made[1] }));
+    assert.equal(shape(core, made[0]).volume, 144);
 });
 
 // Limitation: paint-is-lost-when-solids-combine

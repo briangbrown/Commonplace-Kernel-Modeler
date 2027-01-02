@@ -1,5 +1,5 @@
-// A push of a face with others in its plane: they stay where they are, joined to the solid that the push makes, and only the
-// floor inside a ring moves into a group of its own (ADR-0050). Lengths are in feet, and volumes in cubic feet.
+// A push of a face with others in its plane: they stay where they are, joined to the solid that the push makes, also the
+// floor inside a ring (ADR-0050, ADR-0051). Lengths are in feet, and volumes in cubic feet.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { FT, ft, ft3, level, model, moveBy, ok, UP } from './helpers.mjs';
@@ -64,16 +64,13 @@ const ACROSS = [
     ];
 
 // The six measured cases: docs/reviews/2026-12/measurements.md, "D003", table 2.
-const FLOOR = 'The face inside the ring was moved into its own group, “Floor”, so the walls close into a solid.',
-    FLOORS = (n) =>
-        `The ${n} faces inside the ring were moved into one group, “Floor”, so the walls close into a solid.`;
-for (const [what, make, pick, height, volume, message, group] of /** @type {const} */ ([
-    ['a ring around a whole floor', () => ring(), withHole, 9, 297, FLOOR, ['Floor', 1, 0]],
-    ['a ring around a floor in two: BUG-9', () => ring(ACROSS), withHole, 9, 297, FLOORS(2), ['Floor', 2, 0]],
-    ['a ring around a floor in four', () => ring(ACROSS, ALONG), withHole, 9, 297, FLOORS(4), ['Floor', 4, 0]],
-    ['one half of a square: BUG-9', () => divided(10, 10, HALF), withoutHole, 3, 150, '', null],
-    ['a square inside a square', squareInSquare, withoutHole, 3, 48, '', null],
-    ['the face around that square', squareInSquare, withHole, 3, 252, FLOOR, ['Floor', 1, 0]],
+for (const [what, make, pick, height, volume, flat] of /** @type {const} */ ([
+    ['a ring around a whole floor', () => ring(), withHole, 9, 297, 1],
+    ['a ring around a floor in two: BUG-9', () => ring(ACROSS), withHole, 9, 297, 2],
+    ['a ring around a floor in four', () => ring(ACROSS, ALONG), withHole, 9, 297, 4],
+    ['one half of a square: BUG-9', () => divided(10, 10, HALF), withoutHole, 3, 150, 1],
+    ['a square inside a square', squareInSquare, withoutHole, 3, 48, 1],
+    ['the face around that square', squareInSquare, withHole, 3, 252, 1],
 ])) {
     test(`a push of ${what} gives a closed solid of ${volume} ft³, either way, in one undo step`, async () => {
         for (const way of [1, -1]) {
@@ -81,12 +78,15 @@ for (const [what, make, pick, height, volume, message, group] of /** @type {cons
                 before = model(core),
                 steps = core.history().undo.length,
                 face = pick(core);
-            assert.equal(await pushed(core, face, way * height), message);
+            assert.equal(await pushed(core, face, way * height), '');
             solid(core, volume);
             const end = way * height * Math.sign(face.normal[2]),
                 isLevel = (f) => f.outline.every((p) => Math.abs(p[2] - end * FT) < 1e-6);
             assert.equal(core.faces().filter(isLevel).length, 1, 'the way the face looked');
-            assert.deepEqual(groups(core), group ? [group] : []);
+            assert.deepEqual(groups(core), []);
+            // what was beside the face is still there: one of the faces at the ground is the bottom of the solid
+            const atGround = (f) => f.outline.every((p) => Math.abs(p[2]) < 1e-6);
+            assert.equal(core.faces().filter(atGround).length, flat + 1);
             const after = model(core);
             assert.equal(core.history().undo.length, steps + 1);
             await ok(core.undo());

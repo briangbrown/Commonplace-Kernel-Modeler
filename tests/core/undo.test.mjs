@@ -77,7 +77,7 @@ const PLACES = {
         const corners = [ft(0, 0, 0), ft(0, 1, 0), ft(0, 1, 1), ft(0, 0, 1)];
         const [profile] = (await ok(core.run('line', { points: corners, closed: true }))).faces;
         const path = (await ok(core.run('line', { points: [ft(0, 2, 0), ft(4, 2, 0)] }))).edges;
-        return (await ok(core.run('followMe', { path, profile }))).instance;
+        await ok(core.run('followMe', { path, profile }));
     },
     'an opened model': async (core) => {
         const before = await createCore();
@@ -190,15 +190,16 @@ test('an edit of more steps than the kernel has room for makes the list shorter,
 
 test('an edit that makes the list shorter says so after its own words', async () => {
     const core = await createCore();
-    await ok(core.run('line', { points: apart(1)[0] }));
-    await ok(core.run('lines', { lines: apart(KERNEL_CAP - 3, 1) })); // with the next two, all the steps that there is room for
-    await ok(core.run('rectangle', { corners: level(0, 0, 20, 14) }));
-    await ok(core.run('inset', { face: core.faces()[0].id, distance: 0.5 * FT }));
-    const ring = core.faces().find((f) => f.holes.length);
-    const { message } = await core.run('push', { face: ring.id, distance: 2 * FT });
+    const { faces } = await ok(core.run('rectangle', { corners: level(0, 0, 20, 14) })),
+        { instance: inside } = await ok(core.run('makeGroup', { faces }));
+    await ok(core.run('transform', { instances: [inside], matrix: [2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }));
+    await ok(core.run('lines', { lines: apart(1), inside }));
+    await ok(core.run('lines', { lines: apart(KERNEL_CAP - 1, 1), inside })); // all the steps that there is room for
+    const [{ id: face }] = core.faces(core.read().instances[0].definition);
+    const { message } = await core.run('inset', { face, distance: 0.5 * FT, inside });
     assert.equal(
         message,
-        'The face inside the ring was moved into its own group, “Floor”, so the walls close into a solid. The undo list was shortened: it goes back 3 steps now.',
+        'This group is stretched, so the offset is not the same on every side. Measure it with Tape. The undo list was shortened: it goes back 2 steps now.',
     );
 });
 
@@ -339,7 +340,7 @@ test('one of each operation undoes and redoes exactly', async () => {
             chain = r.value.edges;
             return r;
         },
-        closeChainAsGroup: () => core.run('closeChainAsGroup', { points: flat, edges: chain }),
+        closeChain: () => core.run('closeChain', { points: flat, edges: chain }),
         'transform a face': () =>
             core.run('transform', { entities: [faceToward(core, [1, 0, 0]).id], matrix: moveBy(1, 0, 0) }),
         'copy a face': () =>

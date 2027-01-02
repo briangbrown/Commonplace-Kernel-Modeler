@@ -48,7 +48,7 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0033](0033-attribute-tables-and-one-object-envelope.md) | Attributes live in Plumbline's own tables, and one envelope holds the position of every document object | Accepted, in part superseded by [ADR-0045](0045-the-largest-face-decides.md): merged faces | 2027-01-01 |
 | [ADR-0034](0034-stretch-applied-on-entry.md) | A stretch is applied when an object is entered, and a stretched copy of a component then becomes independent | Superseded by [ADR-0043](0043-a-stretched-copy-is-edited-as-it-looks.md) | 2027-01-01 |
 | [ADR-0035](0035-smooth-at-20000-faces.md) | Plumbline stays smooth at 20,000 faces and workable at 100,000 | Accepted | 2027-01-01 |
-| [ADR-0036](0036-beyond-the-founding-brief.md) | Plumbline leaves the founding brief in five places: guides, section planes, nested groups, loose copies and New | Accepted | 2027-01-01 |
+| [ADR-0036](0036-beyond-the-founding-brief.md) | Plumbline leaves the founding brief in five places: guides, section planes, nested groups, loose copies and New | Accepted, in part superseded by [ADR-0051](0051-no-automatic-groups.md): copies of loose shapes stay loose, where D4 allowed it | 2027-01-01 |
 | [ADR-0037](0037-models-and-pictures-first.md) | Plumbline makes models and pictures for now, and printed drawings come later | Accepted | 2027-01-01 |
 | [ADR-0038](0038-a-converter-for-each-foreign-format.md) | SketchUp, DWG and IFC get a converter each, in a later phase | Accepted | 2027-01-01 |
 | [ADR-0039](0039-tool-names-stay.md) | The tools keep the names that SketchUp users know | Accepted | 2027-01-01 |
@@ -62,7 +62,8 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0047](0047-undo-follows-stored-changes.md) | Undo follows stored changes, and the kernel's own undo is a checked shortcut | Accepted | 2027-01-02 |
 | [ADR-0048](0048-the-web-address-may-change.md) | The web address may change, so no design may depend on it | Accepted | 2027-01-02 |
 | [ADR-0049](0049-no-copy-of-the-kernel-source.md) | Plumbline keeps no copy of the kernel's source | Accepted | 2027-01-02 |
-| [ADR-0050](0050-a-push-keeps-the-faces-beside-it.md) | A push leaves the faces beside it in place, and joins solids | Accepted | 2027-01-02 |
+| [ADR-0050](0050-a-push-keeps-the-faces-beside-it.md) | A push leaves the faces beside it in place, and joins solids | Accepted, in part superseded by [ADR-0051](0051-no-automatic-groups.md): the group of a floor inside a ring | 2027-01-02 |
+| [ADR-0051](0051-no-automatic-groups.md) | A tool makes a group only when the user asks for one | Accepted | 2027-01-02 |
 
 ## Adding a record
 

@@ -434,7 +434,7 @@ const PHRASES = {
                     profile: { at: [x, t.y - s / 2, s / 2], toward: [1, 0, 0] },
                 },
             );
-            p.things.push({ ...t, y: t.y - s, d: s, h: s, group: true });
+            p.things.push({ ...t, y: t.y - s, d: s, h: s });
         },
     },
     'undo, and mostly redo': {
@@ -499,7 +499,7 @@ const PHRASES = {
         make(p) {
             const [a, b, c, d] = outline(p.site());
             const points = [a, b, c, [d[0], d[1], p.g.pick([0, 0, 2])]];
-            p.add({ do: 'line', points }, { do: 'closeChainAsGroup', points });
+            p.add({ do: 'line', points }, { do: 'closeChain', points });
         },
     },
 };

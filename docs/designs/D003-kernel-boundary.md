@@ -279,7 +279,7 @@ Beside a flat face, the mode `push` of `offset` gives an open body without a not
 So what the face touches decides: no solid, the mode `wall`; only solids, `push`; both, a solid of its own, united with the model.
 When one gives no solid, the next is tried, and D001-10 warns when none does.
 A solid with flat faces on it counts as closed.
-A floor inside a ring still moves into its own group, with a notice.
+A floor inside a ring stays too, joined to the walls ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
 
 ### The contract suite
 
@@ -391,7 +391,7 @@ The owner accepted both recommendations on 31 December 2026.
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | May a Boolean fall back to facets on a curved wall? | Silently. With a notice. Only on request. | Only on request, in D015's Boolean variants. With a notice until then. |
-| 2 | Is moving a push's neighboring faces into a group acceptable? (ADR-0050 changed it.) | Group them. Refuse the push. Warn only. | Group them, with a notice. |
+| 2 | Is moving a push's neighboring faces into a group acceptable? (ADR-0050 and ADR-0051 changed it.) | Group them. Refuse the push. Warn only. | Group them, with a notice. |
 
 ## Changes after acceptance
 
@@ -406,3 +406,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-02 | No copy of the kernel's source is kept. Before, a mirror held it at each pinned tag, and a fix could be built from it. Changes the Summary, "Pins and upgrades", two risks and D003-10. The early warning stays, and runs the suite on what it builds. | The owner answered "Why do you need a copy? You should have access to the full source history in the repo." [ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md). |
 | 2027-01-02 | A push no longer moves the faces beside it into a group. They stay in place, and solids are joined, in the way that gives a closed solid. The interface names the calls and workarounds of `pushFace`, and its preview on a clone. | The owner's words on [issue #454](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/454): "Make the push pull change as I described." [ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md) quotes them in full. |
 | 2027-01-02 | The counts are those of kernels 0.2.1 and 0.2.2. New are the 22 codes of another kind, `geometry.unlisted`, the kernel's words in a notice, the limits of notices and `undoable`, and lineage of faces first. | Corrections found while building D003-6. |
+| 2027-01-02 | A floor inside a ring no longer moves into a group of its own. | The owner's words on [issue #479](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/479): "In general groups should not be automatically created." [ADR-0051](../decisions/0051-no-automatic-groups.md). |

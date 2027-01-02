@@ -69,8 +69,8 @@ test('a circle drawn again on a face of a box adds no step, and one around a rou
     assert.deepEqual(core.history(), history);
     await undoesAndRedoesAll(core);
     await ok(core.run('push', { face: disk, distance: -FT }));
-    await ok(core.run('circle', circle));
-    assert.equal(core.read().instances.length, 1);
+    const { faces } = await ok(core.run('circle', circle));
+    assert.deepEqual([faces.length, core.read().instances], [1, []]);
 });
 
 test('a push that only moves corners is a step, though the kernel names nothing that it changed', async () => {
@@ -118,7 +118,7 @@ async function drawAround(core, points, inside) {
     const edges = [];
     for (const [i, p] of points.slice(1).entries())
         edges.push(...(await ok(core.run('line', { points: [points[i], p], inside }))).edges);
-    return core.run('closeChainAsGroup', { points: points.slice(0, -1), edges, inside });
+    return core.run('closeChain', { points: points.slice(0, -1), edges, inside });
 }
 test('lines around a face that is there make no second face, also when they divide its edges', async () => {
     const core = await createCore();
@@ -133,29 +133,28 @@ test('lines around a face that is there make no second face, also when they divi
     assert.deepEqual(core.history().undo, ['Rectangle', 'Line']);
 });
 
-test('lines around an opening still close it, in a group', async () => {
+test('lines around an opening still close it', async () => {
     const core = await createCore();
     await box(core, 0, 0, 8, 8, 1);
     const [hole] = (await ok(core.run('rectangle', { corners: level(2, 2, 6, 6, 1) }))).faces;
     await ok(core.run('push', { face: hole, distance: -FT }));
     const rim = level(2, 2, 6, 6, 1);
-    await ok(drawAround(core, [...rim, rim[0]]));
-    const { definition } = core.read().instances[0];
-    assert.equal(core.faces(definition).length, 1);
+    const before = core.faces().length,
+        { faces } = await ok(drawAround(core, [...rim, rim[0]]));
+    assert.equal(faces.length, 1);
+    assert.deepEqual([core.faces().length, core.read().instances], [before + 1, []]);
 });
 
-test('an outline that only touches a box at a corner is drawn in a group of its own, and says so', async () => {
+test('an outline that only touches a box at a corner makes its face, without a group or a word', async () => {
     const core = await createCore();
     await box(core, 0, 0, 4, 4, 4);
     const outline = level(4, 4, 8, 8);
-    assert.deepEqual(await drawAround(core, [...outline, outline[0]]), {
-        ok: true,
-        message: 'The outline only touched the model at a corner, so it was drawn in its own group.',
-        value: { instance: core.read().instances[0].id },
-    });
-    const [root, shape] = core.read().definitions;
-    assert.deepEqual([root.counts.edgeCount, root.closed], [12, [true]], 'the box has none of the lines');
-    assert.deepEqual([shape.name, shape.counts.faceCount, shape.counts.edgeCount], ['Shape', 1, 4]);
+    const drawn = await drawAround(core, [...outline, outline[0]]);
+    assert.deepEqual([drawn.ok, drawn.message, drawn.value.faces.length], [true, '', 1]);
+    const [root, ...groups] = core.read().definitions;
+    assert.deepEqual(groups, []);
+    assert.deepEqual([root.counts.faceCount, root.counts.edgeCount, root.solids, root.problems], [7, 16, 1, 0]);
+    await undoesAndRedoesAll(core);
 });
 
 test('such an outline, drawn while a moved group is edited, stays where it was drawn', async () => {
@@ -163,9 +162,10 @@ test('such an outline, drawn while a moved group is edited, stays where it was d
     const inside = await boxGroup(core, 0, 0, 4, 4, 4);
     await ok(core.run('transform', { instances: [inside], matrix: moveBy(10, 0, 2) }));
     const outline = level(14, 4, 18, 8, 2);
-    const { instance } = await ok(drawAround(core, [...outline, outline[0]], inside));
-    const { definition, matrix } = core.read().instances.find((i) => i.id === instance);
-    const [face] = core.faces(definition);
+    const { faces } = await ok(drawAround(core, [...outline, outline[0]], inside));
+    const [{ definition, matrix }, ...others] = core.read().instances;
+    assert.deepEqual(others, []);
+    const face = core.faces(definition).find((f) => f.id === faces[0]);
     const drawn = face.outline.map((p) => p.map((c, k) => Number((c + matrix[12 + k]).toFixed(6)))).sort();
     assert.deepEqual(drawn, outline.map((p) => p.map((c) => Number(c.toFixed(6)))).sort());
 });

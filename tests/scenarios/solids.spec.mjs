@@ -1,7 +1,7 @@
 // Walls, openings, roofs and other solids, drawn from nothing.
 import { expect, test } from './app.mjs';
 
-test('walls from an offset ring, then a window and a door', async ({ app }) => {
+test('walls from an offset ring around a floor, then a window and a door, and the floor is raised', async ({ app }) => {
     await app.open();
     await app.press('r');
     await app.click([0, 0, 0]);
@@ -26,11 +26,8 @@ test('walls from an offset ring, then a window and a door', async ({ app }) => {
     let m = await app.model();
     expect(m.volume, `ring pushed up 9': 297.00 ft³`).toBeCloseTo(297, 2);
     expect(m, 'walls are closed, no validate problems').toMatchObject({ solids: 1, open: 0 });
-    expect(
-        m.groups.map((g) => [g.name, g.faces]),
-        'the floor went to its own group and the user is told',
-    ).toEqual([['Floor', 1]]);
-    expect(await app.status(), 'the floor went to its own group and the user is told').toMatch(/own group/);
+    expect(m, 'the floor stays, without a group').toMatchObject({ faces: 11, groups: [] });
+    expect(await app.status()).toBe('');
 
     await app.press('r');
     await app.click([4, 0, 3]);
@@ -56,6 +53,16 @@ test('walls from an offset ring, then a window and a door', async ({ app }) => {
     m = await app.model();
     expect(m.volume, `3' × 7' door cut from the ground: 278.50 ft³`).toBeCloseTo(278.5, 2);
     expect(m, 'still closed, no problems').toMatchObject({ solids: 1, open: 0 });
+
+    await app.click([13.5, 2, 0]); // the floor, seen through the door
+    await app.nudge(0, -20);
+    await app.type(`6"`);
+    m = await app.model();
+    expect(m.volume, `floor of 19' × 13' raised by 6": 402.00 ft³`).toBeCloseTo(278.5 + 123.5, 2);
+    expect(m, 'one solid with its walls, in no group').toMatchObject({ solids: 1, open: 0, groups: [] });
+    expect(await app.status()).toBe('');
+    await app.press('Control+z');
+    expect((await app.model()).volume, 'the raise is one step').toBeCloseTo(278.5, 2);
 });
 
 test('box, ridge moved up, circle pushed through', async ({ app }) => {
@@ -101,36 +108,30 @@ test('box, ridge moved up, circle pushed through', async ({ app }) => {
     expect(m, 'closed, no problems').toMatchObject({ solids: 1, open: 0 });
 });
 
-// Limitation: shape-at-a-corner-becomes-a-group
-test('rectangle touching a box at one corner', async ({ app }) => {
+test('a rectangle that touches a box at one corner can be drawn and pulled up like any other', async ({ app }) => {
     await app.open();
     await app.box(4, 4, 4);
-    const before = await app.model();
     await app.press('r');
     await app.click([4.03, 4.03, 0]); // from the ground beside it, because the face under the pointer gives the plane
     expect(await app.snap(), 'starts on the box corner').toBe('Endpoint');
     await app.hover([6, 6, 0]);
     await app.type(`4',4'`);
-    const { groups, ...after } = await app.model(),
-        [{ q }] = (await app.parts()).slice(1);
-    expect(groups, 'the face is in its own group').toHaveLength(1);
-    expect(groups[0], 'the face is in its own group').toMatchObject({ faces: 1 });
-    expect(q.face(q.faceIds()[0]).area / 0.3048 ** 2, 'the face is in its own group').toBeCloseTo(16, 2);
-    expect({ ...after, groups: [] }, 'the box is untouched and no stray outline is left').toEqual(before);
-    expect(await app.status(), 'the user is told').toMatch(/corner/);
-    // usable: enter the group and pull the face up 2'
-    await app.press('Space');
-    await app.click([6, 6, 0], { count: 2 });
-    expect((await app.session()).editing, 'double-click enters the group').toBe(groups[0].id);
+    const drawn = await app.model();
+    expect(drawn, 'the box, and one face with its four lines').toMatchObject({ faces: 7, edges: 16, groups: [] });
+    expect(drawn.volume).toBeCloseTo(64, 2);
+    expect(await app.status()).toBe('');
+    const [{ q }] = await app.parts(),
+        areas = q.faceIds().map((id) => Math.round(q.face(id).area / 0.3048 ** 2));
+    expect(areas, '16 square feet, as each side of the box').toEqual(Array(7).fill(16));
     await app.press('p');
     await app.click([6, 6, 0]);
     await app.nudge(0, -60);
     await app.type(`2'`);
-    const [g] = (await app.model()).groups;
-    expect(g.volume, 'the face pushes into a closed 32.00 ft³ solid').toBeCloseTo(32, 2);
-    expect(g, 'the face pushes into a closed 32.00 ft³ solid').toMatchObject({ solids: 1, open: 0 });
-    await app.press('Escape', 'Escape', 'Escape');
-    expect((await app.session()).editing, 'Escape leaves the group').toBe(null);
+    const m = await app.model();
+    expect(m.volume, 'the box, and a closed solid of 32.00 ft³').toBeCloseTo(64 + 32, 2);
+    expect(m).toMatchObject({ solids: 2, open: 0, groups: [] });
+    await app.press('Control+z', 'Control+z');
+    expect(await app.model(), 'drawing it is one step').toMatchObject({ faces: 6, edges: 12 });
 });
 
 /** A square of 10' that a line divides. */

@@ -37,7 +37,7 @@ Release 0.2.0 moved or removed 121 of its 598 exports (KC-2).
 ## In the code
 
 - The core of the adapter, in `src/core/kernel/`: the kernel models by the id of their definition, the code table, and the results of an edit, its undo and its redo. Most of D1 and D2 is not yet built: `src/app.js` still calls verbs and queries on a model that it gets from the adapter (D003-7 to D003-9, Phase 1).
-- D3 is built in part. The code table is there, and a verb that runs on a definition through `Tx.k` answers a refusal with its code. Verbs on a clone or a new model (Follow Me, parts of Explode and the Booleans, a shape drawn in its own group, a solid that a push makes apart) still give only a sentence, no refusal has the values of its operands, and notices are not passed on: not yet built (D003-7). `tests/contract.test.mjs` proves the table complete. Since kernel 0.2.1 it covers 14 verbs, with the same number of codes.
+- D3 is built in part. The code table is there, and a verb that runs on a definition through `Tx.k` answers a refusal with its code. Verbs on a clone or a new model (Follow Me, parts of Explode and the Booleans, a shape drawn beside a solid, a solid that a push makes apart) still give only a sentence, no refusal has the values of its operands, and notices are not passed on: not yet built (D003-7). `tests/contract.test.mjs` proves the table complete. Since kernel 0.2.1 it covers 14 verbs, with the same number of codes.
 - Facets on request: not yet built (D015-6, Phase 3).
 - `src/packages.ts` holds the kernel imports of the application, and `src/hosts/browser/runner-worker.js` that of the worker.
 - The check that will hold D1, with the other layers ([ADR-0025](0025-layers-and-a-core-of-plain-data.md)): not yet built (D002-2).

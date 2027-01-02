@@ -207,6 +207,36 @@ export const probes = [
                 const alone = accepted(await draw(newModel(K)), name);
                 equal(alone.created.faces.length, 1, `faces of ${name} in a model of its own`);
             }
+
+            // around the bottom of a solid a rectangle makes no face either, and then a tie to one corner makes none
+            const model = await box(K, 4, 4, 8, 8, 0, 3),
+                q = K.query(model),
+                tie = async (from, to) =>
+                    accepted(
+                        await K.draw.line(model, {
+                            points: [
+                                [...from, 0],
+                                [...to, 0],
+                            ],
+                        }),
+                        'a tie',
+                    );
+            const around = accepted(await K.draw.rectangle(model, { corners: rect(0, 0, 12, 12, 0) }), 'around');
+            equal(around.created.faces, [], 'faces of an outline around a solid');
+            equal((await tie([0, 0], [4, 4])).created.faces, [], 'faces with one tie');
+            // the workaround: a second one divides it into two faces, which become one without the ties
+            equal((await tie([12, 12], [8, 8])).created.faces.length, 2, 'faces with two');
+            const ties = q.edgeIds().filter((id) => {
+                const [x, y] = q.edgePointAt(id, 0.5);
+                return Math.abs(x - y) < 1e-9 && (x < 4 || x > 8);
+            });
+            accepted(await K.erase(model, { entityIds: ties }), 'erasing the ties');
+            const ring = q
+                .faceIds()
+                .map((id) => q.face(id))
+                .filter((f) => f.holes.length);
+            equal([ring.length, q.counts().faceCount, wires(q).length], [1, 7, 0], 'the face with its hole');
+            near(ring[0].area, 144 - 16, 'its area');
         },
     ),
 
@@ -546,5 +576,52 @@ export const probes = [
         equal(marks.length, 4, 'the three lines of the cut, one of them in two where the loose line was');
         accepted(await K.erase(model, { entityIds: marks }), 'erasing them');
         near(floor(), [94], 'the floor');
+
+        // the same cutter reaches into a step of 2 by 5 and 1 high at the back of a wall, where a door of 4 by 7 is wider than it
+        const wall = await box(K, 0, 0, 20, 1, 0, 9);
+        accepted(await K.unite(wall, { other: await box(K, 10, 1, 12, 6, 0, 1) }), 'the step');
+        const corners = /** @type {any} */ ([
+            [9, 0, 0],
+            [13, 0, 0],
+            [13, 0, 7],
+            [9, 0, 7],
+        ]);
+        accepted(await K.draw.rectangle(wall, { corners }), 'the door');
+        const { faceId } = K.query(wall).pickFace([11, -9, 3], [0, 1, 0]),
+            { model: door } = accepted(K.extract(wall, { entityIds: [faceId] }), 'the door alone'),
+            cut = wall.clone();
+        accepted(await K.offset(wall, { mode: 'push', faceIds: [faceId], distance: -1 }), 'the push');
+        near(
+            volume(K, wall),
+            190 - 28 - 2 * 0.05 * Math.hypot(4, 7),
+            'the volume, with a piece of the step gone',
+            1e-5,
+        );
+        // the workaround: the door is cut out as a solid of its own
+        accepted(await K.offset(door, { mode: 'push', faceIds: K.query(door).faceIds(), distance: -1 }), 'its solid');
+        accepted(await K.subtract(cut, { other: door }), 'the cut');
+        near(volume(K, cut), 162, 'the volume without the door');
+    }),
+
+    probe(16, 'unite leaves a solid apart when a line goes through it from the face it stands on', async ({ K }) => {
+        // a post of 5 stands on the top of a slab, and a line goes up in its middle, as the path of Follow Me does
+        const united = async (/** @type {number} */ height) => {
+            const model = await box(K, 0, 0, 4, 4, 0, 1),
+                points = /** @type {any} */ ([
+                    [2, 2, 1],
+                    [2, 2, 1 + height],
+                ]);
+            if (height) accepted(await K.draw.line(model, { points }), 'the line');
+            const { notices } = accepted(await K.unite(model, { other: await box(K, 1, 1, 3, 3, 1, 5) }), 'the post');
+            near(volume(K, model), 36, 'the volume');
+            const solids = K.query(model)
+                .bodies()
+                .filter((b) => b.faceIds.length);
+            return [solids.length, notices.length];
+        };
+        equal(await united(5), [2, 0], 'the solids with a line to the top, and the notices');
+        equal(await united(3), [1, 0], 'with a line that ends inside');
+        // the workaround: the line is away while the two are united
+        equal(await united(0), [1, 0], 'without a line');
     }),
 ];
