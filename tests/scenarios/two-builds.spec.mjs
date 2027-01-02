@@ -18,8 +18,11 @@ const mark = (build, name) => `\n(globalThis.parts ??= []).push('${build} ${name
 function make(build, home, folder) {
     for (const name of fs.readdirSync(home))
         if (!LEFT_OUT.has(name)) fs.cpSync(path.join(home, name), path.join(folder, name), { recursive: true });
-    // files of its own, because each gets a mark below: in a copy that tests/defects/run.mjs makes, they are links to the real ones
-    fs.cpSync(path.join(home, 'out'), path.join(folder, 'out'), { recursive: true, dereference: true });
+    // files of its own, because each gets a mark below. In a copy that tests/defects/run.mjs makes, they are links to the real
+    // ones, and cpSync() keeps the links in a folder, also when it is asked not to.
+    fs.mkdirSync(path.join(folder, 'out'));
+    for (const name of fs.readdirSync(path.join(home, 'out')))
+        fs.copyFileSync(path.join(home, 'out', name), path.join(folder, 'out', name));
     fs.symlinkSync(path.join(home, 'node_modules'), path.join(folder, 'node_modules'), 'junction');
     const scripts = ['out/*.js', 'src/app.*', 'src/hosts/browser/{boot,runner-worker}.*'];
     for (const file of fs.globSync(scripts, { cwd: folder }))

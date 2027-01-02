@@ -502,3 +502,33 @@ test('a path that an undo takes away before Follow Me runs does not come back', 
     expect(await app.status()).toMatch(/^Select the path first/);
     expect(await app.contents()).toEqual(before);
 });
+
+// A step of each tool whose box keeps its size after the step, on a cube of 4', up to the moment when a size is typed. Then
+// what is typed, and how the box shows it.
+/** @type {[string, string[], (app: any) => Promise<void>, string, string][]} */
+const STEPS = [
+    ['Push/Pull', ['p'], (app) => app.drag([2, 2, 4], [2, 2, 5]), `2'`, `2'`],
+    ['Move', ['Control+a', 'm'], (app) => app.drag([4, 0, 4], [4, 0, 5]), `2'`, `2'`],
+    ['Rotate', ['Control+a', 'q'], (app) => app.click([2, 2, 4]).then(() => turn(app)), '20', '20.0°'],
+    ['Offset', ['f'], (app) => app.click([2, 2, 4]).then(() => app.hover([3.2, 2, 4])), `1'`, `1'`],
+    ['Scale', ['Control+a', 's'], (app) => app.click([4, 0, 4]).then(() => app.hover([5, -1, 5])), '2', '2.00'],
+];
+/** The rest of a turn: the direction to begin with, and the one to end with. */
+async function turn(app) {
+    await app.click([4, 2, 4]);
+    await app.click([4, 4, 4]);
+}
+for (const [name, keys, step, typed, shown] of STEPS)
+    test(`${name}: the box shows the size that was typed, and no longer the one that the pointer had`, async ({
+        app,
+        page,
+    }) => {
+        const box = page.locator('#vcb');
+        await app.open();
+        await app.box(4, 4, 4);
+        for (const key of keys) await app.press(key);
+        await step(app);
+        await expect(box).not.toHaveText(shown);
+        await app.type(typed);
+        await expect(box).toHaveText(shown);
+    });

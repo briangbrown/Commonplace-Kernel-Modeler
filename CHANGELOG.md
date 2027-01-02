@@ -10,6 +10,10 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Fixed
+
+- After you type a size, the measurements box shows that size. It went back to the size that the pointer had.
+
 ## 0.1.3 (2027-01-02)
 
 This release brings version 0.2.2 of the geometry kernel, and changes nothing else.
