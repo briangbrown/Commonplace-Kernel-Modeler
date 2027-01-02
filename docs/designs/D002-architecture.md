@@ -125,8 +125,8 @@ The owner chose TypeScript on 1 January 2027 ([ADR-0024](../decisions/0024-types
 // base/host.ts: declared in base, implemented by each host, which also wires the layers together.
 interface Host {
   clock: { now(): number }   // milliseconds since 1970, for stamps; never for logic
-  ids: { next(): string }    // never reused; random in the page, and a test may supply its own (form: D010)
-  writer: string             // new at each start, never one this process has used (D003)
+  ids: { next(): string }    // never reused: the writer's name and a count (D010). A test may supply its own
+  writer: string             // the session's name: new and random at each start, never one this process has used (D003)
   flags: Readonly<Record<string, boolean>>   // resolved by the host from D006's flag table
   images?: ImageService      // decoding and encoding pictures (D018, D028)
   runner?: Runner            // the separate worker that reads and converts files from outside (D008-7)
@@ -314,3 +314,4 @@ The owner accepted the recommendation on 1 January 2027.
 | 2027-01-01 | The open question is marked as answered. "Language" says that the owner chose TypeScript, where it said what would follow from the other choice. | The owner answered "Yes, go straight on", which accepts the recommendation, and "Yes, TypeScript". |
 | 2027-01-01 | The row about the kernel says that it was also verified in a worker, in three browser engines. | Measured in the trial of D003-5. |
 | 2027-01-01 | The session, not the calling action, updates the selection. Until D004 replaces them, rule 5 is broken in two ways. This item adds two functions, `fits` of `replaceDocument`, because no listener can refuse a document, and `edited` of `removeIfEmpty`, which answers on the queue, to those that `push`, `transform` and `arrayCopies` already take. And the interim events carry the live transaction and live instances. The units are in `doc`. | Corrections found while building D002-3. |
+| 2027-01-01 | The comments on `ids` and `writer` say that an id is the session's name and a count. | Follows from [ADR-0044](../decisions/0044-ids-are-a-session-name-and-a-count.md), accepted by the owner. |

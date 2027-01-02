@@ -12,7 +12,7 @@
 ## Summary
 
 Objects can be nested, entered, named, tagged, hidden and locked at any depth, and an outliner shows them all.
-Copies of a component change together, and a copy of a group becomes independent at its first edit.
+Copies of a component change together, and a copy of a group is independent from the start.
 Copy and paste work inside a document, then between documents.
 A copied outline stays loose, so a window repeats along a wall, and later an opening component cuts its wall by itself.
 
@@ -42,30 +42,21 @@ A copied outline stays loose, so a window repeats along a wall, and later an ope
 
 ### Components and groups
 
-**Decision: copies of a component always change together, and a copy of a group is separated by its first edit.**
+**Decision: copies of a component always change together, and a copy of a group is a group of its own.**
 
 | | Component | Group |
 | --- | --- | --- |
-| A copy | Shares the definition | Shares it until one is edited |
+| A copy | Shares the definition | Has a definition of its own, with equal content |
 | An edit inside | Changes every copy | Changes this group only |
-| Name | On the component; a copy may have its own too | On each group |
+| Name | On the component; a copy may have its own too | On the group |
 | Make Unique | The selected copies share a new component, "Post 2" | Not needed |
 | Last one erased | Stays in the component list | Gone |
 
 - **Making one.** Both commands take any mix of faces, edges and objects (UX-21). Make Component on a group converts it.
 - **Origin.** The lowest corner of the box, unless the user picks another point. D014-6 sets the directions.
-- **Core rule.** A *shared group* is a group definition placed more than once. The core refuses an edit to it or anything nested in it (`object.shared-group`), except inside a component and when D018 moves an even paint.
-- **Separation.** A tool sends `separate` with the edit, in one transaction:
+- **Cost of a copy.** Equal copies keep one geometry. The first edit of one clones it, with every entity id (D010).
 
-```ts
-commands: [
-  { type: "separate", path, ids },    // gives each shared group on the path a definition of its own, under these ids
-  { type: "push", face, distance },   // face.definition: the new one. A clone keeps its entity ids (D010)
-]
-// An agent must also name a definition version (D004), so it sends `separate` first and batches the two.
-```
-
-**Stretched copies.** D010 makes a stretched copy of a component independent when it is entered, and a notice with Undo says: "“Post” was stretched, so it is now a component of its own, “Post 2”."
+**Stretched copies** stay as they look while they are edited, and every copy follows at its own stretch (D010). A round hole cut in a post stretched to twice its width is round there, and oval in the others.
 
 **Until D016-1 ships,** the interface says "group" for both, and the Groups list shows what the open group holds.
 In Phase 2 copying a group makes it a component (D010-5), so copies edit together as today, and no saved document behaves differently later.
@@ -204,9 +195,9 @@ Not verified: what these rows say about SketchUp.
 
 | # | Decision | Why | Rejected alternative |
 | --- | --- | --- | --- |
-| 1 | Component copies change together. A group separates at its first edit. | Users of SketchUp expect it. | A clone at every copy: 42 ms at 2,400 faces. |
+| 1 | Component copies change together. A copied group is its own from the start. Follows [ADR-0042](../decisions/0042-a-group-is-placed-once.md). | Users of SketchUp expect it, and no command has to ask first. | Sharing until the first edit, which every tool and agent must handle. |
 | 2 | Version 1 groups open, and are listed, as components. | Their copies edit together today. | As groups: copies would silently stop changing together. |
-| 3 | The core refuses edits in a shared group. | One rule for all. | Separation in the tools only. |
+| 3 | Copying a group and Make Unique are one core function: new ids, nested groups copied, nested components shared. | One rule for the user, scripts and agents. | A rule for each command. |
 | 4 | Objects nest and are entered level by level. Follows [ADR-0031](../decisions/0031-definitions-and-instances-that-nest.md) and [ADR-0036](../decisions/0036-beyond-the-founding-brief.md). | Buildings are nested (owner decision 8, FEAT-3). | One level, as today. |
 | 5 | Hidden, locked and tag visibility are document state. | They travel with the file. | Session state, lost at a reload. |
 | 6 | Several tags for each object, none on faces. Departs from SketchUp's single tag (D000 rule 3). | A window belongs to "Level 2" and to "Windows". | One tag. |
@@ -218,12 +209,12 @@ Not verified: what these rows say about SketchUp.
 
 | Concern | Effect |
 | --- | --- |
-| File format | All new data goes into D011's open places. An older release would edit shared groups together, so D016-1 raises `requires.schema`: a barrier release (D006). |
-| Performance | Hiding, tags and locks call no kernel verb. Separating costs one clone for each shared group on the path. A loose copy may take about 5 s, at 2,420 faces and 0.1 s an outline: beyond D007's commit budget, so it shows D004's activity. |
+| File format | All new data goes into D011's open places. An older release edits copied groups rightly too, because each is placed once. |
+| Performance | Hiding, tags and locks call no kernel verb. The first edit of a copied group costs one clone. A loose copy may take about 5 s, at 2,420 faces and 0.1 s an outline: beyond D007's commit budget, so it shows D004's activity. |
 | Security and privacy | Pasted and inserted content is checked like any file. Names and properties show as text. |
 | Accessibility | The outliner works from the keyboard. [D025](D025-accessibility-i18n.md)'s text outline reads the same data. |
-| Help and documentation | The user guide explains components and groups (D027-12). The [glossary](../glossary.md) gains fragment, shared group and opening. |
-| Tests | [D005](D005-quality-engineering.md)'s random edits gain nesting, shared groups and locks. The copy routes join the kernel contract suite. |
+| Help and documentation | The user guide explains components and groups (D027-12). The [glossary](../glossary.md) gains fragment and opening. |
+| Tests | [D005](D005-quality-engineering.md)'s random edits gain nesting, copied groups and locks. The copy routes join the kernel contract suite. |
 | Kernel | `draw`, `offset`, `unite`, `move`, `erase` and `Model.clone`: experimental, stable by 2027-Q2. Verified for this design: copies among 2,420 flat faces; cut and fill on one straight wall. Without them: groups, and hand-cut openings. Missing, requested through D003: a verb that copies faces inside a model. |
 
 ## Risks
@@ -237,8 +228,8 @@ Not verified: what these rows say about SketchUp.
 
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
-| D016-1 | Components and groups at any depth, separation and its core rule, Make Unique, instance names; both made from any mix of faces, edges and objects | 3 | L | D010-6, D011-8, D009-3 | Editing one of two copied groups leaves the other byte-equal, and the same edit sent without `separate` is refused. |
-| D016-2 | Edit context as a path: path bar, entering, leaving, fading, the stretch notice | 3 | M | D016-1, D010-9, D009-4, D007-4 | Three levels deep every gesture works, and a Follow Me result stays at its level. |
+| D016-1 | Components and groups at any depth, independent copies of groups, Make Unique, instance names; both made from any mix of faces, edges and objects | 3 | L | D010-6, D011-8, D009-3 | Editing one of two copied groups leaves the other byte-equal, also when a script sends the edit, and a group copied 100 times is kept, drawn and saved once. |
+| D016-2 | Edit context as a path: path bar, entering, leaving, fading | 3 | M | D016-1, D010-9, D009-4, D007-4 | Three levels deep every gesture works, and a Follow Me result stays at its level. |
 | D016-3 | Hide, isolate and lock, with `visible` behind drawing, picking, snapping and selection | 3 | M | D016-2, D010-8 | A hidden roof is not drawn, picked, snapped to or taken by Select All, and moving a locked object is refused. |
 | D016-4 | Tags and levels, with their panel | 3 | M | D016-3, D010-7, D022-4 | Hiding one of an object's two tags hides it, and Assign to levels sorts a two-level model. |
 | D016-5 | Outliner and component list | 3 | L | D016-4, D007-2 | The four posts are one row that opens to four, every row action works from the keyboard, and the benchmark case meets its budget. |

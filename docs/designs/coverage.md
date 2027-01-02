@@ -17,7 +17,7 @@ These findings are addressed, but not in the way the review recommended.
 | Finding | Design | What the design does instead |
 | --- | --- | --- |
 | COLLAB-5 | [D010](D010-document-model.md) | The root gets a random id, not a reserved one, so that a command queued for a replaced document finds no root to change (decision 1). |
-| BUG-6 | [D010](D010-document-model.md) | A stretch is applied when the stretched instance is entered, not at every stretch (decision 7). |
+| BUG-6 | [D010](D010-document-model.md) | A stretch stays in the placement, and each edit is made true in the stretched copy (decision 7). |
 | UX-8 | [D009](D009-errors-recovery.md) | Errors appear in a status line that wraps and is never hidden, not beside the cursor (decision 3). |
 | OPS-13 | [D009](D009-errors-recovery.md) | An opt-in count of crashes is recommended against, because it needs a service (decision 7). |
 | ARCH-20 | [D009](D009-errors-recovery.md) | A result carries a code and data only. The sentence is made where it is shown (decision 1). |

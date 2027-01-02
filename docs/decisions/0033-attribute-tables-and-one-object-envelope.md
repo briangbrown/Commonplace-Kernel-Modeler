@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0045](0045-the-largest-face-decides.md): merged faces |
 | Date | 2027-01-01 |
 | Source | [D010](../designs/D010-document-model.md) decisions 5 and 6, accepted by the owner's answer "Yes, go straight on" of 1 January 2027 |
 
@@ -45,6 +45,6 @@ This record supersedes ADR-0009.
 
 ## In the code
 
-- Until these items are built, `src/app.js` follows ADR-0009: `Part.colors` maps face ids to colors. `Tx.followColors` gives a new face the color of its source, but reads only the map of the edited model.
+- Until these items are built, `src/app.js` follows ADR-0009: `Part.colors` maps face ids to colors. `Tx.followColors` gives a new face its source's color, from the edited model only.
 - `tests/core/undo.test.mjs` checks paint through a split, undo and redo, and `tests/core/limitations.test.mjs` the losses.
 - Not yet built: colors as the key `paint` (D010-1, Phase 1); objects and anchors (D010-7), the table of keys and the carry rule (D010-8), and, if D018 is accepted, `paint` on that rule (D018-1), all Phase 2.

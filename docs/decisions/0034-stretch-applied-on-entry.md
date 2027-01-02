@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Superseded by [ADR-0043](0043-a-stretched-copy-is-edited-as-it-looks.md) |
 | Date | 2027-01-01 |
 | Source | [D010](../designs/D010-document-model.md) decision 7 and open question 1, accepted by the owner's answer "Yes, go straight on" of 1 January 2027 |
 
@@ -43,7 +43,7 @@ It refused every mirror.
 
 ## In the code
 
-- Not yet built: D2 to D6 (D010-9, Phase 2). The notice of D4: not yet built (D016-2, Phase 3).
+- Never built: D2 to D5. ADR-0043 replaced them first.
 - Until then `enterGroup` in `src/app.js` opens a stretched group as it is, as [ADR-0006](0006-root-model-plus-groups-sharing-definitions.md) D4 says, with the errors of BUG-6. A warning until then: not yet built (D001-10).
 - D1 holds: `ops.transform` changes the matrix of a group. No tool mirrors, and `tools.scale` takes only factors above 0.
 - `bake` already applies a matrix to a copied model, for Explode, Booleans and STEP export. The kernel's refusal stops it when the matrix mirrors.

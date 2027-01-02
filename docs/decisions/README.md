@@ -43,10 +43,10 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0028](0028-messages-travel-as-codes.md) | Messages travel as codes, get their text where they are shown, and never leave on a timer | Accepted | 2027-01-01 |
 | [ADR-0029](0029-drawing-never-undoes-an-edit.md) | A failure to draw never undoes an edit, and a start that failed is followed by a safe one | Accepted | 2027-01-01 |
 | [ADR-0030](0030-self-crossing-transform-refused.md) | A transform that pushes a solid through itself is refused | Accepted | 2027-01-01 |
-| [ADR-0031](0031-definitions-and-instances-that-nest.md) | A document is definitions and instances with random ids, the root is a definition, and definitions nest | Accepted | 2027-01-01 |
+| [ADR-0031](0031-definitions-and-instances-that-nest.md) | A document is definitions and instances with random ids, the root is a definition, and definitions nest | Accepted, in part superseded by [ADR-0042](0042-a-group-is-placed-once.md): copied groups, [ADR-0043](0043-a-stretched-copy-is-edited-as-it-looks.md): stretched copies, and [ADR-0044](0044-ids-are-a-session-name-and-a-count.md): ids | 2027-01-01 |
 | [ADR-0032](0032-version-labels-and-one-resolver.md) | A definition version is named by a label that undo brings back, and one resolver follows faces and edges between versions | Accepted | 2027-01-01 |
-| [ADR-0033](0033-attribute-tables-and-one-object-envelope.md) | Attributes live in Plumbline's own tables, and one envelope holds the position of every document object | Accepted | 2027-01-01 |
-| [ADR-0034](0034-stretch-applied-on-entry.md) | A stretch is applied when an object is entered, and a stretched copy of a component then becomes independent | Accepted | 2027-01-01 |
+| [ADR-0033](0033-attribute-tables-and-one-object-envelope.md) | Attributes live in Plumbline's own tables, and one envelope holds the position of every document object | Accepted, in part superseded by [ADR-0045](0045-the-largest-face-decides.md): merged faces | 2027-01-01 |
+| [ADR-0034](0034-stretch-applied-on-entry.md) | A stretch is applied when an object is entered, and a stretched copy of a component then becomes independent | Superseded by [ADR-0043](0043-a-stretched-copy-is-edited-as-it-looks.md) | 2027-01-01 |
 | [ADR-0035](0035-smooth-at-20000-faces.md) | Plumbline stays smooth at 20,000 faces and workable at 100,000 | Accepted | 2027-01-01 |
 | [ADR-0036](0036-beyond-the-founding-brief.md) | Plumbline leaves the founding brief in five places: guides, section planes, nested groups, loose copies and New | Accepted | 2027-01-01 |
 | [ADR-0037](0037-models-and-pictures-first.md) | Plumbline makes models and pictures for now, and printed drawings come later | Accepted | 2027-01-01 |
@@ -54,6 +54,10 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0039](0039-tool-names-stay.md) | The tools keep the names that SketchUp users know | Accepted | 2027-01-01 |
 | [ADR-0040](0040-editing-together-is-a-goal.md) | Editing together is a goal, and nothing built before it may rule it out | Accepted | 2027-01-01 |
 | [ADR-0041](0041-own-scripts-agents-and-extensions.md) | Users run their own scripts and agents, several at once, and can let in other people's code | Accepted | 2027-01-01 |
+| [ADR-0042](0042-a-group-is-placed-once.md) | A group is placed once, and a copy of it is a group of its own | Accepted | 2027-01-01 |
+| [ADR-0043](0043-a-stretched-copy-is-edited-as-it-looks.md) | A stretched copy is edited as it looks, and only Make Unique separates a copy | Accepted | 2027-01-01 |
+| [ADR-0044](0044-ids-are-a-session-name-and-a-count.md) | Ids are the session's random name and a count | Accepted | 2027-01-01 |
+| [ADR-0045](0045-the-largest-face-decides.md) | Where faces merge, the largest decides what the new one carries | Accepted | 2027-01-01 |
 
 ## Adding a record
 

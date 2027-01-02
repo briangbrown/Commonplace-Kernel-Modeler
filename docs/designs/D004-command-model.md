@@ -83,7 +83,9 @@ interface HandlerContext {
   newId(): Id                // the next id the command supplied, else one from host.ids; kept with the command
 }
 
-interface Command { type: string; ids?: Id[]; [argument: string]: unknown }   // ids: for the records it creates
+interface Command { type: string; ids?: Id[]; at?: Id[]; [argument: string]: unknown }
+// ids: for the records it creates. at: the copy it is made in, as an instance path, which the page always fills inside
+// an object: points and lengths are true there (D010). Without it, they are in the definition's own coordinates.
 // { type: "push", face: { definition, kind: "face", id, version }, distance: 0.9144 }
 // From D014-7, erase, transform and arrayCopies also take placed document objects, of any type.
 
@@ -128,7 +130,7 @@ interface Previewed { previews: Preview[]; base: Record<Id, Id> }               
 - **Targets.** A command names its definition, and entities by reference (D010, API-18). A stored, agent or remote source must give the definition version.
 - **Frames.** Points are in the frame of the named definition. The tool converts, as `toLocal` does today.
 - **Ids.** The issuer may supply the ids of the records a command creates. The core mints the rest, and the value returns them all, in a fixed order (API-9).
-- **Actions.** A command never touches the session. The action that issues it then selects what was made, or enters a stretched instance (D010). Undo therefore restores no selection (API-16).
+- **Actions.** A command never touches the session. The action that issues it then selects what was made. Undo therefore restores no selection (API-16).
 - **Log.** `log()` serves macros and tests only: nothing recovers or synchronizes by replay (D000). The kernel's own edit list is unused (API-17).
 
 ### Checks and results
@@ -257,7 +259,7 @@ interface HistoryEntry {               // replaces the closures of Tx
 // The limits, each named once in core/commands.
 const UNDO_STEPS = 48                  // steps in one actor's undo list; a batch counts as one
 const KERNEL_STEPS_PER_DEFINITION = 48 // kernel steps of one transaction on one definition
-const KERNEL_STEPS_PER_COMMAND = 3     // D001; a copy of loose geometry (D016-6) may use all 48.
+const KERNEL_STEPS_PER_COMMAND = 3     // D001; two more in a stretched copy (D010); a copy of loose geometry (D016-6) may use all 48.
                                        // A new definition's kernel history holds UNDO_STEPS × 3 steps.
 ```
 
@@ -370,3 +372,4 @@ The owner accepted both recommendations on 1 January 2027.
 | --- | --- | --- |
 | 2027-01-01 | Both open questions are marked as answered. A sentence that repeated the dependency of D004-3 on D009-1 is gone, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter text changes no meaning. |
 | 2027-01-01 | "Or 25 Offsets" is gone from Limits: since kernel 0.2.1 an offset costs one kernel step. | A correction found in the upgrade to kernel 0.2.1. |
+| 2027-01-01 | A command can name the copy it is made in (`at`), and may use two more kernel steps in a stretched one. Entering a stretched instance is no longer a command. | Follows from [ADR-0043](../decisions/0043-a-stretched-copy-is-edited-as-it-looks.md), the owner's answer on stretched copies. |

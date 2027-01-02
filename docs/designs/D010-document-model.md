@@ -15,7 +15,7 @@ A document becomes plain data: identity, settings, definitions, instances and do
 The root is a definition, and instances are records of their own that can nest.
 One resolver carries a reference to a face, edge or vertex through later edits, or refuses it as stale.
 One attribute mechanism and one object envelope serve tags, materials, scenes, guides, section planes and annotations.
-Ids are random and safe across sessions and people.
+Ids are safe across sessions and people.
 
 ## Problem
 
@@ -89,7 +89,7 @@ interface Document {
 }
 interface Definition {
   id: Id
-  kind: "root" | "component" | "group"
+  kind: "root" | "component" | "group"   // a group is placed exactly once
   name?: string                          // components only
   version: Id                            // the current definition version
   faces: Record<string, Attributes>      // by kernel face id; today: Part.colors, under the key "paint"
@@ -144,15 +144,15 @@ interface Settings {                     // declared keys, changed only by comma
 
 ### Ids
 
-**Every id is random, minted by its creator and opaque to readers.**
+**Whoever creates something gives it its id, without asking anyone, and no reader takes an id apart.**
 
 | Id | Form |
 | --- | --- |
-| Every record and version label | 20 characters of a 32-symbol lowercase alphabet: 100 random bits, safe as a file name. |
-| Kernel writer, new at each start (D002) | A lowercase letter `a` to `y`, then 11 lowercase letters or digits. The kernel puts it at the start of every entity id (D003). |
+| The session's name, new at each start (D002) | A lowercase letter `a` to `y`, then 11 random lowercase letters or digits. As the kernel's *writer* it begins every entity id (D003). |
+| Every record and version label | That name, a hyphen and a count: `kq3v9x0a7m2c-1f`. |
+| The document | 20 random characters. |
 
 An entity id is unique only within its definition, because `Model.clone()` keeps ids.
-Against the kernel's 8-character tag, that adds 1.5% to a compressed 2,400-face save ([measured](../reviews/2026-12/measurements.md)).
 Two runs given the same ids and writer made the same entity ids (API-9, measured).
 
 ### Entity references and the resolver
@@ -187,10 +187,11 @@ type Source = string | { definition: Id; id: string }   // an id in the parent d
 
 ### Definition versions and document versions
 
-**A definition version is a random label that names content: the kernel model and its entity attributes.**
-A commit that changes either gives a new label, and undo and redo return to the labels they restore.
+**A definition version is a label that names content: the kernel model and its entity attributes.**
+A commit that changes either gives a new label.
+Undo and redo return to the labels they restore, with byte-equal content (measured).
 Equal labels mean equal content, which answers "did this change?" without a save (API-9).
-Kernel undo and redo restored byte-equal content, 8 of 8 times (measured).
+A copied group or a component made unique starts with its original's label, and equal content is kept, drawn and saved once.
 
 A document version is the document record as it was, labeled the same way, with one label per definition.
 Moving an instance changes the document version and no definition version (COLLAB-10).
@@ -202,13 +203,13 @@ Moving an instance changes the document version and no definition version (COLLA
 | Kind | Name | Lives until |
 | --- | --- | --- |
 | Component | On the definition, unique among components | A purge command removes it. It may have no instance. |
-| Group | On each instance | Its last instance is removed, in the same transaction. |
+| Group | On its instance | Its instance is removed, in the same transaction. |
 
-Copies of a group may share its definition (D016).
-No definition is dropped at save, and new names are chosen among those present (ARCH-24).
+A copied group gets new ids throughout, nested groups included. Components in it stay shared.
+No save drops a definition, and new names are chosen among those present (ARCH-24).
 A component name that repeats in a version 1 file gains a number.
 An instance made inside a definition is placed in it, never at the top (DATA-7).
-A version 1 file cannot hold kinds, nesting or document objects, so a flag hides them (D006-7) until D011 writes version 2.
+Version 1 files cannot hold kinds, nesting or document objects: a flag hides them (D006-7) until D011 writes version 2.
 
 ### Attributes and document objects
 
@@ -219,8 +220,8 @@ interface AttributeKey {                 // one row of the attribute table, in t
   key: string                            // "paint"; an extension's is "<namespace>:<key>"
   on: ("face" | "edge" | "definition" | "instance" | "object")[]
   value: Schema
-  carry: "first-source" | "none"         // what an entity that lacks the key takes from its sources;
-                                         // a key with a colon is always "first-source", with or without a row
+  carry: "source" | "none"               // whether a face or edge takes the value of what it came from;
+                                         // a key with a colon always does, with or without a row
   owner: string                          // the design that owns its meaning
 }
 // First key: paint, today's color; D018 moves its carry onto this rule.
@@ -228,7 +229,8 @@ interface AttributeKey {                 // one row of the attribute table, in t
 ```
 
 A change to one face's entry gives a new definition version (COLLAB-16).
-At commit, an entity that lacks a key takes it from its first source that has it, in either operand of a Boolean (the kernel names the operand, measured).
+At commit, a new face or edge takes a carried key from its source, in either operand of a Boolean.
+Where several became one, the largest decides, also when it has no value ([ADR-0045](../decisions/0045-the-largest-face-decides.md)).
 
 Every document object shares one envelope, and its feature design fixes only its `data`.
 Positions live only in `matrix` and `anchors`, so the core can move any object when geometry is grouped, exploded or stretched.
@@ -241,21 +243,16 @@ A detached anchor keeps its point, loses its `ref` and is named in the change re
 
 ### Placements
 
-**An instance's matrix may scale, mirror or stretch, but geometry is never edited in a stretched frame.**
+**An instance's matrix may scale, mirror or stretch, and an edit is true in the copy where it is made.**
 
 - **Rigid, or scaled** by one factor *s*: lengths, areas and volumes inside read times *s*, *s*² and *s*³.
 - **Mirrored:** edited like any other. Explode and Booleans are refused while they would have to mirror geometry.
-- **Stretched,** by the Scale tool's side grips, or skewed by a stretched parent: entered only once the stretch is applied.
+- **Stretched,** by the Scale tool's side grips, or skewed by a stretched parent: edited as it looks ([ADR-0043](../decisions/0043-a-stretched-copy-is-edited-as-it-looks.md)).
 
-A stretch does not keep right angles.
-A push on a sloped face would come out skewed, and no correction makes it true (BUG-6).
-Entering a stretched instance applies the stretch to its definition, with `transformEntities` and as one undoable step, and leaves rotation, reflection and position in the matrix.
-Child instances and placed objects take the stretch in their matrices and points.
-An instance that shares its definition first gets its own.
-If undo restores the stretch, the session leaves the instance (D002).
-
-This replaces the warning of D001-10.
-On six small shapes the kernel applied 22 of 24 such maps with every id kept, and refused every mirror (measured).
+A command names the copy it is made in (`at`, D004), and its points and lengths are true there.
+The transaction stretches the definition as that copy is (`transformEntities`), edits it and takes the stretch back, which was exact on six shapes (measured). What it places there takes the inverse in its matrix.
+So results are true (BUG-6), entering changes nothing, and every copy follows at its own stretch.
+While a stretched copy is open, the adapter keeps a stretched model for previews and sizes.
 
 ### Invariants
 
@@ -264,24 +261,24 @@ On six small shapes the kernel applied 22 of 24 such maps with every id kept, an
 1. No id is used twice, and no instance places the root.
 2. Every `parent` and `definition` exists, and no definition contains itself or nests deeper than 32.
 3. A matrix is 16 finite numbers with the last row 0, 0, 0, 1, and does not flatten: its determinant is not zero.
-4. Every group definition has an instance, and component names are unique (from D010-5).
+4. Every group definition has exactly one instance, and component names are unique (from D010-5).
 5. Every face or edge with attributes exists, and a known key holds a valid value.
 6. Every stored reference carries the current definition version, or its anchor is detached.
 
-Assumption: 32 levels and 256 steps are ample.
+Assumption: 32 levels and 256 steps suffice.
 
 ## Decisions
 
 | # | Decision | Why | Rejected alternative |
 | --- | --- | --- | --- |
 | 1 | The root is an ordinary definition with a random id; instances are records in one table. | A command queued for a replaced document finds no root to change (ARCH-7). | A reserved root id (COLLAB-5). Instances kept inside geometry. |
-| 2 | Ids are random: 100 bits for records, a 12-character writer per session. | No coordination, and no clock in a file. | Clock and counter. The kernel's own tag: two sessions in one hour share it once in 46,656 (DATA report, Opportunities). |
+| 2 | Ids are the session's random name and a count ([ADR-0044](../decisions/0044-ids-are-a-session-name-and-a-count.md)). | No coordination, no clock in a file, and half the size ([measured](../reviews/2026-12/measurements.md)). | A random id for each record. Clock and counter. The kernel's own tag: too short (ADR-0031). |
 | 3 | A definition version's label names content; bytes and a hash are made later. Undo returns to the earlier label. | A label is free at commit; saving and hashing 2,400 faces takes about 17 ms (D000's measurement). | A content hash. A counter, which two people would both advance. |
 | 4 | One resolver, over lineage kept for 256 steps. | The lineage of a local edit took 0.5 to 2.1 kB (measured). | Bare ids with the edit context. Matching by shape. |
 | 5 | Attributes live in Plumbline's tables; the kernel record holds geometry and ids only. | No public verb sets the kernel's face `color` or `tags`, and the internal one lost a color on redo (KA-5). | The kernel's face record now. A map replaced whole ([ADR-0009](../decisions/0009-face-colors-kept-by-the-application.md)). |
 | 6 | One envelope holds every object's positions; `data` waits for each feature design. | One mechanism serves ten features (FEAT-8). | A table per feature. Fixing every shape now. |
-| 7 | Stretch is applied when an instance is entered. Scaled and mirrored placements stay. | Edits in a stretched frame cannot be true. Mirrored copies are daily work (FEAT-10). | Editable stretched frames, as in SketchUp (not verified). Applying at every stretch: about 2.5 s for 2,400 faces (measured), and copies leave their component. |
-| 8 | Any definition nests any other. Components stay until purged; a group's definition leaves with its last instance. | Real projects nest (owner decision 8). Nothing lingers unseen or is lost at save (ARCH-24, COLLAB-5). | One level, as today. Dropping unused definitions at save. |
+| 7 | A stretched copy is edited as it looks, and every copy follows ([ADR-0043](../decisions/0043-a-stretched-copy-is-edited-as-it-looks.md)). Mirrored placements stay. | Nothing jumps, results are true, and no copy is separated unasked. Mirrored copies are daily work (FEAT-10). | Applying the stretch on entry, in a definition of its own. Edits in the unstretched geometry: skewed. |
+| 8 | Any definition nests any other. Components stay until purged; a group's definition leaves with its instance. | Real projects nest (owner decision 8). Nothing lingers unseen or is lost at save (ARCH-24, COLLAB-5). | One level, as today. Dropping unused definitions at save. |
 
 ## Cross-cutting effects
 
@@ -289,7 +286,7 @@ Assumption: 32 levels and 256 steps are ample.
 | --- | --- |
 | File format | This design fixes what version 2 must hold, and D011 writes it. |
 | Performance | The resolver and the attribute and anchor passes read only what a commit reported. |
-| Security and privacy | New ids and writers hold no clock, device or personal data. The depth limit and the caps of [D008](D008-security-privacy.md) bound nested files. |
+| Security and privacy | Ids hold no clock, device or personal data. The depth limit and the caps of [D008](D008-security-privacy.md) bound nested files. |
 | Accessibility | Instance and component names label the text outline of [D025](D025-accessibility-i18n.md). |
 | Help and documentation | The [glossary](../glossary.md) gains anchor, attribute, placement class and writer. |
 | Tests | The checker runs after every transaction in the suite ([D005](D005-quality-engineering.md)). Tests take references through random edits and undo. |
@@ -301,7 +298,7 @@ Assumption: 32 levels and 256 steps are ample.
 | --- | --- |
 | Kernel lineage has gaps, such as a face that only gained a hole (measured). | Kept ids carry identity, and D010-3 tests each case. |
 | Not verified: lineage on curved faces and after Follow Me; costs above 2,400 faces. | D010-3 probes them first. |
-| Applying a stretch is slow, and the kernel refuses one that moves no vertex. | It runs once, on entry. Adding a shift and taking it back worked (measured), and joins the [workaround register](../architecture/kernel-workarounds.md). |
+| An edit in a stretched copy takes longer: under 0.1 s at 96 faces, 6 to 7 s at 2,400 (measured). | If the benchmark needs it, the adapter keeps the model stretched until the copy is left. |
 | The model is fixed before most features that use it are designed. | Only the envelope is fixed, and D011 migrates. |
 
 ## Work items
@@ -309,22 +306,22 @@ Assumption: 32 levels and 256 steps are ample.
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
 | D010-1 | Plain-data document: schemas, mapping from `doc` and `Part`, invariant checker | 1 | M | D002-6, D003-6 | The suite passes unchanged, `structuredClone` copies the open document, and the checker passes after every scenario, one of which merges a painted face. |
-| D010-2 | Ids from the host replace `newId`; the writer's form; document id and name | 1 | S | D010-1 | With supplied ids two runs of a script give the same ids, and no new id holds a clock value. |
+| D010-2 | Ids from the host replace `newId`; the session's name; document id and name | 1 | S | D010-1 | With supplied ids two runs of a script give the same ids, and no new id holds a clock value. |
 | D010-3 | Definition and document version labels; lineage steps; this design's lineage cases in the kernel contract suite | 1 | M | D010-1, D003-1 | After commit, undo and redo, each label is the one the commit gave, and a divided face's step names both pieces. |
 | D010-4 | Entity references and the resolver; selection and edit context hold them | 1 | M | D010-3, D002-7 | For API-18's box and copy a selected face names its definition, a reference read before a split resolves to both pieces, and one to an erased face is refused. |
 | D010-5 | Component and group kinds; unused group definitions removed; purge; unique component names; until D016-1 a copied group becomes a component | 2 | M | D010-1, D004, D006-7 | After three groups are made and erased (ARCH-24) no group definition remains, undo restores each, and two group copies still change together. |
 | D010-6 | Nesting: any definition as `parent`, cycle and depth checks, nested instances drawn, picked, and entered by today's double-click ([D016](D016-objects.md) completes entering) | 2 | L | D010-5 | A document three levels deep passes the checker and draws every level, the Groups list shows what the open group holds, exports include nested instances, a copy made inside a group stays in it, and closing a cycle is refused. |
 | D010-7 | Document objects: envelope, kept unknown data, anchors updated at commit | 2 | M | D010-4, D004, D006-7 | An object of an unknown type survives edits unchanged, and an anchor follows a split and a replaced corner, moves with an exploded group and detaches at an erase. |
-| D010-8 | Attribute table and carry rule, across both operands of a Boolean | 2 | M | D010-4, D004 | With a test key on every face of both operands, union, subtract, intersect and explode leave each face its source's value, also for a key with a colon and no row. |
-| D010-9 | Placement classes: stretch applied on entry; mirrored instances refused in Explode and Booleans | 2 | M | D010-6, D010-7 | Entering the stretched cube of BUG-6 shows 32 ft², 8', 128 ft³ and a round circle, and exploding a mirrored instance is refused with its own code. |
+| D010-8 | Attribute table and carry rule, across both operands of a Boolean, the largest face deciding | 2 | M | D010-4, D004 | With a test key on every face of both operands, union, subtract, intersect and explode leave each face its source's value, also for a key with a colon and no row, and a merged face has the larger one's. |
+| D010-9 | Placement classes: edits true in a stretched copy; mirrored instances refused in Explode and Booleans | 2 | M | D010-6, D010-7 | Inside the stretched cube of BUG-6 sizes read 32 ft², 8' and 128 ft³, a circle drawn there is round, its other copy follows, and entering alone changes nothing. Exploding a mirrored instance is refused with its own code. |
 
 ## Open questions
 
-The owner accepted both recommendations on 1 January 2027.
+The owner accepted both recommendations on 1 January 2027, and changed the first the same day (ADR-0043).
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| 1 | What happens when a stretched copy of a component is entered? | It becomes independent and takes the stretch. Its definition opens unstretched, apart from the model. It stays editable, with some untrue sizes. | Independent, with a notice (D016). |
+| 1 | What happens when a stretched copy is entered? | It becomes independent. It opens unstretched. It stays as it looks. | It stays as it looks. |
 | 2 | Should a file record who made each document version? | Never. When a display name is set. Always. | When a name is set (owner decision 2). |
 
 ## Changes after acceptance
@@ -333,3 +330,6 @@ The owner accepted both recommendations on 1 January 2027.
 | --- | --- | --- |
 | 2027-01-01 | Both open questions are marked as answered. Three sentences lost five words between them, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts the recommendations. The shorter wording changes no meaning. |
 | 2027-01-01 | The units are part of `doc`, and no longer of `state`. | A correction found while building D002-3. |
+| 2027-01-01 | A group is placed exactly once. A copy gets a definition of its own at once, and shares the stored content by its version label until one is edited. Before, copies shared the definition until the first edit. | The owner answered "yes change D010 and D016 as you suggest". [ADR-0042](../decisions/0042-a-group-is-placed-once.md). |
+| 2027-01-01 | A stretched copy is edited as it looks, and every copy follows. Before, entering it applied the stretch and made a shared copy independent. Changes decision 7, "Placements", question 1 and D010-9. | The owner answered "It seems like keeping it scaled while editing would be the most intuitive and not creating an independent instance unless an explicit make independent or whatever the command name would be is called." [ADR-0043](../decisions/0043-a-stretched-copy-is-edited-as-it-looks.md). |
+| 2027-01-01 | Records and version labels get the session's name and a count, where they had 20 random characters. Changes the Summary, decision 2 and "Ids". Where faces or edges merge, the largest decides, where the first with a value did. | The owner answered "The paint and short id recommendations seem reasonable." [ADR-0044](../decisions/0044-ids-are-a-session-name-and-a-count.md), [ADR-0045](../decisions/0045-the-largest-face-decides.md). |
