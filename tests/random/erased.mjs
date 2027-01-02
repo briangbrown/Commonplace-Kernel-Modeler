@@ -29,6 +29,16 @@ const middleOf = ({ start, middle }) => [
     start.map((v, i) => (v + middle[i]) / 2),
     Math.hypot(...start.map((v, i) => v - middle[i])) / 2,
 ];
+/** How long a line is. An arc is twice as long as its half, of which the chord and the radius are known. */
+function lengthOf({ start, middle, end, curve }) {
+    const far = (p, q) => Math.hypot(...p.map((v, i) => v - q[i]));
+    if (curve === 'line') return far(start, end);
+    if (isClosed({ start, end })) return Math.PI * far(start, middle);
+    const half = far(start, middle),
+        height = Math.sqrt(Math.max(0, half ** 2 - (far(start, end) / 2) ** 2)),
+        radius = half ** 2 / (2 * height);
+    return 4 * radius * Math.asin(half / (2 * radius));
+}
 /** The box around faces of one plane, as its smallest corner and its largest one turned round, so that a larger box has smaller numbers. */
 function boxOf(faces, edges) {
     const [{ normal }] = faces;
@@ -48,7 +58,8 @@ function boxOf(faces, edges) {
  * The faces that are to be whole again, because only shapes went that were drawn on them: sets of faces in one plane that
  * named lines divide, each with the lines around it that were named and are to stay all the same.
  * - One of the faces is the wall around the shapes: nobody named it, or all of its lines. A wall that was named itself
- *   goes, with all that is in it, unless a face that was not named reaches as far as it.
+ *   goes, with all that is in it, unless a face that was not named reaches as far as it. It is named itself when it
+ *   reaches as far as the plane, and has most of its sides.
  * - The named lines around it are of outlines that were named whole. Each is where another face meets this plane that is
  *   to stay, or in line with the rest of a side.
  */
@@ -69,12 +80,15 @@ function wholeAgain({ faces, edges }, isNamed) {
                 for (const g of beside(line)) plane.add(g);
         return [...plane];
     };
+    const sidesOf = (them) => edges.filter((e) => !dividing.includes(e) && them.some((f) => f.edges.includes(e.id))),
+        along = (them) => sidesOf(them).reduce((sum, e) => sum + lengthOf(e), 0);
     const hasWall = (plane) => {
         const all = boxOf(plane, edges),
             asFarAsAll = plane.filter((f) => boxOf([f], edges).every((v, i) => v < all[i] + NEAR));
         return (
             plane.some((f) => !isNamed(f) && !outlined.includes(f))
-            && (!asFarAsAll.length || asFarAsAll.some((f) => !outlined.includes(f)))
+            && (asFarAsAll.some((f) => !outlined.includes(f))
+                || !asFarAsAll.some((f) => 2 * along([f]) > along(plane) + NEAR))
         );
     };
     /** Whether a side on which the line lies goes on past it in lines that nobody named. */

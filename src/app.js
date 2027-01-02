@@ -972,7 +972,8 @@ function takenBack(/** @type {Part['q']} */ q, planes, named, outlines) {
  * What to erase where someone deletes `ids`. A shape that was drawn on a face, and is deleted with its whole outline, is
  * taken back: only the edges go that divide it from the face around it, and this face is whole again. What the outline
  * shares with a side of that face stays, as a part of this side. A door is no face around the wall in which it is: where
- * the wall itself is deleted, and reaches as far as the whole plane, all goes.
+ * the wall itself is deleted, which reaches as far as the whole plane and has most of its sides, all goes. A cross from
+ * side to side is a shape.
  * In any case a face that an edge to erase divides from one that stays is not named to the kernel, because the one face
  * that it makes of the two can have the id of either. So `merged` lists these faces, and the one whose color counts: the
  * largest, because a window that loses one line opens into the wall, and not the wall into the window.
@@ -995,13 +996,15 @@ function toErase(/** @type {Part['q']} */ q, ids) {
             reach = new Map(faces.map((id) => [id, reachOf(q, [id])])),
             others = faces.filter((id) => !shapes.has(id)).sort((a, b) => reach.get(b) - reach.get(a)),
             whole = reachOf(q, faces) - 1e-6,
-            reachAll = faces.filter((id) => reach.get(id) > whole);
+            lengthOf = (ids) => ids.reduce((sum, id) => sum + q.edgeLength(id), 0),
+            most = lengthOf([...sides]) / 2 + 1e-6,
+            isPlane = (id) => reach.get(id) > whole && lengthOf(linesOf(q, id).filter((e) => sides.has(e))) > most;
         merged.push({
             faces,
             sides,
             bounds: [...sides].filter((id) => named.has(id)),
             around: others[0],
-            hasAround: others.some((id) => !named.has(id)) && (!reachAll.length || reachAll.includes(others[0])),
+            hasAround: others.some((id) => !named.has(id)) && (reach.get(others[0]) > whole || !faces.some(isPlane)),
         });
     }
     const taken = takenBack(q, merged, named, outlines),
