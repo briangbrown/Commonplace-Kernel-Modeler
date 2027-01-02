@@ -2197,7 +2197,7 @@ function makeRenderer() {
     if (!canvas.getContext('webgl2')) throw startFailure('start.unsupported', 'The browser gave no WebGL 2 context.');
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     // after the listeners of three.js, which ask the browser for the context back, and make everything on the graphics card anew
     canvas.addEventListener('webglcontextlost', () =>
         showNotice(
@@ -2239,7 +2239,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.02;
-sun.shadow.radius = 5;
+sun.shadow.radius = 2; // about as soft as in three.js 0.181, which ignored it for its soft shadows
 scene.add(sun, sun.target);
 
 const ground = new THREE.Mesh(
