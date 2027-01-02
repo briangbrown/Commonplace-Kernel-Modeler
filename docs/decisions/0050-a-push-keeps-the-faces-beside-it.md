@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0051](0051-no-automatic-groups.md): the group of a floor inside a ring |
 | Date | 2027-01-02 |
 | Source | The owner's words of 2 January 2027, [issue #454](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/454); [D003](../designs/D003-kernel-boundary.md#workarounds-and-probes) |
 
@@ -43,5 +43,5 @@ This record supersedes ADR-0020.
 ## In the code
 
 - `src/app.js`: `waysToPush` orders the ways, `pushOneWay` tries them, `pushSolid` pushes a face of a solid, `pushApart` makes the solid of its own, `joinLevel` erases curved lines, and `eraseMarks` the lines of a cut. `pushFace` is the whole push, for the edit and for its preview.
-- `src/app.js`: `closedFaces` and `solidsOf` find the solids of a shape (D4). `clearFloor` moves a floor inside a ring (D5).
+- `src/app.js`: `closedFaces` and `solidsOf` find the solids of a shape (D4). D5 is gone with ADR-0051.
 - `tests/core/push-beside.test.mjs`, `tests/core/closed-part.test.mjs`.

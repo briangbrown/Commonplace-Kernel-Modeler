@@ -4,11 +4,11 @@ import test from 'node:test';
 import { box, boxGroup, FT, ft, ft3, level, ok } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
-/** One closed solid without defects, of this many cubic feet to two decimals. */
-function solid(core, id, volume) {
+/** One closed solid without defects, of this many cubic feet to two decimals. `closed` is what the kernel says of each body. */
+function solid(core, id, volume, closed = [true]) {
     const d = core.read().definitions.find((x) => x.id === id);
     assert.equal(ft3(d.volume).toFixed(2), volume);
-    assert.deepEqual([d.closed, d.problems], [[true], 0]);
+    assert.deepEqual([d.solids, d.closed, d.problems], [1, closed, 0]);
 }
 
 test('walls from an offset ring are 297.00 ft³, with a window 289.00 and with a door 278.50', async () => {
@@ -20,12 +20,10 @@ test('walls from an offset ring are 297.00 ft³, with a window 289.00 and with a
     const ring = core.faces().find((f) => f.holes.length);
     const pushed = await core.run('push', { face: ring.id, distance: 9 * FT });
     solid(core, 'root', '297.00');
-    // the floor inside the ring went into a group of its own, and the user is told (workaround 1)
-    assert.match(pushed.message, /its own group/);
-    assert.deepEqual(
-        core.read().instances.map((i) => i.name),
-        ['Floor'],
-    );
+    // the floor inside the ring stays, and no group is made (ADR-0051)
+    assert.equal(pushed.message, '');
+    assert.deepEqual(core.read().instances, []);
+    assert.equal(core.faces().length, 11, 'the ten faces of the walls, and the floor');
 
     const cut = async (x0, z0, x1, z1) => {
         const [face] = (
@@ -36,7 +34,7 @@ test('walls from an offset ring are 297.00 ft³, with a window 289.00 and with a
     await cut(4, 3, 8, 7);
     solid(core, 'root', '289.00');
     await cut(12, 0, 15, 7);
-    solid(core, 'root', '278.50');
+    solid(core, 'root', '278.50', [false]); // in the door, the floor has an edge with nothing beyond it
 });
 
 test('a group cut by another leaves 280.00 ft³', async () => {
@@ -63,8 +61,9 @@ test('a profile along the closed outline of a roof makes 44.00 ft³', async () =
     // read after the profile is drawn, because that splits the edge the profile stands on
     const path = core.faces().find((f) => f.id === roof).edges;
     assert.equal(path.length, 5);
-    const { instance } = await ok(core.run('followMe', { path, profile: drawn.faces[0] }));
-    solid(core, core.read().instances.find((i) => i.id === instance).definition, '44.00');
+    await ok(core.run('followMe', { path, profile: drawn.faces[0] }));
+    assert.deepEqual(core.read().instances, []);
+    solid(core, 'root', '44.00', [false, true]); // the roof is flat, and the solid is not joined to it
 });
 
 test('a push the other way takes a box from 48.00 to 32.00 ft³', async () => {

@@ -300,6 +300,13 @@ export const behavior = [
             const edge = q.edge(q.edgeIds()[0]),
                 curve = q.edgeCurve(edge.id);
             equal([edge.curve, curve.kind, edge.start === edge.end], ['arc', 'arc', true], 'the edge');
+            const line = q.edgePolyline(edge.id);
+            equal([line.length > 8, line[0]], [true, line.at(-1)], 'the closed line that stands for it');
+            near(
+                line.map((p) => Math.hypot(p[0] - 1, p[1] - 2)),
+                line.map(() => 0.5),
+                'how far its points are from the middle',
+            );
             near(
                 [curve.center, [curve.radius, curve.sweepDegrees]].flat(),
                 [1, 2, 3, 0.5, 360],
@@ -1055,6 +1062,16 @@ export const behavior = [
                 ].map((p) => q.classifyPointOnFace(ring, p)),
                 ['inside', 'outside', 'outside'],
                 'points on the ring, in its hole and beyond it',
+            );
+            const numbers = q.faceTriangles(ring),
+                middles = [];
+            for (let at = 0; at < numbers.length; at += 9)
+                middles.push([0, 1, 2].map((i) => (numbers[at + i] + numbers[at + i + 3] + numbers[at + i + 6]) / 3));
+            equal(numbers.length, 8 * 9, 'the coordinates of the triangles of the ring');
+            equal(
+                middles.map((p) => q.classifyPointOnFace(ring, p)),
+                middles.map(() => 'inside'),
+                'the middle of each triangle',
             );
         },
     },

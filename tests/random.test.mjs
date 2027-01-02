@@ -15,7 +15,7 @@ const ROOT = path.join(import.meta.dirname, '..'),
     STORED = 'tests/sequences';
 // Twenty short ones that together make every kind of edit, and notice each fault in BROKEN, as the last three alone do. The
 // first notices a rollback that does not happen.
-const SEEDS = [5, 51, 53, 59, 75, 87, 94, 105, 118, 135, 140, 146, 157, 161, 165, 172, 176, 9, 40, 57];
+const SEEDS = [5, 51, 53, 59, 75, 87, 94, 217, 225, 135, 140, 205, 157, 161, 165, 172, 176, 9, 40, 57];
 
 const played = new Map();
 async function playSeed(seed) {
@@ -86,8 +86,7 @@ test('the stored seeds make every kind of edit, and most of their edits are poss
     });
     const made = steps.filter((s) => s.ok);
     assert.ok(made.length > 0.8 * steps.length, `${made.length} of ${steps.length} steps were made`);
-    const kinds =
-        'arc circle closeChainAsGroup correct erase explode followMe inset intersect line makeGroup makeUnique';
+    const kinds = 'arc circle closeChain correct erase explode followMe inset intersect line makeGroup makeUnique';
     const more = 'move paint push rectangle redo rename reopen scale subtract turn undo unite';
     assert.deepEqual([...new Set(made.map((s) => s.kind))].sort(), `${kinds} ${more}`.split(' '));
     // the one refusal that first takes back an older step, and has to bring it again

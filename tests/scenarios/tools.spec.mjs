@@ -261,8 +261,8 @@ test.describe('each tool', { tag: '@core' }, () => {
         await app.click([10, 3, 0], { hold: 'Shift' });
         await app.press('w');
         await app.click([0, 0, 0.25]);
-        const g = (await app.model()).groups[0];
-        expect(g, `open path: one closed solid of 0.25 ft² × 16' = 4.00 ft³`).toMatchObject({ solids: 1, open: 0 });
+        const g = await app.model();
+        expect(g, `open path: one closed solid of 0.25 ft² × 16' = 4.00 ft³`).toMatchObject({ solids: 1, groups: [] });
         expect(g.volume, `open path: one closed solid of 0.25 ft² × 16' = 4.00 ft³`).toBeCloseTo(4, 2);
         expect(
             g.box.map((v) => +v.toFixed(6)),

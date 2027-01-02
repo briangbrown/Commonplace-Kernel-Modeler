@@ -94,3 +94,61 @@ test('a line that hangs into an opening of a solid leaves it a solid', async () 
     await ok(core.run('rectangle', { corners: front(6, 1, 7, 4) }));
     assert.deepEqual(shape(core), [1, 776, 0]);
 });
+
+/** Walls of half a foot, 9' high, around a floor of 19' by 13', as a group. 297 cubic feet, and 247 square feet of floor. */
+async function roomGroup() {
+    const core = await createCore();
+    await ok(core.run('rectangle', { corners: level(0, 0, 20, 14) }));
+    await ok(core.run('inset', { face: core.faces()[0].id, distance: 0.5 * FT }));
+    const ring = core.faces().find((f) => f.holes.length);
+    await ok(core.run('push', { face: ring.id, distance: 9 * FT * Math.sign(ring.normal[2]) }));
+    return { core, instance: await grouped(core) };
+}
+/** What a level outline covers, in square feet. */
+const areaOf = (/** @type {number[][]} */ outline) =>
+    Math.abs(outline.reduce((sum, [x, y], i) => sum + (x * outline.at(i - 1)[1] - y * outline.at(i - 1)[0]) / 2, 0))
+    / FT ** 2;
+/** The area in square feet of the level faces at the ground inside the walls. */
+const floorOf = (core, id) => {
+    const isInside = ([x, y, z]) =>
+        Math.abs(z) < 1e-6 && x > 0.1 * FT && y > 0.1 * FT && x < 19.9 * FT && y < 13.9 * FT;
+    const floors = core.faces(id).filter((f) => f.outline.every(isInside));
+    const areas = floors.map((f) => f.holes.reduce((left, hole) => left - areaOf(hole), areaOf(f.outline)));
+    return Number(areas.reduce((sum, area) => sum + area, 0).toFixed(2));
+};
+
+test('a room with its floor explodes into the model and into a shape beside it, and the floor stays', async () => {
+    const { core, instance } = await roomGroup();
+    await ok(core.run('explode', { instance }));
+    assert.deepEqual([shape(core), floorOf(core, 'root')], [[1, 297, 0], 247], 'into nothing');
+    const beside = await roomGroup();
+    await box(beside.core, 20, 0, 24, 4, 4);
+    await ok(beside.core.run('explode', { instance: beside.instance }));
+    assert.deepEqual(
+        [shape(beside.core), floorOf(beside.core, 'root')],
+        [[1, 297 + 64, 0], 247],
+        'onto a box at its wall',
+    );
+});
+
+for (const [
+    what,
+    kind,
+    corners,
+    solids,
+    volume,
+    floor,
+] of /** @type {[string, string, number[], number, number, number][]} */ ([
+    ['Subtract of a box across a wall', 'subtract', [4, -1, 8, 0.5, 6], 1, 297 - 12, 247],
+    ['Subtract of a box that stands on the floor', 'subtract', [8, 4, 10, 6, 4], 1, 297, 247],
+    ['Union with a box that stands free on the floor', 'unite', [8, 4, 10, 6, 4], 2, 297 + 16, 247 + 4], // its own bottom lies on the floor
+    ['Union with a box at the outside of a wall', 'unite', [4, -4, 8, 0, 4], 1, 297 + 64, 247],
+    ['Intersect with a box across a wall', 'intersect', [4, -1, 8, 0.5, 6], 1, 12, 0],
+]))
+    test(`${what} gives the right volume for a room, and leaves its floor`, async () => {
+        const { core, instance } = await roomGroup(),
+            other = await boxBeside(core, ...corners),
+            id = definitionOf(core, instance);
+        await ok(core.run('boolean', { kind, instance, other }));
+        assert.deepEqual([shape(core, id), floorOf(core, id)], [[solids, volume, 0], floor]);
+    });

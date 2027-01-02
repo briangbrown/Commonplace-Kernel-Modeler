@@ -24,17 +24,25 @@ test('Follow Me all the way around a roof edge', async ({ app }) => {
     await app.click([3, 4, 0]);
     await app.press('w');
     await app.click([6, -0.5, 0.5]);
-    const m = await app.model(),
-        [g] = m.groups;
-    expect(m.groups, 'Follow Me made a group').toHaveLength(1);
-    expect(g.volume, '44.00 ft³').toBeCloseTo(44, 2);
-    expect(g, 'one closed solid, no problems').toMatchObject({ solids: 1, open: 0 });
+    const m = await app.model();
+    expect(m.groups, 'no group is made').toEqual([]);
+    expect(m.volume, '44.00 ft³').toBeCloseTo(44, 2);
+    expect(m, 'one closed solid, and the roof').toMatchObject({ solids: 1, open: 1 });
     expect(
-        g.box.map((v) => +v.toFixed(6)),
+        m.box.map((v) => +v.toFixed(6)),
         'it sits where the profile was drawn: x −1…13, y −1…9, z 0…1',
     ).toEqual([-1, -1, 0, 13, 9, 1]);
-    const { q } = (await app.parts())[1],
-        where = (points) => points.map((p) => q.classifyPointInBody(p.map((c) => c * FT))).join();
+    const [{ q }] = await app.parts(),
+        solid = q.bodies().find((b) => b.closed).faceIds,
+        where = (points) =>
+            points
+                .map((p) =>
+                    q.classifyPointInBody(
+                        p.map((c) => c * FT),
+                        solid,
+                    ),
+                )
+                .join();
     expect(
         where([
             [6, 4, 0.5],
@@ -55,7 +63,11 @@ test('Follow Me all the way around a roof edge', async ({ app }) => {
         ]),
         'entirely outside the roof',
     ).toBe('in,in,in,in,in');
-    expect(m.faces, 'the roof face is still there').toBe(1);
+    expect(m.faces, 'the roof face is still there').toBe(solid.length + 1);
+    await app.press('g');
+    expect((await app.model()).groups, 'the solid is selected, so G makes a group of it').toMatchObject([
+        { solids: 1, faces: solid.length },
+    ]);
 });
 
 test('a curved path gets a clear message', async ({ app }) => {
@@ -103,14 +115,13 @@ async function moldingAndPath(app, x) {
 test('a molding with a sloped top goes around a corner as it was drawn', async ({ app }) => {
     await moldingAndPath(app, 0);
     await app.click([0, 0.5, 1]);
-    const { groups } = await app.model(),
+    const m = await app.model(),
         { undo } = await app.session();
-    expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ solids: 1, open: 0 });
+    expect(m).toMatchObject({ solids: 1, groups: [] });
     // 4 ft² along 10' and 6', and 10" nearer to the inside of the corner
-    expect(groups[0].volume).toBeCloseTo(4 * (16 - 5 / 3), 2);
-    expect(groups[0].box.map((v) => +v.toFixed(6) + 0)).toEqual([0, 0, 0, 10, 6, 3]);
-    const { q } = (await app.parts())[1],
+    expect(m.volume).toBeCloseTo(4 * (16 - 5 / 3), 2);
+    expect(m.box.map((v) => +v.toFixed(6) + 0)).toEqual([0, 0, 0, 10, 6, 3]);
+    const [{ q }] = await app.parts(),
         where = (p) => q.classifyPointInBody(p.map((c) => c * FT));
     expect(where([5, 0.2, 2.6]), 'the high side is at the path').toBe('in');
     expect(where([5, 1.8, 1.4]), 'the low side is away from it').toBe('out');

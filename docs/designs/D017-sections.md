@@ -183,9 +183,9 @@ Three rows join D014's snap table:
 
 `Snap.on` gains `{ section: Id }`.
 
-**Decision: a shape begun on a cut surface is drawn in its plane and becomes a group.**
-As loose geometry it would lie inside the solid.
-In two of four rectangles tried, pushing it then left the solid open or gave it a wrong volume (measured).
+**Decision: a shape begun on a cut surface is drawn in its plane, apart from the solid and in no group ([ADR-0051](../decisions/0051-no-automatic-groups.md)).**
+Drawn into the solid, two of four rectangles left it open or with a wrong volume when they were pushed (measured).
+So `insert` puts it beside the solid.
 
 ### Several planes and scenes
 
@@ -229,7 +229,7 @@ Not verified: what these rows say about SketchUp.
 | 5 | Which planes cut is session state. | Looking is no edit, and works in read-only documents. | A saved "active" mark. |
 | 6 | Several planes may cut together. Departs from SketchUp's single one (D000 rule 3). | A slice, or a box for one room. | One at a time. |
 | 7 | Floor plans stay tied to their level. | A changed level must not leave a wrong plan. | A plane made once and left. |
-| 8 | A shape drawn on a cut surface becomes a group. | The solid stays whole. | Loose geometry inside the solid. |
+| 8 | A shape on a cut surface stays loose, apart. | The solid stays whole. | A group. |
 
 ## Cross-cutting effects
 

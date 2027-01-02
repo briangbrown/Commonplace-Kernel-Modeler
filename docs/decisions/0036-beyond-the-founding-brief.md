@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Accepted, in part superseded by [ADR-0051](0051-no-automatic-groups.md): copies of loose shapes stay loose, where D4 allowed it |
 | Date | 2027-01-01 |
 | Source | [D000](../designs/D000-overview.md) owner decision 8, accepted as recommended by the owner's answer "Yes, go straight on" of 1 January 2027 |
 

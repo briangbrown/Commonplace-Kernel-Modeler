@@ -37,10 +37,10 @@ export function faceToward(core, direction, definition) {
     return facing.sort((a, b) => along(b.outline[0]) - along(a.outline[0]))[0];
 }
 
-/** The volume of the definition that an instance places, in its own size. */
+/** The volume of the definition that an instance places, in its own size, or without one that of the model itself. */
 export function volumeOf(core, instance) {
     const { definitions, instances } = core.read(),
-        { definition } = instances.find((i) => i.id === instance);
+        definition = instance ? instances.find((i) => i.id === instance).definition : 'root';
     return definitions.find((d) => d.id === definition).volume;
 }
 

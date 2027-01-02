@@ -23,6 +23,7 @@ const count = (core, copies, feet, names) =>
         matrices: Array.from({ length: copies }, (_, i) => moveBy((i + 1) * feet, 0, 0)),
         ...names,
     });
+const facesOf = (core) => core.faces().map((f) => f.id);
 const places = (core) => core.read().instances.map((i) => +(i.matrix[12] / FT).toFixed(6));
 
 /** Expect the values typed now to be refused, with the document and both step lists as they were. */
@@ -80,13 +81,12 @@ test('after a refused correction that made the push run again, the next one stil
     const before = model(core),
         ring = core.faces().find((f) => f.holes.length).id;
     await ok(push(core, ring, 9, { id: 'walls' }));
-    const [{ id }] = core.read().instances;
-    // refused only once the floor has moved out into its group, so the kernel cannot redo the push
-    assert.equal((await push(core, ring, 1e-6, { replaces: 'walls' })).ok, false);
-    assert.notEqual(core.read().instances[0].id, id, 'the push ran again');
+    const ids = facesOf(core);
+    // refused only once the kernel has pushed the ring, so the kernel cannot redo the push before
+    assert.equal((await push(core, ring, 1e10, { replaces: 'walls' })).ok, false);
+    assert.notDeepEqual(facesOf(core), ids, 'the push ran again');
     await ok(push(core, ring, 4, { replaces: 'walls' }));
     assert.equal(volume(core), 132);
-    assert.equal(core.read().instances.length, 1);
     await ok(core.undo());
     assert.deepEqual(model(core), before);
 });
@@ -246,7 +246,7 @@ test('a count finds the copies that a refused correction made again', async () =
         instances: [first],
     } = await ok(core.run('transform', { entities: [loose], matrix: moveBy(5, 0, 0), copy: true, id: 'copy' }));
     // no tool corrects a copy with a push: it is the edit that is refused after a kernel step
-    assert.equal((await push(core, core.faces().find((f) => f.holes.length).id, 1e-6, { replaces: 'copy' })).ok, false);
+    assert.equal((await push(core, core.faces().find((f) => f.holes.length).id, 1e10, { replaces: 'copy' })).ok, false);
     assert.notEqual(core.read().instances[0].id, first, 'the copy ran again');
     await ok(count(core, 3, 5, { follows: 'copy' }));
     assert.deepEqual(places(core), [5, 10, 15]);

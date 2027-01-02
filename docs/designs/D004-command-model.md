@@ -348,7 +348,7 @@ flowchart TD
 | Wave | Commands |
 | --- | --- |
 | 1 Records only | `rename`, `paint` and a new `setSetting` |
-| 2 Draw and erase | `line`, `arc`, `rectangle`, `circle`, `closeChainAsGroup`, `erase` |
+| 2 Draw and erase | `line`, `arc`, `rectangle`, `circle`, `closeChain`, `erase` |
 | 3 Corrected edits | `push`, `inset`, `transform`, `arrayCopies`, with their previews |
 | 4 Definitions and documents | `makeGroup`, `makeUnique`, `explode`, `boolean`, `followMe`, then `replaceDocument` and the sample |
 

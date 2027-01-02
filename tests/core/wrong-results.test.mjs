@@ -91,9 +91,9 @@ async function follow(path, profile, { closed = false, far = 0, on = 0, pose = l
         return r.message;
     }
     const { area, side } = sizeOf(profile),
-        volume = ft3(volumeOf(core, r.value.instance)) / (area * lengthBeside(runs, closed, side));
+        volume = ft3(volumeOf(core)) / (area * lengthBeside(runs, closed, side));
     if (Math.abs(volume - 1) > 1e-6) return `the volume is ${volume} of what it should be`;
-    const loaded = K.loadModel(JSON.parse(core.save()).defs[0].mesh, { tolerances: 'keep' });
+    const loaded = K.loadModel(JSON.parse(core.save()).root.mesh, { tolerances: 'keep' });
     if (!loaded.ok) throw new Error('the solid cannot be read again');
     const q = K.query(loaded.model),
         [low, high] = [Math.min, Math.max].map((f) => [0, 1].map((k) => f(...profile.map((p) => p[k]))));
@@ -103,7 +103,7 @@ async function follow(path, profile, { closed = false, far = 0, on = 0, pose = l
         const [start, end] = spanBeside(runs, closed, side, runs.indexOf(run));
         if (start >= end) return inside(profile, side, up); // so far beside the path, the corners leave nothing of this run
         const [x, y, z] = placed(run, (start + end) / 2, side, up);
-        return (q.classifyPointInBody([x, y, z]) === 'in') !== inside(profile, side, up);
+        return (q.classifyPointInBody([x, y, z], r.value.faces) === 'in') !== inside(profile, side, up);
     };
     return runs.some((run) => GRID.some((cell) => wrong(cell, run))) ? 'a section is not the profile' : 'right';
 }
@@ -541,7 +541,8 @@ test('a profile a tenth of a degree off square makes a solid, and one half a deg
                     name = `${degrees}°, ${count} points, ${leaning ? 'leaning' : 'turned'}`;
                 if (degrees > 0.1) assert.match(r.message, SLANTED, name);
                 else {
-                    const volume = ft3(volumeOf(core, (await ok(r)).instance)),
+                    await ok(r);
+                    const volume = ft3(volumeOf(core)),
                         right = area * lengthBeside(runsOf(path, closed), closed, side);
                     assert.ok(Math.abs(volume / right - 1) < 1e-6, `${name}: ${volume}, not ${right}`);
                 }
@@ -637,9 +638,8 @@ test('Follow Me keeps a round rail and a cove where they were drawn', async () =
         const around = core.edges().map((e) => e.id);
         await ok(draw(core));
         const profile = core.faces().find((f) => Math.abs(f.normal[0]) > 0.5).id;
-        const { instance } = await ok(core.run('followMe', { path: around, profile }));
-        const { definition } = core.read().instances.find((i) => i.id === instance),
-            { bounds, volume: made } = core.read().definitions.find((d) => d.id === definition);
+        await ok(core.run('followMe', { path: around, profile }));
+        const [{ bounds, volume: made }] = core.read().definitions;
         assert.ok(Math.abs(ft3(made) / volume - 1) < 1e-6, `${ft3(made)}, not ${volume}`);
         const reach = [bounds.min[1], bounds.min[2], bounds.max[2]];
         assert.deepEqual(
@@ -657,9 +657,10 @@ test('Follow Me makes one solid, without a loose point, where the floor of the p
     await ok(core.run('line', { points: [ft(-1, 0, -0.25), ft(1, 0, -0.25)] }));
     await ok(core.run('arc', { start: ft(1, 0, -0.25), end: ft(-1, 0, -0.25), bulge: ft(0, 0, 0.75) }));
     const profile = core.faces().find((f) => Math.abs(f.normal[1]) > 0.5).id;
-    const { instance } = await ok(core.run('followMe', { path: around, profile }));
-    const { definition } = core.read().instances.find((i) => i.id === instance);
-    assert.deepEqual(core.read().definitions.find((d) => d.id === definition).closed, [true]);
+    await ok(core.run('followMe', { path: around, profile }));
+    const [{ closed, solids, loosePoints }] = core.read().definitions;
+    assert.deepEqual(closed.sort(), [false, true], 'the floor of the path, and the solid');
+    assert.deepEqual({ solids, loosePoints }, { solids: 1, loosePoints: 0 });
 });
 
 test('Follow Me in a group puts the solid where the profile was drawn, and takes one undo', async () => {
@@ -673,10 +674,9 @@ test('Follow Me in a group puts the solid where the profile was drawn, and takes
     const group = core.read().instances[0],
         [profile, roof] = core.faces(group.definition).sort((a, b) => Math.abs(b.normal[0]) - Math.abs(a.normal[0]));
     const before = core.save();
-    const { instance } = await ok(core.run('followMe', { path: roof.edges, profile: profile.id, inside }));
-    const made = core.read().instances.find((i) => i.id === instance),
-        solid = core.read().definitions.find((d) => d.id === made.definition);
-    assert.deepEqual(made.matrix, group.matrix);
+    await ok(core.run('followMe', { path: roof.edges, profile: profile.id, inside }));
+    const solid = core.read().definitions.find((d) => d.id === group.definition);
+    assert.deepEqual(core.read().instances, [group], 'the solid is in the group that is edited');
     const { area, side: out } = sizeOf(WEDGE);
     assert.ok(Math.abs(ft3(solid.volume) - area * (40 + 8 * out)) < 1e-6);
     assert.deepEqual(core.history().undo.at(-1), 'Follow Me');
@@ -868,7 +868,7 @@ test('a push gives no warning when it makes a solid, or when the shape was open 
     await silent(withLine, faceToward(withLine, UP));
 });
 
-test('a floor in a ring moves out of a shape that is not flat too, and the walls close', async () => {
+test('a floor in a ring stays in a shape that is not flat too, and the walls close', async () => {
     const core = await dividedFloor();
     await ok(core.run('rectangle', { corners: level(20, 0, 30, 14) }));
     await withWall(core, 0, 14);
@@ -876,10 +876,8 @@ test('a floor in a ring moves out of a shape that is not flat too, and the walls
     await ok(core.run('inset', { face: second.id, distance: FT }));
     const ring = core.faces().find((f) => f.holes.length && f.outline.every((p) => p[0] > 19.9 * FT));
     const { message } = await core.run('push', { face: ring.id, distance: 9 * FT });
-    assert.equal(
-        message,
-        'The face inside the ring was moved into its own group, “Floor”, so the walls close into a solid.',
-    );
+    assert.equal(message, '');
+    assert.deepEqual(core.read().instances, []);
     assert.deepEqual(shape(core), { solids: 1, volume: 9 * 44 });
 });
 

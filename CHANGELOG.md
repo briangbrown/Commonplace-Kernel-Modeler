@@ -12,11 +12,20 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ### Changed
 
-- Push/Pull leaves the faces beside the pushed one where they are, and no longer moves them into a group. Divide a rectangle with a line and pull one side up: you get a box with the other side still attached at the bottom. Pull that side up too, and both are one solid, without a wall inside. At the same height the line between them goes, and one plain box is left. A floor inside a ring of walls still gets its own group.
+- Push/Pull leaves the faces beside the pushed one where they are, and no longer moves them into a group. Divide a rectangle with a line and pull one side up: you get a box with the other side still attached at the bottom. Pull that side up too, and both are one solid, without a wall inside. At the same height the line between them goes, and one plain box is left. A floor inside a ring of walls stays in place too, joined to the walls. You can divide it, cut a door down to it, and pull it up, also under a roof or an upper floor.
+- Plumbline no longer makes a group for a shape that touches a solid at one corner. You draw it and pull it up like any other shape.
+- A rectangle drawn around solids, such as the ground around a house, gets a hole for each of them, as when you draw it first. It used to lie under them in a group of its own.
+- Follow Me no longer makes a group. When the profile is a face of a solid, the result becomes a part of that solid, or cuts a groove where the path goes into it. A profile of its own gives a solid of its own, which stays selected: press G if you want it as a group.
 - A solid that has flat faces or lines attached counts as a solid. The info panel shows its volume, and Explode, Union, Subtract and Intersect take it.
 
 ### Fixed
 
+- Follow Me with a face of a solid as its profile keeps that solid closed. It took the face away and left an open shape.
+- A door that is wider than a step behind its wall no longer cuts a piece out of that step.
+- A room that is closed on all sides no longer counts as a solid of its own.
+- When a floor is pushed down through to the ground, the status line says that an opening is left. Drawing a rectangle over an outline without a face now makes the face.
+- When Union or Explode is refused because one solid stands on a flat face beside the other, the message says what to do.
+- Moving a face could leave a point behind that nobody sees and that counted as an open shape.
 - Pushing one part of a divided face that is connected to a wall or to another solid gives a closed solid. It left an open shape, with a warning.
 - After you type a size, the measurements box shows that size. It went back to the size that the pointer had.
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { K } from '../../src/packages.ts';
-import { box, boxGroup, ft, level, moveBy, ok } from './helpers.mjs';
+import { box, boxGroup, faceToward, ft, level, moveBy, ok, UP } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
 /** The ids of the definitions that the document has. */
@@ -55,19 +55,30 @@ test('a correction takes the place of the definition that it corrects, and a ref
     assert.notDeepEqual(core.kept(), before);
 });
 
+/** A box, and then a group of its own beside it. Resolves to the top of the box. */
+async function boxAndGroup(core) {
+    await box(core, 0, 0, 4, 4, 4);
+    const top = faceToward(core, UP).id,
+        { faces } = await ok(core.run('rectangle', { corners: level(10, 0, 14, 4) }));
+    await ok(core.run('makeGroup', { faces }));
+    return top;
+}
+
 test('a step that cannot be made again after a refused correction leaves no definition', async () => {
-    let pushes = 0;
-    const offset = async (model, operands, options) =>
-        ++pushes > 2
+    let refuses = false;
+    const offset = async (model, operands, options) => {
+        refuses ||= operands.distance > 1e9;
+        return K.offset(model, operands, options);
+    };
+    const erase = async (model, operands) =>
+        refuses
             ? { ok: false, error: { code: 'cannot-build', message: 'Not again.' }, notices: [] }
-            : K.offset(model, operands, options);
-    const core = await createCore({ kernel: { ...K, offset } });
-    for (const x of [0, 1]) await ok(core.run('rectangle', { corners: level(x, x, 6 - x, 6 - x) }));
-    const { id: face } = core.faces().find((f) => f.holes.length);
-    await ok(core.run('push', { face, distance: 1 })); // it moves the floor inside it into a group first
+            : K.erase(model, operands);
+    const core = await createCore({ kernel: { ...K, offset, erase } }),
+        face = await boxAndGroup(core);
     assert.equal(core.kept().length, 2);
     await assert.rejects(core.run('push', { face, distance: 2e9, correct: true }), /^Error: Not again/); // it is reported
-    assert.ok(pushes > 2);
+    assert.ok(refuses);
     assert.deepEqual([core.kept(), own(core)], [['root'], ['root']]);
 });
 
@@ -89,13 +100,11 @@ test('a step that the kernel cannot make again, or a correction that it cannot t
 
     broken = false;
     const corrected = await createCore({ kernel });
-    for (const x of [0, 1]) await ok(corrected.run('rectangle', { corners: level(x, x, 6 - x, 6 - x) }));
-    const { id: face } = corrected.faces().find((f) => f.holes.length);
-    await ok(corrected.run('push', { face, distance: 1 })); // it moves the floor inside it into a group first
-    const [floor] = own(corrected);
+    const face = await boxAndGroup(corrected),
+        group = own(corrected).find((id) => id !== 'root');
     await corrected.run('push', { face, distance: 2e9, correct: true }).catch(() => {});
     assert.deepEqual([corrected.history(), corrected.kept()], [{ undo: [], redo: [] }, own(corrected)]);
-    assert.ok(!corrected.kept().includes(floor), 'the group of the first push is gone');
+    assert.ok(!corrected.kept().includes(group), 'the group that the correction replaced is gone');
 });
 
 test('the document before New keeps its geometry, though a file brings the same ids again', async () => {

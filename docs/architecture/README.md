@@ -82,7 +82,7 @@ A section that is renamed or moved needs a change in `tests/core/seam.mjs` too.
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `emptyDocument`, `partFrom`, `defOf`, `contextIn`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `forgetRedo`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument`, `tell` |
-| 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `solidsOf`, `clearFloor`, `pushFace`, `eraseMarks`, `previewPush`, `followMeSolid` |
+| 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `solidsOf`, `closedFaces`, `pushFace`, `eraseMarks`, `previewPush`, `followMeSolid` |
 | 6 Display | The session, the operations as the page asks for them, scene, buffers, overlays, redraw | `ctx`, `edit`, `show`, `refuseUnshown`, `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `updateSelectionOverlay`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `camBasis`, `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
@@ -219,7 +219,11 @@ Placements are checked at the end, by the reader's own rules: `refuseUnreadable`
 ### What counts as a solid
 
 The kernel calls a body open as soon as one flat face hangs on it.
-`closedFaces` takes away each face that has an edge with no second face, again and again. What is left is closed, and `solidsOf` lists it, one entry for each part that hangs together.
+`closedFaces` takes away each face that has an edge with no second face, again and again. It also takes away each sheet that only fills an opening, such as the floor inside walls (`sheetsIn`). Each line of such a floor has two faces or more, so the kernel calls the body closed.
+At a line with more than two faces, the outside of a solid comes in and goes on, so it meets the line an even number of times. A sheet ends there, and meets it once.
+Under a roof the inner side of the walls meets it once too. There a flat sheet is told by the air on both of its sides (`isFlatInAir`).
+A closed room is a hollow: its faces hang together, and count as a part of the solid around them (`withHollows`).
+What is left is closed, and `solidsOf` lists it, one entry for each part that hangs together.
 A line that hangs into an opening has one face too, on both of its sides, and takes nothing away (`hangsIn`).
 The volume in the panel, `push`, Explode and the Booleans go by that. The kernel's own volumes and Booleans do so too.
 
@@ -232,6 +236,7 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 | Operation | What it tests | If not |
 | --- | --- | --- |
 | `followMe` | The profile has no hole and is within a degree of square to the path. No two runs of it meet beside each other (`meetsItself`): the other tests cannot see that. Its corners, and three points of each edge, lie on the solid along their edge of the path, and none lies outside where it was drawn, unless a corner cuts it off there (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
+| `followMe` from a face of a solid | Adding to the solid, or cutting a groove into it, changes its volume by no more than what was swept, and adding leaves no more solids than before (`joinSwept`). The kernel names no problem. | Refused |
 | `push` | A push that started from a solid, or that raised walls, left the pushed face in a solid, and no more solids than it should (`isSolidAt`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | The next way of `waysToPush` is tried. After the last one, warned |
 
 `push` has three ways ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)), and `waysToPush` puts the likeliest first, by what the face has at its edges.
@@ -240,8 +245,7 @@ A face of a solid that is pushed outward may leave no more solids than before. I
 The faces beside it stay where they are, and the preview makes the same push on a copy of the model.
 Afterwards the lines go that the push left and nobody drew: curved ones between two faces at one height (`joinLevel`), and the end of a cut on a flat face (`eraseMarks`).
 The pushed face keeps its color, also where it became one with another.
-Only the faces that fill a hole of the pushed face move into a group first (`clearFloor`), which the status line names.
-Inside a group they leave every copy of it, so each copy gets the new group in its place.
+The faces that fill a hole of the pushed face stay too: a floor stays joined to the walls around it ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
 
 A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).
 Its geometry is edited in the shape from before the stretch, until [D010-9](../designs/D010-document-model.md#work-items).
@@ -354,7 +358,7 @@ So the steps of a transaction that is refused have room as well.
 - **A model goes when nothing can name it.** An edit that adds a definition notes that in its step. `Tx.forget` releases the definition when the edit was refused, when a correction took its place, and when it was undone and can no longer be redone.
 - **One verb at a time.** `one` runs a verb for a named edit, and answers with the faces that came from others and the kernel's own result, or with a refusal.
 - **A refusal is data.** `codes.ts` gives each kernel code a code of Plumbline, a kind and the values that go with it. A verb that `Tx.k` runs on a definition carries them in `Refusal.error`, and the event `ended` in `refusal`. The user still reads the kernel's sentence, until D009-3.
-- **Not every refusal has a code yet.** A verb that runs on a clone or a new model, outside `one`, gives only its sentence: Follow Me, the clone that Explode and the Booleans place, the clone that becomes a group, a shape drawn in its own group, and a solid that a push makes apart. The values of the operands, such as the distance that was asked for, are missing too. `one` answers the kernel's notices, and `Tx.k` does not pass them on. All of this comes with D003-7.
+- **Not every refusal has a code yet.** A verb that runs on a clone or a new model, outside `one`, gives only its sentence: Follow Me, the clone that Explode and the Booleans place, the clone that becomes a group, a shape drawn beside a solid, and a solid that a push makes apart. The values of the operands, such as the distance that was asked for, are missing too. `one` answers the kernel's notices, and `Tx.k` does not pass them on. All of this comes with D003-7.
 - **Undo, redo and saving** are asked for only here. `undoable` says how many steps [the undo list](#the-limits-of-the-undo-list) may hold. A model that would keep fewer cannot become a definition.
 - **The writer.** At each start the page names the kernel's *writer*, 12 random characters that begin every new id. The adapter refuses one that it had before, because the kernel would give its ids again. Ids in a file stay as they are.
 

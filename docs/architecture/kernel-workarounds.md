@@ -20,11 +20,11 @@ Two known behaviors have no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Uses the mode `wall` beside flat faces, and beside a solid and a flat face a solid of its own, which it unites with the model ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)). Looks at each result, and tries the next way when it is open. Faces that fill a hole of the pushed one move into a group first. The sample building erases its inner face instead. |
+| Plumbline | Uses the mode `wall` beside flat faces, and beside a solid and a flat face a solid of its own, which it unites with the model ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)). Looks at each result, and tries the next way when it is open. The faces in a hole of the pushed one stay there too. The sample building erases its inner face instead. |
 | Kind | Gap |
 | Observed at | Kernel 0.2.2. A later window cut is refused with `cannot-build`. The mode `wall` closes the solid, and is refused with `cannot-build` where a solid stands at an edge of the face. |
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
-| Code | `waysToPush`, `pushOneWay`, `pushApart`, `clearFloor`, `ops.push`, `buildSample` |
+| Code | `waysToPush`, `pushOneWay`, `pushApart`, `closedFaces`, `ops.push`, `buildSample` |
 | Probe | `register row 1` |
 | Findings | Fixed: BUG-9, BUG-24. |
 | Retire when | One mode of `offset` gives a closed solid, whatever the face has at its edges. |
@@ -75,18 +75,18 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Retire when | A released inset can leave the edges out. |
 | Status | Retired at kernel 0.2.1 |
 
-## Workaround 5: A closed outline that touches a solid at one corner makes no face
+## Workaround 5: A closed outline makes no face at the corner of a solid, or around one
 
 | | |
 | --- | --- |
-| Plumbline | Takes the outline back and draws the shape in a group of its own. A circle drawn over itself makes no face either: that one is only taken back. |
-| Kind | Kernel design |
-| Observed at | Kernel 0.2.2. The verb succeeds. For a rectangle and a closed line it gives the notice `point-touch`. For a circle, and for an outline that is drawn side by side, it gives none. |
-| Upstream | By design: see [Not on the list](kernel-requests.md#not-on-the-list). |
-| Code | `drawShape`, `boundsFace`, `ops.closeChainAsGroup`, `tools.line.place` |
+| Plumbline | Takes the outline back, draws the shape in a model of its own, and puts that in beside the solid with `insert`. Around the bottom of a solid it draws the outline with two lines to each solid there, and erases those lines, so the face gets its holes. Around a round solid, or an opening without a face, it uses `insert` too. An outline whose lines and face are all there, such as a circle drawn twice, is only taken back. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. The verb succeeds. At a corner it gives the notice `point-touch` for a rectangle and a closed line. For a circle, for an outline that is drawn side by side, and around a solid it gives none. With one line from the outline to the solid there is still no face, and with two there are two. |
+| Upstream | At a corner by design: see [Not on the list](kernel-requests.md#not-on-the-list). [Make a face around a solid](kernel-requests.md#make-a-face-around-a-solid) |
+| Code | `drawShape`, `drawBeside`, `drawAround`, `tiesTo`, `isCovered`, `boundsFace`, `ops.closeChain`, `tools.line.place` |
 | Probe | `register row 5` |
 | Findings | BUG-17: outlines closed with arcs are missed. ARCH-13. |
-| Retire when | The kernel makes the face, or says each time that it did not. In the second case the detection goes and the group stays. |
+| Retire when | The kernel makes the face, or says each time that it did not. In the second case the detection goes and the rest stays. |
 | Status | Live |
 
 ## Workaround 6: `extract` keeps a corner where a line ended that stays behind
@@ -159,15 +159,15 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Retire when | A released verb applies any matrix to a whole model, a mirror among them. |
 | Status | Live |
 
-## Workaround 11: `erase` and a push leave a point that no line reaches
+## Workaround 11: `erase`, a push and a move leave a point that no line reaches
 
 | | |
 | --- | --- |
-| Plumbline | Erases each point that no line reaches, after every erase and after every push. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
+| Plumbline | Erases each point that no line reaches, after every erase, push and move. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.0, 0.2.1 and 0.2.2. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push takes in. Such a point counts as a body that is not closed. |
+| Observed at | Kernel 0.2.0, 0.2.1 and 0.2.2. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push or a move takes in. Such a point counts as a body that is not closed. |
 | Upstream | [Erase faces that cross without leaving a point](kernel-requests.md#erase-faces-that-cross-without-leaving-a-point), [Push without leaving a point](kernel-requests.md#push-without-leaving-a-point) |
-| Code | `erasePoints`, `eraseWhole`, `ops.push`, `ops.explode`, `shapesOf` |
+| Code | `erasePoints`, `eraseWhole`, `ops.push`, `ops.transform`, `ops.explode`, `shapesOf` |
 | Probe | `register row 11` |
 | Findings | None: the review did not find it. |
 | Retire when | A released `erase` takes such a corner with its lines, and a released push takes it with the shape. What Explode and the panel do stays, for the files. |
@@ -219,14 +219,28 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | After a push, erases each straight line that divides two open faces in one plane and lies where no line was before. Draws a loose line of the user's again when the cut took a part of it. |
+| Plumbline | After a push, erases each straight line that divides two open faces in one plane and lies where no line was before. Draws a loose line of the user's again when the cut took a part of it. Measures what a cut takes away. When that is more than the face times the depth, it cuts the opening out with `subtract` instead. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1 and 0.2.2. A wall stands on a flat face, and a push cuts an opening through it, down to that face. The end of the kernel's cutter stays as three lines behind the wall, 5 % of the opening's diagonal deep, or as deep as the push goes beyond the wall. A loose line that the cutter crosses is lost there. |
+| Observed at | Kernel 0.2.1 and 0.2.2. A wall stands on a flat face, and a push cuts an opening through it, down to that face. The end of the kernel's cutter stays as three lines behind the wall, 5 % of the opening's diagonal deep, or as deep as the push goes beyond the wall. A loose line that the cutter crosses is lost there. The cutter also cuts into a solid at the back of the wall that is narrower than the opening, such as a step. |
 | Upstream | [Cut through a wall without marks on the floor](kernel-requests.md#cut-through-a-wall-without-marks-on-the-floor) |
-| Code | `eraseMarks`, `linesBeside`, `joinAcross`, `pushFace` |
+| Code | `eraseMarks`, `linesBeside`, `joinAcross`, `pushFace`, `mostTaken`, `cutApart` |
 | Probe | `register row 15` |
 | Findings | None: the review did not find it. |
-| Retire when | Such a push leaves the flat face as it was. |
+| Retire when | Such a push leaves the flat face, and the solid behind the opening, as they were. |
+| Status | Live |
+
+## Workaround 16: `unite` leaves a solid apart when a loose line goes through it
+
+| | |
+| --- | --- |
+| Plumbline | When Follow Me adds to the solid that the profile is on, takes the loose lines of the path away first, and draws them again at the end. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. A post stands on a slab, and a line goes from the slab through the post to its top. `unite` says `ok` without a notice, and leaves two closed bodies that share a face. The path of a straight pipe is such a line. One that ends inside the post does no harm. |
+| Upstream | [Unite a solid that a loose line goes through](kernel-requests.md#unite-a-solid-that-a-loose-line-goes-through) |
+| Code | `joinSwept` |
+| Probe | `register row 16` |
+| Findings | None: the review did not find it. |
+| Retire when | `unite` makes one body of them with the line there. |
 | Status | Live |
 
 ## Upstream changes to watch

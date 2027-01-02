@@ -97,7 +97,7 @@ test('a tool chosen while Follow Me works stays chosen', async ({ app }) => {
         await mouse.click(profile.x, profile.y);
         await keyboard.press('r');
     });
-    expect((await app.model()).groups).toHaveLength(1);
+    expect(await app.model()).toMatchObject({ solids: 1, groups: [] });
     expect((await app.session()).tool).toBe('rect');
 });
 
