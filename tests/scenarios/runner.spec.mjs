@@ -17,8 +17,8 @@ const endless = (passed = 0) => `onmessage = () => {
 postMessage('ready');`;
 /** Stands in for the worker: it begins, and then does nothing by itself. */
 const idle = `onmessage = () => console.log('tried'); postMessage('ready');`;
-const standIn = (page, body) =>
-    page.context().route(script(), (route) => route.fulfill({ contentType: 'text/javascript', body }));
+const standIn = (page, body, options) =>
+    page.context().route(script(), (route) => route.fulfill({ contentType: 'text/javascript', body }), options);
 /** Stands in for the worker: it begins, and is then brought down by what it was given. */
 const broken = `onmessage = () => {
     postMessage({ problems: 0 });
@@ -267,9 +267,9 @@ test('a worker that breaks down over a file refuses it, and does not offer to op
 test('a file chosen while another is checked does not wait behind a question about that one', async ({ app, page }) => {
     await page.clock.install();
     await app.open();
-    await standIn(page, endless());
+    // For the first file only. Taking it away later would wait for a worker that never ends: from Chromium 161 on it does.
+    await standIn(page, endless(), { times: 1 });
     await tryFile(app);
-    await withoutStandIn(page);
     await choose(app);
     await page.clock.runFor(30_000);
     await expect.poll(() => app.status()).toBe('Opened.');
