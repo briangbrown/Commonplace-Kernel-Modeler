@@ -26,6 +26,7 @@ A selected face shows its own color between small blue dots.
 - Deleting one line of a painted window or door leaves the wall in its own color. The whole wall could take the color of the shape.
 - Delete takes every line that you selected, and no other. Only a part of the wall's own side stays, such as the lower line of a door. Where several faces met, some lines could stay, and a neighboring one could go.
 - A group holds only what you selected. Some lines of a neighboring shape could come along.
+- Undo goes back 48 edits everywhere. In an opened model and in most groups it was 42, and some edits counted as two, such as a push that first moves other faces into a group.
 
 Rollback: safe
 

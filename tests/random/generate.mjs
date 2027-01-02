@@ -7,7 +7,7 @@
 import { generator, UP } from '../core/helpers.mjs';
 
 export const SHORTEST = 18,
-    LONGEST = 32; // less than the 42 steps that the undo list always holds (ADR-0023)
+    LONGEST = 32; // less than the 48 edits that the undo list holds
 
 const COLORS = ['#336699', '#339933', '#993333', '#c96f4a', null];
 const SIDES = {

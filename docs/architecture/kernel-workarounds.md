@@ -119,14 +119,14 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | Keeps its own undo list: at most 48 transactions, and 48 kernel steps per model, or 42 on a clone or a loaded model ([ADR-0023](../decisions/0023-undo-list-shorter-on-loaded-and-cloned-models.md)), until D004-5 brings the limits of [ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
-| Kind | Not used yet |
-| Observed at | Kernel 0.2.1, for a clone and a loaded model that are given no history. Both now take one, and Plumbline does not use that yet. |
+| Plumbline | Gives a copy, an opened model and the solid of Follow Me a history of 400 steps, as a new model has. Keeps its own undo list: at most 48 transactions, and 144 kernel steps per model ([ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md)). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
+| Kind | Kernel design |
+| Observed at | Kernel 0.2.1, for a clone and a loaded model that are given no history. |
 | Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history), released. |
-| Code | `history`, `UNDO_CAP`, `SHORT_CAP`, `longHistory`, `Tx`, `trimHistory`, `forgetHistory` |
+| Code | `history`, `UNDO_CAP`, `KERNEL_CAP`, `longHistory`, `copyOf`, `Tx`, `trimHistory`, `forgetHistory` |
 | Probe | `register row 8` |
 | Findings | ARCH-10. Fixed: ARCH-23, BUG-5, BUG-24. |
-| Retire when | [D004](../designs/D004-command-model.md) has replaced the list. Until then the code stays, although `clone` and `loadModel` take a history. |
+| Retire when | [D004](../designs/D004-command-model.md) has replaced the list. |
 | Status | Live |
 
 ## Workaround 9: `unite` refuses an empty model

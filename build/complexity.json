@@ -2,7 +2,6 @@
   "src/app.js": [
     "formatLength",
     "Tx > followColors",
-    "trimHistory > over",
     "transact > enqueue",
     "ops > transform > transact",
     "chainPath",
