@@ -163,7 +163,7 @@ The seed in it gives the whole sequence only at its commit.
 | --- | --- |
 | `random-edits` | Plays new seeds for ten minutes, counted up from the number of the run |
 | `quarantine` | Runs the tests in quarantine |
-| `defects` | Runs every browser test on each copy with a [seeded defect](#seeded-defects), shared by twelve machines |
+| `defects` | Runs every browser test on each copy with a [seeded defect](#seeded-defects), shared by thirteen machines |
 | `firefox`, `webkit` | Run every browser test in [that engine](#firefox-and-webkit) |
 | `tell` | Tells of a failure |
 
@@ -426,8 +426,8 @@ Besides what fails the gate, it fails in these cases:
 | `this copy could not be built` | The build fails with this defect. Change what the defect writes. |
 | `stopped before these were tested` | The job ended early. Its log says why. |
 
-`--part 2/12` takes every twelfth copy, from the second, as the second of the twelve machines does.
-With more than 24 copies, add a machine in `nightly.yml`: each has 66 minutes, for two copies.
+`--part 2/13` takes every thirteenth copy, from the second, as the second of the thirteen machines does.
+With more than 26 copies, add a machine in `nightly.yml`: each has 66 minutes, for two copies.
 On a computer that is busy with other work, add `--workers 2`, and `--minutes 40` for more time.
 
 To add one, append an entry, and its `id` to the list in `tests/defects.test.mjs`, which keeps it from being lost.
