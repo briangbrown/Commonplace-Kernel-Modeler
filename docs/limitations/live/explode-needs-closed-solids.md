@@ -1,9 +1,9 @@
-# Explode works only with closed solids
+# Explode needs a solid in the group and in the model
 
 | | |
 | --- | --- |
-| What you see | Explode is refused, with a message, when the group holds an open shape, or when a loose face or line lies in the model outside the groups. |
-| Cause | Plumbline. It unites the solids of the group with those of the model, and takes nothing else. |
-| What to do instead | Make the loose faces and lines a group of their own, or erase them. To change an open group, double-click it and edit it from inside. |
-| Test | [`tests/core/limitations.test.mjs`](../../../tests/core/limitations.test.mjs), "Explode refuses an open group, and a closed one beside a loose face or line" |
+| What you see | Explode is refused, with a message, when the group holds no closed solid, or when the model outside the groups holds faces or lines but no closed solid. Flat faces and lines beside a solid do not matter. |
+| Cause | Plumbline. It unites the group with the model, and the kernel unites only with a model that holds a solid. |
+| What to do instead | Close the shape in the group first, or double-click the group and edit it from inside. If the model holds only loose faces and lines, make them a group of their own, or erase them. |
+| Test | [`tests/core/limitations.test.mjs`](../../../tests/core/limitations.test.mjs), "Explode refuses a group without a solid, and any group while the model holds only loose faces or lines" |
 | Ended by | [D015-6](../../designs/D015-modeling-tools.md#work-items) |

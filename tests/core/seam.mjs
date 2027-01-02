@@ -31,6 +31,8 @@ const NAMES = [
     'contextIn',
     'savedText',
     'readDoc',
+    'solidsOf',
+    'previewPush',
     'history',
     'transact',
     'onDocument',
@@ -285,6 +287,17 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
             state.editInst = inside && instance(inside);
             return result(() => operations[name](args));
         },
+        /** What Push/Pull shows while the face is dragged: the same numbers as `read` gives of the definition, and the paint. */
+        async preview({ face, distance, inside = null }) {
+            const { q, colors, model } = await app.previewPush(contextIn(inside && instance(inside)), face, distance);
+            return {
+                counts: q.counts(),
+                solids: app.solidsOf(q).length,
+                volume: q.massProperties()?.volume ?? null,
+                problems: K.validate(model).problems.length,
+                paint: [...colors.values()].sort(),
+            };
+        },
         undo: () => result(app.undoAction),
         redo: () => result(app.redoAction),
         /** The labels of the steps that can be undone and redone, oldest first. */
@@ -299,6 +312,7 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
                 bounds: p.q.bounds(),
                 volume: p.q.massProperties()?.volume ?? null,
                 closed: p.q.bodies().map((b) => b.closed),
+                solids: app.solidsOf(p.q).length, // the closed parts of its bodies
                 loosePoints: p.q.bodies().filter((b) => !b.edgeIds.length).length, // nobody sees one (workaround 11)
                 problems: K.validate(p.model).problems.length,
             })),

@@ -32,7 +32,7 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0017](0017-units-follow-the-region.md) | A new user starts in the units of their region | Accepted | 2026-12-31 |
 | [ADR-0018](0018-one-kernel-adapter-plain-data.md) | One adapter holds every kernel call and exchanges only plain data | Accepted | 2026-12-31 |
 | [ADR-0019](0019-take-every-kernel-release.md) | Plumbline takes every kernel release, and a failing contract test or probe blocks the upgrade | Accepted | 2026-12-31 |
-| [ADR-0020](0020-push-groups-faces-in-its-plane.md) | A push moves the other faces in its plane into a group of their own | Accepted | 2026-12-31 |
+| [ADR-0020](0020-push-groups-faces-in-its-plane.md) | A push moves the other faces in its plane into a group of their own | Superseded by [ADR-0050](0050-a-push-keeps-the-faces-beside-it.md) | 2026-12-31 |
 | [ADR-0021](0021-nothing-reaches-main-without-the-gate.md) | Nothing reaches `main` without the gate, and nobody bypasses it | Accepted | 2026-12-31 |
 | [ADR-0022](0022-versions-and-one-build-for-every-channel.md) | Release versions stay at 0.x until the file format is stable, and one set of bytes serves every channel | Accepted | 2026-12-31 |
 | [ADR-0023](0023-undo-list-shorter-on-loaded-and-cloned-models.md) | The undo list holds at most 42 kernel steps on a loaded or cloned model | Superseded by [ADR-0027](0027-undo-by-kernel-history-then-stored-versions.md) | 2026-12-31 |
@@ -62,6 +62,7 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0047](0047-undo-follows-stored-changes.md) | Undo follows stored changes, and the kernel's own undo is a checked shortcut | Accepted | 2027-01-02 |
 | [ADR-0048](0048-the-web-address-may-change.md) | The web address may change, so no design may depend on it | Accepted | 2027-01-02 |
 | [ADR-0049](0049-no-copy-of-the-kernel-source.md) | Plumbline keeps no copy of the kernel's source | Accepted | 2027-01-02 |
+| [ADR-0050](0050-a-push-keeps-the-faces-beside-it.md) | A push leaves the faces beside it in place, and joins solids | Accepted | 2027-01-02 |
 
 ## Adding a record
 

@@ -222,7 +222,7 @@ test('an outline closed with an arc makes a face on its own, and none at the cor
 });
 
 // Limitation: explode-needs-closed-solids
-test('Explode refuses an open group, and a closed one beside a loose face or line', async () => {
+test('Explode refuses a group without a solid, and any group while the model holds only loose faces or lines', async () => {
     const core = await createCore();
     await ok(core.run('rectangle', { corners: level(0, 0, 4, 4) }));
     const open = await group(core),
@@ -232,7 +232,7 @@ test('Explode refuses an open group, and a closed one beside a loose face or lin
         assert.equal(r.ok, false);
         assert.match(r.message, message);
     };
-    await refused(open, /^Only groups that are closed solids can be exploded\.$/);
+    await refused(open, /^Only groups that hold a closed solid can be exploded\.$/);
     for (const loose of [
         () => core.run('rectangle', { corners: level(20, 0, 24, 4) }),
         () => core.run('line', { points: [ft(20, 0, 0), ft(24, 0, 0)] }),
@@ -240,7 +240,7 @@ test('Explode refuses an open group, and a closed one beside a loose face or lin
         await ok(loose());
         await refused(
             closed,
-            /the model must be closed solids for that\. Group or erase its loose faces and lines first\.$/,
+            /the model holds no closed solid for that\. Group or erase its loose faces and lines first\.$/,
         );
         await ok(core.undo());
     }
@@ -248,7 +248,7 @@ test('Explode refuses an open group, and a closed one beside a loose face or lin
 });
 
 // Limitation: face-alone-turns-over
-test('a line up from the edge of a lone face turns the face over, and it still pushes into a solid once the line is erased', async () => {
+test('a line up from the edge of a lone face turns the face over, and it still pushes into a solid, with the line in place or without it', async () => {
     const core = await createCore();
     await ok(core.run('rectangle', { corners: level(0, 0, 8, 6) }));
     assert.deepEqual(core.faces()[0].normal, UP);
@@ -260,11 +260,37 @@ test('a line up from the edge of a lone face turns the face over, and it still p
     );
     const push = () => ok(core.run('push', { face: face.id, distance: -5 * FT }));
     await push();
-    assert.deepEqual(shape(core).closed, [false], 'the line in the wall, which is higher, keeps the solid open');
+    const { solids, volume } = core.read().definitions[0];
+    assert.deepEqual([solids, Number(ft3(volume).toFixed(2))], [1, 240], 'with the line, which stays in the wall');
     await ok(core.undo());
     await eraseLines(core);
     await push();
     assert.deepEqual(shape(core), { faces: 6, volume: 240, closed: [true] });
+});
+
+// Limitation: flat-face-comes-loose
+test('a flat face beside a part that is pulled next to a solid stays behind when the solid moves, until it is pulled too', async () => {
+    const core = await createCore(),
+        /** The face on the ground of one of three rooms in a row, which begins at x. */
+        room = (x) =>
+            core
+                .faces()
+                .find((f) =>
+                    f.outline.every((p) => Math.abs(p[2]) < 1e-9 && p[0] > (x - 0.1) * FT && p[0] < (x + 5.1) * FT),
+                ),
+        pull = ({ id, normal }) => ok(core.run('push', { face: id, distance: 8 * FT * Math.sign(normal[2]) }));
+    await ok(core.run('rectangle', { corners: level(0, 0, 15, 10) }));
+    for (const x of [5, 10]) await ok(core.run('line', { points: [ft(x, 0, 0), ft(x, 10, 0)] }));
+    await pull(room(0));
+    await pull(room(5));
+    assert.deepEqual(shape(core), { faces: 7, volume: 800, closed: [true, false] });
+    const flat = room(10),
+        solid = core.faces().flatMap((f) => (f.id === flat.id ? [] : [f.id]));
+    await ok(core.run('transform', { entities: solid, matrix: moveBy(0, 0, 1) }));
+    assert.deepEqual(room(10), flat);
+    await ok(core.undo());
+    await pull(flat);
+    assert.deepEqual(shape(core), { faces: 6, volume: 1200, closed: [true] });
 });
 
 // Limitation: follow-me-needs-a-flat-straight-path

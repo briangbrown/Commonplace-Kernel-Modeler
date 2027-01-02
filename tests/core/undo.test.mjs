@@ -186,11 +186,12 @@ test('an edit that makes the list shorter says so after its own words', async ()
     await ok(core.run('line', { points: apart(1)[0] }));
     await ok(core.run('lines', { lines: apart(KERNEL_CAP - 3, 1) })); // with the next two, all the steps that there is room for
     await ok(core.run('rectangle', { corners: level(0, 0, 20, 14) }));
-    await ok(core.run('line', { points: [ft(10, 0, 0), ft(10, 14, 0)] }));
-    const { message } = await core.run('push', { face: core.faces()[0].id, distance: 2 * FT });
+    await ok(core.run('inset', { face: core.faces()[0].id, distance: 0.5 * FT }));
+    const ring = core.faces().find((f) => f.holes.length);
+    const { message } = await core.run('push', { face: ring.id, distance: 2 * FT });
     assert.equal(
         message,
-        'The face beside the one you pushed was moved into its own group, “Faces”, so the push made a solid. The undo list was shortened: it goes back 3 steps now.',
+        'The face inside the ring was moved into its own group, “Floor”, so the walls close into a solid. The undo list was shortened: it goes back 3 steps now.',
     );
 });
 

@@ -75,15 +75,18 @@ test('a circle drawn again on a face of a box adds no step, and one around a rou
 
 test('a push that only moves corners is a step, though the kernel names nothing that it changed', async () => {
     const core = await createCore();
+    // a tray of four walls without its bottom: a push of its top stretches them
     await ok(core.run('rectangle', { corners: SQUARE }));
-    await ok(core.run('line', { points: [ft(2, 0, 0), ft(2, 4, 0)] }));
     const face = core.faces()[0].id,
         height = () => Math.max(...core.faces().flatMap((f) => f.outline.map((p) => Math.abs(p[2])))) / FT;
-    for (const feet of [3, 4, 5]) {
-        await ok(core.run('push', { face, distance: feet === 3 ? 3 * FT : FT }));
+    await ok(core.run('push', { face, distance: 3 * FT }));
+    const below = core.faces().filter((f) => f.outline.every((p) => p[2] === 0));
+    await ok(core.run('erase', { entities: below.map((f) => f.id) }));
+    for (const feet of [4, 5]) {
+        await ok(core.run('push', { face, distance: FT }));
         assert.equal(Math.round(height() * 1e6) / 1e6, feet);
     }
-    assert.deepEqual(core.history().undo, ['Rectangle', 'Line', 'Push/Pull', 'Push/Pull', 'Push/Pull']);
+    assert.deepEqual(core.history().undo, ['Rectangle', 'Push/Pull', 'Erase', 'Push/Pull', 'Push/Pull']);
     await undoesAndRedoesAll(core);
 });
 

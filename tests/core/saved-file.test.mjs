@@ -189,6 +189,7 @@ test('the first release opens a file that is saved today, with everything in it'
             bounds: part.q.bounds(),
             volume: part.q.massProperties()?.volume ?? null,
             closed: part.q.bodies().map((b) => b.closed),
+            solids: part.q.bodies().filter((b) => b.closed).length, // the first release does not tell them apart
             loosePoints: part.q.bodies().filter((b) => !b.edgeIds.length).length,
             problems: K.validate(part.model).problems.length,
             paint: [...part.colors],

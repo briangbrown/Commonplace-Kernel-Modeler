@@ -234,18 +234,21 @@ test('an edit that takes several kernel steps is one of the 48 that Undo goes ba
     await app.rectangle(20, 14);
     await app.lines([
         [
-            [10, 0, 0],
-            [10, 14, 0],
+            [1, 1, 0],
+            [19, 1, 0],
+            [19, 13, 0],
+            [1, 13, 0],
+            [1, 1, 0],
         ],
     ]);
     await app.press('p');
-    await app.click([5, 7, 0]); // the other half goes into a group of its own first
+    await app.click([0.5, 7, 0]); // the floor inside goes into a group of its own first
     await app.nudge(0, -40);
     await app.type(`2'`);
     expect(await app.session()).toMatchObject({
         undo: 48,
         status: {
-            text: 'The face beside the one you pushed was moved into its own group, “Faces”, so the push made a solid.',
+            text: 'The face inside the ring was moved into its own group, “Floor”, so the walls close into a solid.',
             error: false,
         },
     });

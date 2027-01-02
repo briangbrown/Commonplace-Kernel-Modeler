@@ -152,35 +152,79 @@ async function pushHalf(app) {
     return (await app.session()).status;
 }
 
-test('one half of a divided square pushes into a solid, and the other half becomes a group that can be pushed too', async ({
+test('two halves of a divided square, pulled to one height, are one plain box, and no group is made on the way', async ({
     app,
 }) => {
     await app.open();
     await dividedSquare(app);
-    expect(await pushHalf(app)).toEqual({
-        text: 'The face beside the one you pushed was moved into its own group, “Faces”, so the push made a solid.',
-        error: false,
+    const rows = async () => {
+        const [names, values] = await Promise.all(
+            ['dt', 'dd'].map((cell) => app.page.locator(`#info ${cell}`).allTextContents()),
+        );
+        return Object.fromEntries(names.map((name, i) => [name, values[i]]));
+    };
+    expect(await pushHalf(app)).toEqual({ text: '', error: false });
+    await expect.poll(rows, 'the box, with the other half on it').toMatchObject({
+        Faces: '7',
+        Solids: '1',
+        Volume: '150.00 ft³',
+        Groups: '0',
     });
-    let m = await app.model();
-    expect(m).toMatchObject({ solids: 1, open: 0 });
-    expect(m.volume).toBeCloseTo(150, 2);
-    expect(m.groups.map((g) => [g.name, g.faces])).toEqual([['Faces', 1]]);
-    await app.press('Space');
-    await app.click([8, 3, 0], { count: 2 });
-    await app.press('p');
     await app.click([8, 3, 0]);
     await app.nudge(0, -60);
     await app.type(`2'`);
-    m = await app.model();
-    expect(m.groups[0], 'the other half').toMatchObject({ solids: 1, open: 0 });
-    expect(m.groups[0].volume).toBeCloseTo(100, 2);
+    await expect.poll(rows).toMatchObject({ Solids: '1', Volume: '250.00 ft³' });
+    await app.type(`3'`); // corrects it
+    await expect.poll(rows).toMatchObject({ Faces: '6', Edges: '12', Solids: '1', Volume: '300.00 ft³', Groups: '0' });
     await app.press('Control+z', 'Control+z');
-    expect(await app.model(), 'one step took the push and the group back').toMatchObject({ faces: 2, groups: [] });
+    expect(await app.model(), 'each pull is one step').toMatchObject({ faces: 2, groups: [] });
 });
 
-test('a push beside a flat face of a shape with a wall says that it left no solid, and how to get one', async ({
+test('while a part between a raised one and a flat one is pulled level with the first, the view shows one box, as the pull leaves it', async ({
     app,
 }) => {
+    await app.open();
+    await app.rectangle(15, 10);
+    for (const x of [5, 10])
+        await app.lines([
+            [
+                [x, 0, 0],
+                [x, 10, 0],
+            ],
+        ]);
+    await pushHalf(app); // the first of three parts
+    /** How far the darkest pixel of each place is from its lightest: a line makes that large. */
+    const contrasts = () =>
+        app.colors(
+            // on the line between the tops, and on the one between the front sides
+            [
+                [5, 2, 3],
+                [5, 7, 3],
+                [5, 0, 1.5],
+            ],
+            {
+                reach: 5,
+                pick: (pixels) => {
+                    const light = pixels.map(([r, g, b]) => r + g + b);
+                    return Math.max(...light) - Math.min(...light);
+                },
+            },
+        );
+    const isPlain = (found) => found.map((contrast) => contrast < 40);
+    await app.press('Space', 'Escape');
+    expect(isPlain(await contrasts()), 'the edges of the part that is up').toEqual([false, false, false]);
+    await app.press('p');
+    await app.click([8, 3, 0]);
+    await app.hover([2.5, 4, 3]);
+    expect(await app.snap()).toBe('Flush with Face');
+    expect(isPlain(await contrasts()), 'the preview').toEqual([true, true, true]);
+    await app.click([2.5, 4, 3]);
+    await app.press('Space', 'Escape');
+    expect(await app.model()).toMatchObject({ faces: 7, solids: 1, groups: [] });
+    expect(isPlain(await contrasts()), 'what the pull made').toEqual([true, true, true]);
+});
+
+test('a pull beside a flat face of a shape with a wall gives a solid, and the wall stays', async ({ app }) => {
     await app.open();
     await dividedSquare(app);
     await app.lines([
@@ -191,17 +235,8 @@ test('a push beside a flat face of a shape with a wall says that it left no soli
             [10, 0, 0],
         ],
     ]);
-    expect(await pushHalf(app)).toEqual({
-        text: 'The faces beside it stayed joined to it, so this is not a closed solid. Undo, make this face a group with G, then push it inside the group.',
-        error: true,
-    });
-    expect(await app.model()).toMatchObject({ solids: 0, open: 1 });
-    await app.press('Control+z', 'Space');
-    await app.click([2.5, 5, 0]);
-    await app.press('g');
-    await app.click([2.5, 5, 0], { count: 2 });
-    expect((await pushHalf(app)).error).toBe(false);
-    const [g] = (await app.model()).groups;
-    expect(g, 'what the message says gives the solid').toMatchObject({ solids: 1, open: 0 });
-    expect(g.volume).toBeCloseTo(150, 2);
+    expect(await pushHalf(app)).toEqual({ text: '', error: false });
+    const m = await app.model();
+    expect(m).toMatchObject({ faces: 8, solids: 1, open: 0, groups: [] });
+    expect(m.volume).toBeCloseTo(150, 2);
 });

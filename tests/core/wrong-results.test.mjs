@@ -728,12 +728,9 @@ test('a push goes on without a warning when the kernel cannot say whether the sh
     assert.deepEqual([done, message], [true, '']);
 });
 
-const JOINED =
-        'The faces beside it stayed joined to it, so this is not a closed solid. Undo, make this face a group with G, then push it inside the group.',
-    LOOSE = 'A loose line keeps this from being a closed solid. Erase the line.';
 const shape = (core, id = 'root') => {
-    const { closed, volume } = core.read().definitions.find((d) => d.id === id);
-    return { closed, volume: Number(ft3(volume ?? 0).toFixed(2)) };
+    const { solids, volume } = core.read().definitions.find((d) => d.id === id);
+    return { solids, volume: Number(ft3(volume ?? 0).toFixed(2)) };
 };
 /** A 10' square divided by a line. */
 async function dividedSquare() {
@@ -751,43 +748,27 @@ async function dividedFloor() {
     return core;
 }
 
-/**
- * An upright face of 5' high along the right side of what was drawn. With it the shape no longer lies in one plane, so
- * a push does not move the faces beside it out of the way (ADR-0020).
- */
+/** An upright face of 5' high along the right side of what was drawn. With it the shape no longer lies in one plane. */
 async function withWall(core, x, depth) {
     await ok(core.run('rectangle', { corners: [ft(x, 0, 0), ft(x, depth, 0), ft(x, depth, 5), ft(x, 0, 5)] }));
     return core;
 }
 
-// Limitation: push-beside-a-flat-face
-test('a push beside a flat face of a shape with a wall warns, and what the warning says gives the solid: BUG-9', async () => {
+test('a push beside a flat face of a shape with a wall gives a solid: BUG-9', async () => {
     for (const [make, height, volume] of /** @type {[() => Promise<any>, number, number][]} */ ([
         [async () => withWall(await dividedSquare(), 10, 10), 3, 150],
         [async () => withWall(await dividedFloor(), 20, 14), 9, 297],
     ])) {
         const core = await make(),
             face = core.faces().sort((a, b) => b.holes.length - a.holes.length)[0].id;
-        const pushed = await core.run('push', { face, distance: height * FT });
-        assert.deepEqual([pushed.ok, pushed.message], [true, JOINED]);
-        assert.deepEqual(shape(core), { closed: [false], volume: 0 });
-        // another height is another push from the flat face
-        assert.equal((await core.run('push', { face, distance: 2 * FT, correct: true })).message, JOINED);
-        // the shape is open now, as the user knows
-        assert.equal((await core.run('push', { face, distance: FT })).message, '');
-
-        await ok(core.undo());
-        await ok(core.undo());
-        const { instance } = await ok(core.run('makeGroup', { faces: [face] })),
-            id = core.read().instances.find((i) => i.id === instance).definition;
-        const [alone] = core.faces(id).sort((a, b) => b.holes.length - a.holes.length);
-        const again = await core.run('push', { face: alone.id, distance: height * FT, inside: instance });
-        assert.doesNotMatch(again.message, /not a closed solid/);
-        assert.deepEqual(shape(core, id), { closed: [true], volume });
+        await ok(core.run('push', { face, distance: height * FT }));
+        assert.deepEqual(shape(core), { solids: 1, volume });
+        await ok(core.run('push', { face, distance: 2 * FT, correct: true }));
+        assert.deepEqual(shape(core), { solids: 1, volume: (volume * 2) / height });
     }
 });
 
-test('each room of a divided floor with a wall warns, whatever was pushed before it', async () => {
+test('each room of a divided floor with a wall becomes part of a solid, whatever was pushed before it', async () => {
     for (const order of [
         [0, 10, 20],
         [0, 20, 10],
@@ -796,40 +777,68 @@ test('each room of a divided floor with a wall warns, whatever was pushed before
         await ok(core.run('rectangle', { corners: level(0, 0, 40, 10) }));
         for (const x of [10, 20, 30]) await ok(core.run('line', { points: [ft(x, 0, 0), ft(x, 10, 0)] }));
         await withWall(core, 40, 10);
-        for (const x of order) {
+        for (const [i, x] of order.entries()) {
             const within = ([at]) => at > (x - 0.1) * FT && at < (x + 10.1) * FT;
             const room = core.faces().find((f) => Math.abs(f.normal[2]) > 0.9 && f.outline.every(within));
             const pushed = await core.run('push', { face: room.id, distance: 3 * FT * Math.sign(room.normal[2]) });
-            assert.deepEqual([pushed.ok, pushed.message], [true, JOINED], `the room at ${x}'`);
+            assert.deepEqual([pushed.ok, pushed.message], [true, ''], `the room at ${x}'`);
+            assert.equal(shape(core).volume, 300 * (i + 1));
         }
-        assert.deepEqual(shape(core).closed, [false]);
+        assert.equal(shape(core).solids, 1);
     }
 });
 
-test('inside a group, where no group can be made, the warning names another way out', async () => {
-    const core = await withWall(await dividedSquare(), 10, 10);
-    const { instance } = await ok(core.run('makeGroup', { faces: core.faces().map((f) => f.id) })),
-        { definition } = core.read().instances[0];
-    const face = core.faces(definition).find((f) => f.outline.every(([x]) => x < 5.1 * FT)),
-        others = core.faces(definition).filter((f) => f.id !== face.id);
-    const push = () => core.run('push', { face: face.id, distance: 3 * FT, inside: instance });
-    assert.match((await push()).message, /Undo, erase the faces and lines beside it, then push it again\.$/);
-    await ok(core.undo());
-    const lines = core.edges(definition).filter((e) => !face.edges.includes(e.id));
-    await ok(
-        core.run('erase', { entities: [...others.map((f) => f.id), ...lines.map((e) => e.id)], inside: instance }),
-    );
-    assert.equal((await push()).message, '');
-    assert.deepEqual(shape(core, definition), { closed: [true], volume: 150 });
+// No drawing is known where every way is refused, so the kernel of this test refuses all but its plain push.
+test('a push that leaves an open shape in every way says so, and what it says gives the solid', async () => {
+    let refuses = false;
+    const no = { ok: false, error: { message: 'Not here.' } },
+        offset = (/** @type {K.Model} */ model, /** @type {any} */ operands, /** @type {any} */ options) =>
+            refuses && operands.mode === 'wall' ? no : K.offset(model, operands, options),
+        extract = (/** @type {K.Model} */ model, /** @type {any} */ operands) =>
+            refuses ? no : K.extract(model, operands);
+    for (const inGroup of [false, true]) {
+        const core = await createCore({ kernel: { ...K, offset, extract } });
+        await ok(core.run('rectangle', { corners: level(0, 0, 10, 10) }));
+        await ok(core.run('line', { points: [ft(5, 0, 0), ft(5, 10, 0)] }));
+        const faces = core.faces().map((f) => f.id),
+            inside = inGroup ? (await ok(core.run('makeGroup', { faces }))).instance : null,
+            id = inGroup ? core.read().instances[0].definition : 'root',
+            half = core.faces(id).find((f) => f.outline.every(([x]) => x < 5.1 * FT)),
+            push = (to = inside, face = half.id) => core.run('push', { face, distance: 3 * FT, inside: to });
+        refuses = true;
+        assert.deepEqual(await push(), {
+            ok: true,
+            value: { faces: [half.id] },
+            message: `The faces beside it stayed joined to it, so this is not a closed solid. ${
+                inGroup
+                    ? 'Undo, erase the faces and lines beside it, then push it again.'
+                    : 'Undo, make this face a group with G, then push it inside the group.'
+            }`,
+        });
+        assert.deepEqual(shape(core, id), { solids: 0, volume: 0 });
+        await ok(core.undo());
+        if (inGroup) {
+            const others = core.faces(id).filter((f) => f.id !== half.id),
+                lines = core.edges(id).filter((e) => !half.edges.includes(e.id));
+            await ok(core.run('erase', { entities: [...others, ...lines].map((x) => x.id), inside }));
+            assert.equal((await push()).message, '');
+            assert.deepEqual(shape(core, id), { solids: 1, volume: 150 });
+        } else {
+            const { instance } = await ok(core.run('makeGroup', { faces: [half.id] })),
+                { definition } = core.read().instances[0];
+            assert.equal((await push(instance, core.faces(definition)[0].id)).message, '');
+            assert.deepEqual(shape(core, definition), { solids: 1, volume: 150 });
+        }
+        refuses = false;
+    }
 });
 
-test('a push that a loose line keeps open says so, and the solid closes without the line', async () => {
+test('a loose line on a face is no part of the solid that a push makes, and keeps it from nothing', async () => {
     const core = await createCore();
     const [face] = (await ok(core.run('rectangle', { corners: level(0, 0, 8, 6) }))).faces;
     await ok(core.run('line', { points: [ft(8, 6, 0), ft(12, 6, 0)] }));
-    assert.equal((await core.run('push', { face, distance: 5 * FT })).message, LOOSE);
-    await ok(core.run('erase', { entities: core.edges().flatMap((e) => (e.wire ? [e.id] : [])) }));
-    assert.deepEqual(shape(core), { closed: [true], volume: 240 });
+    assert.equal((await core.run('push', { face, distance: 5 * FT })).message, '');
+    assert.deepEqual(shape(core), { solids: 1, volume: 240 });
 });
 
 test('a push gives no warning when it makes a solid, or when the shape was open before', async () => {
@@ -840,7 +849,7 @@ test('a push gives no warning when it makes a solid, or when the shape was open 
     const alone = await createCore();
     await ok(alone.run('rectangle', { corners: level(0, 0, 8, 6) }));
     await silent(alone, alone.faces()[0]);
-    assert.deepEqual(shape(alone).closed, [true]);
+    assert.equal(shape(alone).solids, 1);
     await silent(alone, faceToward(alone, UP));
 
     const tray = await createCore();
@@ -859,7 +868,7 @@ test('a push gives no warning when it makes a solid, or when the shape was open 
     await silent(withLine, faceToward(withLine, UP));
 });
 
-test('a floor moved out of an open shape is not said to close it', async () => {
+test('a floor in a ring moves out of a shape that is not flat too, and the walls close', async () => {
     const core = await dividedFloor();
     await ok(core.run('rectangle', { corners: level(20, 0, 30, 14) }));
     await withWall(core, 0, 14);
@@ -867,7 +876,11 @@ test('a floor moved out of an open shape is not said to close it', async () => {
     await ok(core.run('inset', { face: second.id, distance: FT }));
     const ring = core.faces().find((f) => f.holes.length && f.outline.every((p) => p[0] > 19.9 * FT));
     const { message } = await core.run('push', { face: ring.id, distance: 9 * FT });
-    assert.equal(message, `The face inside the ring was moved into its own group, “Floor”. ${JOINED}`);
+    assert.equal(
+        message,
+        'The face inside the ring was moved into its own group, “Floor”, so the walls close into a solid.',
+    );
+    assert.deepEqual(shape(core), { solids: 1, volume: 9 * 44 });
 });
 
 // ── A stretched group ──

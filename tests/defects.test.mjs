@@ -40,6 +40,8 @@ const KEPT = [
     'untried-document',
     'update-unasked',
     'update-loses-work',
+    'push-leaves-floor-open',
+    'push-preview-plain',
 ];
 
 test('every seeded defect is kept, and no id stands for two', () => {
