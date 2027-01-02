@@ -29,11 +29,11 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D014](D014-inference-guides.md) | Inference, guides and drawing axes | 3 | Proposed | Each kind of snap becomes one row of a declared table, tested without a page. |
 | [D015](D015-modeling-tools.md) | Modeling tools: tool contract and new tools | 0 to 4 | Proposed | Every modeling tool becomes one table row and one function, and a shared *tool runner* does what all tools do alike. |
 | [D016](D016-objects.md) | Objects: components, nesting, outliner, tags and visibility | 3 to 4 | Proposed | Objects can be nested, entered, named, tagged, hidden and locked at any depth, and an outliner shows them all. |
-| [D017](D017-sections.md) | Section planes and working inside | 4 | Proposed | A section plane cuts the building open: one side disappears, and what the plane cuts through is filled. |
+| [D017](D017-sections.md) | Section planes and working inside | 4 to 7 | Proposed | A section plane cuts the building open: one side disappears, and what the plane cuts through is filled. |
 | [D018](D018-materials.md) | Materials and appearance | 2 to 4 | Proposed | Paint survives every edit, Booleans, Explode and Follow Me included. |
 | [D019](D019-annotations-quantities.md) | Dimensions, text and quantities | 3 to 4 | Proposed | Dimensions, labels and named areas become part of the document, attached to corners, edges and faces, and follow edits. |
 | [D020](D020-views-scenes.md) | Views: projection, scenes and sun | 3 to 4 | Proposed | In parallel projection, one click away, Front, Top and the other straight-on views are true elevations and plans. |
-| [D021](D021-drawings-output.md) | Drawings and presentation output | 0 to 4 | Proposed | Plumbline will turn a model into what an architect hands over: a picture, a scaled plan or elevation, and later a set of sheets. |
+| [D021](D021-drawings-output.md) | Drawings and presentation output | 0 to 7 | Proposed | Plumbline will turn a model into what an architect hands over. |
 | | **Experience** | | | |
 | [D022](D022-interface-shell.md) | Interface shell: actions, layout, panels, menus and settings | 3 | Proposed | Everything a user can do becomes a declared action, run by keys, menus, buttons and fields. |
 | [D023](D023-touch-pen-trackpad.md) | Trackpad, touch and pen input, and review mode | 3 to 4 | Proposed | One *input layer* turns mouse, trackpad, finger and pen events into a few plain inputs for the tools and the camera. |
@@ -42,9 +42,9 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D026](D026-help-onboarding.md) | In-app help and onboarding | 3 | Proposed | An *instructor* panel follows the active tool, `?` lists every key and gesture, and a short walk-through on the sample house shows a newcomer the first moves. |
 | [D027](D027-documentation-system.md) | Documentation system: guides, reference and checks | 0 to 3 | Proposed | Plumbline gets a user guide, generated reference pages, a register of known limits, a lessons log and runbooks (step-by-step procedures). |
 | | **Platform** | | | |
-| [D028](D028-interoperability.md) | Interoperability: import, export and reference content | 3 to 4 | Proposed | An architect can start from what they are given: a picture or PDF page to trace, then a DXF survey, a STEP part, a mesh or an IFC model. |
+| [D028](D028-interoperability.md) | Interoperability: import, export and reference content | 3 to 7 | Proposed | An architect can start from what they are given: a picture or PDF page to trace, then a DXF survey, a STEP part, a mesh or an IFC model. |
 | [D029](D029-scripting-headless.md) | Scripting API and headless runtime | 1 to 5 | Proposed | Programs get one documented interface to a document: commands, queries and events as plain data, with its own API version. |
-| [D030](D030-extensions.md) | Extensions | 5 | Proposed | This direction design fixes the approach to other people's code and leaves the detail to a full design. |
+| [D030](D030-extensions.md) | Extensions | 5 | Proposed | |
 | [D031](D031-agents.md) | Agent integration | 2 to 5 | Proposed | An *agent* is a program that works for a person from plain requests, such as an AI assistant the user already runs. |
 | | **Collaboration** | | | |
 | [D032](D032-sharing-history.md) | Sharing, comments and version history | 6 | Proposed | A model can be sent as a file, as a review copy without its hidden objects, or as a link that opens in a browser. |

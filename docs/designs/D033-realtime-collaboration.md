@@ -15,7 +15,7 @@ This direction design settles how several people will edit one document at once.
 Each change travels as a *commit*: the state it produced, never an edit to run again.
 A *relay*, a service that cannot read what it passes on, puts commits in one order.
 A change that needs an answer makes only its author wait.
-The full design waits until links and merging ([D032](D032-sharing-history.md)) are in use, but seven rules bind earlier designs now.
+Editing together is a goal ([ADR-0040](../decisions/0040-editing-together-is-a-goal.md)) that may come last, so seven rules bind earlier designs now.
 
 ## Problem
 
@@ -127,12 +127,10 @@ Measured: of 476 steps D004 would refuse, the merge took back 399. All 397 that 
 
 ### When the full design starts
 
-**Decision: it starts when all four hold, and Phase 6 can end without it.**
+**Decision: it follows links and merging ([D032](D032-sharing-history.md)) in Phase 6, once two conditions hold.**
 
-1. Links and merging are in use, and the owner finds them not enough (owner decision 12).
-2. People had to edit at once on three recorded occasions.
-3. D032-9's merges also hold on curved and painted faces.
-4. Someone will keep the service running.
+1. D032-9's merges also hold on curved and painted faces.
+2. Someone will keep the service running.
 
 ## Decisions
 

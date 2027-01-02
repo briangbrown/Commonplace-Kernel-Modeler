@@ -15,14 +15,9 @@ It is also a prototype built in one pass, and the review found 356 problems, 18 
 This document sets the direction for a product that lasts: what it is for, the rules every part follows, the target structure, and the order of work.
 The central proposal is that every change to a document becomes a *command*, a piece of plain data handled in one place, and that undo, saving, display, scripts, agents and collaboration are driven by the record each change leaves.
 
-## Where Plumbline is today
+## Where Plumbline stood at the review
 
-Four strengths:
-
-- **Exact, safe geometry.** All solids come from the kernel. A refused edit changes nothing. Undoing 118 random edits restored every recorded state.
-- **One write path in embryo.** Every tool commits through 18 operations on one queue, and that code already runs in Node.
-- **Good layering inside one file.** 96% of references between the 14 sections point to an earlier section.
-- **Privacy by default.** The page contacts no third party, and under its content security policy no injected script ran.
+Its strengths were exact geometry with safe refusals, one write path in embryo, good layering inside one file, and a page that contacts nobody else.
 
 The weaknesses, in eight clusters ([findings](../reviews/2026-12/README.md)):
 
@@ -31,30 +26,31 @@ The weaknesses, in eight clusters ([findings](../reviews/2026-12/README.md)):
 | Work can be lost | One autosave slot is overwritten by a second tab, a link or New. Autosave stops silently when storage fills. |
 | Files are trusted | No schema or version check. One field reaches the page as markup. One bad file can block every later start. |
 | Nothing guards a release | No CI. Twelve deliberately broken copies passed the test suite. No version, license or notices. |
-| One file, no boundaries | A 2,784-line module with no types. Ten of its 14 sections call a kernel API that is experimental until 2027-Q2. |
+| One file, no boundaries | A 2,784-line module with no types. Ten of its 14 sections call the kernel. |
 | Whole-model work per action | Preview, display, snapping and saving each touch the whole model. A push/pull preview takes 148 ms at 200 boxes. |
 | A massing tool, not yet a project tool | 17 of 102 expected capabilities are present. Of the other 85, 32 wait on a document model change. |
 | Built for one kind of user | No button works from the keyboard. There is no help. A decimal comma draws the wrong size. |
 | No way in for programs or people | No programming interface, no events, no agent entry point, no sharing. |
 
 The 18 critical findings describe five defects: the saved copy can be overwritten, autosave fails silently, file text becomes markup, a bad file blocks start-up, and files are accepted unchecked.
-Phase 0 fixes them first: four in [D001](D001-stabilization.md), and the last with the strict reader of [D011](D011-file-format.md).
+Phase 0 fixes them first ([D001](D001-stabilization.md), [D011](D011-file-format.md)).
 
 ## Product direction
 
-**Plumbline is a direct 3D modeler for architects, from first massing to the scaled, dimensioned drawings a planning or permit application needs.**
+**Plumbline is a direct 3D modeler for architects, from first massing to a dimensioned model and the pictures that present it.**
 It runs in a browser tab, keeps work on the user's device, and exchanges files with the CAD and BIM tools around it.
-Detailed and construction drawings are finished in other tools.
+Scaled drawings come later. Construction drawings are finished in other tools.
 
 Plumbline will:
 
 - model exactly, with familiar gestures, on a geometry kernel;
 - organize a building: nested components, tags, levels;
 - open it up: sections, hidden parts, interiors;
-- produce plans, sections and elevations on sheets;
-- write STEP, DXF and glTF, and read those and IFC;
-- be driven by scripts and agents, and later by extensions;
-- let people share, comment and later edit together.
+- make pictures of any view, also to scale;
+- read and write STEP, STL and glTF, and read DXF and IFC;
+- be driven by the user's scripts and agents, several at once, and by extensions the user lets in;
+- let people share, comment and edit together;
+- in the end, print drawings, read SketchUp and DWG files, and write IFC.
 
 ## Design rules
 
@@ -143,7 +139,7 @@ The [glossary](../glossary.md) lists every term.
 | Definition | One kernel model plus its attributes. The root is a definition. Today's code calls it a part. |
 | Instance | A placement of a definition inside another: matrix, parent, name, attributes. Instances nest, and are records of their own, not part of a definition's geometry. |
 | Component, group | What users see. A component is a named definition whose instances share it: editing one edits all. A group's instances share its definition only until one is edited. Today's "group" behaves as a component. |
-| Document object | Anything in a document that is not geometry: tag, material, scene, guide, section plane, annotation, schedule, sheet, placed view, comment, reference content. |
+| Document object | Anything in a document that is not geometry, such as a tag, a scene or a dimension. |
 | Entity reference | A face, edge or vertex named by definition id, entity id and the definition version it was read at, plus an instance path where placement matters. One resolver carries it forward through recorded lineage, or refuses it as stale. |
 | Command | Plain data naming a change to a document and its arguments. |
 | Action | What a user invokes by key, button or name. It may read the session. It issues commands or changes the session. |
@@ -195,11 +191,11 @@ D030 and D033 are *direction designs*, detailed only when their trigger is met.
 | [D014](D014-inference-guides.md) | Inference, guides and axes | 3 | More inferences, guides as objects, drawing axes that turn. |
 | [D015](D015-modeling-tools.md) | Modeling tools | 0 to 4 | A tool contract. Mirror, revolve, rounds, edge offset, walls. |
 | [D016](D016-objects.md) | Objects | 3 to 4 | Nesting, outliner, tags and levels, hide and lock, clipboard, library. |
-| [D017](D017-sections.md) | Section planes | 4 | Cut the model to work inside. Filled cuts. Level plans. |
+| [D017](D017-sections.md) | Section planes | 4 to 7 | Cut the model to work inside. Filled cuts. Level plans. |
 | [D018](D018-materials.md) | Materials | 2 to 4 | Named materials that survive edits and travel in exports. |
 | [D019](D019-annotations-quantities.md) | Dimensions, text and quantities | 3 to 4 | Annotations anchored to geometry. Schedules. |
 | [D020](D020-views-scenes.md) | Views, scenes and sun | 3 to 4 | Parallel views, true elevations, walking inside, scenes, sun. |
-| [D021](D021-drawings-output.md) | Drawings and output | 0 to 4 | Pictures and scaled views, then sheets as PDF, SVG and DXF. |
+| [D021](D021-drawings-output.md) | Drawings and output | 0 to 7 | Pictures, then scaled views and sheets. |
 | | **Experience** | | |
 | [D022](D022-interface-shell.md) | Interface shell | 3 | Actions, layout, panels, menus, command palette, settings. |
 | [D023](D023-touch-pen-trackpad.md) | Trackpad, touch and pen | 3 to 4 | Trackpad first, then review on tablets and phones, then touch modeling. |
@@ -208,7 +204,7 @@ D030 and D033 are *direction designs*, detailed only when their trigger is met.
 | [D026](D026-help-onboarding.md) | Help and onboarding | 3 | Tool instructor, shortcut sheet, walk-through and help pages in the app. |
 | [D027](D027-documentation-system.md) | Documentation system | 0 to 3 | User guide, registers, generated reference, checks in CI. |
 | | **Platform** | | |
-| [D028](D028-interoperability.md) | Interoperability | 3 to 4 | Reference content to trace over, imports, exports with loss reports. |
+| [D028](D028-interoperability.md) | Interoperability | 3 to 7 | Reference content to trace over, imports, exports with loss reports. |
 | [D029](D029-scripting-headless.md) | Scripting and headless runtime | 1 to 5 | A versioned public API, macros, a console, a command-line tool. |
 | [D030](D030-extensions.md) | Extensions | 5 | Direction: what to keep open for third-party code. |
 | [D031](D031-agents.md) | Agent integration | 2 to 5 | An agent server on files, and agents connected to the open document. |
@@ -218,7 +214,7 @@ D030 and D033 are *direction designs*, detailed only when their trigger is met.
 
 ## Order of work
 
-Work falls into seven phases, each ending in a state worth shipping, with an exit test.
+Work falls into eight phases, each ending in a state worth shipping, with an exit test.
 A design can span phases: each of its work items names one.
 
 ```mermaid
@@ -227,6 +223,7 @@ flowchart LR
     p2 --> p3[3 Fluent modeling] --> p4[4 Project work]
     p3 --> p5[5 Open platform]
     p4 --> p6[6 Working together]
+    p4 --> p7[7 Paper and converters]
 ```
 
 | Phase | Outcome | Exit test |
@@ -234,14 +231,15 @@ flowchart LR
 | 0 Safe ground | No known way to lose work. Every merge is tested before it deploys. | The suite fails on page errors and on each seeded defect (D005). CI gates `main`. The five critical defects are fixed with regression tests. Every file passes a strict reader. License, notices and a version stamp ship. |
 | 1 Foundations | A typed, layered codebase with one write path. Structure changes; behavior does not. | The core runs headless. Only the adapter imports the kernel. Every tool commits through commands that name their targets. Refusals show cataloged messages. |
 | 2 Durable documents | Documents with identity, nesting and settings, a versioned format, safe storage. | Version 1 files migrate. Version 2 passes the same reader. A document library replaces the single slot, and two tabs cannot overwrite each other. |
-| 3 Fluent modeling | Everyday modeling is precise, fast, organized, discoverable and accessible. | The sample house is traced from a scaled image, edited inside with nesting, hide and tags, and exported as a 1:100 elevation. Budgets hold at the House reference model, heap growth excepted (D007). Every action works from the keyboard. Help ships with the app. |
-| 4 Project work | A real project can be modeled, documented, exchanged and reviewed. | A sample project yields dimensioned plans, sections and elevations on sheets, round-trips its exchange formats, and can be reviewed on a tablet. |
+| 3 Fluent modeling | Everyday modeling is precise, fast, organized, discoverable and accessible. | The sample house is traced from a scaled image, edited inside with nesting, hide and tags, and exported as a picture of its front at 1:100. Budgets hold at the House reference model, heap growth excepted (D007). Every action works from the keyboard. Help ships with the app. |
+| 4 Project work | A real project can be modeled, documented, exchanged and reviewed. | A sample project is cut open, dimensioned and shown in pictures, round-trips its exchange formats, and can be reviewed on a tablet. |
 | 5 Open platform | Programs drive Plumbline through a stable API. | Public API 1.0, a command-line tool and an agent server, each with tests. |
 | 6 Working together | People share, comment and keep versions. | A reviewer opens a shared link and comments. Two versions are compared and merged. Live editing is built only after its full design is accepted. |
+| 7 Paper and converters | Drawings on paper, and files of other programs. | The sample project yields dimensioned plans, sections and elevations on sheets. A SketchUp and a DWG file come in and an IFC file goes out, each with a loss report. |
 
-- **Early items.** Fixes that need no foundation come in Phase 0, most in D001. A few open a later design: everyday length notation (D013), picture export (D021), a tighter security policy and a first isolated reader (D008), two tool repairs (D015). Phase 1 changes structure, messages, safe start and model health (D009), and undo (D004, D013).
+- **Early items.** Fixes that need no foundation come in Phase 0, most in D001, a few from later designs (D008, D013, D015, D021). Phase 1 changes structure, messages, safe start and model health (D009), and undo (D004, D013).
 - **Experimental before stable.** The headless command interface is experimental from Phase 1, because tests drive it. Phase 5 declares it stable.
-- **Later phases stay coarse.** Work items in Phases 4 to 6 are split when their design is accepted for building. One that waits for the owner or a kernel release (D015-12, D023-6, D023-7) does not hold its phase open.
+- **Later phases stay coarse.** Work items from Phase 4 on are split when their design is accepted for building. One that waits for the owner or a kernel release (D015-12, D023-6, D023-7) does not hold its phase open.
 
 ## Decisions for the owner
 
@@ -249,7 +247,7 @@ Each sub-design lists its own narrower questions.
 
 | # | Question | Recommendation | Answer | Shapes |
 | --- | --- | --- | --- | --- |
-| 1 | Should Plumbline stop at a model and pictures, or also print the scaled drawings a planning or permit application needs? | Print them, generated from the model. Not drafting, not BIM authoring. | Open | D019, D021, D028 |
+| 1 | Should Plumbline stop at a model and pictures, or also print the scaled drawings a planning or permit application needs? | Print them, generated from the model. Not drafting, not BIM authoring. | Model and pictures for now, printing later, 2027-01-01. [ADR-0037](../decisions/0037-models-and-pictures-first.md) | D019, D021, D028 |
 | 2 | Is "your work stays on your device unless you choose to send it" a written promise? | Yes. Optional services, such as share links, are then opt-in, deployed separately and never needed for single-user work. | Yes, 2026-12-31. [ADR-0014](../decisions/0014-work-stays-on-the-device.md) | D008 to D010, D020, D031 to D033 |
 | 3 | TypeScript, or plain JavaScript with checked type comments? | TypeScript limited to syntax that can be erased, shipped as static files. The founding brief said plain JavaScript. | Yes, TypeScript, 2027-01-01. [ADR-0024](../decisions/0024-typescript-sources-and-a-two-stage-build.md) | D002, D005 |
 | 4 | Which license, and are outside contributions wanted? | Apache-2.0, like the kernel, and contributions with a sign-off. | As recommended, 2026-12-31. [ADR-0015](../decisions/0015-apache-license-and-sign-off.md) | D006 |
@@ -258,10 +256,10 @@ Each sub-design lists its own narrower questions.
 | 7 | What model size must stay smooth? | Smooth at 20,000 faces (House), workable at 100,000 (Building). | As recommended, 2027-01-01. [ADR-0035](../decisions/0035-smooth-at-20000-faces.md) | D007, D011, D012 |
 | 8 | May the founding brief be reopened: nested groups, guides, section planes, copies of loose geometry that become a group, and New as an undo step? | Yes, all five. Real projects need them. | As recommended, 2027-01-01. [ADR-0036](../decisions/0036-beyond-the-founding-brief.md) | D010, D012, D014, D016, D017 |
 | 9 | Feet and inches first, or defaults by locale? | Defaults by locale, with both systems first-class. | By region, 2026-12-31. [ADR-0017](../decisions/0017-units-follow-the-region.md) | D013, D025 |
-| 10 | How do SketchUp and DWG files get in, and must IFC go out? | By conversion outside Plumbline, to Collada or glTF and to DXF. IFC is read as context; no kernel package writes it. | Open | D021, D028 |
-| 11 | Keep the tool names Push/Pull, Follow Me and Tape Measure, which another product also uses? | Keep them: users look for these words. The owner may want a legal view. | Open | D015, D026 |
-| 12 | Is sharing without simultaneous editing enough for the first years? | Yes. Build links, comments and version history first. Design live editing in full only when they are in use. | Open | D032, D033 |
-| 13 | How far are programs let in at first? | User scripts, and a local agent server driven by the user's own agent. An in-app assistant and third-party extensions wait for their own decisions. | Open | D026, D029 to D031 |
+| 10 | How do SketchUp and DWG files get in, and must IFC go out? | By conversion outside Plumbline, to Collada or glTF and to DXF. IFC is read as context; no kernel package writes it. | A converter for each, later, 2027-01-01. [ADR-0038](../decisions/0038-a-converter-for-each-foreign-format.md) | D021, D028 |
+| 11 | Keep the tool names Push/Pull, Follow Me and Tape Measure, which another product also uses? | Keep them: users look for these words. The owner may want a legal view. | Keep for now, 2027-01-01. [ADR-0039](../decisions/0039-tool-names-stay.md) | D015, D026 |
+| 12 | Is sharing without simultaneous editing enough for the first years? | Yes. Build links, comments and version history first. Design live editing in full only when they are in use. | Later, but a goal that early work keeps open, 2027-01-01. [ADR-0040](../decisions/0040-editing-together-is-a-goal.md) | D032, D033 |
+| 13 | How far are programs let in at first? | User scripts, and a local agent server driven by the user's own agent. An in-app assistant and third-party extensions wait for their own decisions. | More: several agents at once, and extensions that the user authorizes, 2027-01-01. [ADR-0041](../decisions/0041-own-scripts-agents-and-extensions.md) | D026, D029 to D031 |
 | 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address and do not follow a move. | As recommended, 2027-01-01. The address is still open. | D006, D012, D032 |
 
 ## Not planned
@@ -272,7 +270,7 @@ Each sub-design lists its own narrower questions.
 | BIM authoring, analysis and compliance | They replace direct modeling with forms and carry liability. Tags, properties and reading IFC cover the need. |
 | General 2D drafting | Drawings are generated from the model. Detail is added elsewhere through DXF. |
 | Freeform surfaces, sculpting, general fillets | Outside the kernel's scope by its own decision (KC-15). |
-| In-house readers for undocumented formats | Upkeep never ends. Use exchange formats. |
+| In-house readers for undocumented formats, except SketchUp and DWG | Upkeep never ends. Use exchange formats. |
 | Extension store, accounts for single-user work, usage analytics | Each needs a service or breaks the privacy promise. |
 | Native desktop and mobile applications, virtual reality | The installable web app is the one product. |
 | Terrain from contours, point clouds | Import site context as reference content (D028). Revisit after Phase 4. |
@@ -285,13 +283,13 @@ Each sub-design lists its own narrower questions.
 | --- | --- |
 | The kernel is experimental until 2027-Q2 and has one maintainer (KC-2, KC-7). | Adapter, contract tests, exact pins, a mirror of the kernel source at the pinned tag, stored file fixtures and a STEP copy inside archive files (D003, D011). |
 | The plan is years of work for a small team. | Phases with exit tests. Designs accepted phase by phase. |
-| Foundations starve visible progress. | Early items in Phase 0, pictures among them. Phase 3 opens with tracing; scaled views follow. |
+| Foundations starve visible progress. | Early items in Phase 0, pictures among them. Phase 3 opens with tracing. |
 | Restructuring breaks working behavior. | The suite is hardened before the first fix (D005). Each step ships on its own. |
 | The read model or a worker proves too costly. | A Phase 1 spike ([D003](D003-kernel-boundary.md)) decides before tools depend on it. The asynchronous interface holds either way. |
-| The review ran only in headless Chromium. | Browser and device coverage in D005. Affected findings say "Not verified". |
 
 ## Changes after acceptance
 
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | The owner's answers to questions 3, 7, 8 and 14 are filled in. Questions 1, 10, 11, 12 and 13 stay open: they shape only designs that are still proposed. This is a cautious reading and not the owner's words, which can also be read as accepting those recommendations. The owner is asked to confirm. Two sentences that the glossary and the designs index repeat are gone or shorter, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts this overview with its recommendations, and "Yes, TypeScript". |
+| 2027-01-01 | The owner's answers to questions 1, 10, 11, 12 and 13 are filled in, each with its decision record. What follows from them has changed: the product direction, the exit tests of Phases 3 and 4, the new Phase 7, and the row on undocumented formats under "Not planned". The section on the state at the review is shorter, to stay within the word limit, and the risk that only Chromium was tried is gone, because every change is now tested in Firefox and WebKit too. | The owner's answers of 1 January 2027, quoted in [ADR-0037](../decisions/0037-models-and-pictures-first.md) to [ADR-0041](../decisions/0041-own-scripts-agents-and-extensions.md). |

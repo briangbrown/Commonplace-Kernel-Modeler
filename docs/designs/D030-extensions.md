@@ -11,7 +11,8 @@
 
 ## Summary
 
-This direction design fixes the approach to other people's code and leaves the detail to a full design.
+Users will be able to let other people's code run on their models ([ADR-0041](../decisions/0041-own-scripts-agents-and-extensions.md)).
+This direction design fixes the approach and leaves the detail to a full design.
 An extension will be one file that the user installs, adding actions, tools, panels, file formats or display styles.
 Its code runs in a *sealed frame*, which the browser treats as another site, with only the powers the user granted and no network.
 A document made with an extension opens complete without it.
@@ -128,12 +129,10 @@ A notice says: "This document holds data from the extension “Stairs”, which 
 
 ### When the full design starts
 
-**Decision: it starts when all four conditions hold, and Phase 5 can end without it.**
+**Decision: the owner wants extensions, so their full design follows the API as the last part of Phase 5.**
 
-1. The owner lets third-party code in (owner decision 13).
-2. API 1.0 is declared (D029-9).
-3. The isolation that D029-5 tests holds in every supported browser.
-4. Three needs are recorded, from different people, that no script or agent meets.
+1. API 1.0 is declared (D029-9).
+2. The isolation that D029-5 tests holds in every supported browser. If it does not, no foreign code runs there.
 
 ## Decisions
 

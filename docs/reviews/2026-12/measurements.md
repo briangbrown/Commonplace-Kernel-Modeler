@@ -1914,6 +1914,21 @@ A circle face was revolved into a ring of 16 faces, all joined smoothly.
 With every edge of a copy marked soft, as in section 4, only the outline was left.
 All of its flat-pattern pieces came back with `exact: false` and method `gore`, with a strain of 0.0003 to 0.0004, so Revolve can already give approximate pieces.
 
+### 8. Notes added to the kernel's flat-pattern pages (added on 1 January 2027)
+
+Command: `node notes.mjs`, with kernel 0.2.1 as published.
+`paperModel` laid out a box of 4 by 3 by 2.5 m on one A4 page at 1:100.
+Its pages are plain data: `index`, `width`, `height`, `lines`, `texts`, `fills` and `regions`.
+Two texts were added to the page before the kernel's own writers printed it.
+
+| Added text | In the PDF of `paperPdf` | In the SVG of `paperPageSvg` |
+| --- | --- | --- |
+| `Scale 1:100. Piece 3 is approximate, stretched 0.1%` | As written | As written |
+| `Élévation, Łódź` | `?l?vation, ??d?` | As written |
+
+Reading: a scale and a mark for approximate pieces can be added without a PDF module of our own. Names with other letters need one.
+Limits: one box, one page; the PDF was read as text, not printed.
+
 ## D022: one panel built three ways, today's bars at four window sizes, and changing a circle's radius
 
 Machine: the review's 4-core Linux container. Headless Chromium 159.0.8154.112 driven by Playwright; Node 22.24; kernel 0.2.0.

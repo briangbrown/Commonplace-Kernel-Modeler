@@ -252,7 +252,7 @@ The review text is frozen, so the [reviews index](../reviews/README.md) links to
 | D027-9 | Truth pass: issue template and release runbook step | 1 | S | D006-5 | The release runbook holds the step, and one pass has run with its corrections merged. |
 | D027-10 | File format reference page | 2 | S | D027-7, D011-6 | Changing the schema without regenerating fails CI. |
 | D027-11 | Action, tool and snap reference pages; guide pictures from scenarios | 3 | M | D027-7, D014-1, D015-3, D022-2 | Every handled key is in `actions.md` or `tools.md`, and the check fails for a picture no scenario produces. |
-| D027-12 | User guide, first edition | 3 | L | D027-11, D012-9, D013-7, D014-4, D016-4, D021-4, D028-2 | The tutorial runs as an acceptance scenario, each typed-input example parses, and the first-edition pages exist. |
+| D027-12 | User guide, first edition | 3 | L | D027-11, D012-9, D013-7, D014-4, D016-4, D021-9, D028-2 | The tutorial runs as an acceptance scenario, each typed-input example parses, and the first-edition pages exist. |
 
 ## Open questions
 

@@ -4,7 +4,7 @@
 | --- | --- |
 | Status | Proposed |
 | Area | Modeling |
-| Phase | 4 |
+| Phase | 4 to 7 |
 | Depends on | D003, D004, D007, D008, D010, D011, D012, D014, D015, D016, D018, D020, D022, D024, D028 |
 | Addresses | 2026-12 review: FEAT-1 |
 | Tracking issue | [#22](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/22) |
@@ -258,7 +258,7 @@ Not verified: what these rows say about SketchUp.
 | D017-1 | The section plane, its tool, frame and handle; the clipped view with the moving fill; clicks, snaps, selection and shadows that follow the cut | 4 | L | D007-9, D012-10, D014-7, D015-4, D016-3, D020-4, D024-5 | With the sample cut at a typed 4' and no group entered, each of FEAT-20's 25 clicks from Top selects the floor, no point above the cut is offered, Select All leaves out the roof, and a drag of the plane calls no kernel verb. |
 | D017-2 | Outlines and fill at rest, the cut line, the three snaps, and `cuts` in the display style | 4 | L | D017-1, D007-8, D018-3, D024-6 | Outline areas match the kernel's within 1e-9 on flat shapes and 1% on curved ones, a rectangle drawn and pushed on a cut wall leaves the wall closed, and the House cases meet their budgets. |
 | D017-3 | Several planes, the Sections panel, scenes that keep planes, and floor plans from levels | 4 | L | D017-2, D016-4, D020-7, D022-4 | Six planes box in one room, a scene opened in another browser shows the same cut, and raising a level by 0.5 m moves its plan in one undo step. |
-| D017-4 | `cutAway` for drawings, in the runner, with its register row and probe | 4 | L | D017-3, D003-9, D008-7, D028-1 | The sample cut at y = 1.8 m gives the three areas of the FEAT report, a round wall's cut has true arcs, a loose line in the root does not stop the drawing, and Cancel ends a House plan. |
+| D017-4 | `cutAway` for drawings, in the runner, with its register row and probe | 7 | L | D017-3, D003-9, D008-7, D028-1 | The sample cut at y = 1.8 m gives the three areas of the FEAT report, a round wall's cut has true arcs, a loose line in the root does not stop the drawing, and Cancel ends a House plan. |
 
 D021's section drawings need D017-4.
 
