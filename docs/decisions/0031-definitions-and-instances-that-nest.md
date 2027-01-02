@@ -49,6 +49,7 @@ This record supersedes [ADR-0006](0006-root-model-plus-groups-sharing-definition
 
 ## In the code
 
-- Until the items below are built, `src/app.js` follows ADR-0006: a root and a flat list `insts`, `newId` uses the clock, `ops.makeGroup` refuses nesting, and `serializeDoc` drops unused definitions.
-- D5 and D6 hold for today's groups (`ops.makeUnique`, `enterGroup`).
 - Not yet built: plain document (D010-1), ids (D010-2), Phase 1; kinds (D010-5), nesting (D010-6), Phase 2.
+- Until then `src/app.js` follows ADR-0006: a root and a flat list `insts`, `newId` uses the clock, `ops.makeGroup` refuses nesting, and `serializeDoc` drops unused definitions.
+- D7's writer is built (`newWriter`).
+- D5 and D6 hold for today's groups (`ops.makeUnique`, `enterGroup`).

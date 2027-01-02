@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test, { before } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { EDITS, REFUSALS, refusalOf, rowsFor } from '../src/core/kernel/codes.ts';
 import { verbs } from './contract/behavior.mjs';
 import { cases } from './contract/index.mjs';
 import {
-    app,
     currentNames,
     failed,
     imports,
@@ -16,15 +16,17 @@ import {
     kernelFrom,
     loadEntries,
     read,
+    sources,
     usedNames,
     uses,
+    usesIn,
     versionPlaces,
 } from './contract/installed.mjs';
 import { probes } from './contract/probes.mjs';
 import { refusalCodes } from './contract/stored-codes.mjs';
 import { names as storedNames } from './contract/stored-names.mjs';
 import { nameChanges, UPDATE, versionProblems } from './contract/upgrade.mjs';
-import { entryNames, kernelUses, lookUp, recorded, verbsAmong } from './contract/uses.mjs';
+import { entryNames, kernelUses, lookUp, reachesKernel, recorded, verbsAmong } from './contract/uses.mjs';
 
 const { kernel: noted, called } = recorded(kernel);
 // without it the cases fail one by one, and the test of the stored names still says what went
@@ -58,17 +60,139 @@ test('every kernel name that Plumbline imports or uses exists', () => {
     assert.deepEqual(
         uses.filter((name) => lookUp(kernel, name) === undefined),
         [],
-        'names app.js uses',
+        'names Plumbline uses',
     );
 });
 
 for (const { name, run } of cases) test(name, () => run(noted));
 
-test('every verb that app.js uses has a history case and its refusal codes stored', () => {
+test('every verb that Plumbline uses has a history case and its refusal codes stored', () => {
     assert.deepEqual(
         verbsAmong(uses, kernel.K).filter((name) => !(verbs.includes(name) && refusalCodes[name])),
         [],
     );
+});
+
+/** The adapter's edits with the verbs that each runs, and its rows. */
+const edits = /** @type {[import('../src/core/kernel/codes.ts').EditName, readonly any[]][]} */ (Object.entries(EDITS)),
+    rows = /** @type {[string, import('../src/core/kernel/codes.ts').Row][]} */ (Object.entries(REFUSALS));
+
+test('the code table has one place for every code that an edit can be refused with, and no other', () => {
+    const { refusalCodes: codesOf } = kernel.K;
+    const unplaced = edits.flatMap(([edit, its]) =>
+        its.flatMap((verb) =>
+            codesOf(verb)
+                .filter((code) => rowsFor(edit, verb, code).length !== 1)
+                .map((code) => `${edit}, ${verb}, ${code}: ${rowsFor(edit, verb, code).join(', ') || 'no place'}`),
+        ),
+    );
+    none(unplaced, 'Give each of these codes its one place in src/core/kernel/codes.ts (D003).');
+    const extra = rows.flatMap(([name, { from, only }]) => {
+        const met = new Set((only ?? Object.keys(EDITS)).flatMap((e) => (EDITS[e] ?? [e]).flatMap((v) => codesOf(v))));
+        return from.filter((code) => !met.has(code)).map((code) => `${name}: ${code}`);
+    });
+    none(extra, 'No verb of these edits gives these codes: take them out of src/core/kernel/codes.ts.');
+    assert.deepEqual(
+        [...new Set(edits.flatMap(([, its]) => its))].sort(),
+        verbsAmong(uses, kernel.K).sort(),
+        'the verbs of the table are those in use',
+    );
+});
+
+test('a code has the kind that the kernel gives it, except these', () => {
+    const KINDS = {
+        operands: 'input',
+        reference: 'stale',
+        geometry: 'geometry',
+        loading: 'unavailable',
+        internal: 'fault',
+    };
+    // A wrong call, which the kernel puts down to the model; what only a defect of Plumbline can cause, or what a user's
+    // own edit causes, which the kernel puts down to the call or to itself.
+    const ours = {
+        input: [
+            'center-off-host',
+            'full-turn',
+            'invalid-sweep',
+            'mixed-selection',
+            'non-planar-base',
+            'normal-off-host',
+            'not-a-chain',
+            'not-a-rectangle',
+            'not-a-ruled-host',
+            'not-affine',
+            'not-rigid',
+            'nothing-to-offset',
+            'nothing-to-transform',
+            'rim-off-plane',
+            'same-operand',
+            'start-off-plane',
+            'unsupported-geometry',
+            'zero-normal',
+        ],
+        fault: ['not-committed', 'read-only-context'],
+        geometry: ['invalid-solid', 'postcondition-refused'],
+    };
+    const found = {};
+    for (const [, { kind, from }] of rows) {
+        const other = from.filter((code) => KINDS[kernel.K.refusalKind(code)] !== kind);
+        if (other.length) found[kind] = [...(found[kind] ?? []), ...other].sort();
+    }
+    assert.deepEqual(found, ours);
+});
+
+test('a refusal holds the values of its row in meters, and a limit that the kernel has only in its sentence', async () => {
+    const { K } = kernel,
+        model = new K.Model(),
+        made = await K.draw.rectangle(model, {
+            corners: [
+                [0, 0, 0],
+                [2.4691357, 0, 0],
+                [2.4691357, 3, 0],
+                [0, 3, 0],
+            ],
+        }),
+        inset = await K.offset(model, { mode: 'inset', faceIds: made.created.faces, distance: 5 });
+    const { code, kind, data, kernel: words } = refusalOf('insetFace', 'offset', inset.error, { distance: 5 });
+    assert.deepEqual([code, kind, data], ['geometry.inset-too-deep', 'geometry', { distance: 5, limit: 1.23456785 }]);
+    assert.deepEqual([words.verb, words.code, words.message], ['offset', 'too-far', inset.error.message]);
+
+    const far = { code: 'too-far', message: 'The most this face allows is about 3 m.', kind: 'geometry' };
+    assert.deepEqual(refusalOf('pushFace', 'offset', { ...far, stops: [-2, 5] }).data, { stops: [-2, 5], limit: 2 });
+    assert.equal(refusalOf('pushFace', 'offset', far).code, 'geometry.too-far');
+    // `transformEntities` writes its numbers as the language of the browser does, so nothing is read from them
+    const moved = refusalOf('transform', 'transformEntities', far, { distance: 9 });
+    assert.deepEqual([moved.code, moved.data], ['geometry.out-of-range', {}]);
+});
+
+test('a code that is not in the table keeps the kernel’s own sentence and kind', () => {
+    const error = { code: 'brand-new', message: 'The kernel says why.', kind: 'internal', cause: 'deep inside' };
+    assert.deepEqual(refusalOf('pushFace', 'offset', error, { distance: 1 }), {
+        code: 'geometry.unlisted',
+        kind: 'fault',
+        data: {},
+        kernel: { verb: 'offset', code: 'brand-new', message: 'The kernel says why.', cause: 'deep inside' },
+    });
+    assert.equal(
+        Object.hasOwn(REFUSALS, 'geometry.unlisted'),
+        false,
+        'it is no row, so the catalog has no text for it',
+    );
+    assert.equal(refusalOf('erase', 'erase', { ...error, kind: 'a new kind' }).kind, 'geometry');
+});
+
+test('undo, redo, the history of a model and its saved form are asked for only in the adapter', () => {
+    for (const [name, place] of [
+        ['undo', 'geometry'],
+        ['redo', 'geometry'],
+        ['saveModel', 'geometry'],
+        ['MeshHistory', 'models'],
+    ])
+        assert.deepEqual(
+            Object.keys(usesIn).filter((file) => usesIn[file].includes(name)),
+            [`src/core/kernel/${place}.ts`],
+            name,
+        );
 });
 
 test('every live entry of the workaround register has a probe', () => {
@@ -81,7 +205,7 @@ test('every live entry of the workaround register has a probe', () => {
 });
 
 // Runs after the cases, because node:test runs the tests of a file in order.
-test('the cases call every kernel function, and read every other kernel value, that app.js uses', (t) => {
+test('the cases call every kernel function, and read every other kernel value, that Plumbline uses', (t) => {
     t.diagnostic(`${uses.length} kernel names in app.js: ${uses.join(', ')}`);
     assert.deepEqual(uncovered(wanted), []);
 });
@@ -126,6 +250,59 @@ test('reading a source finds each way to use the kernel, and refuses what it can
         `${label}const b = (kind) => K[kind](m); }`,
     ])
         assert.throws(() => usesIn(line), /cannot tell/, line);
+});
+
+test('every script that gets the kernel is read, and one that gets it in another way is refused', () => {
+    assert.deepEqual(Object.keys(sources).sort(), [
+        'src/app.js',
+        'src/core/kernel/geometry.ts',
+        'src/core/kernel/models.ts',
+        'src/core/kernel/start.ts',
+        'src/hosts/browser/runner-worker.js',
+    ]);
+    const types = "import type * as Kernel from '@commonplace-technologies/kernel';\n",
+        given = '({ kernel: K }: { kernel: KernelModule })';
+    for (const [text, found] of /** @type {[string, boolean][]} */ ([
+        ["import { K } from './packages.ts';", true],
+        ["import * as K from '@commonplace-technologies/kernel';", true],
+        [`${types}export const f = ${given} => K.loft;`, true],
+        [`import { f, type KernelModule } from './f.ts';\nexport const g = ${given} => f({ kernel: K });`, true],
+        [`${types}export type Model = Kernel.Model;`, false],
+        ["import { z } from './packages.ts';", false],
+        ['export const f = ({ model }, r) => ({ model, of: r.model });', false], // the reader hands models on
+    ]))
+        assert.equal(reachesKernel('a file', text), found, text);
+    // what the adapter hands out is enough to call the kernel, without its name
+    for (const [text, name] of [
+        ["export const f = (part) => part.q.projectToFace('x', p);", 'query().projectToFace'],
+        ['export const f = ({ q }) => q.projectToFace(id, p);', 'query().projectToFace'],
+        ['export const f = (q) => q.projectToFace(id, p);', 'query().projectToFace'],
+        ['export const f = (g, id) => g.query(id).projectToFace(id, p);', 'query().projectToFace'],
+        ['export const f = (g, id) => g.modelOf(id).clone();', 'Model.clone'],
+        ['export const f = (part) => part.model.clone();', 'Model.clone'],
+        ["export const f = (tx, part) => tx.k(part, 'combine', (m) => m.clone(), 'unite');", 'Model.clone'],
+        ["export const f = (g, id) => g.one(id, 'erase', (m) => m.clone());", 'Model.clone'],
+    ]) {
+        assert.equal(reachesKernel('a file', text), true, text);
+        assert.deepEqual(kernelUses(text, imports, kernel.K), [name], text);
+    }
+    for (const text of [
+        "import * as Kern from '@commonplace-technologies/kernel';",
+        "import { loft } from '@commonplace-technologies/kernel';",
+        "export * from '@commonplace-technologies/kernel-step';",
+        "import { K } from '../packages.ts';\nconst { loft } = K;",
+        `${types}export const f = (kernel: KernelModule) => kernel.loft;`,
+        `${types}export const f = (kernel: typeof Kernel) => kernel.loft;`,
+        `${types}export const f = ({ loft }: typeof Kernel) => loft;`,
+        `${types}export const f = ({ kernel: K }: { kernel: typeof Kernel }) => K.loft;`,
+        `${types}export const f = ${given} => K.loft; export const g = (k: KernelModule) => k.sheet;`,
+        "import type { KernelModule } from './f.ts';\nexport const f = (kernel: KernelModule) => kernel.loft;",
+        'export const f = (c) => c.K.loft;',
+        'export const f = (c) => { const { loft } = c.K; loft(); };',
+        'export const f = ({ kernel: K }) => K?.loft;',
+        'export const f = ({ K }) => K.loft;',
+    ])
+        assert.throws(() => reachesKernel('a file', text), /^Error: a file gets the kernel in a way/, text);
 });
 
 test('a value of the kernel counts as covered once a case reads it', () => {
@@ -199,7 +376,8 @@ test('the upgrade gate names each kernel name that Plumbline uses and an upgrade
     const changes = (K) => {
         const names = entryNames(main, K),
             gone = had.filter((n) => !names.includes(n));
-        return nameChanges({ [main]: had }, { [main]: names }, { [main]: kernelUses(app, imports, K, gone) });
+        const used = Object.values(sources).flatMap((text) => kernelUses(text, imports, K, gone));
+        return nameChanges({ [main]: had }, { [main]: names }, { [main]: [...new Set(used)] });
     };
     const without = (object, key) => Object.fromEntries(Object.entries(object).filter(([name]) => name !== key));
     const broken = (name) => `${main} no longer has ${name}, and Plumbline uses it: change that code.`;

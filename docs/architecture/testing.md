@@ -41,10 +41,11 @@ Test here everything that needs no page, no pointer and no browser storage.
 | Files | What they test |
 | --- | --- |
 | `tests/core/` | The document, the units, undo and the operations of `src/app.js`. `seam.test.mjs` also lists the names that this code may take from the page, and allows none of a later section. |
+| `tests/adapter.test.mjs` | The [kernel adapter](README.md#the-kernel-adapter) by itself: what an edit, a refusal, undo and a start answer |
 | `tests/session.test.mjs` | The [session](README.md#state): what it does when it hears the events of the core, without the application |
 | `tests/random.test.mjs` | [Random edits](#random-edits): twenty seeds, and every stored sequence |
 | `tests/models.test.mjs` | The [model library](#the-model-library): no saved model got worse |
-| `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`. `contract.spec.mjs` runs them in the browser. |
+| `tests/contract.test.mjs` | The kernel behavior that Plumbline relies on, with the cases in `tests/contract/`, and that the code table of the adapter is complete. `contract.spec.mjs` runs them in the browser. |
 | `tests/kernel-floor.test.mjs` | That the oldest kernel which a saved file asks for reads all of it, on the models of `tests/contract/scenarios.mjs` |
 | `tests/site.test.mjs` | The files that are deployed, the headers and the two copies of the policy, how long each file may be kept, that two builds are the same, that a change renames only the files that lead to it, what is in each library file, and the license rule |
 | `tests/names.test.mjs` | How a file gets its name from its content, also when two name each other |

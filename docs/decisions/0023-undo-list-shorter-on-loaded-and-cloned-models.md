@@ -35,6 +35,6 @@ D1 replaces the limit in ADR-0008 D3 for loaded and cloned models.
 
 ## In the code
 
-- No longer followed: since 0.1.2 `src/app.js` gives clones and loaded models a kernel history of 400 steps too (`longHistory`), so the shorter limit is gone.
+- No longer followed: since 0.1.2 clones and loaded models get a kernel history of 400 steps too (`createModels` in `src/core/kernel/models.ts`), so the shorter limit is gone.
 - `tests/core/undo.test.mjs`: 48 edits in a group and in an opened model, and there a refused push and an edit refused after 8 kernel steps on a full undo list.
 - `tests/contract/probes.mjs`: the probe `register row 8` holds the kernel's 50.

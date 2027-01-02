@@ -13,8 +13,9 @@ import { difference, differenceAfterUndo, play } from './random/play.mjs';
 const ROOT = path.join(import.meta.dirname, '..'),
     COMMAND = 'tests/random/run.mjs',
     STORED = 'tests/sequences';
-// Twenty short ones that together make every kind of edit, and notice each fault in BROKEN. The last three alone do that.
-const SEEDS = [19, 51, 53, 59, 75, 87, 94, 105, 118, 135, 140, 146, 157, 161, 165, 172, 176, 9, 40, 57];
+// Twenty short ones that together make every kind of edit, and notice each fault in BROKEN, as the last three alone do. The
+// first notices a rollback that does not happen.
+const SEEDS = [5, 51, 53, 59, 75, 87, 94, 105, 118, 135, 140, 146, 157, 161, 165, 172, 176, 9, 40, 57];
 
 const played = new Map();
 async function playSeed(seed) {
@@ -152,7 +153,9 @@ test('a rollback that does not happen is found, shortened and reported with its 
         source = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(find, () => replace);
     fs.writeFileSync(app, source);
     let seed = null;
-    for (const s of SEEDS) if (seed === null && (await play(generate(s), { source })).failure) seed = s;
+    // the adapter sees it too, after some other edits, when a step names a definition that should not be there
+    for (const s of SEEDS)
+        if (seed === null && (await play(generate(s), { source })).failure?.check === 'refusal') seed = s;
     assert.ok(seed !== null, 'none of the stored seeds finds it');
 
     const { GITHUB_OUTPUT, NODE_TEST_CONTEXT, ...env } = process.env;

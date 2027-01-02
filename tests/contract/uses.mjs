@@ -3,8 +3,10 @@
 //
 // It reads text, not the program. A use of `K` that it cannot read is refused. The functions of a query, a
 // tessellation and a model are found by their names wherever they are written, whatever holds the object.
-// Not seen are: such a function reached by a name computed at run time; one of SHARED taken without calling it; which
-// object a name belongs to, when two of them have it (it counts for one); and the fields that a result carries.
+// Not seen are: a script that never names the kernel and gets a model or a query only as an argument, under a name other
+// than `q` and without a step of `tx.k` or `one`; such a function reached by a name computed at run time; one of SHARED
+// taken without calling it; which object a name belongs to, when two of them have it (it counts for one); and the fields
+// that a result carries.
 
 const KERNEL = '@commonplace-technologies/';
 /** Results whose own functions the application calls. */
@@ -80,16 +82,48 @@ export const verbsAmong = (names, K) =>
         }
     });
 
+/** The ways in which a script gets the kernel. Each calls it K. */
+const GETS = [
+    /import\s*\{(?<names>[^}]*)\}\s*from\s*'\.\/packages\.ts';/, // app.js
+    /import \* as K from '@commonplace-technologies\/kernel';/, // the worker
+    /\{ kernel: K\b[^}]*\}: \{ kernel: KernelModule\b[^}]*\}/, // the adapter, which is given it
+];
 /**
- * The kernel names that the application's source uses. `gone` holds names that the kernel no longer has, and that
+ * How a script works on a kernel object without naming the kernel: the model and the query of a part, what the adapter
+ * hands out, and a step of an edit, whose function gets the model.
+ */
+const HELD = /\.q\b|[{,]\s*q\s*[,}:=]|(?<![\w$])q\??\.\w|\.model\s*\??\.|\.\s*(?:query|modelOf|newModel|one|k)\(/;
+/** An import of types alone, which is gone when the script runs. */
+const TYPES = /^import type [^;]*;/gm;
+
+/**
+ * Whether a script of the application gets the kernel, or works on what it made, and so has to be read by kernelUses().
+ * One that gets the kernel in a way that is not listed above is refused, because its calls would be missing from the
+ * suite and nothing would say so.
+ */
+export function reachesKernel(file, source) {
+    const code = source.replace(TYPES, '');
+    const gets = GETS.some((way) => /(?<![\w$])K\b/.test(code.match(way)?.[0] ?? ''));
+    // what is left without those ways, the one place that names the type of the kernel, and the imports of that name
+    const rest = GETS.reduce((text, way) => text.replace(new RegExp(way, 'g'), ''), code)
+        .replace(/export type KernelModule = typeof Kernel;/, '')
+        .replace(/^import \{[^}]*\} from '\.[^']*';$/gm, '');
+    const another = /\bKernelModule\b|\btypeof Kernel\b|[\w$\])]\??\.K\b/.test(rest),
+        unnamed = !gets && /@commonplace-technologies\/|(?<![\w$.])K\b/.test(rest);
+    if (another || unnamed) throw new Error(`${file} gets the kernel in a way that the contract suite cannot read`);
+    return gets || HELD.test(code);
+}
+
+/**
+ * The kernel names that a script of the application uses. `gone` holds names that the kernel no longer has, and that
  * are therefore not found by looking at the kernel. Those of a result count wherever the name is written, fields too,
  * so a common one such as `id` can count for another object's.
  */
 export function kernelUses(source, imports, K, gone = []) {
     const uses = new Set();
-    const imported = source.match(/import\s*\{([^}]*)\}\s*from\s*'\.\/packages\.ts'/);
-    if (!imported) throw new Error('cannot find what the application imports from packages.ts');
-    const names = imported[1].split(',').map((n) => n.trim());
+    const way = GETS.map((w) => source.match(w)).find(Boolean);
+    if (!way && !HELD.test(source)) throw new Error('cannot find how this script gets the kernel');
+    const names = way?.groups?.names.split(',').map((n) => n.trim()) ?? ['K'];
     const single = imports.filter((i) => i.name !== '*').map((i) => i.as);
     for (const name of names) if (single.includes(name)) uses.add(name);
     if (!names.includes('K') || names.some((n) => / as /.test(n)))
@@ -98,8 +132,12 @@ export function kernelUses(source, imports, K, gone = []) {
     /** Whether a plain object of this name lost members. The members of a model are listed like that too, but are not reached through `K.Model`. */
     const goneFrom = (first) => first !== 'Model' && gone.some((name) => name.startsWith(`${first}.`));
 
-    // Besides its import, the kernel is passed on whole only to the test hook.
-    const code = source.replace(imported[0], '').replace(/window\.plumbline = \{\s*K,/, '');
+    // Besides its import, the kernel is passed on whole only to the adapter, which is read too, and to the test hook.
+    const code = source
+        .replace(way?.[0] ?? '', '')
+        .replace(TYPES, '')
+        .replace(/create(?:Kernel|Geometry|Models)\(\{ kernel: K\b/g, '')
+        .replace(/window\.plumbline = \{\s*K,/, '');
     const refuse = (at) => {
         throw new Error(
             `cannot tell which kernel names this line uses: ${code.slice(code.lastIndexOf('\n', at) + 1, code.indexOf('\n', at)).trim()}`,

@@ -113,6 +113,13 @@ for (const [what, edit] of Object.entries({
     });
 }
 
+test('a group of the sample, whose geometry was drawn and not copied, keeps 48 steps', async () => {
+    const core = await createCore();
+    await ok(core.openSample());
+    const { id: inside, definition } = core.read().instances.find((i) => i.name === 'Porch roof');
+    assert.equal(await backAndForth(core, await record(core, pushes(core, 60, { definition, inside }))), CAP);
+});
+
 test('edits that never reach the kernel leave 48 steps wherever they are made', async () => {
     const core = await createCore();
     const instance = await boxGroup(core, 0, 0, 4, 4, 4);

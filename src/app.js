@@ -19,6 +19,7 @@ import { say, sayStored } from './core/formats/messages.js';
 import { createSession } from './client/session/index.ts';
 import { PATIENCE, tryOut } from './hosts/browser/runner.js';
 import { PAUSE, servedCommit } from './hosts/browser/update.ts';
+import { createKernel } from './core/kernel/index.ts';
 
 /** The build of this page, which the site build writes into it (D006), or null in a development copy. */
 const BUILD = (({ release, commit, kernel } = {}) =>
@@ -52,7 +53,16 @@ let uidCounter = 0;
 const newId = (p) =>
     `${p}-${Date.now().toString(36)}${(uidCounter++).toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
 
-class Refusal extends Error {}
+/** What the user is told of an edit that did not happen. `error` has it as data, when it came from the adapter (D003). */
+class Refusal extends Error {
+    constructor(/** @type {string} */ message, /** @type {import('./base/index.ts').Refusal | null} */ error = null) {
+        super(message);
+        this.error = error;
+    }
+}
+/** The kernel's own words, until the message catalog has some for each code (D009-3). */
+const wordsOf = (/** @type {import('./base/index.ts').Refusal} */ { kernel }) =>
+    kernel?.message || 'The kernel refused this edit.';
 
 /* ───────────────────────────── 2. Units ───────────────────────────── */
 
@@ -248,24 +258,50 @@ const formatVolume = (m3) => (doc.units === 'ftin' ? `${(m3 / FT ** 3).toFixed(2
 
 /* ───────────────────────────── 3. Document ───────────────────────────── */
 
-/**
- * The kernel's history of a model that is edited. A copy and an opened model would keep 50 steps without it (workaround 8).
- * It has room for KERNEL_CAP and for the steps of a transaction that is refused.
- */
-const longHistory = () => ({ history: new K.MeshHistory({ maxStackSize: 400 }) });
-const newModel = () => new K.Model(longHistory());
-const copyOf = (model) => model.clone(longHistory());
+/** The kernel of this page, by way of its adapter. Every document shares it. */
+const adapter = createKernel({ kernel: K, release: KERNEL_RELEASE });
 
-/** A kernel model with the face colors the kernel does not keep. The root and every group definition is one. */
+/**
+ * A definition of the document: its geometry, which the adapter holds under the definition's id, with the face colors that
+ * the kernel does not keep. The root and every group definition is one. Each document has a geometry of its own, because
+ * one that was saved and is opened again brings the ids of the open one.
+ */
 class Part {
-    constructor(model = newModel(), colors = new Map()) {
-        this.model = model;
+    constructor(
+        /** @type {import('./core/kernel/index.ts').Geometry} */ geometry,
+        /** @type {string} */ id,
+        colors = new Map(),
+    ) {
+        this.geometry = geometry;
+        this.id = id;
         this.colors = colors;
         this.geo = null;
     }
-    get q() {
-        return K.query(this.model);
+    /** The kernel's model. Only for verbs and queries that the adapter does not have yet (D003-7, D003-8). */
+    get model() {
+        return this.geometry.modelOf(this.id);
     }
+    get q() {
+        return this.geometry.query(this.id);
+    }
+}
+/** The model of a part, copied to be a definition of its own. */
+const copyOf = ({ geometry, model }) => geometry.copyOf(model);
+/** A document with nothing in it. */
+function emptyDocument() {
+    const geometry = adapter.geometry();
+    geometry.create('root');
+    return { root: new Part(geometry, 'root'), defs: /** @type {Map<string, Def>} */ (new Map()), insts: [] };
+}
+/** The part of a new definition, from a model that is none yet. */
+function partFrom(
+    /** @type {import('./core/kernel/index.ts').Geometry} */ geometry,
+    /** @type {string} */ id,
+    /** @type {K.Model} */ model,
+    colors = new Map(),
+) {
+    geometry.adopt(id, model);
+    return new Part(geometry, id, colors);
 }
 
 /** @typedef {{ id: string, name: string, part: Part }} Def */
@@ -276,14 +312,7 @@ class Part {
  * what brought this one: 'new', 'open', 'restore' when the user took it from the browser's storage in the notice bar, or
  * null for the model of the start. Neither is saved with the model.
  */
-const doc = {
-    id: 0,
-    by: null,
-    units: 'ftin',
-    root: new Part(),
-    defs: /** @type {Map<string, Def>} */ (new Map()),
-    insts: [],
-};
+const doc = { id: 0, by: null, units: 'ftin', ...emptyDocument() };
 let modelCount = 0;
 
 const defOf = (inst) => doc.defs.get(inst.defId);
@@ -323,14 +352,14 @@ const isStretched = (c) => !scalesEvenly(c.matrix, AXES);
  * What a save keeps of a model: the kernel's records and their format. The kernel also gives a stamp that is new at
  * every save, the edits since the model was loaded, and the tolerances in force, which Plumbline never sets (D011).
  */
-function recordsOf(/** @type {K.Model} */ model) {
-    const { format, formatVersion, mesh } = K.saveModel(model);
+function recordsOf(/** @type {Part} */ part) {
+    const { format, formatVersion, mesh } = part.geometry.save(part.id);
     return { format, formatVersion, mesh };
 }
 /** The document as it is saved, in a file and in the browser: an unchanged document always gives the same text. */
 function serializeDoc() {
     const used = new Set(doc.insts.map((i) => i.defId));
-    const part = (/** @type {Part} */ p) => ({ mesh: recordsOf(p.model), colors: [...p.colors] });
+    const part = (/** @type {Part} */ p) => ({ mesh: recordsOf(p), colors: [...p.colors] });
     return {
         app: 'plumbline',
         version: 1,
@@ -345,16 +374,12 @@ function serializeDoc() {
     };
 }
 
-const models = () => [doc.root, ...[...doc.defs.values()].map((d) => d.part)].map((p) => p.model);
+const parts = () => [doc.root, ...[...doc.defs.values()].map((d) => d.part)];
 
 const READER = {
     limits: LIMITS,
     z,
-    geometry: {
-        kernel: KERNEL_RELEASE,
-        loadModel: (saved, options) => K.loadModel(saved, { ...options, ...longHistory() }),
-        validate: K.validate,
-    },
+    geometry: { kernel: adapter.stamps().kernel, loadModel: adapter.loadModel, validate: K.validate },
 };
 /**
  * Read a saved document, a file or its text, into fresh parts: { next, units, notes }, or { refused, code } with the
@@ -364,12 +389,15 @@ async function readDoc(source, words = say, runner = null) {
     const r = await read(source, { ...READER, runner });
     if (!r.ok) return { refused: words(r.error), code: r.error.code };
     const { units, root, defs, insts } = r.value.document;
+    const geometry = adapter.geometry();
     return {
         units,
         notes: r.notices.filter((n) => n.level !== 'info').map(say),
         next: {
-            root: new Part(root.model, root.colors),
-            defs: new Map(defs.map((d) => [d.id, { id: d.id, name: d.name, part: new Part(d.model, d.colors) }])),
+            root: partFrom(geometry, 'root', root.model, root.colors),
+            defs: new Map(
+                defs.map((d) => [d.id, { id: d.id, name: d.name, part: partFrom(geometry, d.id, d.model, d.colors) }]),
+            ),
             insts: insts.map((i) => ({ id: i.id, defId: i.defId, matrix: new M4().fromArray(i.matrix) })),
         },
     };
@@ -395,6 +423,7 @@ let previewToken = 0;
  * @property {{ faces?: string[], insts?: any[] } | null} selects what the edit wants selected, in the group of `tx.at`
  * @property {string} words what the user is told
  * @property {boolean} error the words are a refusal or a warning
+ * @property {import('./base/index.ts').Refusal | null} refusal why it was refused, as data: only when the adapter refused it
  */
 const listeners = {
     replacing: /** @type {((e: { tx: Tx }) => void)[]} */ ([]),
@@ -439,7 +468,6 @@ function requestPreview(fn) {
 }
 
 const UNDO_CAP = 48; // transactions
-const KERNEL_CAP = 144; // kernel steps on one model, which keeps 400: three for each transaction (ADR-0027)
 const history = { undo: [], redo: [] };
 
 /** @type {Tx | null} */
@@ -476,20 +504,24 @@ class Tx {
         this.documents = null; // the `id` of the document that it takes away and of the one that it brings, if it does
         this.loadsStored = false; // what it brings is the stored model, so there is nothing to write
     }
-    /** Run a kernel verb on a part. A refusal throws, and the transaction is taken back. */
-    async k(part, run) {
-        const model = part.model;
+    /** Run a kernel verb on a part, as a step of an edit that the adapter names. `verb` says which one, for an edit that has several. */
+    async k(
+        /** @type {Part} */ part,
+        /** @type {import('./core/kernel/index.ts').EditName} */ edit,
+        /** @type {(model: K.Model) => Promise<any>} */ run,
+        /** @type {string | undefined} */ verb = undefined,
+    ) {
         this.begun = true;
-        const r = await run(model);
-        if (!r || !r.ok) throw new Refusal(r?.error?.message || 'The kernel refused this edit.');
-        this.steps.push({ model });
+        const r = await part.geometry.one(part.id, edit, run, verb);
+        if (r.ok === false) throw new Refusal(wordsOf(r.error), r.error);
+        this.steps.push({ part });
         this.ran = true;
-        this.followColors(part, r);
-        return r;
+        for (const { became } of r.value.lineage) this.followColors(part, became.faces);
+        return r.value.answer;
     }
     /** The same for a verb that draws `name`. When all of it was there already, it leaves no step, in the kernel either, and says so. */
-    async draw(part, name, run) {
-        const r = await this.k(part, run);
+    async draw(part, edit, name, run) {
+        const r = await this.k(part, edit, run);
         if (changedNothing(r)) {
             this.rewind(this.steps.length - 1);
             this.thereAlready(name);
@@ -499,11 +531,11 @@ class Tx {
     thereAlready(name) {
         this.note(`That ${name.toLowerCase()} is there already, so nothing changed.`);
     }
-    /** An app change with its inverse. */
-    app(redo, undo) {
+    /** An app change with its inverse. `made` is the part of a definition that it adds to the document, if it does. */
+    app(redo, undo, made = null) {
         redo();
         this.begun = true;
-        this.steps.push({ redo, undo });
+        this.steps.push({ redo, undo, made });
     }
     note(text) {
         if (!this.notes.includes(text)) this.notes.push(text);
@@ -513,19 +545,18 @@ class Tx {
         this.warned = true;
     }
     /** Workaround 7: the colors are kept here, not in the kernel, so carry them along `became.faces`. */
-    followColors(part, r) {
-        const lines = r.became?.faces;
-        if (!lines || !part.colors.size) return;
+    followColors(part, lines) {
+        if (!part.colors.size) return;
         const before = part.colors,
             after = new Map(before);
         for (const b of lines) {
             if (b.kind === 'removed') continue;
-            if (!after.has(b.face)) {
-                const src = (b.from || []).find((f) => before.has(f));
-                if (src) after.set(b.face, before.get(src));
+            if (!after.has(b.id)) {
+                const src = b.from.find((f) => before.has(f));
+                if (src) after.set(b.id, before.get(src));
             }
         }
-        for (const b of lines) if (b.kind === 'removed') after.delete(b.face);
+        for (const b of lines) if (b.kind === 'removed') after.delete(b.id);
         if (after.size === before.size && [...after].every(([k, v]) => before.get(k) === v)) return;
         this.app(
             () => {
@@ -568,10 +599,10 @@ class Tx {
     /** Take steps back, or make them again, in the order given. False when the kernel could not: then all are as they were. */
     walk(steps, back) {
         for (const [i, s] of steps.entries()) {
-            if (!s.model) {
+            if (!s.part) {
                 if (back) s.undo();
                 else s.redo();
-            } else if (!(back ? K.undo(s.model) : K.redo(s.model))) {
+            } else if (!s.part.geometry[back ? 'undo' : 'redo'](s.part.id).ok) {
                 this.walk(steps.slice(0, i).reverse(), !back);
                 return false;
             }
@@ -583,6 +614,10 @@ class Tx {
     }
     redo() {
         return this.walk(this.steps, false);
+    }
+    /** It was taken back and will not come again, so nothing can name the definitions that it made: let their geometry go. */
+    forget() {
+        for (const { made } of this.steps) if (made) made.geometry.release(made.id);
     }
     /** Take back the steps after the first `count`, and drop them. */
     rewind(count) {
@@ -596,34 +631,41 @@ class Tx {
      */
     async restore(kernelRedo) {
         if (kernelRedo && this.redo()) return true;
+        this.forget();
         this.steps = [];
-        history.redo.length = 0;
+        forgetRedo();
         try {
             this.value = await this.fn(this, this.at);
             return true;
         } catch (e) {
             console.error(e);
-            if (!this.undo()) forgetHistory();
+            if (this.undo()) this.forget();
+            else forgetHistory();
             return false;
         }
     }
 }
 
+/** Drop what was undone: it can no longer be redone. */
+function forgetRedo() {
+    for (const t of history.redo) t.forget();
+    history.redo.length = 0;
+}
 /** Drop the oldest transactions, never the newest, until no model's own history can be outrun (workaround 8). */
 function trimHistory() {
     const over = () => {
         if (history.undo.length > UNDO_CAP) return true;
         const count = new Map();
         for (const t of history.undo)
-            for (const s of t.steps) if (s.model) count.set(s.model, (count.get(s.model) || 0) + 1);
-        return [...count.values()].some((n) => n > KERNEL_CAP);
+            for (const s of t.steps) if (s.part) count.set(s.part, (count.get(s.part) || 0) + 1);
+        return [...count].some(([part, n]) => n > part.geometry.undoable(part.id));
     };
     while (history.undo.length > 1 && over()) history.undo.shift();
 }
 /** The kernel could not take a step back or make it again, so no entry can be trusted. Returns what to tell the user. */
 function forgetHistory() {
     history.undo.length = 0;
-    history.redo.length = 0;
+    forgetRedo();
     return 'The undo list no longer matched the model, so it was cleared. The model stays as you see it.';
 }
 
@@ -654,13 +696,13 @@ function targetsOf(inside, model, { faces, ids, insts }) {
 
 /**
  * What is made here must open again, so an edit is refused when it leaves a number that the reader would refuse (D008).
- * `had` holds the models from before the edit: those that it neither made nor changed need no look.
+ * `had` holds the parts from before the edit: those that it neither made nor changed need no look.
  */
 function refuseUnreadable(tx, had) {
-    const changed = new Set(tx.steps.map((s) => s.model));
-    const defs = models()
-        .filter((m) => changed.has(m) || !had.has(m))
-        .map((m) => ({ mesh: recordsOf(m) }));
+    const changed = new Set(tx.steps.map((s) => s.part));
+    const defs = parts()
+        .filter((p) => changed.has(p) || !had.has(p))
+        .map((p) => ({ mesh: recordsOf(p) }));
     const insts = doc.insts.map((i) => ({ id: i.id, defId: i.defId, matrix: i.matrix.elements }));
     const found = recordProblem({ defs, insts }, LIMITS);
     if (found)
@@ -716,7 +758,8 @@ function transact(
         const held = history.undo.length,
             tx = new Tx(label, fn, replaces ?? id);
         let replaced = null,
-            refusal = null;
+            refusal = null,
+            reason = null;
         running = tx;
         try {
             if (follows) tx.follows = newestFor(follows, inside);
@@ -726,27 +769,32 @@ function transact(
                 tx.begun = true;
             }
             tx.at = whole ? contextIn(null) : targetsOf(inside, model, { faces, ids, insts });
-            const had = new Set(models()),
+            const had = new Set(parts()),
                 out = await fn(tx, tx.at);
             tx.value = out;
             if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
             if (!whole) refuseUnreadable(tx, had);
             if (tx.steps.length) {
                 history.undo.push(tx);
-                history.redo.length = 0;
+                replaced?.forget();
+                forgetRedo();
                 trimHistory();
             } else if (tx.ran && history.redo.length) {
-                history.redo.length = 0;
+                forgetRedo();
                 tx.note(REDO_LOST);
             } // as after a refusal, below
             return out === undefined ? true : out;
         } catch (e) {
             if (!(e instanceof Refusal)) console.error(e);
             refusal = [e instanceof Refusal ? e.message : `Something went wrong: ${e.message}`];
+            if (e instanceof Refusal) reason = e.error;
             const redoable = history.redo.length;
-            if (!tx.undo()) refusal.push(forgetHistory());
-            else {
-                if (tx.ran) history.redo.length = 0; // the kernel would redo a step of this one
+            if (!tx.undo()) {
+                refusal.push(forgetHistory());
+                replaced?.forget(); // it was taken back before, and no list holds it
+            } else {
+                tx.forget();
+                if (tx.ran) forgetRedo(); // the kernel would redo a step of this one
                 if (replaced && (await replaced.restore(!tx.ran))) history.undo.push(replaced);
                 else if (replaced) refusal.push('The step it was to replace could not be made again.');
                 if (history.redo.length < redoable) refusal.push(REDO_LOST);
@@ -769,6 +817,7 @@ function transact(
                 selects: refusal ? null : tx.selects,
                 words: words.join(' '),
                 error: !!refusal || tx.warned,
+                refusal: reason,
             });
         }
     });
@@ -787,6 +836,7 @@ function tellWalked(/** @type {'Undo' | 'Redo'} */ way, /** @type {Tx | null} */
         selects: null,
         words: tx ? (lost ?? `${way}: ${tx.label}`) : `Nothing to ${way.toLowerCase()}.`,
         error: !!lost,
+        refusal: null,
     });
 }
 function undoAction() {
@@ -816,6 +866,7 @@ function redoAction() {
         const done = tx.redo(),
             lost = done ? null : forgetHistory();
         if (done) history.undo.push(tx);
+        else tx.forget(); // no list holds it any more
         tellWalked('Redo', tx, lost);
         return done;
     });
@@ -847,8 +898,9 @@ function removeInstance(tx, inst) {
         },
     );
 }
-function addDef(tx, name, part) {
-    const def = { id: newId('d'), name, part };
+function addDef(tx, name, model, colors = new Map()) {
+    const id = newId('d'),
+        def = { id, name, part: partFrom(doc.root.geometry, id, model, colors) };
     tx.app(
         () => {
             doc.defs.set(def.id, def);
@@ -856,6 +908,7 @@ function addDef(tx, name, part) {
         () => {
             doc.defs.delete(def.id);
         },
+        def.part,
     );
     return def;
 }
@@ -1147,9 +1200,9 @@ async function isolate(model, faceIds, edgeIds = []) {
  * @param {{ part: Part, matrix: THREE.Matrix4, inst: any }} c
  */
 async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix = c.matrix } = {}) {
-    const clone = await isolate(copyOf(c.part.model), faceIds, edgeIds);
+    const clone = await isolate(copyOf(c.part), faceIds, edgeIds);
     const colors = new Map([...c.part.colors].filter(([f]) => faceIds.includes(f)));
-    const def = addDef(tx, uniqueName(name), new Part(clone, colors));
+    const def = addDef(tx, uniqueName(name), clone, colors);
     const inst = addInstance(tx, def.id, matrix);
     if (remove) {
         for (const copy of doc.insts.filter((i) => c.inst && i !== c.inst && i.defId === c.inst.defId))
@@ -1170,7 +1223,7 @@ async function eraseLoose(tx, part, faceIds, edgeIds) {
         [...edgeIds, ...[...gone].flatMap((f) => q.face(f).edgeIds)].map((e) => q.edgeIdOf(e)).filter(Boolean),
     );
     await eraseWhole(q, [...gone, ...[...edges].filter((e) => q.edge(e)?.faceIds.every((f) => gone.has(f)))], (ids) =>
-        tx.k(part, (m) => K.erase(m, { entityIds: ids })),
+        tx.k(part, 'erase', (m) => K.erase(m, { entityIds: ids })),
     );
 }
 
@@ -1213,9 +1266,9 @@ async function bake(model, matrix) {
  * Detect it, take the outline back, and draw the shape in its own group.
  * A circle that is there already comes back without a face too, its outline divided at new corners. That is taken back.
  */
-async function drawShape(tx, c, name, draw) {
+async function drawShape(tx, c, edit, name, draw) {
     const mark = tx.steps.length;
-    const r = await tx.draw(c.part, name, draw),
+    const r = await tx.draw(c.part, edit, name, draw),
         made = r.created?.faces?.length || 0,
         drawn = r.created?.halfEdges?.length || 0;
     const again =
@@ -1232,10 +1285,10 @@ async function drawShape(tx, c, name, draw) {
         tx.thereAlready(name);
         return { faces: [], result: r };
     }
-    const model = newModel();
+    const model = doc.root.geometry.newModel();
     const g = must(await draw(model), 'Draw');
     if (!g.created?.faces?.length) throw new Refusal('That outline did not make a face.');
-    const def = addDef(tx, uniqueName(name), new Part(model));
+    const def = addDef(tx, uniqueName(name), model);
     const inst = addInstance(tx, def.id, c.matrix);
     tx.note('The shape only touched the model at a corner, so it was drawn in its own group.');
     return { faces: [], inst, result: g };
@@ -1367,8 +1420,8 @@ const refusedAsNull = (work) =>
     });
 
 /** A solid that stands on a square around a point, `length` along a direction. */
-async function pinAt(at, along, length, reach) {
-    const model = newModel(),
+async function pinAt(/** @type {Part} */ { geometry }, at, along, length, reach) {
+    const model = geometry.newModel(),
         [u, v] = across(along).map((d) => d.multiplyScalar(reach)),
         corners = [u.clone().add(v), u.clone().sub(v), u.clone().add(v).negate(), v.clone().sub(u)];
     must(
@@ -1401,7 +1454,7 @@ function touchingLines(/** @type {Part['q']} */ q, corners, along) {
 const offsetBy =
     (/** @type {'push' | 'wall'} */ mode) =>
     async (/** @type {Tx} */ tx, /** @type {Part} */ part, faceId, distance, most = Infinity) => {
-        const r = await tx.k(part, (m) => K.offset(m, { mode, faceIds: [faceId], distance })),
+        const r = await tx.k(part, 'pushFace', (m) => K.offset(m, { mode, faceIds: [faceId], distance })),
             isKept = part.q.kindOf(faceId) === 'face',
             face = isKept && mode === 'push' ? faceId : partOf(r, faceId);
         // `wall` leaves the face as the bottom, and the new top has its paint too
@@ -1418,7 +1471,7 @@ async function pinsFor(/** @type {Part} */ part, face, corners, distance, box) {
         reach = Math.min(...q.edgeIds().map((id) => q.edgeLength(id))) / 100,
         pins = [];
     for (const { at, length } of touchingLines(part.q, corners, along)) {
-        const pin = await pinAt(at, along, length, reach),
+        const pin = await pinAt(part, at, along, length, reach),
             outside = pin.clone();
         const cuts = [];
         for (const other of [part.model.clone(), box]) cuts.push(await K.subtract(outside, { other }));
@@ -1446,7 +1499,12 @@ async function pushApart(/** @type {Tx} */ tx, /** @type {Part} */ part, faceId,
     /** Resolves to the pushed face. */
     const take = async (/** @type {'unite' | 'insert'} */ verb, other, colors) => {
         const there = new Set(q.faceIds()),
-            r = await tx.k(part, (m) => (verb === 'unite' ? K.unite(m, { other }) : K.insert(m, { other })));
+            r = await tx.k(
+                part,
+                'combine',
+                (m) => (verb === 'unite' ? K.unite(m, { other }) : K.insert(m, { other })),
+                verb,
+            );
         tx.takeColors(part, there, r, colors);
         return !there.has(copy) && q.kindOf(copy) === 'face' ? copy : partOf(r, copy, (b) => b.fromOther ?? b.from);
     };
@@ -1454,7 +1512,8 @@ async function pushApart(/** @type {Tx} */ tx, /** @type {Part} */ part, faceId,
         const pins = await pinsFor(part, f, corners, distance, box);
         for (const { pin } of pins) await take('unite', pin, new Map());
         const face = await take('unite', box, own);
-        for (const { outside } of pins) await tx.k(part, (m) => K.subtract(m, { other: outside }));
+        for (const { outside } of pins)
+            await tx.k(part, 'combine', (m) => K.subtract(m, { other: outside }), 'subtract');
         return face;
     };
     for (const way of solidsOf(q).length ? [() => take('unite', box, own), pinned] : []) {
@@ -1532,7 +1591,7 @@ async function joinAcross(/** @type {Tx} */ tx, /** @type {Part} */ part, edgeId
         for (const f of faces) found.add(f);
         expected -= Math.max(0, faces.length - 1);
     }
-    const erased = await refusedAsNull(() => tx.k(part, (m) => K.erase(m, { entityIds: edgeIds })));
+    const erased = await refusedAsNull(() => tx.k(part, 'erase', (m) => K.erase(m, { entityIds: edgeIds })));
     if (erased && q.counts().faceCount === expected) return true;
     tx.rewind(mark);
     return false;
@@ -1595,7 +1654,7 @@ async function eraseMarks(
     for (const place of before.loose.filter((line) => !isMadeOf(line, there))) {
         const left = q.edgeIds().filter((id) => q.edge(id).wire && liesAlong(placeOf(q, id), place));
         await eraseLoose(tx, part, [], left);
-        await tx.k(part, (m) => K.draw.line(m, { points: place.map(arr) }));
+        await tx.k(part, 'drawLine', (m) => K.draw.line(m, { points: place.map(arr) }));
     }
 }
 /**
@@ -1623,7 +1682,7 @@ async function pushFace(/** @type {Tx} */ tx, /** @type {Part} */ part, faceId, 
 }
 /** What a push would make, as a part of its own. Throws the refusal that the push would meet. */
 async function previewPush(/** @type {{ part: Part }} */ { part }, faceId, distance) {
-    const copy = new Part(part.model.clone(), part.colors);
+    const copy = partFrom(adapter.geometry(), part.id, copyOf(part), part.colors);
     await pushFace(new Tx('Push/Pull', null, null), copy, faceId, distance);
     return copy;
 }
@@ -1689,7 +1748,7 @@ const ops = {
     /** A line through world points. Resolves to { faces, halfEdgeIds }. */
     line(inside, points, closed = false) {
         return transact('Line', inside, async (tx, c) => {
-            const r = await tx.draw(c.part, 'Line', (m) =>
+            const r = await tx.draw(c.part, 'drawLine', 'Line', (m) =>
                 K.draw.line(m, { points: points.map((p) => toLocal(c, p)), closed }),
             );
             return { faces: r.created?.faces || [], halfEdgeIds: r.value?.halfEdgeIds || [] };
@@ -1708,14 +1767,14 @@ const ops = {
                     return;
                 }
                 const ids = edges.filter((e) => q.edge(e)?.wire);
-                if (ids.length) await tx.k(c.part, (m) => K.erase(m, { entityIds: ids }));
-                const model = newModel();
+                if (ids.length) await tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: ids }));
+                const model = doc.root.geometry.newModel();
                 const g = must(
                     await K.draw.line(model, { points: points.map((p) => toLocal(c, p)), closed: true }),
                     'Draw',
                 );
                 if (!g.created?.faces?.length) throw new Refusal('That outline is not flat, so it made no face.');
-                const def = addDef(tx, uniqueName('Shape'), new Part(model));
+                const def = addDef(tx, uniqueName('Shape'), model);
                 const inst = addInstance(tx, def.id, c.matrix);
                 tx.note('The outline only touched the model at a corner, so it was drawn in its own group.');
                 return { inst };
@@ -1729,7 +1788,7 @@ const ops = {
             const local = corners.map((p) => toLocal(c, p));
             if (isStretched(c) && !liesOn(c.part.q, hostFaceId, local))
                 tx.warn(`${STRETCHED} this rectangle does not lie on the face. Undo, then draw it with Line.`);
-            return drawShape(tx, c, 'Rectangle', (m) => K.draw.rectangle(m, { corners: local }));
+            return drawShape(tx, c, 'drawRectangle', 'Rectangle', (m) => K.draw.rectangle(m, { corners: local }));
         });
     },
     circle(inside, center, radius, normal, hostFaceId = null) {
@@ -1743,14 +1802,16 @@ const ops = {
             const params = { center: toLocal(c, center), radius: localLength(c, radius, null), normal: n };
             if (hostFaceId && c.part.q.kindOf(hostFaceId) === 'face') params.hostFaceId = hostFaceId;
             const bare = { center: params.center, radius: params.radius, normal: n };
-            return drawShape(tx, c, 'Circle', (m) => K.draw.circle(m, m === c.part.model ? params : bare));
+            return drawShape(tx, c, 'drawCircle', 'Circle', (m) =>
+                K.draw.circle(m, m === c.part.model ? params : bare),
+            );
         });
     },
     arc(inside, start, end, bulge) {
         return transact('Arc', inside, async (tx, c) => {
             if (isStretched(c))
                 throw new Refusal(`${STRETCHED} an arc in it would not be round. Leave the group and draw it there.`);
-            const r = await tx.draw(c.part, 'Arc', (m) =>
+            const r = await tx.draw(c.part, 'drawArc', 'Arc', (m) =>
                 K.draw.arcTwoPoint(m, { start: toLocal(c, start), end: toLocal(c, end), bulge: toLocal(c, bulge) }),
             );
             return { faces: r.created?.faces || [] };
@@ -1771,7 +1832,7 @@ const ops = {
                 const moved = await clearFloor(tx, c, faceId);
                 const by = typeof distance === 'function' ? distance() : distance;
                 const { face, open } = await pushFace(tx, c.part, faceId, by, !!moved);
-                await erasePoints(q, (ids) => tx.k(c.part, (m) => K.erase(m, { entityIds: ids })));
+                await erasePoints(q, (ids) => tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: ids })));
                 if (moved) tx.note(moved(isSolidAt(q, face)));
                 if (open)
                     tx.warn(
@@ -1797,7 +1858,7 @@ const ops = {
             inside,
             async (tx, c) => {
                 warnUnevenInset(tx, c, c.part.q.face(faceId));
-                const r = await tx.k(c.part, (m) =>
+                const r = await tx.k(c.part, 'insetFace', (m) =>
                     K.offset(m, { mode: 'inset', faceIds: [faceId], distance }, { miters: false }),
                 );
                 const ids = (r.value?.ids || []).filter((id) => c.part.q.kindOf(id) === 'face');
@@ -1852,7 +1913,7 @@ const ops = {
                         tx.note('The copied geometry became a group.');
                     } else {
                         const local = ctxInv(c).multiply(world).multiply(c.matrix);
-                        await tx.k(c.part, (m) =>
+                        await tx.k(c.part, 'transform', (m) =>
                             K.transformEntities(m, { entityIds: ids, matrix: kmat(local) }, { bend: 'fold' }),
                         );
                     }
@@ -1887,7 +1948,7 @@ const ops = {
                 if (!ids.length) return;
                 const { q, colors } = c.part,
                     { ids: these, merged } = toErase(q, ids);
-                await eraseWhole(q, these, (them) => tx.k(c.part, (m) => K.erase(m, { entityIds: them })));
+                await eraseWhole(q, these, (them) => tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: them })));
                 if (!merged.length) return;
                 // the one face can have the id of a shape that was drawn on it, and with it the color of this shape
                 tx.setColors(c.part, (map) => {
@@ -1950,7 +2011,7 @@ const ops = {
                     tx.note('This group is already unique.');
                     return;
                 }
-                const nd = addDef(tx, uniqueName(d.name), new Part(copyOf(d.part.model), new Map(d.part.colors)));
+                const nd = addDef(tx, uniqueName(d.name), copyOf(d.part), new Map(d.part.colors));
                 const old = inst.defId;
                 tx.app(
                     () => {
@@ -2033,12 +2094,12 @@ const ops = {
                     throw new Refusal(
                         'Explode unites the group with the model, and the model holds no closed solid for that. Group or erase its loose faces and lines first.',
                     );
-                await erasePoints(root.q, (ids) => tx.k(root, (m) => K.erase(m, { entityIds: ids })));
+                await erasePoints(root.q, (ids) => tx.k(root, 'erase', (m) => K.erase(m, { entityIds: ids })));
                 let r;
                 if (!root.q.bodies().length) {
-                    r = await tx.k(root, (m) => K.insert(m, { other })); // `unite` refuses an empty model
+                    r = await tx.k(root, 'combine', (m) => K.insert(m, { other }), 'insert'); // `unite` refuses an empty model
                 } else {
-                    r = await tx.k(root, (m) => K.unite(m, { other }));
+                    r = await tx.k(root, 'combine', (m) => K.unite(m, { other }), 'unite');
                     if (changedNothing(r))
                         throw new Refusal(
                             `Nothing changed: “${d.name}” lies inside the model, so it adds nothing to it.`,
@@ -2061,7 +2122,7 @@ const ops = {
                 const names = [a, b].map((i) => defOf(i).name);
                 if (a.defId === b.defId || doc.insts.some((i) => i !== a && i.defId === a.defId)) {
                     const d = defOf(a);
-                    const nd = addDef(tx, uniqueName(d.name), new Part(copyOf(d.part.model), new Map(d.part.colors)));
+                    const nd = addDef(tx, uniqueName(d.name), copyOf(d.part), new Map(d.part.colors));
                     const old = a.defId;
                     tx.app(
                         () => {
@@ -2076,7 +2137,7 @@ const ops = {
                     defOf(b).part.model.clone(),
                     new M4().copy(a.matrix).invert().multiply(b.matrix),
                 );
-                const r = await tx.k(defOf(a).part, (m) => K[kind](m, { other }));
+                const r = await tx.k(defOf(a).part, 'combine', (m) => K[kind](m, { other }), kind);
                 if (changedNothing(r)) throw new Refusal(`Nothing changed: ${NOTHING_COMBINED[kind](...names)}`);
                 removeInstance(tx, b);
                 tx.selects = { insts: [a] };
@@ -2090,7 +2151,7 @@ const ops = {
             inside,
             async (tx, c) => {
                 const model = await followMeSolid(c.part, path, profileFaceId);
-                const def = addDef(tx, uniqueName('Follow Me'), new Part(copyOf(model)));
+                const def = addDef(tx, uniqueName('Follow Me'), c.part.geometry.copyOf(model));
                 const inst = addInstance(tx, def.id, c.matrix);
                 await eraseLoose(tx, c.part, [profileFaceId], []);
                 tx.selects = { insts: c.inst ? [] : [inst] };
@@ -5903,14 +5964,10 @@ const PALETTE = [
 
 const commands = {
     'new': () =>
-        edit.replaceDocument(
-            'New',
-            { root: new Part(), defs: new Map(), insts: [] },
-            {
-                notes: ['New model. Undo brings the last one back.'],
-                fits: (next) => refuseUnshown(next, 'The new model'),
-            },
-        ),
+        edit.replaceDocument('New', emptyDocument(), {
+            notes: ['New model. Undo brings the last one back.'],
+            fits: (next) => refuseUnshown(next, 'The new model'),
+        }),
     open: () => $('#file').click(),
     save: () =>
         enqueue(() => {
@@ -7454,19 +7511,20 @@ function pictureOfView() {
 
 /** A gabled studio with a door, windows, and a porch on four posts that share one definition. */
 async function buildSample() {
-    const next = { root: new Part(), defs: new Map(), insts: [] };
+    const next = emptyDocument();
     /** @returns {Point} */
     const P = (x, y, z) => [x * FT, y * FT, z * FT];
     /** @returns {[Point, Point, Point, Point]} */
     const rect = (x0, y0, x1, y1, z) => [P(x0, y0, z), P(x1, y0, z), P(x1, y1, z), P(x0, y1, z)];
     const group = (name, model, colors = new Map(), places = [new M4()]) => {
-        const def = { id: newId('d'), name, part: new Part(model, colors) };
+        const id = newId('d'),
+            def = { id, name, part: partFrom(next.root.geometry, id, model, colors) };
         next.defs.set(def.id, def);
         for (const m of places) next.insts.push({ id: newId('i'), defId: def.id, matrix: m });
         return def;
     };
     const box = async (a, b) => {
-        const m = newModel();
+        const m = next.root.geometry.newModel();
         must(
             await K.draw.cuboid(m, {
                 base: { kind: 'rectangle', corners: rect(a[0], a[1], b[0], b[1], a[2]) },
@@ -7505,7 +7563,7 @@ async function buildSample() {
     await opening([P(10, 12, 3), P(6, 12, 3), P(6, 12, 6.5), P(10, 12, 6.5)]); // back window
 
     // The roof: a slab with its ridge line moved up, which folds it into a gable.
-    const roof = newModel(),
+    const roof = next.root.geometry.newModel(),
         rq = K.query(roof);
     r = must(await K.draw.rectangle(roof, { corners: rect(-1, -1, 17, 13, 8) }), 'Roof');
     must(await K.offset(roof, { mode: 'push', faceIds: r.created.faces, distance: 0.4 * FT }), 'Roof');
@@ -7557,6 +7615,12 @@ function replaceNow(next) {
     history.redo.length = 0;
 }
 
+/** What begins every id that the kernel gives in this tab: a letter, but no z, and 11 letters or digits, all by chance (D010). */
+const newWriter = () =>
+    Array.from(crypto.getRandomValues(new Uint8Array(12)), (n, i) => (i ? n % 36 : 10 + (n % 25)).toString(36)).join(
+        '',
+    );
+
 /** What ended the start: `code` is the state of D009 that boot.ts has the words for, and `message` is for a problem report. */
 const startFailure = (code, message, cause = null) => Object.assign(new Error(message, { cause }), { code });
 
@@ -7577,7 +7641,7 @@ async function openApplication() {
     makeRenderer();
     resize();
     try {
-        await K.loadKernel();
+        await adapter.start(newWriter());
     } catch (e) {
         throw startFailure('start.kernel-failed', e?.message ?? String(e), e);
     }

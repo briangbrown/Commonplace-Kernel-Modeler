@@ -111,7 +111,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Kind | Not used yet |
 | Observed at | Kernel 0.2.0, where no verb set a color. Since 0.2.1 `annotate` does, and the kernel carries it through its edits (KA-5). |
 | Upstream | [Set the color of a face](kernel-requests.md#set-the-color-of-a-face), released. |
-| Code | `Part`, `Tx.followColors`, `Tx.takeColors`, `Tx.setColors`, `groupFrom`, `ops.makeUnique`, `ops.explode`, `ops.boolean` |
+| Code | `Part`, `one` in the adapter, which says what became of each face, `Tx.followColors`, `Tx.takeColors`, `Tx.setColors`, `groupFrom`, `ops.makeUnique`, `ops.explode`, `ops.boolean` |
 | Probe | `register row 7` |
 | Findings | ARCH-8, BUG-19, KA-4: paint is lost in Booleans and Follow Me. Explode keeps it. |
 | Retire when | [D018-1](../designs/D018-materials.md#work-items) moves paint onto the general rule of [ADR-0033](../decisions/0033-attribute-tables-and-one-object-envelope.md). `annotate` does not end it, because ADR-0033 keeps attributes in tables of our own. |
@@ -125,7 +125,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Kind | Kernel design |
 | Observed at | Kernel 0.2.2, for a clone and a loaded model that are given no history. |
 | Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history), released. |
-| Code | `history`, `UNDO_CAP`, `KERNEL_CAP`, `longHistory`, `copyOf`, `Tx`, `trimHistory`, `forgetHistory` |
+| Code | `createModels` and `undoable` in the adapter, `UNDO_CAP`, `history`, `Tx`, `trimHistory`, `forgetHistory` |
 | Probe | `register row 8` |
 | Findings | ARCH-10. Fixed: ARCH-23, BUG-5, BUG-24. |
 | Retire when | [D004](../designs/D004-command-model.md) has replaced the list. |

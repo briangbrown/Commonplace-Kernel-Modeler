@@ -1,7 +1,7 @@
 // What the contract tests and update.mjs read from the project's files and from the kernel that is installed. Needs Node.
 import fs from 'node:fs';
 import { names as storedNames } from './stored-names.mjs';
-import { entryNames, kernelImports, kernelUses } from './uses.mjs';
+import { entryNames, kernelImports, kernelUses, reachesKernel } from './uses.mjs';
 
 const SCOPE = '@commonplace-technologies/';
 export const read = (file) => fs.readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
@@ -9,8 +9,15 @@ const json = (file) => JSON.parse(read(file));
 const packageOf = (entry) => entry.split('/').slice(0, 2).join('/');
 const unique = (list) => [...new Set(list)];
 
-/** What uses the kernel: the application and its worker, which calls it K too. */
-export const app = read('src/app.js') + read('src/hosts/browser/runner-worker.js').replace(/^import \* as K .*$/m, '');
+/** The scripts of the application that get the kernel: { file: text }. */
+export const sources = Object.fromEntries(
+    fs
+        .readdirSync(new URL('../../src/', import.meta.url), { recursive: true, encoding: 'utf8' })
+        .map((file) => `src/${file.replaceAll('\\', '/')}`)
+        .filter((file) => /\.[jt]s$/.test(file) && file !== 'src/packages.ts')
+        .map((file) => [file, read(file)])
+        .filter(([file, text]) => reachesKernel(file, text)),
+);
 /** What src/packages.ts takes from the kernel's packages. */
 export const imports = kernelImports(read('src/packages.ts'));
 const bundled = unique(imports.map((i) => packageOf(i.from)));
@@ -68,8 +75,12 @@ export const currentNames = Object.fromEntries(
 const main = imports.find((i) => i.name === '*').from;
 const gone = (storedNames[main] ?? []).filter((name) => !currentNames[main]?.includes(name));
 
-/** The kernel names that app.js uses, and in the form of the stored list those that app.js uses or src/packages.ts imports. */
-export const uses = kernelUses(app, imports, kernel.K, gone);
+/** The kernel names that each script uses. */
+export const usesIn = Object.fromEntries(
+    Object.entries(sources).map(([file, text]) => [file, kernelUses(text, imports, kernel.K, gone)]),
+);
+/** The kernel names that the application uses, and in the form of the stored list those and what src/packages.ts imports. */
+export const uses = unique(Object.values(usesIn).flat()).sort();
 export const usedNames = Object.fromEntries(
     unique(imports.map((i) => i.from)).map((from) => [
         from,

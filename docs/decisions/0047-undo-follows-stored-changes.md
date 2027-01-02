@@ -46,6 +46,6 @@ This record supersedes [ADR-0027](0027-undo-by-kernel-history-then-stored-versio
 ## In the code
 
 - Not yet built: lists as data (D004-3), the step (D034-1), corrections (D004-6), actors and batches (D004-9), undo from steps (D004-10), and everything after a reload (D034-2).
-- Until then `src/app.js` keeps one list of at most 48 transactions, with 144 kernel steps on one model (`UNDO_CAP`, `KERNEL_CAP`, `trimHistory`). Cloned and loaded models have a longer kernel history too (`longHistory`). The newest stays.
+- Until then `src/app.js` keeps one list of at most 48 transactions, with 144 kernel steps on one model (`UNDO_CAP`, `trimHistory`, and the adapter's `undoable`). Cloned and loaded models have a longer kernel history too (`createModels`). The newest stays.
 - A fault clears that list (`forgetHistory`). A typed correction replaces its step (`replaces`, `Tx.restore`).
 - Tests: `tests/core/undo.test.mjs` and `tests/core/typed-values.test.mjs`.

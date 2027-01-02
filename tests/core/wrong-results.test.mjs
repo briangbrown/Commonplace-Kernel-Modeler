@@ -791,7 +791,7 @@ test('each room of a divided floor with a wall becomes part of a solid, whatever
 // No drawing is known where every way is refused, so the kernel of this test refuses all but its plain push.
 test('a push that leaves an open shape in every way says so, and what it says gives the solid', async () => {
     let refuses = false;
-    const no = { ok: false, error: { message: 'Not here.' } },
+    const no = { ok: false, error: { code: 'cannot-build', message: 'Not here.' }, notices: [] },
         offset = (/** @type {K.Model} */ model, /** @type {any} */ operands, /** @type {any} */ options) =>
             refuses && operands.mode === 'wall' ? no : K.offset(model, operands, options),
         extract = (/** @type {K.Model} */ model, /** @type {any} */ operands) =>

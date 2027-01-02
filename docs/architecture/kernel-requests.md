@@ -192,7 +192,7 @@ On `main` an older frame goes once a newer one is drawn. No release has it yet.
 ### Never issue an id twice
 
 Returning to an earlier writer replaces existing faces without a word (COLLAB-6).
-Plumbline never names a writer today, and [D003](../designs/D003-kernel-boundary.md)'s adapter will refuse a repeated one.
+Plumbline names a new writer at each start, and [D003](../designs/D003-kernel-boundary.md)'s adapter refuses a repeated one.
 On `main` a writer that is named again goes on counting. No release has it yet.
 
 ### Give a clone or a loaded model a history

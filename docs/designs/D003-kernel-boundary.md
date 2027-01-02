@@ -83,7 +83,7 @@ interface Geometry {
   // kernel: read from the kernel package's package.json at build time, as D006's BuildInfo does,
   // because no export names the kernel's version. meshFormat: MESH_FORMAT_VERSION.
   // writer: checked against the kernel's form before loadKernel, which throws on a bad one.
-  stamps(): { kernel: string; meshFormat: string; writer: string }
+  stamps(): { kernel: string; meshFormat: string; writer: string | null }   // null before the start
 
   // Definitions: the adapter owns each kernel model, named by the definition's id.
   create(def: Id): void
@@ -117,11 +117,12 @@ interface Geometry {
   //     Phase 1 keeps today's "allow", and the result names the engine that answered.
   // Workaround 7: face colors follow Edit.lineage until paint moves to D010's attributes (D018).
 
-  // undo and redo each take back or replay one call, and are refused when the kernel has no step
-  // for it (ARCH-10). D010 walks its recorded lineage backwards, so neither returns any.
+  // undo and redo each take back or replay one call, and are refused with D004's history.unreachable
+  // when the kernel has no step for it (ARCH-10). D010 walks its recorded lineage backwards, so neither returns any.
   undo(def: Id): Result<void>
   redo(def: Id): Result<void>
-  undoable(def: Id): number                       // how many kernel steps it still holds (workaround 8)
+  undoable(def: Id): number                       // workaround 8: how many kernel steps of it the undo list may hold, so that
+                                                  // those of a refused edit fit beside them
 
   // Steps (D004; from D034-1). The adapter keeps the saved form that each definition had at the last call of `changed`
   // or `put`. Of a definition that `restore` loads, it is at first what was loaded. One that a command creates, loads or takes
@@ -162,7 +163,8 @@ type Result<T> =
 interface Refusal {
   code: string                    // a Plumbline code, such as "geometry.too-far". Chosen by the adapter function and
                                   // the kernel's code: `offset` answers "too-far" for a push and for an inset
-  // From the kernel's kinds, in order: operands, reference, geometry, loading, internal.
+  // From the kernel's kinds, in order: operands, reference, geometry, loading, internal. The table gives 22 codes
+  // another one. 18 of them are wrong calls, most of which the kernel puts down to the geometry.
   kind: "input" | "stale" | "geometry" | "unavailable" | "fault"
   // Kernel values and the call's operands, in meters and radians: { distance: 0.9144, stops: [-0.6] }.
   // The kernel states some angles in degrees, and the adapter converts them. It states some values only in its
@@ -172,7 +174,8 @@ interface Refusal {
   // For diagnostics only. A "fault" is reported with its cause (KA-7).
   kernel?: { verb: string; code: string; message: string; cause?: string }
 }
-interface Notice { code: string; level: "info" | "warning" | "error"; data: Record<string, unknown> }
+interface Notice { code: string; level: "info" | "warning" | "error"
+                   data: Record<string, unknown>; kernel?: { verb: string; code: string; message: string } }
 
 interface Edit { lineage: Lineage[] }             // plus what the operation made and, for a Boolean, its engine
 interface Lineage {                               // one per definition the call changed
@@ -189,13 +192,13 @@ interface Preview {                               // what the commit would draw,
 interface Became { id: Id; kind: "kept" | "split" | "merged" | "made" | "removed"; from: Id[]; fromOther?: Id[] }
 ```
 
-Measured ([measurements](../reviews/2026-12/measurements.md)): the 13 verbs in use refuse with 107 different codes, in 284 pairs.
+Measured ([measurements](../reviews/2026-12/measurements.md)): the 14 verbs in use refuse with 107 codes, in 295 pairs. The table makes 41 of them.
 
-- **Complete.** A test compares the table with the kernel's `refusalCodes(verb)`, so a new code fails the upgrade until it is mapped. At run time an unmapped code falls back by kind.
+- **Complete.** A test compares the table with the kernel's `refusalCodes(verb)`, so a new code fails the upgrade until it is mapped. At run time an unmapped code becomes `geometry.unlisted`, with the kernel's kind and sentence.
 - **Values** are in meters and radians, never formatted text (BUG-22).
-- **Sentences.** Until D009 words a code, the interface shows `kernel.message`, as today.
-- **Notices** map the same way. A Boolean answered in facets gives a warning (KC-4).
-- **Lineage** names edges, not the kernel's half-edges. Vertices have none, and an edge healed from two pieces arrives as made, with no source (measured). D010 states the fallback.
+- **Sentences.** Until D009 words a code, the interface shows `kernel.message`.
+- **Notices** map the same way, without a test, because the kernel lists none. A Boolean answered in facets gives a warning (KC-4).
+- **Lineage** names faces, and from D010-3 edges, not half-edges. Vertices have none, and an edge healed from two pieces arrives as made, with no source (measured). D010 states the fallback.
 
 ### The read model and its spike
 
@@ -269,21 +272,19 @@ The [spike](../reviews/2027-01-read-model-spike/README.md) of 1 January 2027 pas
 
 The interface above names the function for each live row of the [register](../architecture/kernel-workarounds.md).
 A probe asserts the kernel behavior its row describes, so it fails once the workaround is no longer needed.
-
-The upgrade's pull request removes the workaround and marks its row Retired.
-If the kernel only misbehaves differently, it corrects probe and row.
+The upgrade then removes the workaround and retires its row, or corrects both if the kernel only misbehaves differently.
 
 **Decision: a push leaves the faces beside it in place, and joins solids (BUG-9, [ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).**
 Beside a flat face, the mode `push` of `offset` gives an open body without a notice (measured).
 So what the face touches decides: no solid, the mode `wall`; only solids, `push`; both, a solid of its own, united with the model.
-When one gives no solid, the next is tried. D001-10 warns when none does.
+When one gives no solid, the next is tried, and D001-10 warns when none does.
 A solid with flat faces on it counts as closed.
 A floor inside a ring still moves into its own group, with a notice.
 
 ### The contract suite
 
 **Decision: one Node suite, required on every pull request, states what Plumbline relies on.**
-Its cases are plain functions of the kernel, so D005-8 also runs them in a page.
+Its cases are plain functions, so D005-8 also runs them in a page.
 
 | Part | Asserts |
 | --- | --- |
@@ -312,8 +313,7 @@ All kernel packages share one exact version, because each add-on requires exactl
 ### Upstream requests
 
 **Decision: gaps are reported upstream from one list, each with a runnable case, and security gaps through the kernel's private channel.**
-The list becomes a living page, `docs/architecture/kernel-requests.md`, to which other designs add.
-The owner has a channel to the maintainers.
+The list is `docs/architecture/kernel-requests.md`, to which other designs add.
 
 | Request | Evidence |
 | --- | --- |
@@ -357,7 +357,7 @@ These are guides ([D014](D014-inference-guides.md)), mirror, face reversal and s
 | Accessibility | Codes with data can be translated ([D025](D025-accessibility-i18n.md)). |
 | Help and documentation | The requests page. D003-9 rewrites [D027](D027-documentation-system.md)'s upgrade runbook. |
 | Tests | The contract suite, and read-model equality under random edits. |
-| Kernel | All experimental, stable by 2027-Q2: `loadKernel({ writer })`, `Model` and its `clone`, `MeshHistory`, the 13 verbs in use with `dryRun` and `exactOnly`, `planTransform`, `canRun`, `refusalCodes`, `undo`, `redo`, `query`, `tessellate().frame()` with its re-emitted ids, `saveModel`, `loadModel`, `validate`. Largest case verified, by this design: 2,460 faces, in Node. Without re-emitted ids, the adapter rebuilds the whole read model. Without another, Plumbline stays on the pinned kernel. |
+| Kernel | All experimental, stable by 2027-Q2: `loadKernel({ writer })`, `Model` and its `clone`, `MeshHistory`, the 14 verbs in use with `dryRun` and `exactOnly`, `planTransform`, `canRun`, `refusalCodes`, `undo`, `redo`, `query`, `tessellate().frame()` with its re-emitted ids, `saveModel`, `loadModel`, `validate`. Largest case verified, by this design: 2,460 faces, in Node. Without re-emitted ids, the adapter rebuilds the whole read model. Without another, Plumbline stays on the pinned kernel. |
 
 ## Risks
 
@@ -405,3 +405,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-02 | The interface gains `changed` and `put`: the records that an edit changed, and putting a change into a definition. Before, `Geometry` saved and loaded whole definitions only. | The owner answered "Yes" to changing D000, D003, D004, D005 and D010 for the new undo. [ADR-0047](../decisions/0047-undo-follows-stored-changes.md). |
 | 2027-01-02 | No copy of the kernel's source is kept. Before, a mirror held it at each pinned tag, and a fix could be built from it. Changes the Summary, "Pins and upgrades", two risks and D003-10. The early warning stays, and runs the suite on what it builds. | The owner answered "Why do you need a copy? You should have access to the full source history in the repo." [ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md). |
 | 2027-01-02 | A push no longer moves the faces beside it into a group. They stay in place, and solids are joined, in the way that gives a closed solid. The interface names the calls and workarounds of `pushFace`, and its preview on a clone. | The owner's words on [issue #454](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/454): "Make the push pull change as I described." [ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md) quotes them in full. |
+| 2027-01-02 | The counts are those of kernels 0.2.1 and 0.2.2. New are the 22 codes of another kind, `geometry.unlisted`, the kernel's words in a notice, the limits of notices and `undoable`, and lineage of faces first. | Corrections found while building D003-6. |

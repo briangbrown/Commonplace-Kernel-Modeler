@@ -26,7 +26,7 @@ Its pull request is only a notice, and fails: close it when yours is open.
 | --- | --- |
 | A name is gone, and Plumbline uses it | Change the code that uses it. The kernel's guide names its replacement. |
 | A name is gone or new, and Plumbline does not use it | Nothing. |
-| A verb's refusal code is new or gone | Look at where the code shows that refusal. |
+| A verb's refusal code is new or gone | Give it a row in `src/core/kernel/codes.ts`, or take that out. |
 | A probe fails, and the kernel now does the right thing | Remove the workaround and its probe, and set its entry to Retired, unless the entry says to keep it. |
 | "The gap is closed", from the case of a [kernel request](../architecture/kernel-requests.md) | Set the request to Released, and remove what Plumbline did meanwhile, unless the register says to keep it. |
 | A probe fails, and the kernel does something else wrong | Correct the workaround, its entry and its probe. |
@@ -34,8 +34,7 @@ Its pull request is only a notice, and fails: close it when yours is open.
 | The list of bundled packages changed | Find out why, and correct the list in `tests/site.test.mjs`. If the kernel now holds a package's code, also demand its license there. |
 | The update bot must ignore another range | Change `.github/dependabot.yml` as the sentence says. |
 
-The next table is about saved files.
-`KERNEL_FLOOR` in `src/packages.ts` is the oldest kernel that reads them in full ([D011](../designs/D011-file-format.md#stamps-migrations-and-fixtures)).
+For saved files, `KERNEL_FLOOR` in `src/packages.ts` is the oldest kernel that reads them in full ([D011](../designs/D011-file-format.md#stamps-migrations-and-fixtures)).
 
 | The tests say | Do |
 | --- | --- |
