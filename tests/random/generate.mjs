@@ -127,7 +127,7 @@ const PHRASES = {
             p.raise(t);
         },
     },
-    // the other parts move into a group of their own (workaround 1)
+    // the other parts stay beside the solid, and some of them are pulled too (ADR-0050)
     'a part of a divided outline': {
         weight: 2,
         make(p) {
@@ -153,6 +153,18 @@ const PHRASES = {
                 part.d = t.d / 2;
             }
             p.raise(part);
+            const others = [
+                { ...part, x },
+                { ...part, y },
+                { ...part, x, y },
+            ];
+            for (const other of part.d < t.d ? others : others.slice(0, 1))
+                if (p.chance(0.6))
+                    p.add({
+                        do: 'push',
+                        face: top({ ...other, h: 0 }),
+                        distance: p.chance(0.4) ? part.h : p.size(1, 9),
+                    });
         },
     },
     'an outline with a corner cut off': {

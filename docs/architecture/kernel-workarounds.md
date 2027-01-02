@@ -10,6 +10,7 @@ Entries 9 and 10 answer refusals that the review recorded (KA-18, KA-10), confir
 Kernel 0.2.1 ended three of these ten, and changed the reason for four.
 Entry 11 was found while Plumbline moved to that version, and entry 12 by the [random edits](testing.md#random-edits) of a night.
 Kernel 0.2.2 changed none of the twelve.
+Entries 13 to 15 were found while the push beside other faces was built ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).
 
 Two known behaviors have no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -19,14 +20,14 @@ Two known behaviors have no workaround.
 
 | | |
 | --- | --- |
-| Plumbline | Moves the other faces, and the loose lines on them, into one group first when the whole body lies in one plane ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)). Of any other open body, only the faces that fill a hole. The sample building erases its inner face instead. |
+| Plumbline | Uses the mode `wall` beside flat faces, and beside a solid and a flat face a solid of its own, which it unites with the model ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)). Looks at each result, and tries the next way when it is open. Faces that fill a hole of the pushed one move into a group first. The sample building erases its inner face instead. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.2. A later window cut is refused with `cannot-build`. |
+| Observed at | Kernel 0.2.2. A later window cut is refused with `cannot-build`. The mode `wall` closes the solid, and is refused with `cannot-build` where a solid stands at an edge of the face. |
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
-| Code | `facesBeside`, `clearBeside`, `ops.push`, `buildSample` |
+| Code | `waysToPush`, `pushOneWay`, `pushApart`, `clearFloor`, `ops.push`, `buildSample` |
 | Probe | `register row 1` |
-| Findings | BUG-9: with a face out of the plane, the solid can stay open, and the user is warned. Fixed: BUG-9 in one plane, BUG-24. |
-| Retire when | Such a push gives a closed solid by itself, or Plumbline pushes with a mode of `offset` that closes it. |
+| Findings | Fixed: BUG-9, BUG-24. |
+| Retire when | One mode of `offset` gives a closed solid, whatever the face has at its edges. |
 | Status | Live |
 
 ## Workaround 2: After a slight bend, `sweep` leaves the last end off square
@@ -186,6 +187,48 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Retire when | After one call of a released `erase`, everything that was named is gone, and everything else is there. What `toErase` says about a shape that is taken back stays. |
 | Status | Live |
 
+## Workaround 13: `unite` leaves a solid apart between two that touch along a line
+
+| | |
+| --- | --- |
+| Plumbline | Joins the two solids with a thin pin around their line first, then unites the third with them, and cuts off what stands out of the pin. Only when the plain union left the pushed face out of a solid, or left more solids than there should be. A face of a solid that is pushed outward and leaves more solids than before goes the same way. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.1 and 0.2.2. Four rooms, two by two, each of another height: the last one fills the corner between two that touch along an upright line. `unite` and a push say `ok` without a notice, and leave it a body of its own with double walls inside. In a floor of six rooms it was lost altogether. |
+| Upstream | [Unite a solid between two that touch along a line](kernel-requests.md#unite-a-solid-between-two-that-touch-along-a-line) |
+| Code | `pushSolid`, `pushApart`, `pinsFor`, `touchingLines`, `pinAt`, `solidsAfter` |
+| Probe | `register row 13` |
+| Findings | None: the review did not find it. |
+| Retire when | `unite` makes one body of such solids. |
+| Status | Live |
+
+## Workaround 14: A curved line stays between two faces at one height
+
+| | |
+| --- | --- |
+| Plumbline | Erases such a line after a push, at the top and at the bottom, when it lies where a curved edge of the pushed face was or is, with the straight lines between the same two faces. Where `erase` would take a face along, the line stays. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.1 and 0.2.2. `unite` joins two faces that come to lie in one plane, and takes the straight lines between them, but no circle and no arc. |
+| Upstream | [Unite takes curved lines too](kernel-requests.md#unite-takes-curved-lines-too) |
+| Code | `joinLevel`, `joinAcross`, `pushFace` |
+| Probe | `register row 14` |
+| Findings | None: the review did not find it. |
+| Retire when | `unite` takes curved lines too. |
+| Status | Live |
+
+## Workaround 15: A cut down to a flat face leaves lines on it
+
+| | |
+| --- | --- |
+| Plumbline | After a push, erases each straight line that divides two open faces in one plane and lies where no line was before. Draws a loose line of the user's again when the cut took a part of it. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.1 and 0.2.2. A wall stands on a flat face, and a push cuts an opening through it, down to that face. The end of the kernel's cutter stays as three lines behind the wall, 5 % of the opening's diagonal deep, or as deep as the push goes beyond the wall. A loose line that the cutter crosses is lost there. |
+| Upstream | [Cut through a wall without marks on the floor](kernel-requests.md#cut-through-a-wall-without-marks-on-the-floor) |
+| Code | `eraseMarks`, `linesBeside`, `joinAcross`, `pushFace` |
+| Probe | `register row 15` |
+| Findings | None: the review did not find it. |
+| Retire when | Such a push leaves the flat face as it was. |
+| Status | Live |
+
 ## Upstream changes to watch
 
 [Kernel requests](kernel-requests.md) lists what Plumbline asks of the kernel's project, with a runnable case and the state of each request.
@@ -197,7 +240,6 @@ On the kernel's `main` branch at `1304c1c` of 2 January 2027, not yet released, 
 
 What 0.2.2 offers and Plumbline does not use yet:
 
-- **1:** the kernel's guide says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
 - **5:** the notice `point-touch` could replace the detection for a rectangle and a closed line (KC-6).
 - **8:** a history for `clone` and `loadModel`, which [D004-5](../designs/D004-command-model.md#work-items) can use.
 

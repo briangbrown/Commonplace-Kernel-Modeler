@@ -244,4 +244,26 @@ export const DEFECTS = [
             'the notice says too when a model is lost that only Undo brings back',
         ],
     },
+    {
+        id: 'push-leaves-floor-open',
+        title: 'A push beside a flat face makes no bottom',
+        finding: 'BUG-9',
+        file: 'src/app.js',
+        find: "? ['wall', 'apart', 'push']",
+        replace: "? ['push']",
+        caughtBy: [
+            'two halves of a divided square, pulled to one height, are one plain box, and no group is made on the way',
+        ],
+    },
+    {
+        id: 'push-preview-plain',
+        title: 'Push/Pull shows the plain push of the kernel while it is dragged',
+        finding: 'BUG-9',
+        file: 'src/app.js',
+        find: "await pushFace(new Tx('Push/Pull', null, null), copy, faceId, distance);",
+        replace: "await PUSHES.push(new Tx('Push/Pull', null, null), copy, faceId, distance);",
+        caughtBy: [
+            'while a part between a raised one and a flat one is pulled level with the first, the view shows one box, as the pull leaves it',
+        ],
+    },
 ];

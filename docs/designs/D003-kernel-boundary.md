@@ -101,10 +101,13 @@ interface Geometry {
   // mode: "commit" | "preview" (a dry run of the call's main verb) | "check" (canRun)
   // A preview resolves to a Preview instead of an Edit: display geometry only, because
   // a dry run returns a frame and keeps no model to query. The client draws it and discards it.
+  // pushFace takes several calls, so its preview makes them all on a clone, and discards that.
   // A passed check is advice: canRun tests operands only, and said yes to a push
   // that would remove the solid (KA-7).
   //   drawLine, drawRectangle, drawCircle, drawArc, drawBox   draw.*                                   workaround 5
-  //   pushFace, insetFace                                     offset                                   workaround 1
+  //   pushFace                                                offset, extract, erase, unite, subtract,
+  //                                                           insert, draw.*                           workarounds 1, 13, 14, 15
+  //   insetFace                                               offset
   //   sweepProfile                                            sweep                                    workaround 2
   //   transform, applyMatrix                                  transformEntities, planTransform, move   workaround 10
   //   erase, extract                                          erase, clone                             workaround 6
@@ -270,12 +273,12 @@ A probe asserts the kernel behavior its row describes, so it fails once the work
 The upgrade's pull request removes the workaround and marks its row Retired.
 If the kernel only misbehaves differently, it corrects probe and row.
 
-**Decision: before a push, the faces that lie in the pushed face's plane move into their own group (BUG-9).**
-Today such a push returns `ok` with no notice, an open body and volume 0 (measured).
-The rule applies when every face of its body lies in one plane.
-With their loose lines, the others are copied to a new definition and erased, again whenever a hole refills, then the push runs.
-All six cases tried ended closed.
-A notice names the new group, and D001-10's warning stays for other open results.
+**Decision: a push leaves the faces beside it in place, and joins solids (BUG-9, [ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).**
+Beside a flat face, the mode `push` of `offset` gives an open body without a notice (measured).
+So what the face touches decides: no solid, the mode `wall`; only solids, `push`; both, a solid of its own, united with the model.
+When one gives no solid, the next is tried. D001-10 warns when none does.
+A solid with flat faces on it counts as closed.
+A floor inside a ring still moves into its own group, with a notice.
 
 ### The contract suite
 
@@ -314,7 +317,7 @@ The owner has a channel to the maintainers.
 
 | Request | Evidence |
 | --- | --- |
-| A push beside faces in its plane closes the solid | BUG-9 |
+| A push beside other faces closes the solid | BUG-9 |
 | `sweep` keeps the drawn profile; closed paths; upright arcs | KA-1, KA-19 |
 | Copy faces and edges between models | FEAT-6 |
 | A verb that sets face attributes | KA-5 |
@@ -342,7 +345,7 @@ These are guides ([D014](D014-inference-guides.md)), mirror, face reversal and s
 | 4 | A failing probe blocks the upgrade | Workarounds are removed, not fossilized (KC-6). | Report only. |
 | 5 | Take every upstream release | Security fixes reach only the newest (KC-8). | Monthly. Only when needed. |
 | 6 | Documented entries only | The internal setter broke undo (KA-5). | The internal placed sweep (KA report, question 2). |
-| 7 | A push moves the faces in its plane into a group. SketchUp keeps them in place (D000 rule 3; not verified). | Otherwise the solid stays open (measured). | Warn only (D001-10). Refuse the push. |
+| 7 | A push leaves the faces beside it in place and joins solids ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)). | The owner's words. It gives a closed solid (measured). | Group them. Warn only (D001-10). Refuse the push. |
 
 ## Cross-cutting effects
 
@@ -388,7 +391,7 @@ The owner accepted both recommendations on 31 December 2026.
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
 | 1 | May a Boolean fall back to facets on a curved wall? | Silently. With a notice. Only on request. | Only on request, in D015's Boolean variants. With a notice until then. |
-| 2 | Is moving a push's neighboring faces into a group acceptable? | Group them. Refuse the push. Warn only. | Group them, with a notice. |
+| 2 | Is moving a push's neighboring faces into a group acceptable? (ADR-0050 changed it.) | Group them. Refuse the push. Warn only. | Group them, with a notice. |
 
 ## Changes after acceptance
 
@@ -401,3 +404,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | The interface gains `copy`, which Make Unique and a copied group use. The kernel model is cloned only when one of the two definitions is edited. | Follows from [ADR-0042](../decisions/0042-a-group-is-placed-once.md), the owner's "yes change D010 and D016 as you suggest". |
 | 2027-01-02 | The interface gains `changed` and `put`: the records that an edit changed, and putting a change into a definition. Before, `Geometry` saved and loaded whole definitions only. | The owner answered "Yes" to changing D000, D003, D004, D005 and D010 for the new undo. [ADR-0047](../decisions/0047-undo-follows-stored-changes.md). |
 | 2027-01-02 | No copy of the kernel's source is kept. Before, a mirror held it at each pinned tag, and a fix could be built from it. Changes the Summary, "Pins and upgrades", two risks and D003-10. The early warning stays, and runs the suite on what it builds. | The owner answered "Why do you need a copy? You should have access to the full source history in the repo." [ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md). |
+| 2027-01-02 | A push no longer moves the faces beside it into a group. They stay in place, and solids are joined, in the way that gives a closed solid. The interface names the calls and workarounds of `pushFace`, and its preview on a clone. | The owner's words on [issue #454](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/454): "Make the push pull change as I described." [ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md) quotes them in full. |

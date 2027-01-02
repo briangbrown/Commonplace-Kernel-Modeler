@@ -376,6 +376,89 @@ export const behavior = [
         },
     },
     {
+        name: "offset: the mode 'wall' closes a solid beside a flat face, whose line it keeps, and gives the top a new id",
+        run: async ({ K }) => {
+            const model = await sheet(K, 0, 0, 4, 3),
+                q = K.query(model);
+            const points = [
+                [1, 0, 0],
+                [1, 3, 0],
+            ];
+            accepted(await K.draw.line(model, { points }), 'the dividing line');
+            const { faceId: face } = q.pickFace(
+                    [0.5, 1, 9],
+                    UP.map((v) => -v),
+                ),
+                { faceId: other } = q.pickFace(
+                    [2, 1, 9],
+                    UP.map((v) => -v),
+                ),
+                distance = 2 * q.face(face).normal[2];
+            const { became } = accepted(await K.offset(model, { mode: 'wall', faceIds: [face], distance }), 'the wall'),
+                { faceId: above } = q.pickFace(
+                    [0.5, 1, 9],
+                    UP.map((v) => -v),
+                );
+            equal([q.counts().faceCount, q.kindOf(face), q.kindOf(other)], [7, 'face', 'face'], 'the faces');
+            near(extent(K, model)[1][2], 2, 'the height');
+            equal(became.faces.find((b) => b.face === above)?.from, [face], 'what the top came from');
+            near(volume(K, model), 6, 'the volume');
+        },
+    },
+    {
+        name: 'extract: a face alone keeps its id and its front, out of a solid and out of a flat shape',
+        run: async ({ K }) => {
+            const flat = await sheet(K, 0, 0, 4, 3);
+            const points = [
+                [1, 0, 0],
+                [1, 3, 0],
+            ];
+            accepted(await K.draw.line(flat, { points }), 'the dividing line');
+            for (const model of [await box432(K), flat]) {
+                const q = K.query(model);
+                for (const id of q.faceIds()) {
+                    const alone = K.query(accepted(K.extract(model, { entityIds: [id] }), 'extract').model);
+                    equal(alone.faceIds(), [id], 'the faces');
+                    near(alone.face(id).normal, q.face(id).normal, 'the way it looks');
+                }
+            }
+        },
+    },
+    {
+        name: 'unite, subtract, intersect: a flat face on a solid hinders none of them, and stays where its solid is kept',
+        run: async ({ K }) => {
+            /** A box of 4 by 3 by 2 with a flat face beside its bottom. */
+            const withFlat = async () => {
+                const model = await box432(K);
+                const points = [
+                    [4, 0, 0],
+                    [7, 0, 0],
+                    [7, 3, 0],
+                    [4, 3, 0],
+                ];
+                accepted(await K.draw.line(model, { points, closed: true }), 'the flat face');
+                equal(summary(K, model).closed, [false], 'whether the kernel calls the whole closed');
+                near(volume(K, model), 24, 'the volume of the closed part');
+                return model;
+            };
+            // the volume and the number of faces, with that shape as the model and as the other one
+            for (const [verb, asModel, asOther] of /** @type {const} */ ([
+                ['unite', [27, 12], [27, 12]],
+                ['subtract', [23, 12], [3, 6]],
+                ['intersect', [1, 6], [1, 6]],
+            ])) {
+                const cutter = () => box(K, 1, 1, 2, 2, 1, 4),
+                    [shape, other] = [await withFlat(), await cutter()],
+                    before = text(K, shape);
+                accepted(await K[verb](other, { other: shape }), `${verb}, as the other model`);
+                equal(text(K, shape), before, 'the other model');
+                accepted(await K[verb](shape, { other: await cutter() }), `${verb}, as the model`);
+                const found = [shape, other].map((m) => [volume(K, m), K.query(m).counts().faceCount]);
+                near(found.flat(), [asModel, asOther].flat(), `${verb}: volumes and faces`);
+            }
+        },
+    },
+    {
         name: 'offset: a face drawn on a solid cuts a pocket, or an opening through a wall',
         async run({ K }) {
             const wall = await box(K, 0, 0, 6, 0.5, 0, 3);

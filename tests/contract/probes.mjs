@@ -6,7 +6,9 @@ import { accepted, equal, near, refused } from './check.mjs';
 import {
     box,
     box432,
+    cylinder,
     faceToward,
+    isBox,
     matrix,
     newModel,
     quietly,
@@ -47,6 +49,14 @@ async function cutWindow(K, model) {
     return K.offset(model, { mode: 'push', faceIds: [outline.created.faces[0]], distance: -0.5 });
 }
 
+/** How many faces have another one at every edge, and how many have an edge of their own. */
+const floorParts = (K, model) => {
+    const q = K.query(model),
+        beside = (id) => q.edge(q.edgeIdOf(id)).faceIds.length,
+        isFlat = (face) => q.face(face).edgeIds.some((id) => beside(id) < 2),
+        flat = q.faceIds().filter(isFlat).length;
+    return [q.faceIds().length - flat, flat];
+};
 const probe = (row, behavior, run) => ({ row, name: `register row ${row}: ${behavior}`, run });
 
 export const probes = [
@@ -96,6 +106,28 @@ export const probes = [
                 if (closed) near(volume(K, model), size, 'the volume of the half');
                 else equal(volume(K, model), size, 'the volume of the half');
             }
+
+            // and what the workaround does now: the mode `wall` closes the half, and is refused beside a solid
+            const floor = await sheet(K, 0, 0, 4, 3),
+                q = K.query(floor);
+            for (const x of [1, 2]) {
+                const points = [
+                    [x, 0, 0],
+                    [x, 3, 0],
+                ];
+                accepted(await K.draw.line(floor, { points }), 'a dividing line');
+            }
+            const wall = (x) => {
+                const { faceId } = q.pickFace([x, 1, 9], [0, 0, -1]);
+                return K.offset(floor, {
+                    mode: 'wall',
+                    faceIds: [faceId],
+                    distance: 3 * Math.sign(q.face(faceId).normal[2]),
+                });
+            };
+            accepted(await wall(0.5), 'the first wall');
+            equal(floorParts(K, floor), [6, 2], 'faces of the solid, and flat ones beside it');
+            refused(await wall(1.5), 'cannot-build', 'a wall beside the solid');
         },
     ),
 
@@ -422,5 +454,97 @@ export const probes = [
         );
         accepted(await K.erase(beside, { entityIds: shared }), 'erasing the one between them');
         equal(lines(), ['3,0,1', '3,2,1', '4,1,1'], 'the middles of the lines that are left');
+    }),
+
+    probe(
+        13,
+        'unite leaves a solid apart that fills the corner between two which touch along a line',
+        async ({ K }) => {
+            // four rooms, two by two, of heights 2, 4, 1 and 3, in an order that first joins the two at the back
+            const heights = [
+                [5, 5, 3],
+                [0, 5, 1],
+                [0, 0, 2],
+                [5, 0, 4],
+            ];
+            const rooms = () => Promise.all(heights.map(([x, y, height]) => box(K, x, y, x + 5, y + 5, 0, height)));
+            const [model, second, third, last] = await rooms(),
+                q = K.query(model);
+            accepted(await K.unite(model, { other: second }), 'the second room');
+            accepted(await K.unite(model, { other: third }), 'the third room');
+            equal(q.bodies().length, 1, 'the bodies of three rooms');
+            const joined = model.clone();
+            const { notices } = accepted(await K.unite(model, { other: last }), 'the last room');
+            near(volume(K, model), 250, 'the volume');
+            equal([q.bodies().length, notices.length], [2, 0], 'the bodies of four rooms, and the notices');
+            // the workaround: a pin around the line joins them first, and what stands out of it goes again
+            const pin = await box(K, 4.9, 4.9, 5.1, 5.1, 0, 4),
+                outside = pin.clone(),
+                [, , , box4] = await rooms();
+            accepted(await K.subtract(outside, { other: joined }), 'the pin without the rooms');
+            accepted(await K.subtract(outside, { other: box4 }), 'the pin without the last room');
+            accepted(await K.unite(joined, { other: pin }), 'the pin');
+            accepted(await K.unite(joined, { other: box4 }), 'the last room beside the pin');
+            accepted(await K.subtract(joined, { other: outside }), 'what stands out');
+            near(volume(K, joined), 250, 'the volume with the pin');
+            equal([summary(K, joined).closed, summary(K, joined).problems], [[true], 0], 'the bodies with the pin');
+        },
+    ),
+
+    probe(14, 'unite keeps a curved line between two faces at one height, and no straight one', async ({ K }) => {
+        const filled = async (plug) => {
+            const model = await box(K, -4, -4, 4, 4, 0, 3);
+            accepted(await K.subtract(model, { other: plug }), 'a hole');
+            accepted(await K.unite(model, { other: plug }), 'the same shape in the hole again');
+            near(volume(K, model), 192, 'the volume');
+            return model;
+        };
+        isBox(K, await filled(await box(K, -1, -1, 1, 1, 0, 3)), 'the box with a square hole that was filled');
+        const model = await filled(await cylinder(K)),
+            q = K.query(model),
+            curves = () => q.edgeIds().filter((id) => q.edge(id).curve !== 'line');
+        equal([q.counts().faceCount, curves().length], [8, 2], 'faces and curved lines with a round one');
+        // the workaround: each line is erased
+        accepted(await K.erase(model, { entityIds: curves() }), 'erasing the curved lines');
+        isBox(K, model, 'the box');
+    }),
+
+    probe(15, 'a cut down to a flat face leaves lines on it, and takes a loose line there away', async ({ K }) => {
+        // a wall 6 long, 1 thick and 5 high in the middle of a floor, and a door of 3 by 4 through it
+        const model = await sheet(K, 0, 0, 10, 10),
+            q = K.query(model);
+        const outline = async (...points) => accepted(await K.draw.line(model, { points, closed: true }), 'an outline');
+        const pushAt = async (origin, direction, mode, distance) => {
+            const { faceId } = q.pickFace(origin, direction),
+                along = q.face(faceId).normal.reduce((sum, n, i) => sum + n * direction[i], 0);
+            accepted(await K.offset(model, { mode, faceIds: [faceId], distance: distance * Math.sign(along) }), mode);
+        };
+        const onFloor = (ids) => ids.every((id) => Math.abs(q.position(id)[2]) < 1e-9);
+        const floor = () => {
+            const faces = q.faceIds().map((id) => q.face(id));
+            return faces.filter((f) => onFloor(f.outline) && f.normal[2] > 0).map((f) => f.area);
+        };
+        await outline([2, 4, 0], [8, 4, 0], [8, 5, 0], [2, 5, 0]);
+        await pushAt([5, 4.5, 9], [0, 0, -1], 'wall', -5);
+        near(floor(), [94], 'the floor around the wall');
+        const points = [
+            [4, 5.1, 0],
+            [4, 8, 0],
+        ];
+        accepted(await K.draw.line(model, { points }), 'a loose line behind the wall');
+        await outline([3, 4, 0], [6, 4, 0], [6, 4, 4], [3, 4, 4]);
+        const before = new Set(q.edgeIds());
+        await pushAt([4, -9, 2], [0, 1, 0], 'push', 1);
+        // as wide as the door, and 5 % of its diagonal deep
+        near(floor().sort(), [0.75, 93.25], 'the floor after the cut', 1e-5);
+        equal(wires(q), [], 'what is left of the loose line');
+        // the workaround: the lines go again
+        const marks = q.edgeIds().filter((id) => {
+            const { start, end, faceIds } = q.edge(id);
+            return !before.has(id) && faceIds.length === 2 && onFloor([start, end]) && q.edgePointAt(id, 0.5)[1] > 5;
+        });
+        equal(marks.length, 4, 'the three lines of the cut, one of them in two where the loose line was');
+        accepted(await K.erase(model, { entityIds: marks }), 'erasing them');
+        near(floor(), [94], 'the floor');
     }),
 ];

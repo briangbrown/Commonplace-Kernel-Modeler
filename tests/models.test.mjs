@@ -38,18 +38,24 @@ for (const [name, model] of Object.entries(models))
 const BROKEN = [
     {
         what: 'walls that do not close around their floor',
-        find: 'await clearBeside(tx, c, faceId)',
-        replace: 'null',
+        // their bottom is missing, as after the kernel's push beside other faces
+        find: 'await pushFace(tx, c.part, faceId, by, !!moved)',
+        replace: `await pushFace(tx, c.part, faceId, by, !!moved).then(async (made) => {
+            const { q } = c.part,
+                bottom = q.faceIds().filter((id) => q.face(id).outline.every((v) => !q.position(v)[2]));
+            await tx.k(c.part, (m) => K.erase(m, { entityIds: bottom }));
+            return made;
+        })`,
         model: 'walls-around-a-divided-floor',
         worse: [
-            /^shapes: 1 closed and 1 open in the record, now 0 closed and 1 open$/,
+            /^shapes: 1 closed and 1 open in the record, now 0 closed and 2 open$/,
             /^volume in m³: 8\.41.* now 0$/,
         ],
     },
     {
         what: 'a push that goes a hundred-thousandth too far',
-        find: 'faceIds: [faceId], distance: by',
-        replace: 'faceIds: [faceId], distance: by * 1.00001',
+        find: '{ mode, faceIds: [faceId], distance }',
+        replace: '{ mode, faceIds: [faceId], distance: distance * 1.00001 }',
         model: 'row-of-five',
         worse: [/^volume in m³: 9\.061/, /^bounds in m: /],
     },

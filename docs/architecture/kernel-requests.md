@@ -35,6 +35,9 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Erase every line that is named](#erase-every-line-that-is-named) | Ready to file | None known | 12 | [`erase-keeps-line`](../../tests/kernel-requests/erase-keeps-line.mjs) |
 | [Erase nothing that is not named](#erase-nothing-that-is-not-named) | Ready to file | None known | 12 | [`erase-takes-more`](../../tests/kernel-requests/erase-takes-more.mjs) |
 | [Erase a line in a face that has an arc](#erase-a-line-in-a-face-that-has-an-arc) | Ready to file | None known | None | [`erase-takes-arched-face`](../../tests/kernel-requests/erase-takes-arched-face.mjs) |
+| [Unite a solid between two that touch along a line](#unite-a-solid-between-two-that-touch-along-a-line) | Ready to file | None known | 13 | [`unite-loses-solid`](../../tests/kernel-requests/unite-loses-solid.mjs) |
+| [Unite takes curved lines too](#unite-takes-curved-lines-too) | Ready to file | None known | 14 | [`unite-keeps-circle`](../../tests/kernel-requests/unite-keeps-circle.mjs) |
+| [Cut through a wall without marks on the floor](#cut-through-a-wall-without-marks-on-the-floor) | Ready to file | None known | 15 | [`push-marks-floor`](../../tests/kernel-requests/push-marks-floor.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
 | [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
 | [Release old display records](#release-old-display-records) | Built upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
@@ -52,11 +55,11 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Built upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 | [Save and load as typed arrays](#save-and-load-as-typed-arrays) | Ready to file | None known | None | [`save-as-arrays`](../../tests/kernel-requests/save-as-arrays.mjs) |
 
-Twenty-six of the 28 cases were run on 0.2.2: the six marked Released are closed, and the other 20 are open.
+Twenty-nine of the 31 cases were run on 0.2.2: the six marked Released are closed, and the other 23 are open.
 The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
-All 28 were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
-Twelve of the 22 that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
+All 31 were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
+Twelve of the 25 that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
 **Not verified:** the upstream issues themselves, which were not read here.
@@ -67,11 +70,10 @@ The issue numbers from 1789 on come from the owner, who filed those requests on 
 
 Raising walls from a plan, or one half of a divided floor, must give a solid (BUG-9).
 Today the push succeeds without a notice and leaves an open body.
-Plumbline moves the other faces of a flat shape into a group first ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)).
-A divided face that is connected to a wall or a solid is not in one plane with the rest of its shape, so its parts stay, the push leaves it open, and the user is warned.
-On 0.2.2 a window cut through such walls is still refused.
-The kernel's guide says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
-For register row 1's ring, with the floor in place or divided, that gave a closed solid of 210 cubic units after a window cut.
+The kernel's answer is the mode `wall` of `offset`, and Plumbline uses it ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).
+It is refused where a solid stands at an edge of the face, so Plumbline makes such a solid apart and unites it with the model.
+What is still asked for: one call that closes the solid whatever the face touches, and no open body without a notice.
+On 0.2.2 a window cut through walls that a push left open is still refused.
 
 ### Sweep a profile where it is drawn
 
@@ -149,6 +151,25 @@ Where a circle lies over a rectangle the order counts, and Plumbline erases the 
 A circle takes the side of a solid along too, when a rectangle that was drawn after it touches it where its line begins and ends, when it was drawn over a line that runs from a side of this face and ends on it, or when another circle touches it.
 Whether these have one cause is not known.
 Plumbline does nothing against the rest, so it is a [known limit](../limitations/live/arched-shape-on-a-single-face.md).
+
+### Unite a solid between two that touch along a line
+
+Rooms of a plan are pulled up one after another, to different heights.
+Above a low room, its two higher neighbors touch only along an upright line, and the next solid fills the corner between them.
+`unite` then leaves it a body of its own, with double walls inside, or loses it, and answers `ok`.
+Plumbline joins the two with a thin pin first ([register row 13](kernel-workarounds.md#workaround-13-unite-leaves-a-solid-apart-between-two-that-touch-along-a-line)).
+
+### Unite takes curved lines too
+
+`unite` makes one face of two that come to lie in one plane, and takes the straight lines between them away.
+A circle or an arc stays, so a round room and the floor around it, pulled to one height, kept a circle between them.
+Plumbline erases it ([register row 14](kernel-workarounds.md#workaround-14-a-curved-line-stays-between-two-faces-at-one-height)).
+
+### Cut through a wall without marks on the floor
+
+A door is pushed through a wall that stands on a floor.
+The floor behind the wall keeps the end of the kernel's cutter as three lines, which divide it, and a later push of it misses that strip or is refused.
+Plumbline erases these lines after every push ([register row 15](kernel-workarounds.md#workaround-15-a-cut-down-to-a-flat-face-leaves-lines-on-it)).
 
 ### Set the color of a face
 

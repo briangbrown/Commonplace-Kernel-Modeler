@@ -79,7 +79,7 @@ A section that is renamed or moved needs a change in `tests/core/seam.mjs` too.
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
 | 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
 | 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument`, `tell` |
-| 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `clearBeside`, `openAfterPush`, `followMeSolid` |
+| 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `solidsOf`, `clearFloor`, `pushFace`, `eraseMarks`, `previewPush`, `followMeSolid` |
 | 6 Display | The session, the operations as the page asks for them, scene, buffers, overlays, redraw | `ctx`, `edit`, `show`, `refuseUnshown`, `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `updateSelectionOverlay`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `camBasis`, `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
 | 8 Inference | Snapping and its marker | `infer`, `edgesNear`, `isVisible`, `showSnap` |
@@ -118,7 +118,7 @@ Nothing is written to storage before the start is done.
 This is Push/Pull; the other modeling tools commit the same way.
 
 1. The `pointerdown` handler makes a plain event with `pressOf` and calls the active tool's `click`. The tool finds the face with `pickEntity` and stores the gesture. On touch it waits: see [Input](#input).
-2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview is a kernel dry run, drawn by `showPreviewFrame`. Only the newest waiting preview runs. `updateSelectionOverlay` marks what is selected on the preview.
+2. On each `pointermove` the tool calls `infer`, draws overlays and calls `requestPreview`. The preview of Push/Pull is the whole push on a copy of the model (`previewPush`), and that of Offset a kernel dry run. `showPreviewFrame` draws both. Only the newest waiting preview runs. `updateSelectionOverlay` marks what is selected on the preview.
 3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `edit.push`. `edit` holds every operation, and asks for it in the group that `ctx()` gives: the one being edited.
 4. `ops.push` gets that group as its first argument, `inside`, which is null for the model itself. It calls `transact` and names its targets: here one face.
 5. `transact` notes the group and the number of the model, cancels waiting previews, and puts the work on the queue with `enqueue`.
@@ -213,6 +213,13 @@ What it wants selected it puts in `tx.selects`, and the session selects that aft
 A test in `tests/core/targets.test.mjs` fails when an operation has no case there.
 Placements are checked at the end, by the reader's own rules: `refuseUnreadable` calls `recordProblem` and `ruleProblem` of `src/core/formats/`.
 
+### What counts as a solid
+
+The kernel calls a body open as soon as one flat face hangs on it.
+`closedFaces` takes away each face that has an edge with no second face, again and again. What is left is closed, and `solidsOf` lists it, one entry for each part that hangs together.
+A line that hangs into an opening has one face too, on both of its sides, and takes nothing away (`hangsIn`).
+The volume in the panel, `push`, Explode and the Booleans go by that. The kernel's own volumes and Booleans do so too.
+
 ### Results that would be wrong
 
 The kernel can answer `ok` for a solid that is not what the user drew.
@@ -222,10 +229,15 @@ A refusal takes everything back. A warning is a note of the transaction, from `t
 | Operation | What it tests | If not |
 | --- | --- | --- |
 | `followMe` | The profile has no hole and is within a degree of square to the path. No two runs of it meet beside each other (`meetsItself`): the other tests cannot see that. Its corners, and three points of each edge, lie on the solid along their edge of the path, and none lies outside where it was drawn, unless a corner cuts it off there (`holdsProfile`). The volume is the profile's area times the length of the path through its centroid (`hasSweptVolume`). | Refused |
-| `push` | A push that started from a solid, or that raised walls, left a solid (`openAfterPush`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | Warned, with the way out: neighbors that stayed joined, or a loose line |
+| `push` | A push that started from a solid, or that raised walls, left the pushed face in a solid, and no more solids than it should (`isSolidAt`). One that only stretches the walls of an open shape, such as a box without its top, is left alone. | The next way of `waysToPush` is tried. After the last one, warned |
 
-`push` first makes an open result rare: when the whole body lies in one plane, `clearBeside` moves the other faces, and the loose lines on them, into a group, which the status line names ([workaround 1](kernel-workarounds.md#workaround-1-a-push-leaves-the-solid-open-beside-another-flat-face)).
-Of any other open body it moves only the faces that fill a hole of the pushed face.
+`push` has three ways ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)), and `waysToPush` puts the likeliest first, by what the face has at its edges.
+Beside flat faces alone it is the kernel's mode `wall`, beside solids alone its mode `push`, and beside both a solid of its own, which `pushApart` unites with the model ([workaround 1](kernel-workarounds.md#workaround-1-a-push-leaves-the-solid-open-beside-another-flat-face)).
+A face of a solid that is pushed outward may leave no more solids than before. If it does, a solid of its own is made in its place too (`pushSolid`).
+The faces beside it stay where they are, and the preview makes the same push on a copy of the model.
+Afterwards the lines go that the push left and nobody drew: curved ones between two faces at one height (`joinLevel`), and the end of a cut on a flat face (`eraseMarks`).
+The pushed face keeps its color, also where it became one with another.
+Only the faces that fill a hole of the pushed face move into a group first (`clearFloor`), which the status line names.
 Inside a group they leave every copy of it, so each copy gets the new group in its place.
 
 A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).

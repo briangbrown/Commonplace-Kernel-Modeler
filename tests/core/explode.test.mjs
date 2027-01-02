@@ -139,7 +139,7 @@ test('a refused Explode leaves what can be redone, also in a model that holds a 
     const before = core.save(),
         history = core.history(),
         r = await core.run('explode', { instance: core.read().instances[0].id });
-    assert.match(r.message, /^Explode unites the group with the model, and the model must be closed solids for that\./);
+    assert.match(r.message, /^Explode unites the group with the model, and the model holds no closed solid for that\./);
     assert.equal(core.save(), before);
     assert.deepEqual(core.history(), history);
     await ok(core.redo());

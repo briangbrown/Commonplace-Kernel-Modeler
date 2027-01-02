@@ -10,8 +10,14 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+### Changed
+
+- Push/Pull leaves the faces beside the pushed one where they are, and no longer moves them into a group. Divide a rectangle with a line and pull one side up: you get a box with the other side still attached at the bottom. Pull that side up too, and both are one solid, without a wall inside. At the same height the line between them goes, and one plain box is left. A floor inside a ring of walls still gets its own group.
+- A solid that has flat faces or lines attached counts as a solid. The info panel shows its volume, and Explode, Union, Subtract and Intersect take it.
+
 ### Fixed
 
+- Pushing one part of a divided face that is connected to a wall or to another solid gives a closed solid. It left an open shape, with a warning.
 - After you type a size, the measurements box shows that size. It went back to the size that the pointer had.
 
 ## 0.1.3 (2027-01-02)

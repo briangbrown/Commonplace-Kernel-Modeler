@@ -122,7 +122,7 @@ test('a group takes one of two lines that lie on each other, and leaves the othe
     await box(core, 6, 0, 10, 4, 4);
     const edges = new Map(core.edges().map((e) => [e.id, e])),
         twice = places(core).filter((place, i, all) => all.indexOf(place) !== i);
-    assert.deepEqual(twice.sort(), ['10,4,4 to 8,4,4', '8,4,0 to 8,4,4']);
+    assert.deepEqual(twice.sort(), ['6,4,0 to 6,4,4', '6,4,0 to 8,4,0', '6,4,4 to 8,4,4', '8,4,0 to 8,4,4']);
     // what stands behind the box and right of x = 8 ft becomes a group, and each line of another face stays
     const isInGroup = (f) => f.outline.every((p) => p[0] > 7.9 * FT && p[1] > 3.9 * FT),
         rest = core.faces().filter((f) => !isInGroup(f)),
