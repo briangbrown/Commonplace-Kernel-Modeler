@@ -22,7 +22,7 @@ A copied outline stays loose, so a window repeats along a wall, and later an ope
 - **Identity.** The sample's four posts are four equal rows, and nothing has a tag, property or lock (FEAT-17, UX-20).
 - **Visibility.** Nothing can be hidden, so rooms are out of reach (FEAT-1).
 - **Reuse.** There is no clipboard (IO-14, UX-10), and each file needs its doors modeled again (FEAT-9).
-- **Openings.** `ops.transform` turns every copy of loose geometry into a group, so eight windows are drawn eight times (FEAT-6).
+- **Openings.** In December 2026 every copy of loose geometry became a group, so eight windows were drawn eight times (FEAT-6).
 
 ## Goals
 
@@ -167,18 +167,20 @@ The library shelf lists the documents marked as components in [D012](D012-storag
 
 ### Copies of loose geometry
 
-**Decision: a copy of loose geometry stays loose where the kernel allows it, and elsewhere becomes a group, with a notice.**
-No kernel verb copies inside a model (workaround 6), so two routes were measured for this design ([measurements](../reviews/2026-12/measurements.md)).
+**Decision: a copy of loose geometry always stays loose** ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
+What it lands on decides how it gets there, because the kernel lets one face lie on another ([workaround 17](../architecture/kernel-workarounds.md#workaround-17-a-face-that-is-put-in-or-moved-onto-a-face-in-its-plane-lies-there-twice)).
 
 | What is copied | Route | Result |
 | --- | --- | --- |
-| Loose edges, faces in one plane, open bodies of flat faces | Each outline is drawn again where it lands | A window outline copied seven times gave eight in the wall, and all pushed through |
-| Whole closed solids | United with a moved clone | Closed, whether apart, overlapping or touching |
-| Part of a solid in several planes, a curved face alone, or over 48 kernel calls | A group, as today | The copied faces of a recess did not cut the wall |
+| Closed solids | Put in | Solids of their own, also where they touch or overlap others |
+| A flat shape or a line that lands on something | Drawn there again | It divides the face, and windows push through |
+| Any other open shape that meets something | Moved in | It cuts what it crosses |
+| What meets nothing | Put in, in one step | It keeps its front |
 
-- Move, Rotate, arrays, Paste and Duplicate share this function, and a new face takes the attributes of its source.
-- If the kernel refuses, or an outline makes no face, the whole copy becomes a group.
-- D004's limits leave a transaction 48 kernel calls on one definition, and one copy may use them all.
+- Move, Rotate and counts share `bringIn`. Paste and Duplicate will.
+- A count adds to the first copy, and another count replaces it. One beyond the kernel steps of a transaction (144 today, 48 from [D004-5](D004-command-model.md#work-items)) is refused, with the number that fits.
+- A copied face keeps its paint, or takes that of the face below. The copies are selected.
+- Where the kernel cannot divide the face, the copy is refused.
 
 ### Openings
 
@@ -204,7 +206,7 @@ Not verified: what these rows say about SketchUp.
 | 5 | Hidden, locked and tag visibility are document state. | They travel with the file. | Session state, lost at a reload. |
 | 6 | Several tags for each object, none on faces. Departs from SketchUp's single tag (D000 rule 3). | A window belongs to "Level 2" and to "Windows". | One tag. |
 | 7 | Fragments and component files are documents. | One format to keep safe. | A second format. |
-| 8 | Loose copies stay loose. Replaces the brief's rule (owner decision 8). | Openings can be repeated. | Always a group. Waiting for a kernel verb. |
+| 8 | Loose copies stay loose. Replaces the brief's rule (owner decision 8). Follows [ADR-0051](../decisions/0051-no-automatic-groups.md). | Openings can be repeated. | A group where a copy cannot be drawn. Uniting solids: a copy could not be picked any more. |
 | 9 | An opening is a real cut. | Volumes, sections and exports are right. | A hole on screen only. A solid cutter: handed doors would need a mirror verb. |
 
 ## Cross-cutting effects
@@ -212,12 +214,12 @@ Not verified: what these rows say about SketchUp.
 | Concern | Effect |
 | --- | --- |
 | File format | All new data goes into D011's open places. An older release edits copied groups rightly too, because each is placed once. |
-| Performance | Hiding, tags and locks call no kernel verb. The first edit of a copied group costs one clone. A loose copy may take about 5 s, at 2,420 faces and 0.1 s an outline: beyond D007's commit budget, so it shows D004's activity. |
+| Performance | Hiding, tags and locks call no kernel verb. The first edit of a copied group costs one clone. A copied outline takes as long as one drawn there: among 2,400 faces 0.5 s, seven more 1.5 s; with 200 edges 4 s, four more 49 s. D004's activity shows. |
 | Security and privacy | Pasted and inserted content is checked like any file. Names and properties show as text. |
 | Accessibility | The outliner works from the keyboard. [D025](D025-accessibility-i18n.md)'s text outline reads the same data. |
 | Help and documentation | The user guide explains components and groups (D027-12). The [glossary](../glossary.md) gains fragment and opening. |
 | Tests | [D005](D005-quality-engineering.md)'s random edits gain nesting, copied groups and locks. The copy routes join the kernel contract suite. |
-| Kernel | `draw`, `offset`, `unite`, `move`, `erase` and `Model.clone`: experimental, stable by 2027-Q2. Verified for this design: copies among 2,420 flat faces; cut and fill on one straight wall. Without them: groups, and hand-cut openings. Missing, requested through D003: a verb that copies faces inside a model. |
+| Kernel | `draw`, `offset`, `unite`, `move`, `erase` and `Model.clone`: experimental, stable by 2027-Q2. Verified for this design: copies among 2,400 flat faces; cut and fill on one straight wall. Without them: hand-cut openings. Missing, requested through D003: that a face divides the one it lands on. |
 
 ## Risks
 
@@ -235,7 +237,7 @@ Not verified: what these rows say about SketchUp.
 | D016-3 | Hide, isolate and lock, with `visible` behind drawing, picking, snapping and selection | 3 | M | D016-2, D010-8 | A hidden roof is not drawn, picked, snapped to or taken by Select All, and moving a locked object is refused. |
 | D016-4 | Tags and levels, with their panel | 3 | M | D016-3, D010-7, D022-4 | Hiding one of an object's two tags hides it, and Assign to levels sorts a two-level model. |
 | D016-5 | Outliner and component list | 3 | L | D016-4, D007-2 | The four posts are one row that opens to four, every row action works from the keyboard, and the benchmark case meets its budget. |
-| D016-6 | Copies of loose geometry stay loose, with their register row, probe and kernel request | 3 | L | D004-6, D010-8, D003-3 | Seven copies of a window outline push through with it, one undo removes them, and a curved face becomes a group with a notice. |
+| D016-6 | Copies of loose geometry stay loose, with their register row, probe and kernel request | 3 | L | D004-6, D010-8, D003-3 | Seven copies of a window outline push through with it, one undo removes them, and no copy makes a group. |
 | D016-7 | Fragments: copy, cut, paste, paste in place and duplicate inside a document; Insert from the component list | 3 | M | D016-2, D016-6, D007-7 | Each action works on faces, a group and a nested component, and two pastes of a group edit apart. |
 | D016-8 | Properties on components and instances | 3 | S | D016-5 | A property of "Post" shows on four copies, one copy overrides it, and both survive save and open. |
 | D016-9 | Copy and paste between documents and tabs | 4 | L | D016-7, D011-8, D008-7 | A nested component pasted into another tab keeps its names and tags, and a damaged fragment is refused. |

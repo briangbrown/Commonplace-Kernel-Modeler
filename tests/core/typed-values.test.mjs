@@ -158,15 +158,19 @@ test('a correction of a push that was refused changes nothing, whatever step is 
     assert.deepEqual(everything(core), before);
 });
 
-test('a distance for a push inside a copy never reaches the original, though their faces share ids', async () => {
+/** A loose box, and a group of a box whose faces have the same ids: a file can hold both, as copies were groups once. */
+async function twins() {
     const core = await createCore();
-    await box(core, 0, 0, 4, 4, 4);
-    const {
-        instances: [inside],
-    } = await ok(
-        core.run('transform', { entities: core.faces().map((f) => f.id), matrix: moveBy(10, 0, 0), copy: true }),
-    );
-    const { definition } = core.read().instances[0],
+    await boxGroup(core, 0, 0, 4, 4, 4);
+    const file = JSON.parse(core.save()),
+        [{ mesh, colors }] = file.defs;
+    await ok(core.open(JSON.stringify({ ...file, root: { mesh, colors } })));
+    return core;
+}
+
+test('a distance for a push inside a copy never reaches the original, though their faces share ids', async () => {
+    const core = await twins();
+    const [{ id: inside, definition }] = core.read().instances,
         face = top(core, definition);
     assert.equal(face, top(core), 'the same id in the copy and in the original');
     const {
@@ -242,13 +246,16 @@ test('a count finds the copies that a refused correction made again', async () =
     const {
         faces: [loose],
     } = await ok(core.run('rectangle', { corners: level(30, 0, 32, 2) }));
-    const {
-        instances: [first],
-    } = await ok(core.run('transform', { entities: [loose], matrix: moveBy(5, 0, 0), copy: true, id: 'copy' }));
+    await ok(core.run('transform', { entities: [loose], matrix: moveBy(5, 0, 0), copy: true, id: 'copy' }));
+    const [first] = core.selected().faces;
     // no tool corrects a copy with a push: it is the edit that is refused after a kernel step
     assert.equal((await push(core, core.faces().find((f) => f.holes.length).id, 1e10, { replaces: 'copy' })).ok, false);
-    assert.notEqual(core.read().instances[0].id, first, 'the copy ran again');
+    assert.ok(!facesOf(core).includes(first), 'the copy ran again');
     await ok(count(core, 3, 5, { follows: 'copy' }));
-    assert.deepEqual(places(core), [5, 10, 15]);
-    assert.equal(new Set(core.read().instances.map((i) => i.definition)).size, 1);
+    const left = core.faces().map((f) => Math.round(Math.min(...f.outline.map((p) => p[0])) / FT));
+    assert.deepEqual(
+        left.sort((a, b) => a - b),
+        [0, 1, 30, 35, 40, 45],
+    );
+    assert.deepEqual(places(core), []);
 });

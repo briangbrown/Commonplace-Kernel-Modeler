@@ -18,7 +18,7 @@ async function refuses(app, value, message = NOT_NOW) {
         status: { text: expect.stringMatching(message), error: true },
     });
 }
-/** Copies all of the 4' cube at the origin 10' along red, which makes a group. The Move tool stays active. */
+/** Copies all of the 4' cube at the origin 10' along red. The Move tool stays active. */
 async function copyCube(app) {
     await app.click([2, 0, 2], { count: 3 });
     await app.press('m');
@@ -33,6 +33,25 @@ async function cubeAndCopy(app) {
     await app.open();
     await app.box(4, 4, 4);
     await copyCube(app);
+}
+/**
+ * Opens a file with that cube, loose, and a group of the same cube 10' along red. Their faces have the same ids, because a
+ * copy of loose shapes was a group until version 0.1.3.
+ */
+async function cubeAndTwin(app) {
+    await app.open();
+    await app.box(4, 4, 4);
+    await app.press('Control+a', 'g');
+    const file = await app.contents(),
+        [{ mesh, colors }] = file.defs;
+    file.root = { mesh, colors };
+    file.insts[0].matrix[12] += 10 * FT;
+    await app.openFile({
+        name: 'twins.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(file)),
+    });
+    await app.view('fit');
 }
 /** Draws a profile for Follow Me, 1' square, and then a path of two edges from its corner at 0, `y`, 0. */
 async function profileAndPath(app, y = 0) {
@@ -64,7 +83,16 @@ const volumes = async (app) => {
     const m = await app.model();
     return [m, ...m.groups].map((p) => +p.volume.toFixed(4));
 };
-const along = async (app) => (await app.model()).groups.map((g) => +g.box[0].toFixed(4));
+/** Where the loose cubes begin along red, when nothing is in a group. */
+async function along(app) {
+    const [{ q }, ...groups] = await app.parts();
+    expect(groups).toEqual([]);
+    const begin = (body) => Math.min(...body.vertexIds.map((id) => q.position(id)[0])) / FT;
+    return q
+        .bodies()
+        .map((body) => +begin(body).toFixed(4))
+        .sort((a, b) => a - b);
+}
 
 test('a count typed after the copy was undone is refused, and the view still follows the model', async ({ app }) => {
     await app.open();
@@ -75,7 +103,7 @@ test('a count typed after the copy was undone is refused, and the view still fol
     await app.press('ArrowUp');
     await app.hover([2, 2, 5]);
     await app.type(`3'`);
-    expect((await app.model()).groups).toHaveLength(1);
+    expect(await app.model(), 'the top, copied').toMatchObject({ groups: [], faces: 7 });
     await app.press('Space', 'Control+z', 'm');
     await refuses(app, '3x');
     await app.press('r');
@@ -101,7 +129,7 @@ test('a count typed after New is refused: no copy of the model before it', async
     expect(await app.model()).toMatchObject({ faces: 0, groups: [] });
 });
 
-// The copy shares the ids of its faces with the original, so a height without its group would find the original's top.
+// The group shares the ids of its faces with the loose cube, so a height without its group would find the cube's top.
 for (const { pushed, keys, typed } of [
     { pushed: `1'`, keys: ['Escape'], typed: `2'` },
     { pushed: `2'`, keys: ['Escape', 'Escape'], typed: `3'` },
@@ -109,7 +137,7 @@ for (const { pushed, keys, typed } of [
     test(`after a push of ${pushed} inside a copy, a height typed outside it changes neither the copy nor the original`, async ({
         app,
     }) => {
-        await cubeAndCopy(app);
+        await cubeAndTwin(app);
         await app.press('Escape', 'Space');
         await app.click([12, 0, 2], { count: 2 });
         await app.press('p');
@@ -176,11 +204,12 @@ test('a path chosen outside a group is not followed inside it', async ({ app, pa
     await app.press('ArrowLeft');
     await app.hover([0, 3, 0]);
     await app.type(`10'`);
+    await app.press('g'); // the copy is selected
     await app.view('fit');
     await followPath(app);
     await page.click('#outline .orow');
     await app.command('g-edit');
-    expect(await app.status()).toContain('Editing “Copy”');
+    expect(await app.status()).toContain('Editing “Group”');
     const before = await app.contents();
     await app.click([0, 10.6, 0.6]);
     expect(await app.status()).toMatch(/^Select the path first/);
@@ -260,14 +289,17 @@ test('a copy takes a distance, then counts, and after a count no distance', asyn
     await cubeAndCopy(app);
     const { undo } = await app.session();
     await app.type(`5'`);
-    expect([await along(app), (await app.session()).undo], 'the copy, corrected').toEqual([[5], undo]);
+    expect([await along(app), (await app.session()).undo], 'the copy, corrected').toEqual([[0, 5], undo]);
     await app.type('x3');
     expect([await along(app), (await app.session()).undo], 'three copies, one step more').toEqual([
-        [5, 10, 15],
+        [0, 5, 10, 15],
         undo + 1,
     ]);
     await app.type('/2');
-    expect([await along(app), (await app.session()).undo], 'two copies in their place').toEqual([[2.5, 5], undo + 2]);
+    expect(
+        [await along(app), (await app.session()).undo],
+        'two copies in their place, and in that of the step',
+    ).toEqual([[0, 2.5, 5], undo + 1]);
     await refuses(app, `6'`, NOT_NEWEST);
     await app.press('Space', 'e');
     await app.click([0, 2, 4]); // an edit of another tool
@@ -295,7 +327,7 @@ test('a count is refused with its reason: nothing was copied, or it is out of ra
         await app.press('Escape');
     }
     await app.type('2x');
-    expect(await along(app)).toEqual([10, 20]);
+    expect(await along(app)).toEqual([0, 10, 20]);
 });
 
 test('a factor of zero is refused with an example', async ({ app }) => {
@@ -432,10 +464,8 @@ test('a count typed while the copy still runs comes before the undo that follows
     }
     await page.keyboard.press('Control+z');
     await kernel.release();
-    expect(
-        (await app.model()).groups.map((g) => +g.box[2].toFixed(4)),
-        'the undo took back the count, not the copy',
-    ).toEqual([7]);
+    const { groups, faces, box } = await app.model();
+    expect([groups.length, faces, +box[5].toFixed(4)], 'the undo took back the count, not the copy').toEqual([0, 7, 7]);
     expect(await app.session()).toMatchObject({ undo: 3, redo: 1, status: { text: 'Undo: Copy array' } });
 });
 
@@ -465,24 +495,31 @@ test('a height typed after the push was taken back is refused, even when it is t
 
 test('a push begun in a copy that a waiting count then replaces does not reach the original', async ({ app, page }) => {
     const kernel = await openSlow(app, 'move'); // which puts the copy in its place for STEP
-    await copyCube(app);
+    await cubeAndTwin(app);
+    await app.click([12, 0, 2]);
+    await app.press('m');
+    await app.click([10, 0, 0], { hold: 'Control' });
+    await app.press('ArrowRight');
+    await app.hover([13, 0, 0]);
+    await app.type(`10'`);
+    await app.view('fit');
     await app.press('Escape'); // nothing is selected
-    const front = await app.at([12, 0, 2]),
-        top = await app.at([12, 2, 4]);
+    const front = await app.at([22, 0, 2]),
+        top = await app.at([22, 2, 4]);
     await kernel.hold();
     await page.click('[data-cmd="step"]');
     await page.keyboard.type('2x');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Space');
     await page.mouse.click(front.x, front.y, { clickCount: 2 });
-    expect(await app.status()).toContain('Editing “Copy”');
+    expect(await app.status()).toContain('Editing “Group”');
     await page.keyboard.press('p');
     await page.mouse.click(top.x, top.y);
     await page.mouse.move(top.x, top.y - 60);
     await kernel.release();
     expect(await app.session(), 'the count took the edited copy away').toMatchObject({ editing: null });
     await refuses(app, `2'`);
-    expect(await volumes(app)).toEqual([64, 64, 64]);
+    expect(await volumes(app)).toEqual([64, 64, 64, 64]);
 });
 
 test('a path that an undo takes away before Follow Me runs does not come back', async ({ app, page }) => {

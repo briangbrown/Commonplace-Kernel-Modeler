@@ -176,7 +176,7 @@ Outlines with arcs that touch a solid at a corner close once D003-7 covers `draw
 The user picks a face or an axis plane.
 The key that copies in Move keeps the original.
 
-1. **Phase 3.** An object gets a mirrored placement (D010). Loose lines and flat open faces are redrawn, as D016-6 does for copies. Other loose geometry first becomes a group.
+1. **Phase 3.** An object gets a mirrored placement (D010). Loose lines and flat open faces are redrawn, as D016-6 does for copies. Other loose geometry is refused: group it first.
 2. **Phase 4.** When the kernel has a mirror verb (requested in [D003](D003-kernel-boundary.md)), loose solids mirror in place, and Explode and Booleans take mirrored objects. Until then both refuse them (D010-9, BUG-21).
 
 STEP export fails today on a mirrored object, because `bake` rewrites its geometry (FEAT-10).

@@ -262,7 +262,67 @@ const PHRASES = {
     'copy a face': {
         weight: 1,
         for: 'loose',
-        make: (p, t) => p.add({ do: 'move', faces: [p.side(t)], by: [0, 0, 12], copy: true }),
+        make: (p, t) => p.add({ do: 'move', faces: [p.side(t)], by: [0, 0, p.g.pick([12, 12, t.h])], copy: true }),
+    },
+    // the copies can lie over each other, over an edge, and where others were drawn (D016-6)
+    'copy a window': {
+        weight: 4,
+        for: 'loose',
+        make(p, t) {
+            const inside = t.group ? { inside: within(t) } : {},
+                on = p.side(t),
+                along = on.toward[0] ? [0, p.g.pick([-1, 0.5, 1, 2]), 0] : [p.g.pick([-1, 0.5, 1, 2]), 0, 0];
+            p.add(
+                p.chance(0.75)
+                    ? { do: 'rectangle', on, ...spot(p), ...inside }
+                    : { do: 'circle', on, center: [p.g.whole(2, 6) / 8, p.g.whole(3, 5) / 8], radius: 0.2, ...inside },
+                { do: 'move', faces: ['last'], by: p.chance(0.7) ? along : [0, 0, 1], copy: true, ...inside },
+            );
+            for (let i = p.g.whole(0, 2); i > 0; i--)
+                p.add({ do: 'count', times: p.g.whole(2, 5), divide: p.chance(0.3), ...inside });
+            if (p.chance(0.7)) p.add({ do: 'push', face: 'last', distance: -p.g.pick([0.5, 1, t.w]), ...inside });
+        },
+    },
+    'copy a whole box': {
+        weight: 1,
+        for: 'loose',
+        make(p, t) {
+            p.add({ do: 'move', connectedTo: top(t), by: [p.g.pick([t.w, 12, 1]), 0, 0], copy: true });
+            if (p.chance(0.5)) p.add({ do: 'count', times: p.g.whole(2, 4), divide: false });
+        },
+    },
+    // a shape that was drawn beside is moved or copied onto the top, or to the ground at the foot of a side
+    'lay a shape on a solid': {
+        weight: 3,
+        for: 'loose',
+        make(p, t) {
+            const [w, d] = [p.size(1, 3), p.size(1, 3)],
+                at = [t.x + p.size(-1, 4), t.y + p.size(-1, 4)],
+                from = { x: 60, y: 0, z: 0, w, d, h: 0 };
+            p.add(
+                { do: 'rectangle', corners: outline(from) },
+                {
+                    do: 'move',
+                    faces: [top(from)],
+                    by: [at[0] - 60, at[1], p.chance(0.7) ? t.z + t.h : 0],
+                    copy: p.chance(0.4),
+                },
+            );
+            if (p.chance(0.5)) p.add({ do: 'push', face: 'last', distance: p.g.pick([-1, 1, -t.h]) });
+        },
+    },
+    'copy a line': {
+        weight: 1,
+        for: 'loose',
+        make(p, t) {
+            const on = p.chance(0.5) ? top(t) : p.side(t),
+                line = on.toward[2] ? middle({ ...t, z: t.z + t.h, h: 0 }) : on.at;
+            p.add(
+                { do: 'line', on, from: [0.5, 0], to: [0.5, 1] },
+                { do: 'move', edges: [line], by: on.toward[0] ? [0, 0.5, 0] : [0.5, 0, 0], copy: true },
+            );
+            if (p.chance(0.6)) p.add({ do: 'count', times: p.g.whole(2, 6), divide: false });
+        },
     },
     paint: {
         weight: 3,

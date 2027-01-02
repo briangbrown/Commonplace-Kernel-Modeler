@@ -142,7 +142,7 @@ At the key press nobody can tell: the edit may still be waiting there, and other
 Unless the named edit is the newest step, made in the edit context in which the value was typed, the value is refused and nothing changes.
 
 - A correction, `replaces`, takes the place of the edit and keeps its id, so that the next value finds it, whether the correction was refused or not.
-- A count such as `5x`, `follows`, is a step of its own. It replaces the copies that the named edit made, which are in `Tx.value`.
+- A count such as `5x`, `follows`, is a step of its own. Copied groups are placed anew: it replaces those that the named edit made, which are in `Tx.value`. Copied loose shapes may be joined with what they lie on, so they stay, and the count adds the others. A count after such a count takes its place.
 
 Undo ends the id: redo brings the step back with a new one.
 
@@ -246,6 +246,13 @@ The faces beside it stay where they are, and the preview makes the same push on 
 Afterwards the lines go that the push left and nobody drew: curved ones between two faces at one height (`joinLevel`), and the end of a cut on a flat face (`eraseMarks`).
 The pushed face keeps its color, also where it became one with another.
 The faces that fill a hole of the pushed face stay too: a floor stays joined to the walls around it ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
+
+Loose shapes come into a model at a place through `bringIn`: the copies of Move and Rotate, their counts, and open faces that are moved onto something ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
+`piecesOf` takes them out of a model first, all solids as one piece and each open body as another.
+A flat piece or a line that lands on something is drawn there again with `drawOn`, because the kernel would leave two faces on each other ([workaround 17](kernel-workarounds.md#workaround-17-a-face-that-is-put-in-or-moved-onto-a-face-in-its-plane-lies-there-twice)).
+What meets nothing waits, and comes in with one step.
+`isWhole` then compares areas, and what is not there as a whole is taken back: it goes in beside, or is refused where a face lies in its place.
+A count that one undo could not take back is refused, and the words say how many copies fit. The steps of the first copy tell that before the others are drawn.
 
 A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).
 Its geometry is edited in the shape from before the stretch, until [D010-9](../designs/D010-document-model.md#work-items).
@@ -358,7 +365,7 @@ So the steps of a transaction that is refused have room as well.
 - **A model goes when nothing can name it.** An edit that adds a definition notes that in its step. `Tx.forget` releases the definition when the edit was refused, when a correction took its place, and when it was undone and can no longer be redone.
 - **One verb at a time.** `one` runs a verb for a named edit, and answers with the faces that came from others and the kernel's own result, or with a refusal.
 - **A refusal is data.** `codes.ts` gives each kernel code a code of Plumbline, a kind and the values that go with it. A verb that `Tx.k` runs on a definition carries them in `Refusal.error`, and the event `ended` in `refusal`. The user still reads the kernel's sentence, until D009-3.
-- **Not every refusal has a code yet.** A verb that runs on a clone or a new model, outside `one`, gives only its sentence: Follow Me, the clone that Explode and the Booleans place, the clone that becomes a group, a shape drawn beside a solid, and a solid that a push makes apart. The values of the operands, such as the distance that was asked for, are missing too. `one` answers the kernel's notices, and `Tx.k` does not pass them on. All of this comes with D003-7.
+- **Not every refusal has a code yet.** A verb that runs on a clone or a new model, outside `one`, gives only its sentence: Follow Me, the clone that Explode and the Booleans place, the clone that becomes a group, loose shapes that are copied, a shape drawn beside a solid, and a solid that a push makes apart. The values of the operands, such as the distance that was asked for, are missing too. `one` answers the kernel's notices, and `Tx.k` does not pass them on. All of this comes with D003-7.
 - **Undo, redo and saving** are asked for only here. `undoable` says how many steps [the undo list](#the-limits-of-the-undo-list) may hold. A model that would keep fewer cannot become a definition.
 - **The writer.** At each start the page names the kernel's *writer*, 12 random characters that begin every new id. The adapter refuses one that it had before, because the kernel would give its ids again. Ids in a file stay as they are.
 

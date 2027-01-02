@@ -39,6 +39,8 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Unite takes curved lines too](#unite-takes-curved-lines-too) | Ready to file | None known | 14 | [`unite-keeps-circle`](../../tests/kernel-requests/unite-keeps-circle.mjs) |
 | [Cut through a wall without marks on the floor](#cut-through-a-wall-without-marks-on-the-floor) | Ready to file | None known | 15 | [`push-marks-floor`](../../tests/kernel-requests/push-marks-floor.mjs) |
 | [Unite a solid that a loose line goes through](#unite-a-solid-that-a-loose-line-goes-through) | Ready to file | None known | 16 | [`unite-with-a-line`](../../tests/kernel-requests/unite-with-a-line.mjs) |
+| [Divide the face that a face lands on](#divide-the-face-that-a-face-lands-on) | Ready to file | None known | 17 | [`face-onto-a-face`](../../tests/kernel-requests/face-onto-a-face.mjs) |
+| [Erase without filling an opening](#erase-without-filling-an-opening) | Ready to file | None known | 18 | [`erase-fills-an-opening`](../../tests/kernel-requests/erase-fills-an-opening.mjs) |
 | [Make a face around a solid](#make-a-face-around-a-solid) | Ready to file | None known | 5 | [`outline-around-a-solid`](../../tests/kernel-requests/outline-around-a-solid.mjs) |
 | [Unite a solid that stands on a floor at a wall](#unite-a-solid-that-stands-on-a-floor-at-a-wall) | Ready to file | None known | None | [`unite-beside-a-floor`](../../tests/kernel-requests/unite-beside-a-floor.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
@@ -58,10 +60,10 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Built upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 | [Save and load as typed arrays](#save-and-load-as-typed-arrays) | Ready to file | None known | None | [`save-as-arrays`](../../tests/kernel-requests/save-as-arrays.mjs) |
 
-Thirty-two of the 34 cases were run on 0.2.2: the six marked Released are closed, and the other 26 are open.
+Thirty-four of the 36 cases were run on 0.2.2: the six marked Released are closed, and the other 28 are open.
 The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
-All but `unite-with-a-line`, `outline-around-a-solid` and `unite-beside-a-floor` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
+All but `unite-with-a-line`, `face-onto-a-face`, `erase-fills-an-opening`, `outline-around-a-solid` and `unite-beside-a-floor` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
 Twelve of those that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
@@ -180,6 +182,19 @@ Plumbline erases these lines after every push, and makes a cut that took too muc
 A pipe starts on a wall, and the line that Follow Me takes as its path goes through the middle of it.
 `unite` then answers `ok`, and leaves the pipe a body of its own.
 Plumbline takes the line away first, and draws it again ([register row 16](kernel-workarounds.md#workaround-16-unite-leaves-a-solid-apart-when-a-loose-line-goes-through-it)).
+
+### Divide the face that a face lands on
+
+A window outline is copied along a wall, pasted on it or moved to it.
+`insert` and `transformEntities` leave it lying on the wall as a second face, so a push of it cuts no opening.
+Plumbline draws the outline again at that place ([register row 17](kernel-workarounds.md#workaround-17-a-face-that-is-put-in-or-moved-onto-a-face-in-its-plane-lies-there-twice)).
+That takes a step for each copy and each curve, and cannot bring a curve that no verb draws, such as an ellipse.
+
+### Erase without filling an opening
+
+A floor has an opening for a stair, and something else on the floor is deleted, grouped or copied.
+When `erase` takes the lines of that, it also makes a face in the opening.
+Plumbline erases such a face again ([register row 18](kernel-workarounds.md#workaround-18-erase-fills-the-opening-of-another-shape-in-the-plane)), which takes one more step.
 
 ### Make a face around a solid
 

@@ -41,7 +41,7 @@ These findings are addressed, but not in the way the review recommended.
 | ARCH-15 | [D015](D015-modeling-tools.md) | Today's tool protocol is replaced by one function per tool, not written down as it stands (decision 1). |
 | UX-20 | [D016](D016-objects.md) | Outliner rows sort by name and cannot be reordered by hand. |
 | IO-14 | [D016](D016-objects.md) | The clipboard carries a small document in the file format's written form, not plain JSON (decision 7). |
-| FEAT-6 | [D016](D016-objects.md) | Loose copies stay loose wherever the kernel allows, not only on the same body. Elsewhere they become a group, with a notice (decision 8). |
+| FEAT-6 | [D016](D016-objects.md) | Loose copies always stay loose, not only on the same body, and none becomes a group (decision 8, [ADR-0051](../decisions/0051-no-automatic-groups.md)). |
 | KA-5 | [D018](D018-materials.md) | Plumbline's tables stay the store of paint, even if the kernel gains a verb that sets it (decision 2). |
 | VIS-26 | [D018](D018-materials.md) | Translucent faces are sorted by object and material, not one by one (decision 7). |
 | ARCH-8 | [D018](D018-materials.md) | One attribute rule carries paint through every command, instead of a color function beside each one. |

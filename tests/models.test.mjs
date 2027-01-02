@@ -77,8 +77,8 @@ const BROKEN = [
     },
     {
         what: 'a row whose copies stand on each other, between the first and the last',
-        find: 'matrixAt(k).multiply(b.matrix)',
-        replace: 'matrixAt(k < count ? 1 : k).multiply(b.matrix)',
+        find: 'matrixAt(i + 1)',
+        replace: 'matrixAt(i + 1 < count ? 1 : i + 1)',
         model: 'row-of-five',
         worse: [/^places in m: \["Group",3\.65.* now \["Group",1\.82/],
     },

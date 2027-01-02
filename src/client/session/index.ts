@@ -22,6 +22,8 @@ interface Selected<Instance> {
     faces?: Iterable<string>;
     edges?: Iterable<string>;
     insts?: Iterable<Instance>;
+    /** Only where something is selected: it takes the place of that, which came back with other ids. */
+    instead?: boolean;
 }
 
 export function createSession<
@@ -67,7 +69,7 @@ export function createSession<
         if (tx && leftIn.has(tx)) enter((doc.id === tx.documents?.[0] && leftIn.get(tx)) || null);
         if (enters) enter(enters);
         // the user can have entered another group since the edit was asked for: what is selected there stays
-        if (selects && ctx().inst === tx?.at?.inst) select(selects);
+        if (selects && ctx().inst === tx?.at?.inst && !(selects.instead && selectionEmpty())) select(selects);
         if (state.editInst && !doc.insts.includes(state.editInst)) enter(null); // the group is gone
     });
     return { state, selection, clearSelection, select, selectionEmpty, ctx };

@@ -179,7 +179,7 @@ class Watch {
             state = model(this.core);
         if (undo.join() === before.undo.join() && !replaced && !difference(this.now, state)) {
             this.keepsRedo(before, message); // it had nothing to do
-            if (!MAY_DO_NOTHING.has(this.kind))
+            if (!MAY_DO_NOTHING.has(this.kind) && !message.includes('is there already'))
                 throw this.failure('silence', 'The step was accepted, and changed nothing');
             return false;
         }
@@ -218,22 +218,33 @@ function checkErased(watch, table) {
     }
 }
 
+/** A copy of loose shapes makes no group, and what it brought is there (ADR-0051). */
+function checkCopied(watch, step, r, groups) {
+    if ((step.do !== 'count' && !step.copy) || step.groups || !r.value?.faces) return;
+    const now = watch.core.read().instances.length;
+    if (now !== groups)
+        throw watch.failure('group', `There were ${groups} groups before the copy, and there are ${now}`);
+    if (step.faces && !r.value.faces.length) throw watch.failure('copy', 'No face of the copy is there');
+}
+
 const isWalk = (step) => step.do === 'undo' || step.do === 'redo';
 
 /** One step and its checks. Answers what became of it. */
 async function advance(table, watch, step) {
     if (isWalk(step)) {
         let walked = 0;
-        table.pushed = null;
+        table.pushed = table.copied = null;
         while (walked < step.times && (await watch.walk(step.do))) walked++;
         return { do: step.do, ok: walked > 0, message: walked ? '' : 'Nothing to do.' };
     }
     const before = watch.core.history(),
+        groups = watch.core.read().instances.length,
         r = await make(table, step);
     let changed = false;
-    if (r.ok) changed = watch.made(before, step.do === 'correct', r.message);
+    if (r.ok) changed = watch.made(before, step.do === 'correct' || !!r.replaced, r.message);
     else watch.refused(before, r.message);
     if (r.ok) checkErased(watch, table);
+    if (r.ok) checkCopied(watch, step, r, groups);
     if (r.ok && step.do === 'reopen')
         watch.same(watch.states[watch.at - 1], 'reopen', 'A model that is opened again should be the same');
     watch.valid();

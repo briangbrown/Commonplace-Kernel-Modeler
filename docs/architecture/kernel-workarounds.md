@@ -11,6 +11,7 @@ Kernel 0.2.1 ended three of these ten, and changed the reason for four.
 Entry 11 was found while Plumbline moved to that version, and entry 12 by the [random edits](testing.md#random-edits) of a night.
 Kernel 0.2.2 changed none of the twelve.
 Entries 13 to 15 were found while the push beside other faces was built ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).
+Entries 17 and 18 were found while copies of loose shapes were made to stay loose ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
 
 Two known behaviors have no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -241,6 +242,43 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Probe | `register row 16` |
 | Findings | None: the review did not find it. |
 | Retire when | `unite` makes one body of them with the line there. |
+| Status | Live |
+
+## Workaround 17: A face that is put in or moved onto a face in its plane lies there twice
+
+| | |
+| --- | --- |
+| Plumbline | Draws a flat shape again where a copy or a move brings it onto a face in its plane, and every loose line that meets something. Gives it its paint again, and compares the area of the faces that lie in it with its own, to see whether the face under it was divided. Everything else goes in with `insert`. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. `insert` leaves a wall whole, with the sheet on it as a body of its own. `transformEntities` divides the wall, and leaves the sheet on that part. Both say `ok` without a notice. Drawing the outline there divides the wall, and leaves one face. |
+| Upstream | [Divide the face that a face lands on](kernel-requests.md#divide-the-face-that-a-face-lands-on) |
+| Code | `isDrawn`, `strokesOf`, `drawOn`, `drawPiece`, `bringIn`, `bringAlong` |
+| Probe | `register row 17` |
+| Findings | None: the review did not find it. |
+| Retire when | `insert` and `transformEntities` divide the face that a flat shape lands on, and leave one face there. |
+| Status | Live |
+
+Drawing has three effects of its own, which `drawOn` takes back or avoids:
+
+- The kernel chooses the front of a loose flat face by its plane, not by the order of its corners. A copy whose front would change is drawn in a copy of the model that is turned over, and turned back.
+- A circle needs the face under it as `hostFaceId`. Without that, and with its normal the other way, it makes a second face.
+- A new outline fills empty rings of lines beside it. Those faces are erased again.
+
+Where a circle touches another shape at a single point of a wall, the kernel divides nothing, so the copy is refused.
+Nothing that could not be drawn is put in on a face.
+
+## Workaround 18: `erase` fills the opening of another shape in the plane
+
+| | |
+| --- | --- |
+| Plumbline | Erases each face that an erase made from no other face. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. A square beside a frame is erased with its lines, and a new face fills the opening of the frame. `became` calls it `made`, from nothing. So a frame that was copied with another shape lost its opening. |
+| Upstream | [Erase without filling an opening](kernel-requests.md#erase-without-filling-an-opening) |
+| Code | `eraseWhole` |
+| Probe | `register row 18` |
+| Findings | None: the review did not find it. |
+| Retire when | A released `erase` makes no face in the opening of a shape that was not named. |
 | Status | Live |
 
 ## Upstream changes to watch

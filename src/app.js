@@ -420,7 +420,8 @@ let previewToken = 0;
  * @property {boolean} drawn the view has to follow
  * @property {boolean} left what the tools worked on is gone, because of an undo, a redo, New or Open
  * @property {boolean} built what is drawn for this document is there, because `fits` of `replaceDocument` saw to it
- * @property {{ faces?: string[], insts?: any[] } | null} selects what the edit wants selected, in the group of `tx.at`
+ * @property {{ faces?: string[], edges?: string[], insts?: any[], instead?: boolean } | null} selects what the edit wants
+ * selected, in the group of `tx.at`: with `instead` only in the place of a selection, when there is one
  * @property {string} words what the user is told
  * @property {boolean} error the words are a refusal or a warning
  * @property {import('./base/index.ts').Refusal | null} refusal why it was refused, as data: only when the adapter refused it
@@ -494,7 +495,8 @@ class Tx {
         this.at = null; // the edit context in which the edit was asked for, as `targetsOf` finds it when its turn comes
         this.value = null; // what `fn` returned
         this.follows = null; // the step that this one adds to, if a typed count made it
-        this.selects = null; // what is selected once it is done: { faces, insts }, either of which can be missing
+        this.isLooseCount = false; // a count that added loose shapes. They cannot be picked out again, so the next count replaces it
+        this.selects = null; // what is selected once it is done: { faces, edges, insts, instead }, each of which can be missing
         this.left = false; // it replaced the document
         this.leadsInto = null; // the group that the user left with it, and is in again once it is taken back
         this.warned = false; // what it made is not what the user can expect, and one of its notes says so
@@ -755,24 +757,27 @@ function transact(
     const model = doc.id;
     return enqueue(async () => {
         if (!when()) return null;
-        const held = history.undo.length,
-            tx = new Tx(label, fn, replaces ?? id);
-        let replaced = null,
+        const tx = new Tx(label, fn, replaces ?? id);
+        let held = history.undo.length,
+            replaced = null,
             refusal = null,
             reason = null;
         running = tx;
         try {
             if (follows) tx.follows = newestFor(follows, inside);
-            if (replaces) {
-                if (!newestFor([replaces], inside).undo()) throw new Refusal(forgetHistory());
+            const old = replaces ? newestFor([replaces], inside) : tx.follows;
+            if (replaces || old?.isLooseCount) {
+                if (!old.undo()) throw new Refusal(forgetHistory());
                 replaced = history.undo.pop();
                 tx.begun = true;
+                if (!replaces) tx.follows = old.follows;
             }
             tx.at = whole ? contextIn(null) : targetsOf(inside, model, { faces, ids, insts });
             const had = new Set(parts()),
                 out = await fn(tx, tx.at);
             tx.value = out;
-            if (replaced && !tx.steps.length) throw new Refusal('Nothing changed.');
+            if (replaces && !tx.steps.length) throw new Refusal('Nothing changed.');
+            if (replaced && !tx.steps.length) held--; // a count of one leaves nothing of the count before it
             if (!whole) refuseUnreadable(tx, had);
             if (tx.steps.length) {
                 history.undo.push(tx);
@@ -1250,6 +1255,8 @@ function toErase(/** @type {Part['q']} */ q, ids) {
  * Curved edges go after the straight ones, because the face around a circle can go along when a part of it goes first.
  * A shape of which nothing stays goes by its faces first: with their edges in the same call, one line between three faces
  * makes this call slow in the whole model.
+ * Workaround 18: where lines go, the kernel looks for faces in their whole plane, and fills a hole of another shape there. Such
+ * a face is made from no other one, and goes again.
  */
 async function eraseWhole(/** @type {Part['q']} */ q, ids, erase) {
     const named = new Set(ids.map((id) => q.edgeIdOf(id) ?? id)),
@@ -1259,7 +1266,9 @@ async function eraseWhole(/** @type {Part['q']} */ q, ids, erase) {
             edges.length ? q.edgeIds().flatMap((id) => (named.has(id) ? [] : [[id, placeOf(q, id)]])) : [],
         );
     const take = async (them) => {
-        await erase(them);
+        const { became } = await erase(them),
+            filled = became.faces.flatMap(({ face, kind, from }) => (kind === 'made' && !from.length ? [face] : []));
+        if (filled.length) await erase(filled);
         if (!edges.length) return;
         const gone = [...others].filter(([id]) => !q.kindOf(id));
         for (const [id] of gone) others.delete(id);
@@ -1316,20 +1325,18 @@ async function isolate(model, faceIds, edgeIds = []) {
 }
 
 /**
- * Make a group definition from faces and edges of the context; optionally take them out of it. Taken out of a group,
- * they leave each of its copies, so each gets the new group in its place.
+ * Make a group definition from faces and edges of the context, and take them out of it. Taken out of a group, they leave
+ * each of its copies, so each gets the new group in its place.
  * @param {{ part: Part, matrix: THREE.Matrix4, inst: any }} c
  */
-async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix = c.matrix } = {}) {
+async function groupFrom(tx, c, faceIds, edgeIds, name) {
     const clone = await isolate(copyOf(c.part), faceIds, edgeIds);
     const colors = new Map([...c.part.colors].filter(([f]) => faceIds.includes(f)));
     const def = addDef(tx, uniqueName(name), clone, colors);
-    const inst = addInstance(tx, def.id, matrix);
-    if (remove) {
-        for (const copy of doc.insts.filter((i) => c.inst && i !== c.inst && i.defId === c.inst.defId))
-            addInstance(tx, def.id, copy.matrix);
-        await eraseLoose(tx, c.part, faceIds, edgeIds);
-    }
+    const inst = addInstance(tx, def.id, c.matrix);
+    for (const copy of doc.insts.filter((i) => c.inst && i !== c.inst && i.defId === c.inst.defId))
+        addInstance(tx, def.id, copy.matrix);
+    await eraseLoose(tx, c.part, faceIds, edgeIds);
     return inst;
 }
 
@@ -1504,10 +1511,23 @@ async function drawBeside(/** @type {Tx} */ tx, /** @type {Part} */ part, edit, 
     const r = await tx.k(part, 'combine', (m) => K.insert(m, { other }), 'insert');
     return r.created.faces;
 }
-/** A point inside a face that is flat. Its corners can lie around a hole, so this is the middle of one of its triangles. */
+/** A point well inside a face that is flat. Its corners can lie around a hole, so this is the middle of its largest triangle. */
 function pointIn(/** @type {ReturnType<typeof K.query>} */ q, faceId) {
     const corners = q.faceTriangles(faceId);
-    return corners && new V3(...[0, 1, 2].map((i) => (corners[i] + corners[i + 3] + corners[i + 6]) / 3));
+    if (!corners) return null;
+    const triangle = new THREE.Triangle(),
+        best = { area: -1, point: new V3() };
+    for (let i = 0; i < corners.length; i += 9) {
+        triangle.setFromPointsAndIndices(
+            [0, 3, 6].map((k) => vec(corners.slice(i + k, i + k + 3))),
+            0,
+            1,
+            2,
+        );
+        const area = triangle.getArea();
+        if (area > best.area) Object.assign(best, { area, point: triangle.getMidpoint(new V3()) });
+    }
+    return best.point;
 }
 /** Whether any face holds a point. */
 const isOnFace = (/** @type {Part['q']} */ q, /** @type {THREE.Vector3} */ point) =>
@@ -1546,6 +1566,530 @@ async function drawShape(/** @type {Tx} */ tx, c, edit, name, draw) {
         return { faces: [] };
     }
     return { faces: await drawBeside(tx, c.part, edit, draw, 'That outline did not make a face.') };
+}
+
+/* Loose shapes that come into a model at a place: what a copy brings, and what a move onto a face brings. */
+
+/** A model that is no definition, as a part: here an edit prepares what it will put into the document. */
+const partBeside = (/** @type {K.Model} */ model, colors = new Map()) =>
+    partFrom(adapter.geometry(), 'beside', model, colors);
+/** An edit that is none of the user's, for the steps in such a part. */
+const ownTx = () => new Tx('Copy', null, null);
+
+/** Some bodies of a part as a model. They come whole, so that `extract` leaves no corner of a line that stayed behind (workaround 6). */
+const extracted = (/** @type {Part} */ part, bodies) =>
+    must(K.extract(part.model, { entityIds: bodies.flatMap((b) => [...b.faceIds, ...b.edgeIds]) }), 'Copy').model;
+/** The bodies that hold any of some faces, edges and corners. */
+const bodiesWith = (/** @type {Part['q']} */ q, /** @type {Set<string>} */ ids) =>
+    shapesOf(q).filter((b) => [...b.faceIds, ...b.edgeIds, ...b.vertexIds].some((id) => ids.has(id)));
+/**
+ * Loose shapes as models of their own, with their paint, because the shapes themselves can change, or go, before all copies are
+ * made: one model for all the solids, and one for each other body.
+ */
+async function piecesOf(/** @type {Part} */ part, faceIds, edgeIds) {
+    const ids = new Set([...faceIds, ...edgeIds.map((id) => part.q.edgeIdOf(id))]),
+        whole = await isolate(extracted(part, bodiesWith(part.q, ids)), faceIds, edgeIds),
+        colors = new Map([...part.colors].filter(([f]) => faceIds.includes(f))),
+        q = K.query(whole),
+        bodies = shapesOf(q),
+        solids = bodies.filter((b) => isAllSolid(q, b)),
+        groups = [solids, ...bodies.filter((b) => !solids.includes(b)).map((b) => [b])].filter((some) => some.length),
+        pieces = [];
+    for (const some of groups) {
+        const model =
+            groups.length === 1
+                ? whole
+                : await isolate(
+                      part.geometry.copyOf(whole),
+                      some.flatMap((b) => b.faceIds),
+                      some.flatMap((b) => b.edgeIds),
+                  );
+        pieces.push({ model, colors, isSolid: some === solids });
+    }
+    return pieces;
+}
+
+/** The plane in which all faces of a model lie, or null. */
+function planeOf(/** @type {Part['q']} */ q) {
+    const [first] = q.faceIds().map((id) => q.face(id));
+    if (!first?.flat || !first.normal) return null;
+    const plane = { point: vec(q.position(first.outline[0])), normal: vec(first.normal) };
+    return facesIn(q, plane).length === q.faceIds().length ? plane : null;
+}
+const isIn = (/** @type {{ point: THREE.Vector3, normal: THREE.Vector3 }} */ { point, normal }, p) =>
+    Math.abs(vec(p).sub(point).dot(normal)) < 1e-6;
+/** The faces of a model that lie in a plane. */
+const facesIn = (/** @type {Part['q']} */ q, plane) =>
+    q.faceIds().filter((id) => {
+        const { flat, normal, outline } = q.face(id);
+        return (
+            flat
+            && !!normal
+            && Math.abs(vec(normal).dot(plane.normal)) > 1 - 1e-9
+            && isIn(plane, q.position(outline[0]))
+        );
+    });
+
+/**
+ * Straight edges in chains, each of which one call can draw. A chain ends where it would come to a corner a second time.
+ * @returns {{ points: string[], closed: boolean }[]}
+ */
+function chainsOf(/** @type {Part['q']} */ q, edgeIds) {
+    const left = new Set(edgeIds),
+        chains = [];
+    /** Go on from the last corner of a chain as far as the edges lead. */
+    const goOn = (corners) => {
+        for (;;) {
+            const at = corners.at(-1),
+                next = q.vertex(at).edgeIds.find((id) => left.has(id));
+            if (!next) return;
+            const { start, end } = q.edge(next),
+                to = start === at ? end : start;
+            left.delete(next);
+            corners.push(to);
+            if (corners.indexOf(to) < corners.length - 1) return;
+        }
+    };
+    for (const id of left) {
+        const { start, end } = q.edge(id),
+            corners = [start, end];
+        left.delete(id);
+        goOn(corners);
+        const closed = corners[0] === corners.at(-1);
+        if (closed) corners.pop();
+        else if (corners.indexOf(corners.at(-1)) === corners.length - 1) goOn(corners.reverse());
+        chains.push({ points: corners, closed });
+    }
+    return chains;
+}
+/** How one call draws a curved edge again, or null where no verb can: an ellipse, which a circle is once it was stretched. */
+function curveOf(/** @type {Part['q']} */ q, edgeId) {
+    const curve = q.edgeCurve(edgeId),
+        { start, end } = q.edge(edgeId);
+    if (curve?.kind !== 'arc') return null;
+    if (start !== end) {
+        const ends = { start: q.position(start), end: q.position(end), bulge: q.edgePointAt(edgeId, 0.5) };
+        return { edit: 'drawArc', draw: (/** @type {K.Model} */ m) => K.draw.arcTwoPoint(m, ends) };
+    }
+    const { center, radius, normal } = curve,
+        points = [center, ...[0, 0.25, 0.5, 0.75].map((t) => q.edgePointAt(edgeId, t))];
+    return {
+        edit: 'drawCircle',
+        // without the face under it, a circle whose normal is the other way makes a second face there
+        draw: (/** @type {K.Model} */ m) => {
+            const hostQ = K.query(m),
+                host = facesIn(hostQ, { point: vec(center), normal: vec(normal) }).find((id) =>
+                    points.some((p) => hostQ.classifyPointOnFace(id, p) === 'inside'),
+                );
+            const on = host ? { normal: hostQ.face(host).normal, hostFaceId: host } : { normal };
+            return K.draw.circle(m, { center, radius, ...on });
+        },
+    };
+}
+/** @typedef {{ edit: 'drawLine' | 'drawArc' | 'drawCircle', draw: (m: K.Model) => Promise<any> }} Stroke */
+/**
+ * The calls that draw a piece again, the outline first, or null where no verb can.
+ * @returns {Stroke[] | null}
+ */
+function strokesOf(/** @type {Part['q']} */ q) {
+    const isStraight = (id) => q.edge(id).curve === 'line',
+        isOutline = (id) => q.edge(id).faceIds.length === 1,
+        ids = q.edgeIds(),
+        strokes = [ids.filter(isOutline), ids.filter((id) => !isOutline(id))].flatMap(
+            (some) =>
+                /** @type {any[]} */ ([
+                    ...chainsOf(q, some.filter(isStraight)).map(({ points, closed }) => {
+                        const line = { points: points.map((v) => q.position(v)), closed };
+                        return { edit: 'drawLine', draw: (/** @type {K.Model} */ m) => K.draw.line(m, line) };
+                    }),
+                    ...some.filter((id) => !isStraight(id)).map((id) => curveOf(q, id)),
+                ]),
+        );
+    return strokes.every((stroke) => stroke) ? strokes : null;
+}
+
+const boxAround = (points) => new THREE.Box3().setFromPoints(points.map(vec));
+/** The edges and faces of a model that can reach into a box. A flat face reaches as far as its lines do, and a curved one further. */
+function near(/** @type {Part['q']} */ q, /** @type {THREE.Box3} */ box) {
+    const boxes = new Map(q.edgeIds().map((id) => [id, boxAround(q.edgePolyline(id))])),
+        wide = box.clone().expandByScalar(1e-6);
+    const reach = (faceId) => {
+        const around = new THREE.Box3();
+        for (const id of linesOf(q, faceId)) around.union(boxes.get(id));
+        const corners = q.face(faceId).flat ? [] : (q.faceTriangles(faceId) ?? []);
+        for (let i = 0; i < corners.length; i += 3) around.expandByPoint(vec(corners.slice(i, i + 3)));
+        return around;
+    };
+    return {
+        edges: [...boxes].flatMap(([id, one]) => (one.intersectsBox(wide) ? [id] : [])),
+        faces: q.faceIds().filter((id) => reach(id).intersectsBox(wide)),
+    };
+}
+/** A piece at its place, as a part beside the document. */
+async function placed(
+    /** @type {Part} */ { geometry },
+    { model, colors, isSolid },
+    /** @type {THREE.Matrix4} */ matrix,
+) {
+    const part = partBeside(await bake(geometry.copyOf(model), matrix), colors),
+        q = part.q;
+    return {
+        part,
+        q,
+        isSolid,
+        plane: planeOf(q),
+        box: boxAround(q.edgeIds().flatMap((id) => q.edgePolyline(id))),
+        strokes: isSolid ? null : strokesOf(q),
+    };
+}
+/** @typedef {Awaited<ReturnType<typeof placed>>} Placed */
+/**
+ * Whether a placed piece is to be drawn again, so that it divides what it lies on: each loose line, and a flat piece where
+ * anything of the model lies in its plane and touches it.
+ */
+function isDrawn(/** @type {Part['q']} */ q, /** @type {Placed} */ { q: own, plane, box, strokes }, { edges, faces }) {
+    if (!strokes || (own.faceIds().length && !plane)) return false;
+    if (!plane) return meets({ edges, faces });
+    const level = new Set(facesIn(q, plane)),
+        wide = box.clone().expandByScalar(1e-6),
+        touches = (id) => {
+            const points = q.edgePolyline(id),
+                ends = [points[0], points.at(-1)];
+            return (
+                points.every((p) => isIn(plane, p)) || ends.some((p) => isIn(plane, p) && wide.containsPoint(vec(p)))
+            );
+        };
+    return faces.some((id) => level.has(id)) || edges.some(touches);
+}
+
+/** Put a part that was prepared beside the document into one, as it is, with its paint. Resolves to what it brought. */
+async function putIn(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Part} */ from, matrix = new M4()) {
+    const there = new Set(part.q.faceIds()),
+        r = await tx.k(part, 'combine', (m) => K.insert(m, { other: from.model, matrix: kmat(matrix) }), 'insert');
+    tx.takeColors(part, there, r, from.colors);
+    return { faces: r.created.faces, edges: [...new Set(r.created.halfEdges.map((id) => part.q.edgeIdOf(id)))] };
+}
+/** The same for an open piece that meets something. Only a move cuts what it meets, so it comes in far away and is moved from there. */
+async function moveIn(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Placed} */ { part: from, box }) {
+    const all = boxAround(part.q.vertexIds().map((id) => part.q.position(id))).union(box),
+        // a power of two is added to a length, and taken away again, with the least rounding
+        far = 2 ** Math.ceil(Math.log2(2 * all.getSize(new V3()).length() + 1)),
+        came = await putIn(tx, part, from, new M4().makeTranslation(0, 0, far)),
+        entityIds = [...came.faces, ...came.edges],
+        back = kmat(new M4().makeTranslation(0, 0, -far)),
+        r = await tx.k(part, 'transform', (m) => K.transformEntities(m, { entityIds, matrix: back }, { bend: 'fold' })),
+        own = new Set(came.faces),
+        pieces = r.became.faces.filter(({ from: was }) => was.some((id) => own.has(id))).map(({ face }) => face);
+    await erasePoints(part.q, (ids) => tx.k(part, 'erase', (m) => K.erase(m, { entityIds: ids })));
+    return { faces: [...new Set([...came.faces, ...pieces])], edges: came.edges };
+}
+
+/** The face of a piece in which a point lies, if there is one. */
+const faceUnder = (/** @type {Part['q']} */ q, /** @type {THREE.Vector3 | null} */ point) =>
+    point && q.faceIds().find((id) => q.classifyPointOnFace(id, arr(point)) === 'inside');
+/** The faces of a model that lie in those of a flat piece, each with the one that it lies in. */
+const facesOf = (/** @type {Part['q']} */ q, /** @type {Placed} */ { q: own, plane, box }) =>
+    (plane ? facesIn(q, plane) : []).flatMap((id) => {
+        const point = pointIn(q, id),
+            under = point && box.distanceToPoint(point) < 1e-6 && faceUnder(own, point);
+        return under ? [/** @type {[string, string]} */ ([id, under])] : [];
+    });
+/** Whether a point lies on a line that can be drawn: a straight one, or an arc. */
+function passes(/** @type {Part['q']} */ q, edgeId, /** @type {THREE.Vector3} */ p) {
+    const curve = q.edgeCurve(edgeId),
+        [from, middle, to] = [0, 0.5, 1].map((t) => vec(q.edgePointAt(edgeId, t)));
+    if (curve?.kind !== 'arc') return p.distanceTo(from) + p.distanceTo(to) < from.distanceTo(to) + 1e-9;
+    const isOnCircle = Math.abs(p.distanceTo(vec(curve.center)) - curve.radius) < 1e-6;
+    return isOnCircle && p.distanceTo(middle) < to.distanceTo(middle) + 1e-6;
+}
+/**
+ * Whether a piece that was drawn is there as a whole: the faces that lie in it have its area, and no line of its outline is left
+ * without a face, as one is where the face under it goes on across it. Points beside its lines are not asked for, because
+ * another line can run through each of them, and because that takes long with many lines.
+ */
+function isWhole(/** @type {Part['q']} */ q, /** @type {Placed} */ piece) {
+    const { q: own, plane } = piece;
+    if (!plane) return true;
+    const areaOf = (/** @type {Part['q']} */ of, faceIds) => of.massProperties({ faceIds })?.area ?? 0,
+        there = facesOf(q, piece).map(([id]) => id);
+    if (areaOf(q, there) < areaOf(own, own.faceIds()) * (1 - 1e-6)) return false;
+    const outline = own.edgeIds().filter((id) => own.edge(id).faceIds.length),
+        bare = q.edgeIds().flatMap((id) => (q.edge(id).wire ? [q.edgePointAt(id, 0.5)] : []));
+    return !bare.some((p) => isIn(plane, p) && outline.some((id) => passes(own, id, vec(p))));
+}
+/** Whether a flat piece shares more than lines with the faces that lie in its plane. */
+function liesOnFace(/** @type {Part['q']} */ q, /** @type {Placed} */ { q: own, plane, box }) {
+    if (!plane) return false;
+    const close = new Set(near(q, box).faces),
+        pointsOf = (/** @type {Part['q']} */ of, id) => [
+            pointIn(of, id),
+            ...linesOf(of, id).flatMap((line) =>
+                Array.from({ length: 10 }, (_, i) => vec(of.edgePointAt(line, (i + 0.5) / 10))),
+            ),
+        ],
+        reaches = (/** @type {Part['q']} */ of, id, /** @type {Part['q']} */ to, other) =>
+            pointsOf(of, id).some((p) => p && to.classifyPointOnFace(other, arr(p)) === 'inside');
+    return facesIn(q, plane).some(
+        (id) => close.has(id) && own.faceIds().some((face) => reaches(own, face, q, id) || reaches(q, id, own, face)),
+    );
+}
+
+/** Draw an outline around what it goes around. Resolves to its faces, or to null when it goes around nothing, or makes none. */
+async function drawOutlineAround(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Stroke} */ { edit, draw }) {
+    const other = part.geometry.newModel(),
+        drawn = must(await draw(other), 'Draw'),
+        around = drawn.created.faces.length ? aroundWhat(K.query(other), part.q) : null;
+    return around && drawAround(tx, part, edit, draw, around);
+}
+/**
+ * Draw a piece where it lands, or around what lies there. Resolves to whether all of it is there then. What comes in is what was
+ * copied and nothing else, so the faces go again that the kernel made in its holes, or between its lines and others.
+ */
+async function drawPiece(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Placed} */ piece, isAround) {
+    const q = part.q,
+        [outline, ...more] = piece.strokes,
+        first = isAround ? await drawOutlineAround(tx, part, outline) : [],
+        made = new Set(first);
+    if (!first) return false;
+    for (const { edit, draw } of isAround ? more : piece.strokes) {
+        const r = await tx.k(part, edit, draw);
+        if (changedNothing(r)) tx.rewind(tx.steps.length - 1);
+        for (const { face, from } of r.became.faces) if (from.every((id) => made.has(id))) made.add(face);
+    }
+    const extra = [...made].filter((id) => q.kindOf(id) && !faceUnder(piece.q, pointIn(q, id)));
+    if (extra.length) await tx.k(part, 'erase', (m) => K.erase(m, { entityIds: extra }));
+    return isWhole(q, piece);
+}
+const UNDIVIDED =
+    'The kernel could not divide the face on which that would lie, so nothing was changed. Put it where it touches no other shape at a single point.';
+/**
+ * Draw a piece on what is there, or else around it. What only touches a corner is put in beside. Put in on a face, it would lie
+ * there a second time, and a push of it would add to a solid instead of cutting it. So it is refused there.
+ */
+async function drawOnce(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Placed} */ piece) {
+    const mark = tx.steps.length,
+        { q, colors } = piece.part;
+    for (const isAround of [false, true]) {
+        if (await drawPiece(tx, part, piece, isAround)) {
+            const painted = new Map(facesOf(part.q, { ...piece, q }).filter(([, own]) => colors.has(own)));
+            if (painted.size)
+                tx.setColors(part, (map) => {
+                    for (const [id, own] of painted) map.set(id, colors.get(own));
+                });
+            return;
+        }
+        tx.rewind(mark);
+    }
+    if (liesOnFace(part.q, piece)) throw new Refusal(UNDIVIDED);
+    await putIn(tx, part, piece.part);
+}
+/** The bodies that lie in the plane of a flat piece as a whole, and that it can touch. */
+function flatBeside(/** @type {Part['q']} */ q, { plane }, { edges, faces }) {
+    const close = new Set([...edges, ...faces]);
+    return q
+        .bodies()
+        .filter((b) => [...b.edgeIds, ...b.faceIds].some((id) => close.has(id)) && isLevelBody(q, plane, b));
+}
+const isLevelBody = (/** @type {Part['q']} */ q, plane, body) =>
+    body.edgeIds.every((id) => q.edgePolyline(id).every((p) => isIn(plane, p)))
+    && body.faceIds.every((id) => q.face(id).flat);
+/**
+ * Draw a piece where it lands, and see to it that flat shapes still show the side that they showed. The kernel turns all loose
+ * faces of one plane to the same side when it draws there, whatever the direction of the lines. Where that is the wrong side,
+ * the shapes that the piece touches are drawn on with it in a model that is turned over, and come back from there.
+ */
+async function drawOn(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Placed} */ piece, close) {
+    const { q } = part,
+        { plane } = piece,
+        mark = tx.steps.length,
+        beside = plane ? flatBeside(q, piece, close) : [],
+        faces = beside.flatMap((b) => b.faceIds),
+        edges = beside.flatMap((b) => b.edgeIds),
+        front = vec(faces.length ? q.face(faces[0]).normal : (plane?.normal.toArray() ?? [0, 0, 0]));
+    await drawOnce(tx, part, piece);
+    const isTurned = facesOf(q, piece).some(
+        ([id]) => vec(q.face(id).normal).dot(front) < 0 && isLevelBody(q, plane, q.bodyOf(id)),
+    );
+    if (!isTurned) return;
+    tx.rewind(mark);
+    const over = halfTurn(plane),
+        model = await bake(await isolate(copyOf(part), faces, edges), over),
+        own = partBeside(model, new Map([...part.colors].filter(([id]) => faces.includes(id))));
+    await drawOnce(ownTx(), own, await placed(part, { ...piece.part, model: piece.part.model, isSolid: false }, over));
+    await bake(own.model, over);
+    await eraseLoose(tx, part, faces, edges);
+    await putIn(tx, part, own);
+}
+/** Half a turn around a line of a plane, which turns the plane over. */
+function halfTurn({ point, normal }) {
+    const line = across(normal)[0],
+        turn = new M4().makeRotationAxis(line, Math.PI),
+        shift = point.clone().sub(point.clone().applyMatrix4(turn));
+    return turn.setPosition(shift);
+}
+
+/** The faces of a placed piece in the model, and its lines that are on no face of it. What they were cut into counts. */
+function foundOf(/** @type {Part['q']} */ q, /** @type {Placed} */ piece) {
+    const { q: pieceQ } = piece,
+        lines = pieceQ
+            .edgeIds()
+            .filter((id) => !pieceQ.edge(id).faceIds.length)
+            .map((id) => placeOf(pieceQ, id)),
+        isOn = (p, [from, to]) => p.distanceTo(from) + p.distanceTo(to) < from.distanceTo(to) + 1e-9,
+        liesIn = (/** @type {THREE.Vector3[]} */ [a, b], /** @type {any} */ line) =>
+            b && line[1] ? isOn(a, line) && isOn(b, line) : !b && !line[1] && a.distanceTo(line[0]) < 1e-6;
+    return {
+        faces: facesOf(q, piece).map(([id]) => id),
+        edges: lines.length ? q.edgeIds().filter((id) => lines.some((line) => liesIn(placeOf(q, id), line))) : [],
+    };
+}
+/** Some parts as one. They are joined in pairs, because a step takes the longer, the more the model holds. */
+async function joined(/** @type {Part[]} */ parts) {
+    let left = parts;
+    while (left.length > 1) {
+        for (let i = 1; i < left.length; i += 2) await putIn(ownTx(), left[i - 1], left[i]);
+        left = left.filter((_, i) => i % 2 === 0);
+    }
+    return left[0];
+}
+const meets = ({ edges, faces }) => edges.length + faces.length > 0;
+/**
+ * How many of some copies fit into what undo can take back, after the steps that were `taken`. Each piece that is to be drawn
+ * counts as many steps as it took in the first copy that drew it, by `needs`. Before that it counts the fewest that it can need,
+ * because a line that is there already needs none. With more lines than undo takes back a piece never fits. So a count that is
+ * too large is refused before most of it is drawn, which takes long.
+ */
+function fitting(
+    /** @type {Part} */ part,
+    /** @type {Placed[][]} */ copies,
+    /** @type {Map<number, number>} */ needs,
+    taken,
+) {
+    const limit = part.geometry.undoable(part.id),
+        stepsOf = (/** @type {Placed} */ piece, i) => {
+            if (piece.isSolid || !isDrawn(part.q, piece, near(part.q, piece.box))) return 0;
+            const { length } = piece.strokes;
+            return needs.get(i) ?? (length > limit ? length : Math.min(length, 2));
+        };
+    let steps = taken;
+    const last = copies.findIndex((pieces) => {
+        for (const [i, piece] of pieces.entries()) steps += stepsOf(piece, i);
+        return steps > limit;
+    });
+    return last < 0 ? copies.length : last;
+}
+/**
+ * Bring loose shapes into a part once for each matrix. A solid stays one of its own, as one does that is moved there. A flat
+ * piece, or a line, that lands on something is drawn there again (workaround 17). Any other open shape that meets something is
+ * moved there, which cuts what it meets. What meets nothing waits, and all of it comes in with one step.
+ * Resolves to functions that find what came, once the edit is through. `tooMany` makes the refusal when this takes more steps
+ * than undo can take back, from how many copies fit.
+ */
+async function bringIn(/** @type {Tx} */ tx, /** @type {Part} */ part, pieces, matrices, tooMany) {
+    const finds = [],
+        copies = /** @type {Placed[][]} */ ([]);
+    let waiting = /** @type {Placed[]} */ ([]);
+    for (const matrix of matrices) {
+        const copy = [];
+        for (const piece of pieces) copy.push(await placed(part, piece, matrix));
+        copies.push(copy);
+    }
+    const needs = new Map(),
+        taken = () => tx.steps.filter((step) => step.part === part).length,
+        refuseTooMany = (done) => {
+            const fit = done + fitting(part, copies.slice(done), needs, taken());
+            if (fit < copies.length) throw tooMany(fit);
+        };
+    refuseTooMany(0);
+    const there = (ids) => ids.filter((id) => part.q.kindOf(id));
+    const letIn = async () => {
+        if (!waiting.length) return;
+        const { faces, edges } = await putIn(tx, part, await joined(waiting.map((piece) => piece.part)));
+        const lines = edges.filter((id) => part.q.edge(id).wire);
+        waiting = [];
+        finds.push(() => ({ faces: there(faces), edges: there(lines) }));
+    };
+    const bringOpen = async (/** @type {Placed} */ piece, i) => {
+        if (waiting.some(({ box }) => box.intersectsBox(piece.box))) await letIn();
+        const neighbors = near(part.q, piece.box);
+        if (!meets(neighbors)) waiting.push(piece);
+        else if (isDrawn(part.q, piece, neighbors)) {
+            const before = tx.steps.length;
+            await drawOn(tx, part, piece, neighbors);
+            if (!needs.has(i)) needs.set(i, tx.steps.length - before);
+            finds.push(() => foundOf(part.q, piece));
+        } else {
+            const { faces } = await moveIn(tx, part, piece);
+            finds.push(() => ({ faces: there(faces), edges: [] }));
+        }
+    };
+    for (const [i, copy] of copies.entries()) {
+        const known = needs.size;
+        for (const [k, piece] of copy.entries()) {
+            if (piece.isSolid) waiting.push(piece);
+            else await bringOpen(piece, k);
+        }
+        if (taken() > part.geometry.undoable(part.id)) throw tooMany(i);
+        if (needs.size > known) refuseTooMany(i + 1);
+    }
+    await letIn();
+    return finds;
+}
+
+/**
+ * Move loose shapes of which all faces are chosen, where one of them lands on something that a copy would be drawn on. They are
+ * taken out, and come in like a copy, because a face that is moved onto another one lies there twice (workaround 17). A line
+ * that hangs on them and is not chosen follows with that end alone. A loose line alone divides where it is moved, so the
+ * kernel moves it, and it stays a line of its own on an edge. Resolves to the functions that find the shapes, or to null
+ * with nothing changed: then the kernel can move them.
+ */
+async function bringAlong(/** @type {Tx} */ tx, /** @type {Part} */ part, ids, /** @type {THREE.Matrix4} */ matrix) {
+    const q = part.q,
+        named = new Set(ids.map((id) => q.edgeIdOf(id) ?? id)),
+        bodies = bodiesWith(q, named),
+        open = bodies.filter((b) => b.faceIds.length && !isAllSolid(q, b)),
+        isHanging = (id) => !named.has(id) && !q.edge(id).faceIds.length,
+        isChosen = (b) =>
+            b.faceIds.every((id) => named.has(id)) && !(b.faceIds.length ? [] : b.edgeIds).some(isHanging);
+    if (!open.length || !bodies.every(isChosen)) return null;
+    const facesAll = (some) => some.flatMap((b) => b.faceIds),
+        linesAll = (some) => some.flatMap((b) => b.edgeIds).filter((id) => !isHanging(id)),
+        own = new Set(bodies.flatMap((b) => [...b.faceIds, ...b.edgeIds]));
+    if (!(await landsOn(part, await piecesOf(part, facesAll(open), linesAll(open)), matrix, own))) return null;
+    const [faces, lines] = [facesAll(bodies), linesAll(bodies)],
+        pieces = await piecesOf(part, faces, lines),
+        joints = jointsOf(q, lines, bodies.flatMap((b) => b.edgeIds).filter(isHanging));
+    await eraseLoose(tx, part, faces, lines);
+    // two hanging lines in a row became one (workaround 12), which has no corner to move
+    if (!joints.every((id) => q.kindOf(id))) throw new Refusal(HANGING);
+    if (joints.length)
+        await tx.k(part, 'transform', (m) =>
+            K.transformEntities(m, { entityIds: joints, matrix: kmat(matrix) }, { bend: 'fold' }),
+        );
+    return bringIn(tx, part, pieces, [matrix], () => new Refusal(TOO_MANY_LINES));
+}
+const HANGING =
+    'Two lines that go straight on from each other hang on a corner of that, and would become one. Select them too, and move all of it.';
+/** The corners where some lines meet any of others. */
+function jointsOf(/** @type {Part['q']} */ q, lines, others) {
+    const corners = (some) => new Set(some.flatMap((id) => [q.edge(id).start, q.edge(id).end])),
+        here = corners(lines);
+    return [...corners(others)].filter((id) => here.has(id));
+}
+/** Whether any of some open pieces comes to a place where it is to be drawn on something other than the shapes in `own`. */
+async function landsOn(
+    /** @type {Part} */ part,
+    pieces,
+    /** @type {THREE.Matrix4} */ matrix,
+    /** @type {Set<string>} */ own,
+) {
+    const others = (ids) => ids.filter((id) => !own.has(id));
+    for (const piece of pieces) {
+        const there = await placed(part, piece, matrix),
+            { faces, edges } = near(part.q, there.box);
+        if (isDrawn(part.q, there, { faces: others(faces), edges: others(edges) })) return true;
+    }
+    return false;
 }
 
 /** Whether a face lies in the plane of a flat face. */
@@ -2004,6 +2548,38 @@ const NOTHING_COMBINED = {
     intersect: (a, b) => `“${a}” lies inside “${b}”, so they share all of it.`,
 };
 
+/** A matrix of the world, in the frame of an edit context. */
+const inPart = (c, /** @type {THREE.Matrix4} */ world) => ctxInv(c).multiply(world).multiply(c.matrix);
+/** All that some functions of `bringIn` find. */
+function foundBy(finds) {
+    const found = finds.map((find) => find());
+    return { faces: [...new Set(found.flatMap((f) => f.faces))], edges: [...new Set(found.flatMap((f) => f.edges))] };
+}
+/** Have the copies selected, so that they can be moved on, or made a group. Copied groups alone leave the selection as it is. */
+function selectCopies(/** @type {Tx} */ tx, finds, insts) {
+    const { faces, edges } = foundBy(finds);
+    tx.selects = { faces, edges, insts };
+    return { faces };
+}
+/**
+ * Copy groups, and loose faces and edges, to a place. Resolves to the new instances with the `bases` that a count places
+ * again, and to the `loose` shapes as they were, because the copy can have changed them.
+ */
+async function copied(/** @type {Tx} */ tx, c, ids, insts, world) {
+    const q = c.part.q,
+        bases = insts.map((inst) => ({ defId: inst.defId, matrix: inst.matrix.clone() })),
+        made = bases.map((b) => addInstance(tx, b.defId, world.clone().multiply(b.matrix)));
+    if (!ids.length) return { made, bases };
+    const [faces, edges] = ['face', 'edge'].map((kind) => ids.filter((id) => q.kindOf(id) === kind));
+    if (!faces.length && !edges.length) throw new Refusal('Select faces or edges to copy.');
+    const pieces = await piecesOf(c.part, faces, edges),
+        finds = await bringIn(tx, c.part, pieces, [inPart(c, world)], () => new Refusal(TOO_MANY_LINES));
+    if (!tx.steps.length) tx.thereAlready('Copy');
+    return { made, bases, loose: { pieces, world, finds }, ...selectCopies(tx, finds, made) };
+}
+const TOO_MANY_LINES =
+    'That has too many lines to be drawn again on what lies there. Take a part of it, or make it a group with G first.';
+
 const ops = {
     /** A line through world points. Resolves to { faces, halfEdgeIds }. */
     line(inside, points, closed = false) {
@@ -2131,7 +2707,7 @@ const ops = {
     },
     /**
      * Move, rotate or scale by a world matrix, or a function that gives it, as for `push`. `target` is { ids } (faces,
-     * edges, vertices of the context) and/or { insts }. With `copy`, instances are copied and loose geometry becomes a group.
+     * edges, vertices of the context) and/or { insts }. With `copy` these stay, and a copy of each comes there.
      */
     transform(inside, label, target, by, { copy = false, id = undefined, replaces = null } = {}) {
         const ids = target.ids || [],
@@ -2141,65 +2717,64 @@ const ops = {
             inside,
             async (tx, c) => {
                 const world = typeof by === 'function' ? by() : by;
-                const made = [],
-                    bases = [];
+                if (copy) return copied(tx, c, ids, insts, world);
                 for (const inst of insts) {
-                    if (copy) {
-                        bases.push({ defId: inst.defId, matrix: inst.matrix.clone() });
-                        made.push(addInstance(tx, inst.defId, world.clone().multiply(inst.matrix)));
-                    } else {
-                        const before = inst.matrix.clone(),
-                            after = world.clone().multiply(inst.matrix);
-                        tx.app(
-                            () => {
-                                inst.matrix.copy(after);
-                            },
-                            () => {
-                                inst.matrix.copy(before);
-                            },
-                        );
-                    }
+                    const before = inst.matrix.clone(),
+                        after = world.clone().multiply(inst.matrix);
+                    tx.app(
+                        () => {
+                            inst.matrix.copy(after);
+                        },
+                        () => {
+                            inst.matrix.copy(before);
+                        },
+                    );
                 }
-                if (ids.length) {
-                    if (copy) {
-                        const q = c.part.q;
-                        const faces = ids.filter((id) => q.kindOf(id) === 'face'),
-                            edges = ids.filter((id) => q.kindOf(id) === 'edge');
-                        if (!faces.length && !edges.length) throw new Refusal('Select faces or edges to copy.');
-                        const inst = await groupFrom(tx, c, faces, edges, 'Copy', {
-                            remove: false,
-                            matrix: world.clone().multiply(c.matrix),
-                        });
-                        bases.push({ defId: inst.defId, matrix: c.matrix.clone() });
-                        made.push(inst);
-                        tx.note('The copied geometry became a group.');
-                    } else {
-                        const local = ctxInv(c).multiply(world).multiply(c.matrix);
-                        await tx.k(c.part, 'transform', (m) =>
-                            K.transformEntities(m, { entityIds: ids, matrix: kmat(local) }, { bend: 'fold' }),
-                        );
-                        await erasePoints(c.part.q, (left) =>
-                            tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: left })),
-                        );
-                    }
+                const finds = ids.length ? await bringAlong(tx, c.part, ids, inPart(c, world)) : null;
+                if (finds) tx.selects = { ...foundBy(finds), insts, instead: true };
+                else if (ids.length) {
+                    await tx.k(c.part, 'transform', (m) =>
+                        K.transformEntities(m, { entityIds: ids, matrix: kmat(inPart(c, world)) }, { bend: 'fold' }),
+                    );
+                    await erasePoints(c.part.q, (left) =>
+                        tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: left })),
+                    );
                 }
-                return { made, bases };
+                return { made: [] };
             },
             { id, replaces, ids, insts },
         );
     },
-    /** Replace the copies that the step in `opts.follows` made with `count` copies, each placed by `matrixAt(k)`, k from 1. */
+    /**
+     * Make `count` copies in all after the copy that one of the steps in `opts.follows` made, each placed by `matrixAt(k)`, k
+     * from 1. Copied groups are placed anew. A loose copy is joined with what lies there, so it stays, and the others are added.
+     */
     arrayCopies(inside, label, count, matrixAt, opts) {
         return transact(
             label,
             inside,
-            async (tx) => {
-                const { made: previous, bases } = tx.follows.value;
+            async (tx, c) => {
+                const { made: previous, bases, loose } = tx.follows.value;
                 for (const inst of previous) removeInstance(tx, inst);
-                const made = [];
-                for (let k = 1; k <= count; k++)
-                    for (const b of bases) made.push(addInstance(tx, b.defId, matrixAt(k).multiply(b.matrix)));
-                return { made, bases };
+                const made = [],
+                    places = Array.from({ length: count }, (_, i) => matrixAt(i + 1));
+                for (const world of places)
+                    for (const b of bases) made.push(addInstance(tx, b.defId, world.clone().multiply(b.matrix)));
+                if (!loose) return { made, bases };
+                tx.isLooseCount = true;
+                const isThere = (world) => world.elements.every((v, i) => Math.abs(v - loose.world.elements[i]) < 1e-9),
+                    finds = await bringIn(
+                        tx,
+                        c.part,
+                        loose.pieces,
+                        places.filter((world) => !isThere(world)).map((world) => inPart(c, world)),
+                        (fit) =>
+                            new Refusal(
+                                `That is more than one undo could take back. ${fit + 1} ${fit ? 'copies fit' : 'copy fits'} here: type a smaller count.`,
+                            ),
+                    );
+                if (!tx.steps.length && count > 1) tx.thereAlready('Copy');
+                return { made, bases, loose, ...selectCopies(tx, [...loose.finds, ...finds], made) };
             },
             opts,
         );

@@ -138,6 +138,7 @@ A step whose thing is gone counts as refused.
 | --- | --- |
 | After each step | `validate` finds nothing, and no point is there that no line reaches. The undo list holds every edit. A refused step changed neither this list nor the model. An accepted one changed the model, unless it is one that can find everything as it would make it, such as a line drawn twice. |
 | After an erase and a new group, in the model and in the group | `erased.mjs` looks by place, never by id. What was to go is gone. Every other line is there, and every other face that had no such line. A face from which only shapes went that were drawn on it, each with its outline, is whole again, with its sides. Not checked where [the kernel can take a face along](../limitations/live/arched-shape-on-a-single-face.md): an arc in a face that no face of another plane meets, a face with four sides of which one is an arc, at a round recess or bay or where pieces of a circle go, and a circle that begins where another line ends, that a loose line crosses or that another circle touches. |
+| After a copy of loose shapes, and a count | There are as many groups as before, and the copied faces are there. |
 | At each undo and redo, also within the sequence | The model is as it was. |
 | At the end | Every step is undone and made again, and the saved model opens as the same model in another document. |
 

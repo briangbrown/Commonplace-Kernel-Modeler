@@ -121,15 +121,19 @@ test('a group made of both halves of a floor leaves no face behind in the ring',
 test('a ring around a floor in two is grouped or copied as one face with one hole', async () => {
     for (const copy of [false, true]) {
         const core = await ring(ACROSS),
-            { id } = withHole(core);
+            { id } = withHole(core),
+            before = core.faces().length;
         if (copy) await ok(core.run('transform', { entities: [id], matrix: moveBy(30, 0, 0), copy }));
         else await ok(core.run('makeGroup', { faces: [id] }));
-        const [{ definition }] = core.read().instances;
+        const { selected, instances } = { selected: core.selected().faces, ...core.read() };
+        const faces = copy ? core.faces().filter((f) => selected.includes(f.id)) : core.faces(instances[0].definition);
+        assert.equal(instances.length, copy ? 0 : 1);
         assert.deepEqual(
-            core.faces(definition).map((f) => f.holes.length),
+            faces.map((f) => f.holes.length),
             [1],
             copy ? 'the copy' : 'the group',
         );
+        if (copy) assert.equal(core.faces().length, before + 1, 'no face but the ring');
     }
 });
 

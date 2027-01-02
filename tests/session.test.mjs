@@ -37,6 +37,16 @@ test('what an edit made is selected in the group where it was made, and not in a
     assert.deepEqual(selected(), [['f2'], [], []], 'an edit that wants nothing selected');
 });
 
+test('faces that came back with other ids are selected in place of the selection, and not when nothing was selected', () => {
+    const { clearSelection, select, tell, selected } = beside();
+    select({ faces: ['f1'] });
+    tell('ended', { selects: { faces: ['f2'], instead: true } });
+    assert.deepEqual(selected(), [['f2'], [], []]);
+    clearSelection();
+    tell('ended', { selects: { faces: ['f3'], instead: true } });
+    assert.deepEqual(selected(), [[], [], []], 'Move on what the pointer was over selects nothing');
+});
+
 test('New ends the edited group, its undo leads back into it, and a redo does not change where the next undo leads', () => {
     const { state, select, doc, tell, selected } = beside(),
         tx = { at: { inst: null }, documents: [1, 2] };
