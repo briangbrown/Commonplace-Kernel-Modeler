@@ -363,7 +363,7 @@ test('the list of functions over the limit has to be exact', () => {
 // with every function that is split.
 test('the list of functions over the limit does not grow', () => {
     const list = JSON.parse(fs.readFileSync(path.join(root, 'build/complexity.json'), 'utf8'));
-    assert.equal(Object.values(list).flat().length, 22);
+    assert.equal(Object.values(list).flat().length, 21);
 });
 
 test('a function in that list is named by the code around it', () => {

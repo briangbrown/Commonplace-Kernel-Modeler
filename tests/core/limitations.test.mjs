@@ -221,25 +221,6 @@ test('Union refuses a box that stands on the floor of a room and goes through a 
     assert.equal(shape(core, room).volume, 108 + 20 - 4);
 });
 
-// Limitation: copied-faces-become-a-group
-test('a copied window outline is a group of its own, and pushing it leaves the wall whole', async () => {
-    const core = await createCore();
-    await box(core, 0, 0, 20, 1, 9);
-    const at = (x0, x1) => [ft(x0, 0, 3), ft(x1, 0, 3), ft(x1, 0, 6), ft(x0, 0, 6)];
-    const { faces } = await ok(core.run('rectangle', { corners: at(2, 4) }));
-    const copied = await core.run('transform', { entities: faces, matrix: moveBy(6, 0, 0), copy: true });
-    assert.equal(copied.message, 'The copied geometry became a group.');
-    const {
-        instances: [copy],
-    } = copied.value;
-    const [face] = core.faces(core.read().instances[0].definition);
-    await ok(core.run('push', { face: face.id, distance: -FT, inside: copy }));
-    assert.deepEqual(shape(core), { faces: 7, volume: 180, closed: [true] });
-    // the outline drawn on the wall cuts it
-    await ok(core.run('push', { face: faces[0], distance: -FT }));
-    assert.equal(shape(core).volume, 174);
-});
-
 // Limitation: curve-at-a-corner-makes-no-face
 test('an outline closed with an arc makes a face on its own, and none at the corner of a box', async () => {
     const alone = await createCore();

@@ -32,7 +32,9 @@ export class Table {
         this.core = core;
         this.drawn = null; // the newest face, for the face 'last'
         this.pushed = null; // the newest edit when that was a push, for `correct`
+        this.copied = null; // the newest edit when that was a copy, or a count after one, for `count`
         this.group = null; // the group in which the step edits
+        this.copies = 0; // for the names of the copies
         this.erases = []; // what the step takes from a part: its definition, what it had, and the ids that are to go
     }
     /** The faces and lines of a definition. */
@@ -91,8 +93,18 @@ export class Table {
         if (!faces || !edges || !groups) return GONE;
         return this.run(name, { ...args, faces, edges, entities: [...faces, ...edges], instances: groups });
     }
-    transform(step, matrix) {
-        return this.edit('transform', step, { matrix, copy: !!step.copy });
+    /** Every solid and sheet that hangs together with a face can be named by that face. */
+    async transform(step, matrix) {
+        const face = step.connectedTo && this.face(step.connectedTo);
+        if (step.connectedTo && !face) return GONE;
+        const all = face && connected(facesOf(this.core, this.group), face),
+            args = { matrix, copy: !!step.copy, id: `copy ${++this.copies}` },
+            r = all
+                ? await this.run('transform', { ...args, entities: all, instances: [] })
+                : await this.edit('transform', step, args);
+        if (r.ok && step.copy)
+            this.copied = { ids: [args.id], by: step.by, loose: !step.groups, group: this.group, counted: false };
+        return r;
     }
 }
 
@@ -143,6 +155,20 @@ const MAKE = {
         };
         return t.core.run('push', args);
     },
+    // `3x` or `/3` after a copy by Move. A count after a count takes its place, when loose shapes were copied
+    async count(t, { times: n, divide }) {
+        const { copied } = t;
+        if (!copied?.by) return GONE;
+        const matrices = Array.from({ length: n }, (_, i) => {
+            const share = divide ? (i + 1) / n : i + 1;
+            return MOVE(...meters(copied.by.map((v) => v * share)));
+        });
+        const id = `copy ${++t.copies}`,
+            r = await t.core.run('arrayCopies', { matrices, id, follows: copied.ids, inside: copied.group?.id });
+        if (!r.ok) return r;
+        t.copied = { ...copied, ids: [...copied.ids, id], counted: true };
+        return { ...r, replaced: copied.loose && copied.counted };
+    },
     inset(t, step) {
         const face = t.face(step.face);
         return face ? t.run('inset', { face: face.id, distance: step.distance * FT }) : GONE;
@@ -191,11 +217,12 @@ export async function make(t, step) {
     t.group = step.inside ? groupAt(t.core, meters(step.inside)) : null;
     t.erases = [];
     if (step.inside && !t.group) return GONE;
-    const before = t.pushed;
+    const before = { pushed: t.pushed, copied: t.copied };
     if (step.do !== 'correct') t.pushed = null;
+    if (step.do !== 'count') t.copied = null;
     const r = await MAKE[step.do](t, step);
-    // a refused edit leaves the push before it the newest
-    if (!r.ok) t.pushed = before;
+    // a refused edit leaves the push or the copy before it the newest
+    if (!r.ok) Object.assign(t, before);
     else if (r.value?.faces?.length) t.drawn = r.value.faces.at(-1);
     return r;
 }

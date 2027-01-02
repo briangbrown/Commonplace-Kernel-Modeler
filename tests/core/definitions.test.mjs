@@ -31,28 +31,22 @@ test('a group that was undone is kept until it can no longer be redone', async (
     assert.deepEqual([core.history().redo, core.kept()], [[], ['root']]);
 });
 
-test('a correction takes the place of the definition that it corrects, and a refused edit leaves none', async () => {
-    const core = await createCore();
-    await ok(core.run('rectangle', { corners: level(0, 0, 2, 2) }));
-    const entities = core.faces().map((f) => f.id),
-        copy = (x, options) => core.run('transform', { entities, matrix: moveBy(x, 0, 0), copy: true, ...options });
-    await ok(copy(5));
-    for (const x of [6, 7, 8]) {
-        await ok(copy(x, { correct: true }));
-        assert.deepEqual([core.kept().length, core.kept()], [2, own(core)], `corrected to ${x}`);
-    }
-    // a group without a height cannot be opened again: that is found out once the copy was made
-    const flat = moveBy(0, 0, 0).with(10, 0),
+test('a correction takes back the definition of the edit that it corrects, and a refused one leaves none', async () => {
+    const core = await createCore(),
+        face = await boxAndGroup(core),
         before = core.kept();
-    for (const options of [{}, { correct: true }]) {
-        assert.equal((await copy(0, { matrix: flat, ...options })).ok, false);
-        assert.deepEqual([core.kept(), own(core)], [before, before]);
-    }
-    // this one is refused after its kernel step, which ends the redo of the copy: so the copy is made again, as a new definition
-    const [{ id: face }] = core.faces();
-    assert.equal((await core.run('push', { face, distance: 2e9, correct: true })).ok, false);
+    assert.deepEqual([before.length, before], [2, own(core)]);
+    const correct = (op, args) => core.run(op, { ...args, correct: true });
+    // this one is refused before its first kernel step, so the group is the one that it was
+    assert.equal((await correct('push', { face: 'gone', distance: 1 })).ok, false);
+    assert.deepEqual([core.kept(), own(core)], [before, before]);
+    // this one is refused after it, which ends the redo of the group: so the group is made again, as a new definition
+    assert.equal((await correct('push', { face, distance: 2e9 })).ok, false);
     assert.deepEqual([core.kept().length, core.kept()], [2, own(core)]);
     assert.notDeepEqual(core.kept(), before);
+    // and one that is made takes its place
+    await ok(correct('push', { face, distance: 1 }));
+    assert.deepEqual([core.kept(), own(core)], [['root'], ['root']]);
 });
 
 /** A box, and then a group of its own beside it. Resolves to the top of the box. */

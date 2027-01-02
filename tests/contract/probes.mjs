@@ -15,6 +15,7 @@ import {
     rect,
     reloaded,
     sheet,
+    shift,
     summary,
     text,
     volume,
@@ -623,5 +624,57 @@ export const probes = [
         equal(await united(3), [1, 0], 'with a line that ends inside');
         // the workaround: the line is away while the two are united
         equal(await united(0), [1, 0], 'without a line');
+    }),
+    probe(17, 'a face that is put in or moved onto a face in its plane lies there twice', async ({ K }) => {
+        const wall = () => box(K, 0, 0, 20, 1, 0, 9),
+            window = (/** @type {number} */ y) => ({
+                corners: [
+                    [3, y, 3],
+                    [6, y, 3],
+                    [6, y, 7],
+                    [3, y, 7],
+                ],
+            });
+        const counts = (model) => [K.query(model).counts().faceCount, K.query(model).bodies().length];
+        const put = await wall(),
+            other = newModel(K);
+        accepted(await K.draw.rectangle(other, window(0)), 'the window of its own');
+        equal(accepted(await K.insert(put, { other }), 'the insert').notices.length, 0, 'the notices of the insert');
+        equal(counts(put), [7, 2], 'faces and bodies after the insert: the front is whole, with a sheet on it');
+
+        const moved = await wall(),
+            { created } = accepted(await K.draw.rectangle(moved, window(-2)), 'the window in front'),
+            there = { entityIds: created.faces, matrix: shift(0, 2, 0) };
+        accepted(await K.transformEntities(moved, there), 'the move');
+        equal(counts(moved), [8, 2], 'after the move: the front is divided, with a sheet on that part');
+
+        // the workaround: it is drawn there
+        const drawn = await wall();
+        accepted(await K.draw.rectangle(drawn, window(0)), 'the window on the wall');
+        equal(counts(drawn), [7, 1], 'after drawing: the front is divided, and nothing lies on it');
+    }),
+
+    probe(18, 'erase fills the opening of another shape in the plane', async ({ K }) => {
+        const model = await sheet(K, 0, 0, 6, 6),
+            q = K.query(model),
+            square = async (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ size) => {
+                const corners = [
+                    [x, y, 0],
+                    [x + size, y, 0],
+                    [x + size, y + size, 0],
+                    [x, y + size, 0],
+                ];
+                return accepted(await K.draw.rectangle(model, { corners }), 'a square').created.faces[0];
+            };
+        accepted(await K.erase(model, { entityIds: [await square(1, 1, 4)] }), 'erasing the face in the frame');
+        const beside = await square(8, 0, 1),
+            named = [beside, ...q.face(beside).edgeIds],
+            r = accepted(await K.erase(model, { entityIds: named }), 'erasing the square beside the frame');
+        equal(q.counts().faceCount, 2, 'the frame, and a face in its opening');
+        const made = r.became.faces.filter(({ kind, from }) => kind === 'made' && !from.length).map(({ face }) => face);
+        equal(made, r.created.faces, 'the faces that were made from no other');
+        // what the workaround does then
+        accepted(await K.erase(model, { entityIds: made }), 'erasing that face');
+        equal(q.counts().faceCount, 1, 'the frame');
     }),
 ];

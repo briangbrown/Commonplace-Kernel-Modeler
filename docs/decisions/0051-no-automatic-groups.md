@@ -44,5 +44,5 @@ D3 and D5 replace two rules of the [founding brief](../reviews/2026-12/founding-
 ## In the code
 
 - `src/app.js`: `closedFaces` and `sheetsIn` tell a floor from a solid (D3), `drawBeside` draws the corner shape and `drawAround` the one around solids (D5), `joinSwept` and `putBeside` place what Follow Me makes (D6).
-- `tests/core/no-automatic-group.test.mjs`, `tests/core/closed-part.test.mjs`.
-- D4 is not yet built (D016-6, [issue #479](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/479)). Until then `ops.transform` makes a group of copied loose shapes, and says so.
+- `bringIn` puts copies of loose shapes into a model, for `ops.transform` and `ops.arrayCopies` (D4).
+- `tests/core/no-automatic-group.test.mjs`, `tests/core/closed-part.test.mjs`, `tests/core/loose-copies.test.mjs`.

@@ -16,12 +16,16 @@ Its last line says what happens to your work if the site has to go back to the r
 - Plumbline no longer makes a group for a shape that touches a solid at one corner. You draw it and pull it up like any other shape.
 - A rectangle drawn around solids, such as the ground around a house, gets a hole for each of them, as when you draw it first. It used to lie under them in a group of its own.
 - Follow Me no longer makes a group. When the profile is a face of a solid, the result becomes a part of that solid, or cuts a groove where the path goes into it. A profile of its own gives a solid of its own, which stays selected: press G if you want it as a group.
+- A copy of loose shapes stays loose, and is no longer put into a group. Draw a window on a wall, copy it along the wall with Ctrl or Option in Move, and type `5x`: each copy divides the wall, and you can push each one through. It works for faces, lines, circles and whole solids, with Move and Rotate, `5x` and `/5`, also inside a group. The copies are selected afterwards, so you can move them on, or press G to group them. A count that is too large for one undo is refused, and the message says how many copies fit.
+- After `5x` of loose shapes, another count such as `3x` takes its place, in one step of undo.
 - A solid that has flat faces or lines attached counts as a solid. The info panel shows its volume, and Explode, Union, Subtract and Intersect take it.
 
 ### Fixed
 
 - Follow Me with a face of a solid as its profile keeps that solid closed. It took the face away and left an open shape.
 - A door that is wider than a step behind its wall no longer cuts a piece out of that step.
+- A loose shape that you move onto a wall divides the wall, and you can push it through. It lay there twice, and a push cut nothing.
+- A face with an opening keeps the opening when you delete, group or copy another shape on the same plane. A new face could fill it.
 - A room that is closed on all sides no longer counts as a solid of its own.
 - When a floor is pushed down through to the ground, the status line says that an opening is left. Drawing a rectangle over an outline without a face now makes the face.
 - When Union or Explode is refused because one solid stands on a flat face beside the other, the message says what to do.

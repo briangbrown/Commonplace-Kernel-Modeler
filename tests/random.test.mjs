@@ -13,9 +13,9 @@ import { difference, differenceAfterUndo, play } from './random/play.mjs';
 const ROOT = path.join(import.meta.dirname, '..'),
     COMMAND = 'tests/random/run.mjs',
     STORED = 'tests/sequences';
-// Twenty short ones that together make every kind of edit, and notice each fault in BROKEN, as the last three alone do. The
-// first notices a rollback that does not happen.
-const SEEDS = [5, 51, 53, 59, 75, 87, 94, 217, 225, 135, 140, 205, 157, 161, 165, 172, 176, 9, 40, 57];
+// Twenty short ones that together make every kind of edit, and notice each fault in BROKEN. The first notices a rollback that
+// does not happen.
+const SEEDS = [5, 75, 87, 217, 225, 140, 205, 157, 161, 176, 4, 107, 171, 185, 259, 300, 241, 9, 40, 57];
 
 const played = new Map();
 async function playSeed(seed) {
@@ -86,7 +86,8 @@ test('the stored seeds make every kind of edit, and most of their edits are poss
     });
     const made = steps.filter((s) => s.ok);
     assert.ok(made.length > 0.8 * steps.length, `${made.length} of ${steps.length} steps were made`);
-    const kinds = 'arc circle closeChain correct erase explode followMe inset intersect line makeGroup makeUnique';
+    const kinds =
+        'arc circle closeChain correct count erase explode followMe inset intersect line makeGroup makeUnique';
     const more = 'move paint push rectangle redo rename reopen scale subtract turn undo unite';
     assert.deepEqual([...new Set(made.map((s) => s.kind))].sort(), `${kinds} ${more}`.split(' '));
     // the one refusal that first takes back an older step, and has to bring it again
@@ -135,7 +136,7 @@ for (const [name, [find, replace, check]] of Object.entries(BROKEN))
         const app = fs.readFileSync(path.join(ROOT, 'src/app.js'), 'utf8');
         assert.equal(app.split(find).length, 2, `app.js should have "${find}" once: correct it here`);
         const source = app.replace(find, () => replace);
-        // the last seeds were chosen for these
+        // the last seeds notice some of these at once
         for (const seed of [...SEEDS].reverse()) {
             const { failure } = await play(generate(seed), { source });
             if (failure) return assert.equal(failure.check, check, failure.describe(`seed ${seed}`));

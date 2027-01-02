@@ -275,4 +275,13 @@ export const DEFECTS = [
             'while a part between a raised one and a flat one is pulled level with the first, the view shows one box, as the pull leaves it',
         ],
     },
+    {
+        id: 'copy-lies-on-the-wall',
+        title: 'A copied outline is put on the wall, and does not divide it',
+        finding: 'D016-6',
+        file: 'src/app.js',
+        find: 'if (!strokes || (own.faceIds().length && !plane)) return false;',
+        replace: 'if (!strokes || own.faceIds().length) return false;',
+        caughtBy: ['a window outline copied with Ctrl and 5x divides the wall, and each window is pushed through'],
+    },
 ];

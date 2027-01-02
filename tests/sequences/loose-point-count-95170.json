@@ -1,0 +1,44 @@
+{
+  "seed": 95170,
+  "commit": "b4c9a66dbc3979092d1270a8b6cd3377da4a7953",
+  "failure": {
+    "check": "loose point",
+    "kind": "count",
+    "step": 4,
+    "message": "root holds a point that no line reaches"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[4, 4, 0], [9.5, 4, 0], [9.5, 10, 0], [4, 10, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [6.75, 7, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 5
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [9.5, 7, 2.5],
+        "toward": [1, 0, 0]
+      },
+      "from": [0.25, 0.375],
+      "to": [0.875, 0.75]
+    },
+    {
+      "do": "move",
+      "faces": ["last"],
+      "by": [0, 0, 1],
+      "copy": true
+    },
+    {
+      "do": "count",
+      "times": 5,
+      "divide": false
+    }
+  ]
+}

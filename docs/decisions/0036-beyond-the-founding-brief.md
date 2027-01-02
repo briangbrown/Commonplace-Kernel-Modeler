@@ -45,6 +45,7 @@ Paths with curves were not among the five.
 
 ## In the code
 
-- None of the five is built: nesting (D010-6) and New (D012-3), Phase 2; guides (D014-7) and loose copies (D016-6), Phase 3; section planes (D017-1), Phase 4.
-- Until then `src/app.js` follows the brief. `ops.makeGroup` refuses a group inside a group, `ops.transform` makes a group of copied loose geometry, and `ops.replaceDocument` makes New one undo step. No tool makes a guide or a section plane.
-- `tests/core/limitations.test.mjs` checks the copied window outline, and `tests/scenarios/history.spec.mjs` that New can be undone.
+- Loose copies are built (D016-6), as [ADR-0051](0051-no-automatic-groups.md) has it: `ops.transform` keeps them loose in every case.
+- The other four are not: nesting (D010-6) and New (D012-3), Phase 2; guides (D014-7), Phase 3; section planes (D017-1), Phase 4.
+- Until then `src/app.js` follows the brief. `ops.makeGroup` refuses a group inside a group, and `ops.replaceDocument` makes New one undo step. No tool makes a guide or a section plane.
+- `tests/core/loose-copies.test.mjs` checks the copied window outline, and `tests/scenarios/history.spec.mjs` that New can be undone.

@@ -1,7 +1,7 @@
 // Copies by Move, and turns by the pointer.
 import { expect, test } from './app.mjs';
 
-test('Option + Move copies loose geometry into a group; the original stays', async ({ app }) => {
+test('Option + Move copies a loose solid, which stays loose beside the original', async ({ app }) => {
     await app.open();
     await app.box(6, 4, 4);
     await app.click([3, 0, 2], { count: 3 });
@@ -11,15 +11,50 @@ test('Option + Move copies loose geometry into a group; the original stays', asy
     await app.hover([3, 0, 0]);
     await app.type(`10'`);
     const m = await app.model();
-    expect(m.groups).toHaveLength(1);
-    expect(m.groups[0].volume).toBeCloseTo(96, 2);
-    expect(m.groups[0].box[0]).toBeCloseTo(10, 2);
-    expect(m.volume).toBeCloseTo(96, 2);
+    expect(m).toMatchObject({ groups: [], solids: 2, faces: 12 });
+    expect(m.volume).toBeCloseTo(192, 2);
+    expect(m.box[3]).toBeCloseTo(16, 2);
+    expect((await app.session()).selection.faces, 'the copy is selected').toHaveLength(6);
     await app.type('/2');
-    expect(
-        (await app.model()).groups.map((g) => +g.box[0].toFixed(4)),
-        '/2 divides the copy distance',
-    ).toEqual([5, 10]);
+    const halved = await app.model();
+    expect(halved, '/2 divides the copy distance').toMatchObject({ groups: [], solids: 3, faces: 18 });
+    expect(halved.volume).toBeCloseTo(288, 2);
+    expect(halved.box[3]).toBeCloseTo(16, 2);
+});
+
+test('a window outline copied with Ctrl and 5x divides the wall, and each window is pushed through', async ({
+    app,
+}) => {
+    await app.open();
+    await app.box(32, 1, 9);
+    await app.view('front');
+    await app.view('fit');
+    await app.press('r');
+    await app.click([1, 0, 3]);
+    await app.hover([3, 0, 6]);
+    await app.type(`3',4'`);
+    await app.press('Space');
+    await app.click([2.5, 0, 5]);
+    await app.press('m');
+    await app.click([1, 0, 3], { hold: 'Control' });
+    await app.press('ArrowRight');
+    await app.hover([4, 0, 3]);
+    await app.type(`5'`);
+    expect(await app.model()).toMatchObject({ groups: [], faces: 8 });
+    await app.type('5x');
+    expect(await app.model()).toMatchObject({ groups: [], faces: 12, solids: 1, open: 0 });
+    expect((await app.session()).selection.faces, 'the five copies are selected').toHaveLength(5);
+    await app.press('p');
+    for (let k = 0; k < 6; k++) {
+        await app.click([2.5 + 5 * k, 0, 5]);
+        await app.nudge(0, -30);
+        await app.type(`-1'`);
+    }
+    const m = await app.model();
+    expect(m).toMatchObject({ groups: [], solids: 1, open: 0, faces: 6 + 6 * 4 });
+    expect(m.volume).toBeCloseTo(32 * 9 - 6 * 12, 2);
+    await app.press(...Array(7).fill('Control+z'));
+    expect(await app.model(), 'the copy, without the count').toMatchObject({ groups: [], faces: 8 });
 });
 
 test('a turn by the pointer to 62° snaps to 60°', async ({ app }) => {

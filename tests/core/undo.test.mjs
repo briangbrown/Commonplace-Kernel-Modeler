@@ -362,6 +362,12 @@ test('one of each operation undoes and redoes exactly', async () => {
         'paint a group': () => core.run('paint', { instances: [b], color: '#993333' }),
         boolean: () => core.run('boolean', { kind: 'unite', instance: a, other: b }),
         explode: () => core.run('explode', { instance: a }),
+        'a group to erase': () =>
+            core.run('makeGroup', {
+                faces: root()
+                    .slice(0, 1)
+                    .map((f) => f.id),
+            }),
         'erase a group': () => core.run('erase', { instances: [last()] }),
         'path for Follow Me': () => core.run('line', { points: [ft(80, 0, 0), ft(90, 0, 0), ft(90, 10, 0)] }),
         'profile for Follow Me': () =>

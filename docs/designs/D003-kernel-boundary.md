@@ -111,7 +111,7 @@ interface Geometry {
   //   sweepProfile                                            sweep                                    workaround 2
   //   transform, applyMatrix                                  transformEntities, planTransform, move   workaround 10
   //   erase, extract                                          erase, clone                             workaround 6
-  //   copyOutlines (from D016-6)                              draw.*, unite                            its own row
+  //   bringIn (from D016-6)                                   draw.*, insert, transformEntities, erase workaround 17
   //   combine (facets: "allow" | "refuse")                    unite, subtract, intersect, insert
   //     "refuse" passes the kernel's exactOnly, so the faceting engine never answers.
   //     Phase 1 keeps today's "allow", and the result names the engine that answered.
@@ -407,3 +407,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-02 | A push no longer moves the faces beside it into a group. They stay in place, and solids are joined, in the way that gives a closed solid. The interface names the calls and workarounds of `pushFace`, and its preview on a clone. | The owner's words on [issue #454](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/454): "Make the push pull change as I described." [ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md) quotes them in full. |
 | 2027-01-02 | The counts are those of kernels 0.2.1 and 0.2.2. New are the 22 codes of another kind, `geometry.unlisted`, the kernel's words in a notice, the limits of notices and `undoable`, and lineage of faces first. | Corrections found while building D003-6. |
 | 2027-01-02 | A floor inside a ring no longer moves into a group of its own. | The owner's words on [issue #479](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/479): "In general groups should not be automatically created." [ADR-0051](../decisions/0051-no-automatic-groups.md). |
+| 2027-01-02 | The interface names `bringIn` and its workaround 17 where it named `copyOutlines`. It puts in, draws or moves in every loose shape, and not outlines alone. | The owner's words on [issue #479](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/479), above. |

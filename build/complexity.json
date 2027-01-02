@@ -2,7 +2,6 @@
   "src/app.js": [
     "formatLength",
     "transact > enqueue",
-    "ops > transform > transact",
     "chainPath",
     "dropCollinear",
     "localSnap",
