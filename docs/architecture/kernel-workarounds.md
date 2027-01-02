@@ -10,8 +10,9 @@ Entries 9 and 10 answer refusals that the review recorded (KA-18, KA-10), confir
 Kernel 0.2.1 ended three of these ten, and changed the reason for four.
 Entry 11 was found while Plumbline moved to that version, and entry 12 by the [random edits](testing.md#random-edits) of a night.
 
-One known behavior has no workaround.
+Two known behaviors have no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
+[Deleting a shape can take the wall along, if an arc or a circle is involved](../limitations/live/arched-shape-on-a-single-face.md), and no order of the lines that was tried prevents it.
 
 ## Workaround 1: A push leaves the solid open beside another flat face
 
@@ -174,7 +175,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | Erases in several calls, in an order in which no line that goes is joined to one that stays, and knows every line again by its place after each call. Curved lines go after the straight ones, and together, because [a wall can go along where some arcs of a circle go before the others](kernel-requests.md#erase-a-line-in-a-face-that-has-an-arc). It names no face that becomes one with a face that stays, and gives the one face the color of the largest of them, which is the face around a shape. Lines that wait for each other in a ring have no such order: they go in one call, and one of them may be left. |
+| Plumbline | Erases in several calls, in an order in which no line that goes is joined to one that stays, and knows every line again by its place after each call. Curved lines go after the straight ones, and together, because [a wall can go along where some arcs of a circle go before the others](kernel-requests.md#erase-a-line-in-a-face-that-has-an-arc). It names no face that becomes one with a face that stays, and gives the one face the color of the largest of them that does not go with its whole outline, which is the face around a shape. Lines that wait for each other in a ring have no such order: they go in one call, and one of them may be left. |
 | Kind | Gap |
 | Observed at | Kernel 0.2.1, and 0.2.0. While it erases, the kernel makes one face of two, and one line of two in a row, under the id of either. When that id was named, the other goes along, and when it was not, the named one stays. So a window that was deleted with its outline took the wall along, and a group kept lines of the shape beside it. A line where three named faces met stays too, under a new id. |
 | Upstream | [Erase every line that is named](kernel-requests.md#erase-every-line-that-is-named), [Erase nothing that is not named](kernel-requests.md#erase-nothing-that-is-not-named) |
@@ -187,9 +188,10 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 ## Upstream changes to watch
 
 [Kernel requests](kernel-requests.md) lists what Plumbline asks of the kernel's project, with a runnable case and the state of each request.
-On the kernel's `main` branch at `3365e05` of 1 January 2027, not yet released, two entries change:
+On the kernel's `main` branch at `1304c1c` of 2 January 2027, not yet released, three entries change:
 
 - **1:** a window cut through the walls that a push left open is made, and no longer refused. The walls stay open, so the workaround stays, and its probe has to change.
+- **2:** every bend between two lines is a corner. The last end comes out square, and a closed path with a slight bend is taken, so the workaround can go.
 - **10:** a verb `mirror` reflects bodies. A stretch still needs `transformEntities`.
 
 What 0.2.1 offers and Plumbline does not use yet:
