@@ -290,6 +290,53 @@ for (const [name, [side, from, to, [x0, x1, low, high]]] of Object.entries(PARTS
         assert.deepEqual(shape(b.core), before);
     });
 
+/** Shapes that reach all four sides of a wall, by the lines that divide them from the rest of it. */
+const FROM_SIDE_TO_SIDE = {
+    'a cross': [
+        [
+            [4, 0],
+            [4, 3],
+            [0, 3],
+        ],
+        [
+            [6, 0],
+            [6, 3],
+            [10, 3],
+        ],
+        [
+            [4, 8],
+            [4, 5],
+            [0, 5],
+        ],
+        [
+            [6, 8],
+            [6, 5],
+            [10, 5],
+        ],
+    ],
+    'a T': [
+        [
+            [4, 0],
+            [4, 6],
+            [0, 6],
+        ],
+        [
+            [6, 0],
+            [6, 6],
+            [10, 6],
+        ],
+    ],
+};
+for (const [name, lines] of Object.entries(FROM_SIDE_TO_SIDE))
+    test(`${name} from side to side of a wall, erased with its outline, leaves the wall whole`, async () => {
+        const b = await building(),
+            before = shape(b.core);
+        for (const line of lines) await ok(b.core.run('line', { points: line.map(([a, z]) => SIDES.front(a, z)) }));
+        const { id, edges } = b.core.faces().find((f) => f.normal[1] < -0.9 && f.outline.length >= 8);
+        await b.erase(id, edges);
+        assert.deepEqual(shape(b.core), before);
+    });
+
 test('a circle over a side of a rectangle, erased in both its parts, leaves the wall whole', async () => {
     const b = await building(),
         sides = b.whole(),
