@@ -2655,3 +2655,63 @@ Method: Node 22, kernel 0.2.0 as installed, one script, each case run once on a 
 | `transformEntities(box, all faces, scaled 2 along X, { bend: 'fold', imprint: false })` | accepted, volume 2.0 |
 
 The same script also saw rows 1, 4 and 5 (open ring and refused cut with a floor, closed ring and accepted cut without; four corner edges after inset; `ok` with no face at a corner contact) and row 8 (a clone undid 50 of 60 steps, a new model with a 400-step history undid 60 of 60).
+
+## D024: a backdrop for three projections
+
+Method: SketchUp's web viewer, opened on 1 January 2027 with the owner's permission, with one of its public models (a box and a figure, nothing below the ground), and about 50 pictures of it.
+Then the application at commit `9204d8d`, and a trial made from it with `ground.patch`, both built and opened with the sample building in headless Chromium with software rendering. The view was 649 pixels high.
+In the trial one triangle covers the view and takes each pixel's color from its direction of sight. It is drawn first, and the shadow on the ground next, so the model covers both. The axes are cut to the view before they are drawn, with a direction as their far end, and the projection has no far plane.
+Scripts: `ground-horizon.mjs`, `ground-views.mjs` and `ground-depth.mjs`, beside the patch in the evidence folder of D024.
+
+### 1. What SketchUp's viewer shows
+
+| | Perspective | Two-point perspective | Parallel projection |
+| --- | --- | --- | --- |
+| Ground and sky | The horizon at eye level, also with the eye below the ground. One tone of ground, and a sky that darkens upward | The same. The horizon moves with the picture | One tone: ground when looking down, sky when looking up, also by half a degree. In a level view they meet at height zero |
+| The model below or behind the ground | Never hidden | Never hidden | Never hidden |
+| Axes | To their vanishing points, dotted on the negative side, hidden by the model only | The same | Out of the view |
+| Standard views | Turn the camera and keep the projection | Return to perspective | Turn the camera and keep the projection |
+| Iso | 19.5° down, from the nearest of eight corners, four of them below the ground | Returns to perspective | The green axis at 30.0°, so 35.3° down |
+
+- **Iso's tilt** was read from the row of the horizon at a field of view of 90° and of 100°: 19.46° and 19.47°. That is the direction (1, 1, -0.5).
+- **Two-point** makes the eye level where it stands. From above, the model then leaves the picture. Pan moves the picture, zoom keeps the projection, and orbiting returns to perspective.
+- **Shadows** have switches for faces, ground and edges, and sliders for time, date, light and dark. The shadow on the ground shows only from above.
+- **Field of view** is a slider from 1° to 120°, and starts at 35°.
+
+Left out of the design: the sliders for light and dark, because tokens set the tones, shadows of loose edges, and fog.
+
+### 2. Where the ground ends
+
+`node ground-horizon.mjs` looked straight ahead from 85 m beside the origin, so the true horizon is the middle, 324.5.
+
+| Height of the eye | Edge of the ground today | In the trial |
+| --- | --- | --- |
+| 2 m under the ground | No ground | Row 325 |
+| 1.7 m | Row 330 | Row 325 |
+| 30 m | Row 415 | Row 325 |
+| 300 m and 3,000 m | Not in the picture, because the ground ends below it | Row 325 |
+
+### 3. The trial in each projection
+
+`node ground-views.mjs` draws a cellar beside the house with the application's own tools, and makes 16 pictures.
+
+| View | Seen |
+| --- | --- |
+| The cellar, in all three projections | In full view, with its own colors. No stripes where a floor lies on the ground |
+| 1 km and 5 km away | Ground and axes to every edge of the picture. Today a disc's edge crosses it at 1 km, and at 4.9 km the far plane cuts everything but two short pieces of axes |
+| Front, in parallel | Sky and ground meet at height zero. Half a degree down, all is ground |
+| Two-point, tilts of 20° and 30° | Upright lines upright, and the model in its place |
+| Two-point, tilts of 45° and 60° | The model looks stretched, and at 60° it leaves the picture |
+
+### 4. Without a far plane
+
+`node ground-depth.mjs` repeated section 1 of D020 with its rule for the near plane.
+
+| Distance | Far plane just behind the slabs | No far plane |
+| --- | --- | --- |
+| 170 m | 0.29% | 0.29% |
+| 300 m | 0.27% | 0.27% |
+| 1,000 m | 0.28% | 0.28% |
+| 6,200 m | 0.27% | 0.27% |
+
+Limits: one model in the viewer and one in the trial, one computer, software rendering only. Speed was not measured.

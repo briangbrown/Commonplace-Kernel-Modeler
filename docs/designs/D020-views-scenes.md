@@ -12,7 +12,8 @@
 ## Summary
 
 In parallel projection, one click away, Front, Top and the other straight-on views are true elevations and plans.
-One camera module serves drawing, picking and snapping in both projections, for models from 20 mm to several kilometers.
+In two-point perspective, upright lines stay upright.
+One camera module serves drawing, picking and snapping in all three projections, for models from 20 mm to several kilometers.
 A person can stand in a room, look around and walk through the building.
 A *scene* saves a view with its visible tags and display style, later its section and sun, and one key brings it back.
 The site gets a position and a north angle, which place imported files and, with a date and time, the sun.
@@ -27,7 +28,7 @@ The site gets a position and a north angle, which place imported files and, with
 ## Goals
 
 1. In parallel projection, equal lengths across the view draw equal at any depth.
-2. Every tool, snap and camera gesture works the same in both projections.
+2. Every tool, snap and camera gesture works the same in every projection.
 3. A 20 mm part and a 3 by 2 km site each fill the view, and a 10 mm slab does not flicker when seen from outside the model.
 4. A person can stand in a room and walk to the next, by pointer or by keyboard.
 5. A scene returns the same view on another machine.
@@ -47,7 +48,7 @@ Fit and the 35° field of view stay, and a new document opens in perspective.
 
 ### One camera
 
-**Decision: the camera is one plain value in the session, the same in both projections, and one module turns it into rays and pixels.**
+**Decision: the camera is one plain value in the session, the same in every projection, and one module turns it into rays and pixels.**
 
 ```mermaid
 flowchart LR
@@ -66,12 +67,13 @@ flowchart LR
 // client/session
 interface Camera {
   target: Vec3                 // the point looked at, at the middle of the view: meters, in the root's frame
-  yaw: number; pitch: number   // radians: heading about Z, and tilt down from level
+  yaw: number; pitch: number   // radians: heading about Z, and tilt down from level, which is 0 in two-point
   height: number               // meters of model from the top to the bottom of the view, at the target
-  projection: "perspective" | "parallel"
+  projection: "perspective" | "two-point" | "parallel"
   fieldOfView: number          // radians, top to bottom; kept while the view is parallel
+  shift?: [number, number]     // two-point only: how far the target lies right of and above the level line of sight, in heights
 }
-// The eye stands height / (2 · tan(fieldOfView / 2)) in front of the target.
+// The eye stands height / (2 · tan(fieldOfView / 2)) in front of the target, in two-point also off to the side by the shift.
 
 // client/view/camera: pure functions of a Camera, a viewport size and the model's box. Loads in Node.
 interface ViewMapping {
@@ -84,8 +86,8 @@ interface ViewMapping {
 ```
 
 - `ray`, `project` and `eye` are the `view` that [D014](D014-inference-guides.md)'s snaps read, and `eye` feeds `occluded` in [D007](D007-performance.md). No other module knows the projection.
-- When the projection changes, what lies at the target keeps its size on screen.
-- After each gesture the target moves to the depth of the point that was under the pointer.
+- Into and out of parallel, what lies at the target keeps its size on screen.
+- After each gesture the target takes the depth of the point that was under the pointer.
 - [D012](D012-storage.md) remembers the camera per browser, and one in the earlier form is converted.
 
 ### Projection and standard views
@@ -96,12 +98,13 @@ interface ViewMapping {
 | --- | --- | --- |
 | Front, Back, Left, Right, Top, and a new Bottom | Square to the model's axes | A true elevation or plan |
 | Look at Face | Square to the selected flat face | The true elevation of a wall at any angle |
-| Iso | From the nearest corner, the right one of two equally near, 28.6° down as today | 35.3° down: a true isometric, with one scale on all axes |
+| Iso | From the nearest of the model's eight corners, the right one of two equally near, at a tilt of 19.5° | A tilt of 35.3°: a true isometric, with one scale on all axes |
 
-- A button always shows the projection, and changes it without turning the camera. Iso again then gives its other angle.
+- A button always shows the projection and offers all three. Going to parallel and back never turns the camera, and Iso again gives the other tilt.
+- **Two-point.** Upright lines stay upright. The eye looks level from where it is, and the picture moves to keep its middle. From a tilt above 30° the eye first comes down to 30°, since steeper views look stretched. Pan moves the picture, and turning the view returns to perspective.
 - A parallel view cuts nothing away. Looking inside takes Hide (D016) or a section plane (D017).
 - Where the ground is seen edge-on, as in Front, a click in empty space lands on an upright plane facing the viewer (D014's last rank), where Rectangle and Circle draw.
-- Once north is set, each elevation adds the side it shows, as in "Front (south)" (D021).
+- The view's name stands at the top left until the camera turns. Once north is set, an elevation adds its side, as in "Front (south)" (D021).
 
 ### Range and limits
 
@@ -110,23 +113,22 @@ interface ViewMapping {
 | | Today | Rule |
 | --- | --- | --- |
 | Near plane, perspective | 0.05 m | Half the distance from the eye to the model's box or down to the ground, whichever is nearer, and less in a wide view. At least a tenth of the distance to the target, or 0.1 m if that is less. |
-| Far plane, perspective | 4,000 m | Beyond the model and the ground |
-| Range, parallel | None | The visible model, and the ground in view to a depth of 10 km |
+| Far plane, perspective | 4,000 m | None, so nothing is cut off |
+| Range, parallel | None | The visible model |
 | Closest zoom | Eye 0.08 m from a surface | A view 2 mm high, or 1,000 steps of single precision where that is more: 6 cm at 1 km from the origin, 1 m at 10 km |
 | Farthest zoom | 3,000 m | 50 times the size of the visible model |
 | Fit | A sphere of at least 0.5 m | The corners of the visible model's box, at any size |
 
-Measured ([measurements](../reviews/2026-12/measurements.md)) with slabs of 10, 20 and 50 mm, from 170 m to 6.2 km: today's near plane drew 21% to 77% of the pixels wrong, these rules 0.3%, the least the test can show, in either projection.
-Inside the model's box 0.1 m held to 100 m, the farthest tried.
+Measured ([measurements](../reviews/2026-12/measurements.md)) on thin slabs from 170 m to 6.2 km: today's near plane drew 21% to 77% of the pixels wrong, these rules 0.3%, the least the test can show.
 
 ### Moving between views
 
 **Decision: a jump to another view moves the camera in 250 ms, and at once when the system asks for reduced motion.**
 
-- Any key or pointer input ends the move at its goal.
+- Any key or click ends the move at its goal.
 - **Previous View and Next View** step through the last 32 views of the session. A jump, a drag, or a run of wheel turns less than half a second apart is one step. Undo never moves the camera.
 - **Zoom to Selection** fits what is selected, or the model when nothing is. **Zoom In** and **Zoom Out** act about the middle of the view.
-- **Field of View** takes an angle from 10° to 100°.
+- **Field of View** takes an angle from 10° to 100°, in both perspectives.
 
 ### Inside a building
 
@@ -138,11 +140,11 @@ Inside the model's box 0.1 m held to 100 m, the farthest tried.
 | Look Around | A drag turns the view about the eye. | Arrows |
 | Walk | A drag walks: farther is faster. The eye follows floors, ramps and stairs, up steps of at most 0.5 m. | Up and Down walk, Left and Right turn |
 
-- Walk stops 0.3 m from a surface. Alt walks through it, for a closed door.
+- Walk stops 0.3 m from a surface. Alt walks through it.
 - Three picks a step, at the knee, the eye and the floor, find walls and floors, at 0.02 ms each (D007).
 - A typed length sets the eye's height, and an angle typed with its mark, `60°`, the field of view.
 - Position Camera uses perspective and at least 60°: at 35° only 2.5 m of a wall's height shows from 4 m away.
-- Rows of [D015](D015-modeling-tools.md)'s tool table, they pause the active tool as its other camera tools do.
+- They pause the active tool, as [D015](D015-modeling-tools.md)'s other camera tools do.
 
 ### Site: origin and north
 
@@ -160,9 +162,9 @@ Inside the model's box 0.1 m held to 100 m, the farthest tried.
 "site.north": number   // radians: true north, clockwise from the green axis seen from above. Absent: 0
 ```
 
-- **Why 10 km.** Display positions are single precision, with steps of 1 mm at 10 km. The kernel is not the limit: a wall with a window and a round hole kept its volume within 4e-9 m³ at 5,200 km (measured).
-- **Imports.** [D028](D028-interoperability.md)'s readers place content by `survey`. If a file lies beyond 10 km and no survey is set, its lower corner, rounded down to 100 m, becomes the survey origin, with a notice. A second file from that survey then lines up.
-- **Models already far away.** A notice, `view.far-from-origin`, offers Move Near Origin. A new command, `moveModel { by }`, moves everything in the root by whole meters, locked objects included, and corrects `survey`, in one undo step. The kernel's `move` took 0.2 s on 2,400 faces in one definition and kept every id (measured).
+- **Why 10 km.** Display positions are single precision, with steps of 1 mm at 10 km. The kernel is not the limit: a wall kept its volume within 4e-9 m³ at 5,200 km (measured).
+- **Imports.** [D028](D028-interoperability.md)'s readers place content by `survey`. If a file lies beyond 10 km and no survey is set, its lower corner, rounded down to 100 m, becomes the survey origin, with a notice, so a second file lines up.
+- **Models already far away.** A notice, `view.far-from-origin`, offers Move Near Origin. A new command, `moveModel { by }`, moves everything in the root by whole meters, locked objects included, and corrects `survey`, in one undo step. The kernel's `move` took 0.2 s on 2,400 faces and kept every id (measured).
 - **North** is typed, or taken from two clicked points. It can differ from the survey's north.
 
 ### Scenes
@@ -174,7 +176,7 @@ Inside the model's box 0.1 m held to 100 m, the farthest tried.
 // matrix, rigid: origin at the camera's target, X to the right, Y up the view, Z toward the viewer.
 interface SceneData {
   order: number                // place in the list; equal numbers sort by id
-  view?: { height: number; projection: "perspective" | "parallel"; fieldOfView: number }
+  view?: Pick<Camera, "height" | "projection" | "fieldOfView" | "shift">
   hiddenTags?: Id[]            // every other tag shows
   style?: StyleChoice          // D024
   sections?: Id[]              // the active section planes, D017
@@ -184,9 +186,9 @@ interface SceneData {
 // Commands: addScene, changeScene, eraseScene. The last is refused while a sheet shows the scene (D021).
 ```
 
-- **Panel.** A row of [D022](D022-interface-shell.md)'s panel table: add, show, update, rename, reorder, erase, and choose what a scene keeps. Page Up and Page Down, proposed keys, show the previous and next scene.
-- **Tags.** `hiddenTags` becomes [D016](D016-objects.md)'s `ViewFilter`, in place of the tags' own state. While it applies, the Tags panel changes this filter, not the tags. A button in the path bar, "Scene: Ground floor", says so and leaves the scene.
-- **Update.** A scene changes only through Update, and is marked when the view has moved on.
+- **Panel.** A row of [D022](D022-interface-shell.md)'s panel table: add, show, update, rename, reorder, erase, and choose what a scene keeps. Page Up and Page Down show the previous and next scene.
+- **Tags.** `hiddenTags` becomes [D016](D016-objects.md)'s `ViewFilter`. While it applies, the Tags panel changes this filter, not the tags. A button in the path bar, "Scene: Ground floor", leaves the scene.
+- **Update.** Only Update changes a scene. It is marked when the view has moved on.
 - **References.** Erasing a tag or a section plane takes its id out of every scene, in the same step. A tag made later shows in earlier scenes until they are updated.
 - **Opening a document** shows the view this browser remembers, else the first scene, else Iso, fitted.
 - **Sheets.** D021 can place a scene on a sheet at a scale, which replaces `height`.
@@ -205,23 +207,24 @@ function sunAt(place: Place, north: number, date: string, time: string):
   { azimuth: number; altitude: number; direction: Vec3 }   // radians; direction in the model's axes, toward the sun
 ```
 
-- **Own formula, about 15 lines.** Over 100,000 random places and times from 1950 to 2100 it stayed within 0.015° of an astronomy library (measured). The sun's disc is 0.5° wide.
-- **Place.** The user picks a city from the public-domain time-zone list (312 rows, 3.6 kB compressed), or types latitude and longitude and takes the nearest city's zone or another. No service is asked, and `_headers` switches the browser's own location off.
-- **Panel "Sun and site".** Place, north with a compass, date with buttons for the 21st of March, June, September and December, and a slider from sunrise to sunset. It shows the clock's offset, such as "UTC+2", and says when the sun is down.
+- **Own formula, about 15 lines.** Over 100,000 random places and times from 1950 to 2100 it stayed within 0.015° of an astronomy library (measured).
+- **Place.** The user picks a city from the public-domain time-zone list (312 rows, 3.6 kB compressed), or types latitude, longitude and a zone. No service is asked, and `_headers` switches the browser's own location off.
+- **Panel "Sun and site".** Place, north with a compass, date with buttons for the 21st of March, June, September and December, and a slider from sunrise to sunset. It shows the clock's offset, "UTC+2", and says when the sun is down.
 
 ## Decisions
 
-Not verified: what these rows and the tool names assume about SketchUp.
-Row 2 follows its users' forum ([corner](https://forums.sketchup.com/t/camera-vs-standard-views/232256), [angle](https://forums.sketchup.com/t/iso-views-how-useful/119018/6)).
+Rows 2 and 7 follow SketchUp's own web viewer ([measurements](../reviews/2026-12/measurements.md#d024-a-backdrop-for-three-projections)).
+Not verified: what the other rows assume about SketchUp.
 
 | # | Decision | Why | Rejected alternative |
 | --- | --- | --- | --- |
-| 1 | One camera value, a target and a height, for both projections | Changing projection is one field, and scenes store the same numbers. | Two cameras kept in step. |
-| 2 | No standard view changes the projection, and Iso goes to the nearest corner. | The owner chose SketchUp's behavior (D000 rule 3). | Straight-on views that switch to parallel by themselves (VIS-2). Iso's true angle in perspective too. |
-| 3 | The depth range follows the model. | It needs nothing special of the device. | A reversed depth buffer (VIS-10): it passed the same test, but needs a browser extension and, by its arithmetic, a floating-point buffer. |
+| 1 | One camera value, a target and a height, for every projection | Scenes store the same numbers. | Two cameras kept in step. |
+| 2 | No standard view goes to or from parallel, and Iso takes SketchUp's corners and tilts. | The owner chose SketchUp's behavior (D000 rule 3). | Straight-on views that switch to parallel by themselves (VIS-2). One tilt for both. |
+| 3 | The depth range follows the model. | It needs nothing special of the device. | A reversed depth buffer (VIS-10): it passed the same test, but needs a browser extension. |
 | 4 | Geometry stays near the origin, and the survey position is a setting. | Display is single precision (FEAT-16). | Survey coordinates in the geometry, with the display shifted to hide it. |
 | 5 | Showing a scene changes only the session. A scene keeps hidden tags, not hidden objects. Departs from SketchUp, where it changes the model's tags. | Scenes work in read-only documents, and undo holds only edits. | Changing the tags' own state. |
 | 6 | Our own sun formula and a city list | Small, exact enough and offline. | A library. A place search over the network (owner decision 2). |
+| 7 | Two-point moves the picture. | The model stays in view. | Only leveling the eye, as SketchUp does: from above, the model leaves the picture. |
 
 ## Cross-cutting effects
 
@@ -229,27 +232,27 @@ Row 2 follows its users' forum ([corner](https://forums.sketchup.com/t/camera-vs
 | --- | --- |
 | File format | The type `scene` and the two `site` settings go into [D011](D011-file-format.md)'s open places, so earlier releases keep them. |
 | Performance | A camera change does no work on the model, so D007's orbit budget holds. |
-| Security and privacy | A place and survey coordinates tell where a project is. They are written only when set, and the privacy page ([D008](D008-security-privacy.md)) names them. |
+| Security and privacy | A place and survey coordinates tell where a project is. The privacy page ([D008](D008-security-privacy.md)) names them. |
 | Accessibility | Every view and walk works from the keyboard. [D025](D025-accessibility-i18n.md) announces the scene shown. |
 | Help and documentation | The user guide explains views, walking, scenes and sun. The [glossary](../glossary.md) gains scene and survey origin. |
-| Tests | The camera module and the sun run in Node, the sun against stored reference values. Each tool's scenario also runs in parallel, and the test hook's `session()` gains the camera. |
-| Kernel | `move`: experimental, stable by 2027-Q2. Verified here on 2,400 flat faces and one round hole. Without it, the notice offers no move. |
+| Tests | The camera module and the sun run in Node, the sun against stored reference values. Each tool's scenario also runs in the other two projections, and the test hook's `session()` gains the camera. |
+| Kernel | `move`: experimental, stable by 2027-Q2. Without it, the notice offers no move. |
 
 ## Risks
 
 | Risk | Response |
 | --- | --- |
 | Not verified: depth on a real graphics processor. | D006-5's hand check gains the thin slab. |
-| Not verified: time-zone answers in a browser. Checked in Node. | The panel shows the offset it used. |
+| Time-zone answers are checked in Node only. | The panel shows the offset it used. |
 | Not verified: how walking feels, and its cost in a browser. | D020-6 is tried on the sample house before it ships. |
 
 ## Work items
 
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
-| D020-1 | The camera value and the camera module, for both projections; drawing, picking, snapping and gestures use it | 3 | M | D002-8, D002-9, D012-10 | In Node 1,000 points pass through `project` and `ray` and return in both projections, and every camera scenario passes unchanged. |
-| D020-2 | Parallel projection: button, Iso at the nearest corner, Bottom, Look at Face, drawing in an upright view | 3 | M | D020-1, D002-10 | In parallel, the sample's ridge and eaves have equal length in Top view, and the axes one scale in Iso from each corner. No standard view changes the projection, each tool's scenario passes in parallel, and a rectangle drawn in empty space in Front stands upright. |
-| D020-3 | Depth range, zoom limits and fit from the model's size | 3 | M | D020-1 | BUG-12's site and 20 mm cube each fill the view, VIS-10's slab shows no blue pixel at 170 m, and from eye level 100 m away the ground is whole. |
+| D020-1 | The camera value and the camera module, for all three projections; drawing, picking, snapping and gestures use it | 3 | M | D002-8, D002-9, D012-10 | In Node 1,000 points pass through `project` and `ray` and return in each projection, and every camera scenario passes unchanged. |
+| D020-2 | Parallel and two-point: button, Iso at the nearest corner, Bottom, Look at Face, the view's name, drawing in an upright view | 3 | M | D020-1, D002-10, D024-12 | In parallel, the sample's ridge and eaves have equal length in Top view, and the axes one scale in Iso from each corner. In two-point every upright edge is upright to a tenth of a pixel. Each tool's scenario passes in both, and a rectangle drawn in empty space in Front stands upright. |
+| D020-3 | Depth range, zoom limits and fit from the model's size | 3 | M | D020-1, D024-12 | BUG-12's site and 20 mm cube each fill the view, and VIS-10's slab shows no blue pixel at 170 m. |
 | D020-4 | Moves between views, Previous and Next View, Zoom to Selection, Field of View | 3 | M | D020-2, D020-3 | Previous View returns the exact camera after a jump, a drag and a run of wheel turns, and with reduced motion a jump takes one frame. |
 | D020-5 | Site settings, the far-from-origin notice, `moveModel`, north from two points | 3 | M | D004-6, D009-4, D010-7, D011-8, D022-5 | FEAT-16's wall, moved near the origin, shows its thickness, its corners keep their survey coordinates, and undo restores it. |
 | D020-6 | Position Camera, Look Around and Walk | 3 | M | D020-4, D007-4, D013-6, D015-3 | By keyboard alone a test climbs the sample's porch, enters by the door and stops at the back wall. |

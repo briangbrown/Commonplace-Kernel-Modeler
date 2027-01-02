@@ -53,7 +53,7 @@ These findings are addressed, but not in the way the review recommended.
 | A11Y-9 | [D024](D024-visual-design-rendering.md) | One axis palette with letters, and no alternative palette (decision 5). |
 | VIS-1 | [D024](D024-visual-design-rendering.md) | Three lights replace the suggested values, which would have left two walls equal. |
 | VIS-5 | [D024](D024-visual-design-rendering.md) | The style in use is session state. A scene saves it. |
-| VIS-9 | [D024](D024-visual-design-rendering.md) | Buried parts show faintly through the ground, not as dashed lines (decision 6). |
+| VIS-9 | [D024](D024-visual-design-rendering.md) | The ground hides nothing, as in SketchUp, so buried parts stay in full view (decision 6). |
 | VIS-11 | [D024](D024-visual-design-rendering.md) | Outlines come from the line shader, not from a second drawing pass (decision 2). |
 | VIS-17 | [D024](D024-visual-design-rendering.md) | Blue marks both the Z axis and selection. Form tells them apart. |
 | KB-2 | [D028](D028-interoperability.md) | Pictures and PDF come first, because tracing needs no kernel work (decision 1). |
