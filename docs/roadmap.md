@@ -16,11 +16,12 @@ The order of work.
 | [0 Safe ground](#phase-0-safe-ground) | No known way to lose work. Every merge is tested before it deploys. | 48 | 20 S, 27 M, 1 L, 0 XL |
 | [1 Foundations](#phase-1-foundations) | A typed, layered codebase with one write path. Structure changes; behavior does not. | 60 | 12 S, 43 M, 5 L, 0 XL |
 | [2 Durable documents](#phase-2-durable-documents) | Documents with identity, nesting and settings, a versioned format, safe storage. | 39 | 9 S, 27 M, 3 L, 0 XL |
-| [3 Fluent modeling](#phase-3-fluent-modeling) | Everyday modeling is precise, fast, organized, discoverable and accessible. | 97 | 14 S, 57 M, 26 L, 0 XL |
-| [4 Project work](#phase-4-project-work) | A real project can be modeled, documented, exchanged and reviewed. | 37 | 0 S, 8 M, 28 L, 1 XL |
+| [3 Fluent modeling](#phase-3-fluent-modeling) | Everyday modeling is precise, fast, organized, discoverable and accessible. | 95 | 14 S, 55 M, 26 L, 0 XL |
+| [4 Project work](#phase-4-project-work) | A real project can be modeled, documented, exchanged and reviewed. | 30 | 0 S, 5 M, 24 L, 1 XL |
 | [5 Open platform](#phase-5-open-platform) | Programs drive Plumbline through a stable API. | 11 | 0 S, 0 M, 9 L, 2 XL |
 | [6 Working together](#phase-6-working-together) | People share, comment and keep versions. | 12 | 0 S, 0 M, 9 L, 3 XL |
-| | **Total** | 304 | 55 S, 162 M, 81 L, 6 XL |
+| [7 Paper and converters](#phase-7-paper-and-converters) | Drawings on paper, and files of other programs. | 12 | 0 S, 6 M, 5 L, 1 XL |
+| | **Total** | 307 | 55 S, 163 M, 82 L, 7 XL |
 
 ## Phase 0: Safe ground
 
@@ -200,7 +201,7 @@ Documents with identity, nesting and settings, a versioned format, safe storage.
 
 Everyday modeling is precise, fast, organized, discoverable and accessible.
 
-**Exit test.** The sample house is traced from a scaled image, edited inside with nesting, hide and tags, and exported as a 1:100 elevation. Budgets hold at the House reference model, heap growth excepted (D007). Every action works from the keyboard. Help ships with the app.
+**Exit test.** The sample house is traced from a scaled image, edited inside with nesting, hide and tags, and exported as a picture of its front at 1:100. Budgets hold at the House reference model, heap growth excepted (D007). Every action works from the keyboard. Help ships with the app.
 
 | Order | Work item | Deliverable | Size | After | Issue |
 | --- | --- | --- | --- | --- | --- |
@@ -251,7 +252,7 @@ Everyday modeling is precise, fast, organized, discoverable and accessible.
 | 192 | [D023-1](designs/D023-touch-pen-trackpad.md#work-items) | The input layer for all devices, with a recorder and stored sequences. Takes over D001-8's touch rules. | M | D015-3, D020-1, D005-8 | [#228](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/228) |
 | 193 | [D023-2](designs/D023-touch-pen-trackpad.md#work-items) | Trackpad: pinch, the `scroll` preference and its notice, camera while O or H is held | M | D023-1, D022-5, D009-4 | [#229](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/229) |
 | 194 | [D023-3](designs/D023-touch-pen-trackpad.md#work-items) | Double-clicks by the browser's count, and wider limits for taps | S | D023-1, D015-4 | [#230](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/230) |
-| 195 | [D028-1](designs/D028-interoperability.md#work-items) | Format table, `look`, `import`, the runner's new jobs, loss reports, today's exports as rows; requests filed; wrapper checks in the register, with probes | L | D008-7, D009-4, D029-1, D003-9 | [#231](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/231) |
+| 195 | [D028-1](designs/D028-interoperability.md#work-items) | Format table, the runner's new jobs, loss reports, today's exports as rows, wrapper checks with probes, requests | L | D008-7, D009-4, D029-1, D003-9 | [#231](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/231) |
 | 196 | [D028-2](designs/D028-interoperability.md#work-items) | Reference content: object, commands, drawing, snaps, Set Scale; pictures by dialog, drop and paste | L | D028-1, D010-7, D010-8, D011-8, D014-1 | [#232](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/232) |
 | 197 | [D028-3](designs/D028-interoperability.md#work-items) | PDF pages: page, area and drawing scale | M | D028-2, D006-6 | [#233](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/233) |
 | 198 | [D024-1](designs/D024-visual-design-rendering.md#work-items) | Token table, CSS variables, contrast test, lint pattern; axis, field and text colors corrected | M | D002-11, D005-7 | [#234](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/234) |
@@ -286,67 +287,58 @@ Everyday modeling is precise, fast, organized, discoverable and accessible.
 | 227 | [D018-6](designs/D018-materials.md#work-items) | Colors handed to kernel writers, with the new register row and probe | S | D018-3, D003-9 | [#263](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/263) |
 | 228 | [D028-4](designs/D028-interoperability.md#work-items) | STEP and STL exports rebuilt, with round-trip tests | L | D028-1, D010-6, D016-3, D018-6, D009-8 | [#264](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/264) |
 | 229 | [D015-8](designs/D015-modeling-tools.md#work-items) | Mirror, first step | M | D015-4, D010-9, D016-6, D028-4 | [#265](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/265) |
-| 230 | [D021-2](designs/D021-drawings-output.md#work-items) | `LineDrawing`: full size, outlines, colors, limits, its register row and probe; requests filed | M | D018-6, D020-1, D028-1 | [#266](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/266) |
-| 231 | [D021-3](designs/D021-drawings-output.md#work-items) | `Page`, the PDF and SVG module, and the font with its license | M | D021-2, D006-6 | [#267](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/267) |
-| 232 | [D021-4](designs/D021-drawings-output.md#work-items) | Export View: dialog, scales, paper, caption, scale bar | M | D021-3, D013-5, D016-3, D020-2, D022-3, D024-6 | [#268](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/268) |
-| 233 | [D021-5](designs/D021-drawings-output.md#work-items) | Flat pattern renamed, its scale printed, approximate pieces marked | S | D021-3 | [#269](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/269) |
-| 234 | [D015-7](designs/D015-modeling-tools.md#work-items) | Offset on lines, Thickness, Revolve, Round, Push/Pull to the next face | L | D015-4, D003-7, D007-7, D021-5 | [#270](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/270) |
-| 235 | [D027-11](designs/D027-documentation-system.md#work-items) | Action, tool and snap reference pages; guide pictures from scenarios | M | D027-7, D014-1, D015-3, D022-2 | [#271](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/271) |
-| 236 | [D026-2](designs/D026-help-onboarding.md#work-items) | Gesture table with today's rows, its completeness test, and its rows in the tool page | M | D015-3, D014-4, D022-2, D023-1, D027-11 | [#272](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/272) |
-| 237 | [D026-3](designs/D026-help-onboarding.md#work-items) | Shortcut sheet | M | D026-1, D026-2, D022-6 | [#273](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/273) |
-| 238 | [D026-4](designs/D026-help-onboarding.md#work-items) | Instructor panel. Replaces D022-3's More button. | M | D026-2, D022-4, D009-4, D013-6 | [#274](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/274) |
-| 239 | [D026-6](designs/D026-help-onboarding.md#work-items) | Topics: F1, "Learn more", pages in Search, the topic test | M | D026-4, D026-5, D022-7, D009-3 | [#275](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/275) |
-| 240 | [D026-7](designs/D026-help-onboarding.md#work-items) | Walk-through, its offer and its scenario | M | D026-4, D005-8, D012-3, D016-2, D022-5, D024-5, D025-3 | [#276](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/276) |
-| 241 | [D027-12](designs/D027-documentation-system.md#work-items) | User guide, first edition | L | D027-11, D012-9, D013-7, D014-4, D016-4, D021-4, D028-2 | [#277](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/277) |
-| 242 | [D026-10](designs/D026-help-onboarding.md#work-items) | Topics for the messages above, and a trial with two newcomers | S | D026-3, D026-6, D026-7, D027-12 | [#278](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/278) |
-| 243 | [D019-1](designs/D019-annotations-quantities.md#work-items) | The measuring module behind `summary` and `measure`, and the corrected info panel | M | D029-1, D007-8, D010-9, D013-4, D016-4, D022-9 | [#279](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/279) |
-| 244 | [D031-5](designs/D031-agents.md#work-items) | `outline` as the first tool, and pictures of files | M | D031-3, D020-1, D025-8 | [#280](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/280) |
+| 230 | [D021-9](designs/D021-drawings-output.md#work-items) | Export Picture: format, size, scale, style, axes, ground and background; one for each scene | M | D013-5, D020-2, D020-7, D022-3, D024-6, D028-1 | [#299](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/299) |
+| 231 | [D021-5](designs/D021-drawings-output.md#work-items) | Flat pattern renamed, its scale printed, approximate pieces marked | S | D028-1 | [#269](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/269) |
+| 232 | [D015-7](designs/D015-modeling-tools.md#work-items) | Offset on lines, Thickness, Revolve, Round, Push/Pull to the next face | L | D015-4, D003-7, D007-7, D021-5 | [#270](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/270) |
+| 233 | [D027-11](designs/D027-documentation-system.md#work-items) | Action, tool and snap reference pages; guide pictures from scenarios | M | D027-7, D014-1, D015-3, D022-2 | [#271](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/271) |
+| 234 | [D026-2](designs/D026-help-onboarding.md#work-items) | Gesture table with today's rows, its completeness test, and its rows in the tool page | M | D015-3, D014-4, D022-2, D023-1, D027-11 | [#272](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/272) |
+| 235 | [D026-3](designs/D026-help-onboarding.md#work-items) | Shortcut sheet | M | D026-1, D026-2, D022-6 | [#273](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/273) |
+| 236 | [D026-4](designs/D026-help-onboarding.md#work-items) | Instructor panel. Replaces D022-3's More button. | M | D026-2, D022-4, D009-4, D013-6 | [#274](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/274) |
+| 237 | [D026-6](designs/D026-help-onboarding.md#work-items) | Topics: F1, "Learn more", pages in Search, the topic test | M | D026-4, D026-5, D022-7, D009-3 | [#275](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/275) |
+| 238 | [D026-7](designs/D026-help-onboarding.md#work-items) | Walk-through, its offer and its scenario | M | D026-4, D005-8, D012-3, D016-2, D022-5, D024-5, D025-3 | [#276](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/276) |
+| 239 | [D027-12](designs/D027-documentation-system.md#work-items) | User guide, first edition | L | D027-11, D012-9, D013-7, D014-4, D016-4, D021-9, D028-2 | [#277](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/277) |
+| 240 | [D026-10](designs/D026-help-onboarding.md#work-items) | Topics for the messages above, and a trial with two newcomers | S | D026-3, D026-6, D026-7, D027-12 | [#278](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/278) |
+| 241 | [D019-1](designs/D019-annotations-quantities.md#work-items) | The measuring module behind `summary` and `measure`, and the corrected info panel | M | D029-1, D007-8, D010-9, D013-4, D016-4, D022-9 | [#279](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/279) |
+| 242 | [D031-5](designs/D031-agents.md#work-items) | `outline` as the first tool, and pictures of files | M | D031-3, D020-1, D025-8 | [#280](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/280) |
 
 ## Phase 4: Project work
 
 A real project can be modeled, documented, exchanged and reviewed.
 
-**Exit test.** A sample project yields dimensioned plans, sections and elevations on sheets, round-trips its exchange formats, and can be reviewed on a tablet.
+**Exit test.** A sample project is cut open, dimensioned and shown in pictures, round-trips its exchange formats, and can be reviewed on a tablet.
 
 | Order | Work item | Deliverable | Size | After | Issue |
 | --- | --- | --- | --- | --- | --- |
-| 245 | [D016-9](designs/D016-objects.md#work-items) | Copy and paste between documents and tabs | L | D016-7, D011-8, D008-7 | [#281](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/281) |
-| 246 | [D016-10](designs/D016-objects.md#work-items) | Save and insert components, and the library shelf | L | D016-9, D012-7 | [#282](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/282) |
-| 247 | [D016-11](designs/D016-objects.md#work-items) | Openings that cut their wall and repeat with it, beginning with a breakdown | XL | D016-6, D016-10 | [#283](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/283) |
-| 248 | [D017-1](designs/D017-sections.md#work-items) | The section plane, its tool, frame and handle; the clipped view with the moving fill; clicks, snaps, selection and shadows that follow the cut | L | D007-9, D012-10, D014-7, D015-4, D016-3, D020-4, D024-5 | [#284](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/284) |
-| 249 | [D017-2](designs/D017-sections.md#work-items) | Outlines and fill at rest, the cut line, the three snaps, and `cuts` in the display style | L | D017-1, D007-8, D018-3, D024-6 | [#285](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/285) |
-| 250 | [D017-3](designs/D017-sections.md#work-items) | Several planes, the Sections panel, scenes that keep planes, and floor plans from levels | L | D017-2, D016-4, D020-7, D022-4 | [#286](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/286) |
-| 251 | [D017-4](designs/D017-sections.md#work-items) | `cutAway` for drawings, in the runner, with its register row and probe | L | D017-3, D003-9, D008-7, D028-1 | [#287](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/287) |
-| 252 | [D018-7](designs/D018-materials.md#work-items) | Pictures on flat faces: import, limits, drawing, `shift` and `turn` | L | D018-5, D011-8, D008-7 | [#288](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/288) |
-| 253 | [D019-2](designs/D019-annotations-quantities.md#work-items) | The `annotation` type, its commands, the following rule, the `readings` query and the notice | L | D010-7, D011-8, D003-8, D029-1, D009-4, D014-7, D016-1 | [#289](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/289) |
-| 254 | [D019-3](designs/D019-annotations-quantities.md#work-items) | Dimension tool with radius, diameter and strings; drawing, style and visibility | L | D019-2, D024-5, D015-4, D014-4, D016-4 | [#290](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/290) |
-| 255 | [D019-4](designs/D019-annotations-quantities.md#work-items) | Angle Dimension, and slopes as `6:12` | M | D019-3, D013-8 | [#291](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/291) |
-| 256 | [D019-5](designs/D019-annotations-quantities.md#work-items) | Text tool, with values and properties in labels | M | D019-3, D016-8, D018-3 | [#292](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/292) |
-| 257 | [D019-6](designs/D019-annotations-quantities.md#work-items) | Area tool, on faces and on corners, with totals in the panel | M | D019-1, D019-5 | [#293](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/293) |
-| 258 | [D019-7](designs/D019-annotations-quantities.md#work-items) | Schedules: object, `quantities` query, panel | L | D019-6, D022-4 | [#294](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/294) |
-| 259 | [D019-8](designs/D019-annotations-quantities.md#work-items) | CSV export of a schedule | M | D019-7, D028-1 | [#295](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/295) |
-| 260 | [D020-8](designs/D020-views-scenes.md#work-items) | Sun by place, date and time, its panel, and scenes that keep it | L | D020-5, D020-7, D007-9, D024-2 | [#296](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/296) |
-| 261 | [D021-6](designs/D021-drawings-output.md#work-items) | Sheets and placed views: objects, commands, panel, sheet on screen, redrawing | L | D021-4, D010-7, D011-8, D020-7, D022-4 | [#297](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/297) |
-| 262 | [D021-7](designs/D021-drawings-output.md#work-items) | Title block, revisions, north point, Issue | M | D021-6, D012-10, D020-5, D028-2 | [#298](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/298) |
-| 263 | [D021-9](designs/D021-drawings-output.md#work-items) | Pictures by size, style and transparency; placed views as pictures | L | D021-6 | [#299](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/299) |
-| 264 | [D028-5](designs/D028-interoperability.md#work-items) | Exchange files with records, the end-of-file checks with their cut-off cases, the nightly run | M | D028-1, D005-9 | [#300](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/300) |
-| 265 | [D028-6](designs/D028-interoperability.md#work-items) | DXF as linework: layers, units, survey origin, entity limit | L | D028-2, D028-5, D020-5 | [#301](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/301) |
-| 266 | [D021-8](designs/D021-drawings-output.md#work-items) | DXF of a view at true size | M | D021-4, D028-6 | [#302](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/302) |
-| 267 | [D021-10](designs/D021-drawings-output.md#work-items) | Section views, annotations and reference content on drawings | L | D021-6, D021-8, D017-4, D019-4, D019-6 | [#303](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/303) |
-| 268 | [D021-11](designs/D021-drawings-output.md#work-items) | Flat patterns of several objects, with options, SVG and DXF | M | D021-5, D021-8 | [#304](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/304) |
-| 269 | [D028-7](designs/D028-interoperability.md#work-items) | Meshes: STL, OBJ, Collada and glTF | L | D028-2, D028-5, D007-9 | [#305](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/305) |
-| 270 | [D028-8](designs/D028-interoperability.md#work-items) | STEP as components | L | D028-1, D028-5, D016-7 | [#306](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/306) |
-| 271 | [D028-9](designs/D028-interoperability.md#work-items) | Make Edges and Make Solid | L | D028-6, D028-7, D016-7 | [#307](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/307) |
-| 272 | [D028-10](designs/D028-interoperability.md#work-items) | glTF and 3MF exports | L | D028-4, D018-7 | [#308](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/308) |
-| 273 | [D028-11](designs/D028-interoperability.md#work-items) | IFC as context, by level and class | L | D028-7, D016-4, D020-5 | [#309](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/309) |
-| 274 | [D023-4](designs/D023-touch-pen-trackpad.md#work-items) | Fingers: aim and lift, reach, loupe, long press, 44 px controls | L | D023-1, D014-2, D022-8, D024-9 | [#310](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/310) |
-| 275 | [D023-5](designs/D023-touch-pen-trackpad.md#work-items) | Review mode with its layouts, for phones, tablets and a tab without the lock | L | D023-4, D011-8, D012-9, D014-7, D016-4, D017-3, D020-6, D020-7, D021-1, D022-4 | [#311](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/311) |
-| 276 | [D023-6](designs/D023-touch-pen-trackpad.md#work-items) | Touch editing on tablets: touch bar and keypad. Only after owner decision 6. | L | D023-5, D013-7, D014-4, D015-4, D022-3 | [#312](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/312) |
-| 277 | [D023-7](designs/D023-touch-pen-trackpad.md#work-items) | Pen: palm, eraser end, side button, fingers for the view. Only after owner decision 6. | L | D023-6 | [#313](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/313) |
-| 278 | [D015-9](designs/D015-modeling-tools.md#work-items) | Follow Me on arcs and circles | L | D015-1, D015-7 | [#314](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/314) |
-| 279 | [D015-10](designs/D015-modeling-tools.md#work-items) | Array Along Path | L | D015-4, D016-6 | [#315](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/315) |
-| 280 | [D015-11](designs/D015-modeling-tools.md#work-items) | Reversed faces and soft edges | L | D015-4, D010-8, D024-3 | [#316](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/316) |
-| 281 | [D015-12](designs/D015-modeling-tools.md#work-items) | Mirror, second step, once a kernel release has the verb | L | D015-6, D015-8 | [#317](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/317) |
+| 243 | [D016-9](designs/D016-objects.md#work-items) | Copy and paste between documents and tabs | L | D016-7, D011-8, D008-7 | [#281](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/281) |
+| 244 | [D016-10](designs/D016-objects.md#work-items) | Save and insert components, and the library shelf | L | D016-9, D012-7 | [#282](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/282) |
+| 245 | [D016-11](designs/D016-objects.md#work-items) | Openings that cut their wall and repeat with it, beginning with a breakdown | XL | D016-6, D016-10 | [#283](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/283) |
+| 246 | [D017-1](designs/D017-sections.md#work-items) | The section plane, its tool, frame and handle; the clipped view with the moving fill; clicks, snaps, selection and shadows that follow the cut | L | D007-9, D012-10, D014-7, D015-4, D016-3, D020-4, D024-5 | [#284](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/284) |
+| 247 | [D017-2](designs/D017-sections.md#work-items) | Outlines and fill at rest, the cut line, the three snaps, and `cuts` in the display style | L | D017-1, D007-8, D018-3, D024-6 | [#285](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/285) |
+| 248 | [D017-3](designs/D017-sections.md#work-items) | Several planes, the Sections panel, scenes that keep planes, and floor plans from levels | L | D017-2, D016-4, D020-7, D022-4 | [#286](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/286) |
+| 249 | [D018-7](designs/D018-materials.md#work-items) | Pictures on flat faces: import, limits, drawing, `shift` and `turn` | L | D018-5, D011-8, D008-7 | [#288](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/288) |
+| 250 | [D019-2](designs/D019-annotations-quantities.md#work-items) | The `annotation` type, its commands, the following rule, the `readings` query and the notice | L | D010-7, D011-8, D003-8, D029-1, D009-4, D014-7, D016-1 | [#289](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/289) |
+| 251 | [D019-3](designs/D019-annotations-quantities.md#work-items) | Dimension tool with radius, diameter and strings; drawing, style and visibility | L | D019-2, D024-5, D015-4, D014-4, D016-4 | [#290](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/290) |
+| 252 | [D019-4](designs/D019-annotations-quantities.md#work-items) | Angle Dimension, and slopes as `6:12` | M | D019-3, D013-8 | [#291](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/291) |
+| 253 | [D019-5](designs/D019-annotations-quantities.md#work-items) | Text tool, with values and properties in labels | M | D019-3, D016-8, D018-3 | [#292](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/292) |
+| 254 | [D019-6](designs/D019-annotations-quantities.md#work-items) | Area tool, on faces and on corners, with totals in the panel | M | D019-1, D019-5 | [#293](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/293) |
+| 255 | [D019-7](designs/D019-annotations-quantities.md#work-items) | Schedules: object, `quantities` query, panel | L | D019-6, D022-4 | [#294](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/294) |
+| 256 | [D019-8](designs/D019-annotations-quantities.md#work-items) | CSV export of a schedule | M | D019-7, D028-1 | [#295](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/295) |
+| 257 | [D020-8](designs/D020-views-scenes.md#work-items) | Sun by place, date and time, its panel, and scenes that keep it | L | D020-5, D020-7, D007-9, D024-2 | [#296](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/296) |
+| 258 | [D028-5](designs/D028-interoperability.md#work-items) | Exchange files with records, the end-of-file checks with their cut-off cases, the nightly run | M | D028-1, D005-9 | [#300](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/300) |
+| 259 | [D028-6](designs/D028-interoperability.md#work-items) | DXF as linework: layers, units, survey origin, entity limit | L | D028-2, D028-5, D020-5 | [#301](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/301) |
+| 260 | [D028-7](designs/D028-interoperability.md#work-items) | Meshes: STL, OBJ, Collada and glTF | L | D028-2, D028-5, D007-9 | [#305](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/305) |
+| 261 | [D028-8](designs/D028-interoperability.md#work-items) | STEP as components | L | D028-1, D028-5, D016-7 | [#306](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/306) |
+| 262 | [D028-9](designs/D028-interoperability.md#work-items) | Make Edges and Make Solid | L | D028-6, D028-7, D016-7 | [#307](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/307) |
+| 263 | [D028-10](designs/D028-interoperability.md#work-items) | glTF and 3MF exports | L | D028-4, D018-7 | [#308](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/308) |
+| 264 | [D028-11](designs/D028-interoperability.md#work-items) | IFC as context, by level and class | L | D028-7, D016-4, D020-5 | [#309](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/309) |
+| 265 | [D023-4](designs/D023-touch-pen-trackpad.md#work-items) | Fingers: aim and lift, reach, loupe, long press, 44 px controls | L | D023-1, D014-2, D022-8, D024-9 | [#310](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/310) |
+| 266 | [D023-5](designs/D023-touch-pen-trackpad.md#work-items) | Review mode with its layouts, for phones, tablets and a tab without the lock | L | D023-4, D011-8, D012-9, D014-7, D016-4, D017-3, D020-6, D020-7, D021-1, D022-4 | [#311](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/311) |
+| 267 | [D023-6](designs/D023-touch-pen-trackpad.md#work-items) | Touch editing on tablets: touch bar and keypad. Only after owner decision 6. | L | D023-5, D013-7, D014-4, D015-4, D022-3 | [#312](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/312) |
+| 268 | [D023-7](designs/D023-touch-pen-trackpad.md#work-items) | Pen: palm, eraser end, side button, fingers for the view. Only after owner decision 6. | L | D023-6 | [#313](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/313) |
+| 269 | [D015-9](designs/D015-modeling-tools.md#work-items) | Follow Me on arcs and circles | L | D015-1, D015-7 | [#314](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/314) |
+| 270 | [D015-10](designs/D015-modeling-tools.md#work-items) | Array Along Path | L | D015-4, D016-6 | [#315](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/315) |
+| 271 | [D015-11](designs/D015-modeling-tools.md#work-items) | Reversed faces and soft edges | L | D015-4, D010-8, D024-3 | [#316](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/316) |
+| 272 | [D015-12](designs/D015-modeling-tools.md#work-items) | Mirror, second step, once a kernel release has the verb | L | D015-6, D015-8 | [#317](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/317) |
 
 ## Phase 5: Open platform
 
@@ -356,17 +348,17 @@ Programs drive Plumbline through a stable API.
 
 | Order | Work item | Deliverable | Size | After | Issue |
 | --- | --- | --- | --- | --- | --- |
-| 282 | [D029-5](designs/D029-scripting-headless.md#work-items) | Script runs: header, parameters, sealed frame with its policy change, storage pause, limits, Stop; behind a flag until D029-6 | L | D029-2, D004-10, D008-5, D012-5, D013-5 | [#318](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/318) |
-| 283 | [D029-6](designs/D029-scripting-headless.md#work-items) | Scripts panel, with scripts kept on the device | L | D029-5, D022-4, D012-8 | [#319](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/319) |
-| 284 | [D029-7](designs/D029-scripting-headless.md#work-items) | Macros | L | D029-6 | [#320](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/320) |
-| 285 | [D029-8](designs/D029-scripting-headless.md#work-items) | The package and command line, with `run`, and `convert` to each format D028 then writes | L | D029-3, D029-5, D028-4, D006-5 | [#321](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/321) |
-| 286 | [D031-6](designs/D031-agents.md#work-items) | The server in D029's package, no longer experimental. D029-9 waits for this item. | L | D031-4, D031-5, D029-8 | [#322](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/322) |
-| 287 | [D029-9](designs/D029-scripting-headless.md#work-items) | API 1.0: levels settled, examples, guide pages, the promise published | L | D029-7, D029-8, D031-6, D027-12 | [#323](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/323) |
-| 288 | [D031-7](designs/D031-agents.md#work-items) | Connecting a tab, to look only: code, link worker, Agent panel, pictures, `focus`, Stop | L | D031-6, D006-5, D008-5, D022-4 | [#324](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/324) |
-| 289 | [D031-8](designs/D031-agents.md#work-items) | Suggest and Edit in a tab, with one Undo and the user going first | L | D031-7, D024-5, D029-5 | [#325](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/325) |
-| 290 | [D030-1](designs/D030-extensions.md#work-items) | The full design, with a trial of an action, a tool and a converter | L | D029-9 | [#326](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/326) |
-| 291 | [D030-2](designs/D030-extensions.md#work-items) | Installing, powers, frames, registry and own data; actions, styles and preferences | XL | D030-1, D012-8, D022-5, D024-6 | [#327](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/327) |
-| 292 | [D030-3](designs/D030-extensions.md#work-items) | Tools, panels and converters, with the guide for authors | XL | D030-2, D015-3, D022-4, D028-7 | [#328](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/328) |
+| 273 | [D029-5](designs/D029-scripting-headless.md#work-items) | Script runs: header, parameters, sealed frame with its policy change, storage pause, limits, Stop; behind a flag until D029-6 | L | D029-2, D004-10, D008-5, D012-5, D013-5 | [#318](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/318) |
+| 274 | [D029-6](designs/D029-scripting-headless.md#work-items) | Scripts panel, with scripts kept on the device | L | D029-5, D022-4, D012-8 | [#319](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/319) |
+| 275 | [D029-7](designs/D029-scripting-headless.md#work-items) | Macros | L | D029-6 | [#320](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/320) |
+| 276 | [D029-8](designs/D029-scripting-headless.md#work-items) | The package and command line, with `run`, and `convert` to each format D028 then writes | L | D029-3, D029-5, D028-4, D006-5 | [#321](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/321) |
+| 277 | [D031-6](designs/D031-agents.md#work-items) | The server in D029's package, no longer experimental. D029-9 waits for this item. | L | D031-4, D031-5, D029-8 | [#322](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/322) |
+| 278 | [D029-9](designs/D029-scripting-headless.md#work-items) | API 1.0: levels settled, examples, guide pages, the promise published | L | D029-7, D029-8, D031-6, D027-12 | [#323](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/323) |
+| 279 | [D031-7](designs/D031-agents.md#work-items) | Connecting a tab, to look only: code, link worker, Agent panel, pictures, `focus`, Stop | L | D031-6, D006-5, D008-5, D022-4 | [#324](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/324) |
+| 280 | [D031-8](designs/D031-agents.md#work-items) | Suggest and Edit in a tab, with one Undo and the user going first | L | D031-7, D024-5, D029-5 | [#325](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/325) |
+| 281 | [D030-1](designs/D030-extensions.md#work-items) | The full design, with a trial of an action, a tool and a converter | L | D029-9 | [#326](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/326) |
+| 282 | [D030-2](designs/D030-extensions.md#work-items) | Installing, powers, frames, registry and own data; actions, styles and preferences | XL | D030-1, D012-8, D022-5, D024-6 | [#327](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/327) |
+| 283 | [D030-3](designs/D030-extensions.md#work-items) | Tools, panels and converters, with the guide for authors | XL | D030-2, D015-3, D022-4, D028-7 | [#328](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/328) |
 
 ## Phase 6: Working together
 
@@ -376,15 +368,36 @@ People share, comment and keep versions.
 
 | Order | Work item | Deliverable | Size | After | Issue |
 | --- | --- | --- | --- | --- | --- |
-| 293 | [D032-1](designs/D032-sharing-history.md#work-items) | Review copies, opened in review mode | L | D011-8, D012-9, D016-3, D016-8, D023-5 | [#329](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/329) |
-| 294 | [D032-2](designs/D032-sharing-history.md#work-items) | The share service, its in-memory form and its runbook | L | D006-5 | [#330](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/330) |
-| 295 | [D032-3](designs/D032-sharing-history.md#work-items) | Share links, view only | L | D032-1, D032-2, D008-7, D008-8 | [#331](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/331) |
-| 296 | [D032-4](designs/D032-sharing-history.md#work-items) | Comments in documents and review copies | L | D032-1, D010-7, D020-1, D022-4, D024-5 | [#332](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/332) |
-| 297 | [D032-5](designs/D032-sharing-history.md#work-items) | Comments through links | L | D032-3, D032-4 | [#333](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/333) |
-| 298 | [D032-6](designs/D032-sharing-history.md#work-items) | Versions panel, names and compare | L | D003-8, D012-10, D022-4, D024-4, D029-1 | [#334](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/334) |
-| 299 | [D032-7](designs/D032-sharing-history.md#work-items) | A second tab that follows | L | D004-4, D012-4 | [#335](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/335) |
-| 300 | [D032-8](designs/D032-sharing-history.md#work-items) | Merge of records: the common version, the merge screen, whole definitions as the choice | L | D032-6, D004-10, D011-8, D012-9 | [#336](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/336) |
-| 301 | [D032-9](designs/D032-sharing-history.md#work-items) | Merge of solids, with four answers; its checks registered, with a probe | XL | D032-8, D003-3, D008-7, D009-9 | [#337](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/337) |
-| 302 | [D033-1](designs/D033-realtime-collaboration.md#work-items) | The full design, with a trial against a relay in memory | L | D007-5, D032-5, D032-7, D032-9 | [#338](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/338) |
-| 303 | [D033-2](designs/D033-realtime-collaboration.md#work-items) | The relay: one person edits, others follow and comment | XL | D033-1, D032-3 | [#339](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/339) |
-| 304 | [D033-3](designs/D033-realtime-collaboration.md#work-items) | Several editors: merging, held changes, undo | XL | D033-2, D004-10 | [#340](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/340) |
+| 284 | [D032-1](designs/D032-sharing-history.md#work-items) | Review copies, opened in review mode | L | D011-8, D012-9, D016-3, D016-8, D023-5 | [#329](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/329) |
+| 285 | [D032-2](designs/D032-sharing-history.md#work-items) | The share service, its in-memory form and its runbook | L | D006-5 | [#330](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/330) |
+| 286 | [D032-3](designs/D032-sharing-history.md#work-items) | Share links, view only | L | D032-1, D032-2, D008-7, D008-8 | [#331](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/331) |
+| 287 | [D032-4](designs/D032-sharing-history.md#work-items) | Comments in documents and review copies | L | D032-1, D010-7, D020-1, D022-4, D024-5 | [#332](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/332) |
+| 288 | [D032-5](designs/D032-sharing-history.md#work-items) | Comments through links | L | D032-3, D032-4 | [#333](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/333) |
+| 289 | [D032-6](designs/D032-sharing-history.md#work-items) | Versions panel, names and compare | L | D003-8, D012-10, D022-4, D024-4, D029-1 | [#334](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/334) |
+| 290 | [D032-7](designs/D032-sharing-history.md#work-items) | A second tab that follows | L | D004-4, D012-4 | [#335](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/335) |
+| 291 | [D032-8](designs/D032-sharing-history.md#work-items) | Merge of records: the common version, the merge screen, whole definitions as the choice | L | D032-6, D004-10, D011-8, D012-9 | [#336](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/336) |
+| 292 | [D032-9](designs/D032-sharing-history.md#work-items) | Merge of solids, with four answers; its checks registered, with a probe | XL | D032-8, D003-3, D008-7, D009-9 | [#337](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/337) |
+| 293 | [D033-1](designs/D033-realtime-collaboration.md#work-items) | The full design, with a trial against a relay in memory | L | D007-5, D032-5, D032-7, D032-9 | [#338](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/338) |
+| 294 | [D033-2](designs/D033-realtime-collaboration.md#work-items) | The relay: one person edits, others follow and comment | XL | D033-1, D032-3 | [#339](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/339) |
+| 295 | [D033-3](designs/D033-realtime-collaboration.md#work-items) | Several editors: merging, held changes, undo | XL | D033-2, D004-10 | [#340](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/340) |
+
+## Phase 7: Paper and converters
+
+Drawings on paper, and files of other programs.
+
+**Exit test.** The sample project yields dimensioned plans, sections and elevations on sheets. A SketchUp and a DWG file come in and an IFC file goes out, each with a loss report.
+
+| Order | Work item | Deliverable | Size | After | Issue |
+| --- | --- | --- | --- | --- | --- |
+| 296 | [D021-2](designs/D021-drawings-output.md#work-items) | `LineDrawing`: full size, outlines, colors, limits, its register row and probe; requests filed | M | D018-6, D020-1, D028-1 | [#266](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/266) |
+| 297 | [D021-3](designs/D021-drawings-output.md#work-items) | `Page`, the PDF and SVG module, and the font with its license | M | D021-2, D006-6 | [#267](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/267) |
+| 298 | [D021-4](designs/D021-drawings-output.md#work-items) | Export View: dialog, scales, paper, caption, scale bar | M | D021-3, D021-9, D016-3 | [#268](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/268) |
+| 299 | [D021-6](designs/D021-drawings-output.md#work-items) | Sheets and placed views, as lines or pictures: objects, commands, panel, sheet on screen, redrawing | L | D021-4, D010-7, D011-8, D020-7, D022-4 | [#297](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/297) |
+| 300 | [D021-7](designs/D021-drawings-output.md#work-items) | Title block, revisions, north point, Issue | M | D021-6, D012-10, D020-5, D028-2 | [#298](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/298) |
+| 301 | [D021-8](designs/D021-drawings-output.md#work-items) | DXF of a view at true size | M | D021-4, D028-6 | [#302](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/302) |
+| 302 | [D017-4](designs/D017-sections.md#work-items) | `cutAway` for drawings, in the runner, with its register row and probe | L | D017-3, D003-9, D008-7, D028-1 | [#287](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/287) |
+| 303 | [D021-10](designs/D021-drawings-output.md#work-items) | Section views, annotations and reference content on drawings | L | D021-6, D021-8, D017-4, D019-4, D019-6 | [#303](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/303) |
+| 304 | [D021-11](designs/D021-drawings-output.md#work-items) | Flat patterns of several objects, with options, SVG and DXF | M | D021-3, D021-5, D021-8 | [#304](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/304) |
+| 305 | [D028-12](designs/D028-interoperability.md#work-items) | Read SketchUp files: trial, design, converter | XL | D028-5, D016-7, D018-7 | [#442](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/442) |
+| 306 | [D028-13](designs/D028-interoperability.md#work-items) | Read DWG files: trial, design, converter | L | D028-6 | [#443](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/443) |
+| 307 | [D028-14](designs/D028-interoperability.md#work-items) | Write IFC files: trial, design, converter | L | D028-4, D016-4 | [#444](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/444) |

@@ -49,6 +49,11 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0034](0034-stretch-applied-on-entry.md) | A stretch is applied when an object is entered, and a stretched copy of a component then becomes independent | Accepted | 2027-01-01 |
 | [ADR-0035](0035-smooth-at-20000-faces.md) | Plumbline stays smooth at 20,000 faces and workable at 100,000 | Accepted | 2027-01-01 |
 | [ADR-0036](0036-beyond-the-founding-brief.md) | Plumbline leaves the founding brief in five places: guides, section planes, nested groups, loose copies and New | Accepted | 2027-01-01 |
+| [ADR-0037](0037-models-and-pictures-first.md) | Plumbline makes models and pictures for now, and printed drawings come later | Accepted | 2027-01-01 |
+| [ADR-0038](0038-a-converter-for-each-foreign-format.md) | SketchUp, DWG and IFC get a converter each, in a later phase | Accepted | 2027-01-01 |
+| [ADR-0039](0039-tool-names-stay.md) | The tools keep the names that SketchUp users know | Accepted | 2027-01-01 |
+| [ADR-0040](0040-editing-together-is-a-goal.md) | Editing together is a goal, and nothing built before it may rule it out | Accepted | 2027-01-01 |
+| [ADR-0041](0041-own-scripts-agents-and-extensions.md) | Users run their own scripts and agents, several at once, and can let in other people's code | Accepted | 2027-01-01 |
 
 ## Adding a record
 
