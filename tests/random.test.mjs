@@ -15,7 +15,7 @@ const ROOT = path.join(import.meta.dirname, '..'),
     STORED = 'tests/sequences';
 // Twenty short ones that together make every kind of edit, and notice each fault in BROKEN. The first notices a rollback that
 // does not happen.
-const SEEDS = [5, 75, 87, 217, 225, 140, 205, 157, 161, 176, 4, 107, 171, 185, 259, 300, 241, 9, 40, 57];
+const SEEDS = [442, 400, 87, 419, 402, 422, 412, 157, 161, 176, 4, 107, 171, 463, 259, 300, 241, 428, 40, 57];
 
 const played = new Map();
 async function playSeed(seed) {

@@ -160,8 +160,10 @@ export function kernelUses(source, imports, K, gone = []) {
         if (member) uses.add(`${first}().${member[1]}`);
     }
 
-    // Queries: on anything called .q, and on the variables that hold one.
-    const holders = [...code.matchAll(/([\w$]+)\s*=\s*(?:K\.query\(|[\w$.()[\]]+\.q\b(?![\w$.?]))/g)].map((m) => m[1]);
+    // Queries: on anything called .q, and on the variables that hold one. What a function makes of one, `a = f(part.q)`, is none.
+    const closed = String.raw`\((?:[\w$.[\]]|\([\w$.[\]]*\))*\)`, // a pair of parentheses and what is in it
+        held = new RegExp(String.raw`([\w$]+)\s*=\s*(?:K\.query\(|(?:[\w$.[\]]|${closed})+\.q\b(?![\w$.?]))`, 'g');
+    const holders = [...code.matchAll(held)].map((m) => m[1]);
     for (const [, name] of code.matchAll(
         new RegExp(`(?:\\.q|(?<![\\w$.])(?:${[...new Set(['q', ...holders])].join('|')}))\\??\\.(\\w+)`, 'g'),
     ))

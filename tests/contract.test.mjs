@@ -220,6 +220,8 @@ test('reading a source finds each way to use the kernel, and refuses what it can
         ['K.draw.ellipse(m, {});', ['draw.ellipse']],
         ['const near = part.q.projectToFace(id, p);', ['query().projectToFace']],
         ['const c = ctx(), qq = c.part.q; qq.pickEdge(o, d);', ['query().pickEdge']],
+        ['const qq = copyOf(c.part).q; qq.pickEdge(o, d);', ['query().pickEdge']],
+        ['const found = facesIn(c.part.q); if (found.length) found.map(f);', []],
         ['const qq = K.query(m); qq?.vertexRing(v);', ['query', 'query().vertexRing']],
         ['K.tessellate(f(m)).isocurves();', ['tessellate', 'tessellate().isocurves']],
         ["const label = { fold: 'Fold', skin: 'Skin' }[kind]; K[kind](m);", ['fold', 'skin']],

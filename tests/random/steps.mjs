@@ -33,6 +33,7 @@ export class Table {
         this.drawn = null; // the newest face, for the face 'last'
         this.pushed = null; // the newest edit when that was a push, for `correct`
         this.copied = null; // the newest edit when that was a copy, or a count after one, for `count`
+        this.opening = []; // the faces that the newest push made, for a step with `opening`
         this.group = null; // the group in which the step edits
         this.copies = 0; // for the names of the copies
         this.erases = []; // what the step takes from a part: its definition, what it had, and the ids that are to go
@@ -60,12 +61,17 @@ export class Table {
     groups(list) {
         return this.ids(list, (p) => groupAt(this.core, meters(p)));
     }
+    /** The faces that the newest push made, each with its lines: what a box around them selects. */
+    openingIds() {
+        const faces = this.part(this.group?.definition).faces.filter((f) => this.opening.includes(f.id));
+        return [...new Set(faces.flatMap((f) => [f.id, ...f.edges]))];
+    }
     run(name, args) {
         return this.core.run(name, { ...args, inside: this.group?.id });
     }
-    erase(entities) {
+    erase(entities, isOpening = false) {
         const definition = this.group?.definition ?? 'root';
-        this.erases = [{ definition, was: this.part(definition), gone: new Set(entities) }];
+        this.erases = [{ definition, was: this.part(definition), gone: new Set(entities), isOpening }];
         return this.run('erase', { entities });
     }
     /** Makes a group of faces and lines. It keeps them and nothing else, and the model keeps nothing that only they had. */
@@ -96,8 +102,8 @@ export class Table {
     /** Every solid and sheet that hangs together with a face can be named by that face. */
     async transform(step, matrix) {
         const face = step.connectedTo && this.face(step.connectedTo);
-        if (step.connectedTo && !face) return GONE;
-        const all = face && connected(facesOf(this.core, this.group), face),
+        if ((step.connectedTo && !face) || (step.opening && !this.openingIds().length)) return GONE;
+        const all = step.opening ? this.openingIds() : face && connected(facesOf(this.core, this.group), face),
             args = { matrix, copy: !!step.copy, id: `copy ${++this.copies}` },
             r = all
                 ? await this.run('transform', { ...args, entities: all, instances: [] })
@@ -139,7 +145,10 @@ const MAKE = {
     async push(t, step) {
         const face = t.face(step.face);
         if (!face) return GONE;
-        const r = await t.run('push', { face: face.id, distance: face.sign * step.distance * FT });
+        const faces = () => t.part(t.group?.definition).faces.map((f) => f.id),
+            before = faces(),
+            r = await t.run('push', { face: face.id, distance: face.sign * step.distance * FT });
+        if (r.ok) t.opening = faces().filter((id) => !before.includes(id));
         if (r.ok) t.pushed = { face: face.id, sign: face.sign, group: t.group };
         return r;
     },
@@ -179,6 +188,7 @@ const MAKE = {
     // with `outline`, as a double click selects a face
     erase(t, step) {
         if (step.groups) return t.edit('erase', step);
+        if (step.opening) return t.openingIds().length ? t.erase(t.openingIds(), true) : GONE;
         const [faces, edges] = [t.faces(step.faces), t.edges(step.edges)];
         if (!faces || !edges) return GONE;
         const around = step.outline ? t.part(t.group?.definition).faces.filter((f) => faces.includes(f.id)) : [];
