@@ -1,7 +1,7 @@
 # Kernel requests
 
 What Plumbline asks of the geometry kernel's project, and what became of each request.
-Living document, true for kernel 0.2.1.
+Living document, true for kernel 0.2.2.
 
 Nothing here was sent by a coding agent: the owner files each report.
 A security weakness is never listed here, because it goes to the kernel's project in private.
@@ -49,8 +49,8 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Open upstream | [1798](https://github.com/commonplace-technologies/kernel/issues/1798) | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Open upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 
-Twenty-three of the 25 cases were run on 0.2.1: the six marked Released are closed, and the other 17 are open.
-The two of the MCP server were run by hand, with its newest release 0.2.0 on kernel 0.2.1, and are open.
+Twenty-three of the 25 cases were run on 0.2.2: the six marked Released are closed, and the other 17 are open.
+The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
 All 25 were also run by hand on the kernel's `main` branch at `1304c1c` of 2 January 2027.
 Six of the 19 that are open here are closed there: the five marked Built upstream, and the one for mirroring.
@@ -66,7 +66,7 @@ Raising walls from a plan, or one half of a divided floor, must give a solid (BU
 Today the push succeeds without a notice and leaves an open body.
 Plumbline moves the other faces of a flat shape into a group first ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)).
 A divided face that is connected to a wall or a solid is not in one plane with the rest of its shape, so its parts stay, the push leaves it open, and the user is warned.
-On 0.2.1 a window cut through such walls is still refused.
+On 0.2.2 a window cut through such walls is still refused.
 The kernel's guide says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
 For register row 1's ring, with the floor in place or divided, that gave a closed solid of 210 cubic units after a window cut.
 
@@ -92,7 +92,7 @@ On `main` every bend between two lines is a corner. No release has it yet.
 An arch gives `ok` and almost no volume (KA-19).
 The application refuses curved paths, so nobody meets this yet.
 Curved paths for Follow Me need it, or a check of the volume.
-On 0.2.1 the option `position: 'keep'` gives the right volume, and the default does not.
+On 0.2.2 the option `position: 'keep'` gives the right volume, and the default does not.
 The kernel's list of known limitations there said that a sweep with this frame follows the arc in straight pieces. It did not say that the solid collapses.
 On `main` the default gives the right volume too. No release has it yet.
 

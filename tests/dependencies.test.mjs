@@ -102,13 +102,15 @@ test('a range is found in every field of package.json', () => {
 });
 
 test('package-lock.json takes every package from the registry of npm', () => {
-    const at = 'node_modules/earcut',
+    // a package of our own: one that only another package brings can leave with it
+    const at = 'node_modules/zod',
         lock = () => JSON.parse(read('package-lock.json')),
-        elsewhere = 'https://registry.npmjs.org/other/-/other-3.0.2.tgz';
+        { version } = lock().packages[at],
+        elsewhere = `https://registry.npmjs.org/other/-/other-${version}.tgz`;
     none(foreignIn(lock()));
     for (const fault of [
-        { resolved: 'https://example.com/earcut/-/earcut-3.0.2.tgz' },
-        { resolved: 'https://registry.npmjs.org.example.com/earcut/-/earcut-3.0.2.tgz' },
+        { resolved: `https://example.com/zod/-/zod-${version}.tgz` },
+        { resolved: `https://registry.npmjs.org.example.com/zod/-/zod-${version}.tgz` },
         { resolved: elsewhere },
         { name: 'other', resolved: elsewhere },
         { resolved: 'git+ssh://git@github.com/a/b.git#0' },
@@ -120,12 +122,12 @@ test('package-lock.json takes every package from the registry of npm', () => {
         Object.assign(copy.packages[at], fault);
         assert.match(
             foreignIn(copy).join(),
-            /^package-lock\.json, node_modules\/earcut: [^,]+, with a sha512 checksum\.$/,
+            /^package-lock\.json, node_modules\/zod: [^,]+, with a sha512 checksum\.$/,
         );
     }
     const renamed = lock();
-    renamed.packages[''].devDependencies.older = 'npm:earcut@3.0.2';
-    renamed.packages['node_modules/older'] = { ...renamed.packages[at], name: 'earcut' };
+    renamed.packages[''].devDependencies.older = `npm:zod@${version}`;
+    renamed.packages['node_modules/older'] = { ...renamed.packages[at], name: 'zod' };
     none(foreignIn(renamed));
 });
 

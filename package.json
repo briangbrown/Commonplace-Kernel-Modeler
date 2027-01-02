@@ -25,8 +25,8 @@
     "models:update": "node tests/models/library.mjs"
   },
   "dependencies": {
-    "@commonplace-technologies/kernel": "0.2.1",
-    "@commonplace-technologies/kernel-step": "0.2.1",
+    "@commonplace-technologies/kernel": "0.2.2",
+    "@commonplace-technologies/kernel-step": "0.2.2",
     "three": "0.181.2",
     "zod": "4.6.7"
   },

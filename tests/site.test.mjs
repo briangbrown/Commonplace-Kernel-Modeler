@@ -260,7 +260,7 @@ test('an unknown address gets its own page, not a broken copy of the application
   assert.doesNotMatch(page, /<style|style="|<script/);
 });
 
-test('the notices are deployed and linked, with the license text of all five bundled packages', () => {
+test('the notices are deployed and linked, with the license text of every bundled package', () => {
   const [, attributes] = /<a\b([^>]*\bhref="\.\/THIRD-PARTY-NOTICES\.txt"[^>]*)>/.exec(read('index.html')) ?? [];
   // in this tab it would replace the page, and with it work that is not saved
   assert.match(attributes ?? '', /\btarget="_blank"/);
@@ -271,7 +271,7 @@ test('the notices are deployed and linked, with the license text of all five bun
   const kernel = '@commonplace-technologies/kernel',
     step = '@commonplace-technologies/kernel-step';
   const installed = (name, file) => fs.readFileSync(path.join(root, 'node_modules', name, file), 'utf8');
-  const names = [kernel, step, 'earcut', 'three', 'zod'];
+  const names = [kernel, step, 'three', 'zod'];
   assert.deepEqual(
     Object.keys(entries),
     names.map((name) => `${name} ${JSON.parse(installed(name, 'package.json')).version}`),
@@ -283,6 +283,10 @@ test('the notices are deployed and linked, with the license text of all five bun
     if (name === kernel || name === step)
       assert.ok(entry.includes(installed(name, 'THIRD_PARTY_NOTICES.md').trimEnd()), `the notices of ${name}`);
   }
+  // since kernel 0.2.2 a copy of earcut is part of the kernel, and its license asks for this notice
+  const [own] = Object.values(entries);
+  for (const words of ['**earcut**', 'ISC License', 'Copyright (c) 2024, Mapbox', 'Permission to use, copy, modify'])
+    assert.ok(own.includes(words), `the license of earcut: ${words}`);
 });
 
 test('a build of the same commit in another folder, time zone and language is the same, byte for byte', () => {
