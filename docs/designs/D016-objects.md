@@ -56,7 +56,7 @@ A copied outline stays loose, so a window repeats along a wall, and later an ope
 - **Origin.** The lowest corner of the box, unless the user picks another point. D014-6 sets the directions.
 - **Cost of a copy.** Equal copies keep one geometry. The first edit of one clones it, with every entity id (D010).
 
-**Stretched copies.** D010 makes a stretched copy of a component independent when it is entered, and a notice with Undo says: "“Post” was stretched, so it is now a component of its own, “Post 2”."
+**Stretched copies** stay as they look while they are edited, and every copy follows at its own stretch (D010). A round hole cut in a post stretched to twice its width is round there, and oval in the others.
 
 **Until D016-1 ships,** the interface says "group" for both, and the Groups list shows what the open group holds.
 In Phase 2 copying a group makes it a component (D010-5), so copies edit together as today, and no saved document behaves differently later.
@@ -229,7 +229,7 @@ Not verified: what these rows say about SketchUp.
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
 | D016-1 | Components and groups at any depth, independent copies of groups, Make Unique, instance names; both made from any mix of faces, edges and objects | 3 | L | D010-6, D011-8, D009-3 | Editing one of two copied groups leaves the other byte-equal, also when a script sends the edit, and a group copied 100 times is kept, drawn and saved once. |
-| D016-2 | Edit context as a path: path bar, entering, leaving, fading, the stretch notice | 3 | M | D016-1, D010-9, D009-4, D007-4 | Three levels deep every gesture works, and a Follow Me result stays at its level. |
+| D016-2 | Edit context as a path: path bar, entering, leaving, fading | 3 | M | D016-1, D010-9, D009-4, D007-4 | Three levels deep every gesture works, and a Follow Me result stays at its level. |
 | D016-3 | Hide, isolate and lock, with `visible` behind drawing, picking, snapping and selection | 3 | M | D016-2, D010-8 | A hidden roof is not drawn, picked, snapped to or taken by Select All, and moving a locked object is refused. |
 | D016-4 | Tags and levels, with their panel | 3 | M | D016-3, D010-7, D022-4 | Hiding one of an object's two tags hides it, and Assign to levels sorts a two-level model. |
 | D016-5 | Outliner and component list | 3 | L | D016-4, D007-2 | The four posts are one row that opens to four, every row action works from the keyboard, and the benchmark case meets its budget. |

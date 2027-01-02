@@ -113,7 +113,7 @@ interface Reading {
 }
 ```
 
-- **Measured where it stands,** through every placement on the path. A 2 m door in a copy at half size reads 1 m. A circle in a stretched copy has no single radius, and shows "?".
+- **Measured where it stands,** through every placement on the path. A 2 m door in a copy at half size reads 1 m. A curve that is not round where it stands has no single radius, and shows "?".
 - **Exact.** Points come from the read model's exact data (D003), areas from the core's measures (below), text from D013's `formatQuantity`.
 
 ### Showing them

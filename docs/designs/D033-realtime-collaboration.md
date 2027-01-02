@@ -119,7 +119,7 @@ Measured: of 476 steps D004 would refuse, the merge took back 399. All 397 that 
 | --- | --- | --- |
 | 1 | Change records and undo steps name their actor, and the definition versions before and after. | D004-3, D004-4 |
 | 2 | A command names what it acts on by reference, and never reads the session. | D004-2, D010-4 |
-| 3 | Ids are random, and each start has a new kernel writer (COLLAB-6). | D010-2, D003-6 |
+| 3 | Ids begin with a random name, new at each start (COLLAB-6). | D010-2, D003-6 |
 | 4 | Instances are records apart from geometry, and a transaction is atomic across definitions (COLLAB-10). | D010-1, D004-3 |
 | 5 | One definition version can be hashed, stored and loaded alone, with its lineage. | D011-5, D012-2 |
 | 6 | Only the setting `kernel.tolerances` changes the kernel's tolerances (COLLAB-17). | [D003-6](D003-kernel-boundary.md), D010-1 |

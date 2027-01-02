@@ -108,7 +108,7 @@ The last column names the document that defines the term in full.
 | Probe | The test of one workaround. It fails when the kernel behavior behind it is gone. | [D003](designs/D003-kernel-boundary.md) |
 | Frame | The kernel's display output: triangles and lines by entity id. | [D003](designs/D003-kernel-boundary.md) |
 | Read model | Per definition, the plain data the client draws, picks and snaps against: display mesh, exact points, curves and planes, and what adjoins what. | [D003](designs/D003-kernel-boundary.md) |
-| Writer | The short text the kernel puts at the start of every entity id. It is new at each start. | [D010](designs/D010-document-model.md) |
+| Writer | A session's random name, new at each start. It begins every id made in that session, the kernel's included. | [D010](designs/D010-document-model.md) |
 
 ## How the code is arranged
 

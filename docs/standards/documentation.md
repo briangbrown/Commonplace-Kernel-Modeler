@@ -113,7 +113,7 @@ Its first work item is that full design.
 
 | Document | May change | Must not change |
 | --- | --- | --- |
-| Accepted design | Typos, links, the work-item table. Other corrections, each logged in a "Changes after acceptance" section and agreed by the owner. | Summary, Goals and Decisions. Changing them needs a new design. |
+| Accepted design | Typos, links, the work-item table. Other corrections, each logged in a "Changes after acceptance" section and agreed by the owner. | Summary, Goals and Decisions. Changing them needs a new design, or a decision record with the owner's words, which the changed line names. |
 | Implemented design | Status, typos, links | Everything else |
 | Accepted decision record | Status, typos, "In the code" | Context, decision, consequences, alternatives |
 | Review | Typos | Findings and evidence |

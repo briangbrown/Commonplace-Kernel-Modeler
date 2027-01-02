@@ -981,6 +981,91 @@ A 4 by 3 by 2 box had its top divided by a line, and the dividing edge was then 
 Reading: today's code keeps, and saves, a color for a face that no longer exists.
 Limits: one case; the function was run outside the application.
 
+### 7. An edit in a stretched copy
+
+Added on 1 January 2027, with kernel 0.2.1 in Node 22.24, for [ADR-0043](../../decisions/0043-a-stretched-copy-is-edited-as-it-looks.md).
+Script: `stretched-edit.mjs`, one run for each part, as `node stretched-edit.mjs <part>`.
+The definition is stretched with the call of section 4, edited, and stretched back by the inverse matrix.
+
+**There and back, no edit** (`there`).
+Six shapes: a box; a house with a gable; a cylinder; a cylinder whose two vertices lie on the stretch's fixed plane; a box with a round hole; a wall with an arched door.
+Five stretches: 2 along X; 1.5 along Z; 0.5, 1.25 and 3 along X, Y and Z; 10 along Z; 2 along a diagonal of X and Y.
+
+| | Result in all 30 cases |
+| --- | --- |
+| Accepted both ways | 30 of 30. Kernel 0.2.0 had refused the second cylinder (section 4). |
+| Stretched | Volume as calculated, within 3 parts in 10<sup>15</sup>; every id kept |
+| Back | The same curves, with circles and arcs of the same radius; corners within 1e-15 m; `validate` reported nothing |
+
+Kernel 0.2.2 gave the same 30 results.
+
+**With an edit between** (`edits`).
+Four of the shapes, three of the stretches, and these edits: push a slope by 0.3, press a round recess into an upright side, inset a face by 0.1.
+All 27 were accepted. The recess was round in the stretched copy in all 12 cases. After the way back the counts were the same, the volume fitted within 1.5 parts in 10<sup>15</sup>, and `validate` reported nothing.
+
+**Two copies with different stretches, edited in turn** (`turns`).
+After 100 pushes the corners of the box were within 1.1e-15 m of where they began, and each push had changed the volume in its copy as it should.
+
+**Undo and comparison** (`undo`).
+Undoing the three kernel steps gave a byte-equal save. The kernel's `diff` named the same faces for a push made in the stretched copy as for the same push without a stretch.
+
+**Corners that the edit does not touch** (`untouched`).
+20 boxes out to 84 m from the origin, 188 corners:
+
+| Stretch | Corners that changed | By at most | Faces that `diff` names, of 128 |
+| --- | --- | --- | --- |
+| 2 along X; 1.5 along Z; 10 along Z | 0 | 0 | 0 |
+| 0.5, 1.25 and 3 along X, Y and Z | 78 | 1.8e-15 m | 71 |
+| 2 along a diagonal | 144 | 1.5e-14 m | 124 |
+| 1.3 along X | 75 | 1.4e-14 m | 80 |
+
+**Time** (`time`), each way, three runs:
+
+| Faces | One way | `clone` |
+| --- | --- | --- |
+| 6 | 3 to 14 ms | 2 ms |
+| 96 | 13 to 43 ms | 3 ms |
+| 240 | 45 to 69 ms | 9 ms |
+| 600 | 121 to 180 ms | 32 ms |
+| 2,400 | 3.1 to 3.6 s | 129 ms |
+
+Reading: an edit in a stretched copy gives the result that the user sees, and undoes exactly.
+It can change other corners in their last digits, so a comparison of two such versions needs a tolerance.
+Limits: small shapes; the times were taken while other programs ran; not run in a browser; no nested objects.
+
+### 8. What the ids of records cost in a saved document
+
+Added on 1 January 2027, in Node 22.24, for [ADR-0044](../../decisions/0044-ids-are-a-session-name-and-a-count.md).
+Script: `id-size.mjs`, run once.
+It makes a document record of 1,000 definitions and 20,000 placements, as JSON, and deflates it.
+
+| Ids | JSON | Deflated |
+| --- | --- | --- |
+| 20 random characters | 4.30 MB | 0.88 MB |
+| Session name and count, one session | 4.00 MB | 0.38 MB |
+| The same, 20 sessions | 3.96 MB | 0.42 MB |
+| The same, 400 sessions | 3.94 MB | 0.43 MB |
+
+Reading: random ids are more than half of a compressed record.
+Limits: invented placements with quarter turns; ids only, no names, tags or other data.
+
+### 9. Which of two merged faces keeps its id
+
+Added on 1 January 2027, with kernel 0.2.1 in Node 22.24, for [ADR-0045](../../decisions/0045-the-largest-face-decides.md).
+Script: `merged-faces.mjs`, run once.
+The top of a 4 by 3 by 2 box was divided by a line at three places, and the line was erased.
+
+| Line at | The two faces | The one that stays |
+| --- | --- | --- |
+| 0.5 | 1.5 and 10.5 m² | The smaller |
+| 2 | 6 and 6 m² | The first |
+| 3.5 | 10.5 and 1.5 m² | The larger |
+
+Each time `became.faces` had one `merged` line with both ids, the one that stays first.
+When two boxes were joined with `unite`, four such lines named the face of the other solid also in `fromOther`.
+
+Reading: the id that stays says nothing about size, so the rule must look at the sizes.
+
 ## D011: the kernel's saved form without its stamps, and what an archive costs at the reference models
 
 Method: Node 22.24, kernel 0.2.0 as installed in the application's `node_modules`, loaded with `loadKernel({ writer: 'probe' })`, on the review machine (4 cores).

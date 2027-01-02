@@ -62,7 +62,7 @@ interface MaterialData {
     size: [number, number]         // width and height of one repeat, in meters
   }
 }
-// The attribute `material`, carried "first-source". It replaces `paint`.
+// The attribute `material`, carried from its source. It replaces `paint`.
 interface MaterialUse {
   id: Id                           // must exist: D010's checker and D011's reader refuse any other
   shift?: [number, number]         // on faces only: meters along the picture's own axes
@@ -116,7 +116,7 @@ Otherwise, faces with a material of their own keep it, and the status line says 
 
 **Decision: three rules cover every command, and each has a test.**
 
-1. **From its source.** A new face takes the material of the face it came from, in either operand of a Boolean. This is D010-8's carry rule, and it replaces `followColors`.
+1. **From its source.** A new face takes the material of the face it came from, in either operand of a Boolean, and of several the largest decides. This is D010-8's carry rule, and it replaces `followColors`.
 2. **From the face acted on.** A face made from nothing takes the material of the face the command worked on. A lone rectangle pushed into a box gives five faces without a source, and `sweep` gives only such faces ([measured](../reviews/2026-12/measurements.md)). The command's handler therefore writes the material itself, and lineage does not change.
 3. **When objects join or move.** Explode and the Booleans first write on each incoming face the material it shows. A face that shows none takes the look of the object it joins. A face or object moved or pasted out of a painted object keeps its look the same way.
 
@@ -168,7 +168,7 @@ At the House size D007's budget of 500 calls leaves about 100 for both (computed
 - Faces in one plane therefore line up, and a face that is cut or united keeps its picture in place.
 - **Adjusting.** `shift` and `turn` move the picture on one face, and pieces of that face inherit them. Make Group and Explode set them so that the picture does not slide.
 - **Moving loose faces** slides them under the picture, so walls stay aligned.
-- A copy that is scaled or mirrored scales or mirrors its picture. Once D010 applies a stretch, the picture is true again.
+- A copy that is scaled, stretched or mirrored does the same to its picture.
 
 ```ts
 // core/document: used by the view and by exporters that write texture coordinates. Null when the face is not flat.

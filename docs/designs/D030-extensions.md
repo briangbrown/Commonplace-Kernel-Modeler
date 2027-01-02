@@ -48,7 +48,7 @@ Seven rules must hold from now on, because stored files and published promises c
 | --- | --- | --- |
 | 1 | A colon marks an extension's name, `<namespace>:<name>`. Plumbline's own ids never hold one. | [D002](D002-architecture.md), D010-7, D010-8 |
 | 2 | An unknown object type, attribute, preference, style or `ext` entry (an extension's slot in a document) is kept and written back. | D010-7, D011-8, D022-5, D024-6 |
-| 3 | When a face or edge is split or joined, an attribute whose key has a colon follows it (`first-source` in D010), even without its extension. | D010-8 |
+| 3 | When a face or edge is split or joined, an attribute whose key has a colon follows it (`source` in D010), even without its extension. | D010-8 |
 | 4 | An asset, such as a picture, stays in the file while any text in the document record equals its name. | D011-7 |
 | 5 | A program must accept a change whose `source` (D004) it does not know. | D029-2 |
 | 6 | Only plain data crosses the API, and a tool's `on` stays a pure function over plain data. | D002, D015-3, D029-2 |
