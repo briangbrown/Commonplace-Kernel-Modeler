@@ -37,7 +37,7 @@ A diagnostics file lets a user report a problem, and nothing is ever sent automa
 ## Non-goals
 
 - The codes themselves, and the shapes that carry them: [D003](D003-kernel-boundary.md), [D004](D004-command-model.md), [D011](D011-file-format.md).
-- Save states, quarantine of stored documents and local history: [D012](D012-storage.md).
+- Save states and quarantine of stored documents: [D012](D012-storage.md). History: [D034](D034-history.md).
 - Translation and announcements: [D025](D025-accessibility-i18n.md). Help behind a message: [D026](D026-help-onboarding.md). Layout and styling: [D022](D022-interface-shell.md), [D024](D024-visual-design-rendering.md).
 - What a command checks about its own result: [D015](D015-modeling-tools.md). Loss reports of exports: [D028](D028-interoperability.md).
 - Rolling an edit back when its display fails (BUG report, Opportunities): see decision 4.
@@ -201,7 +201,7 @@ Open is the exception: a document is displayed before it replaces the open one, 
 
 **Decision: `validate` is a structural check run where its cost fits, and three further signals cover what it misses.**
 
-Measured for D011 ([measurements](../reviews/2026-12/measurements.md)), in Node on plain boxes: `validate` of a whole document took 0.4 s at House size and 1.6 s at Building size, so no commit runs it.
+Measured for D011 ([study](../reviews/2027-01-file-formats/README.md)), in Chromium: `validate` of a whole document took 1.6 s at House size and 7.5 s at Building size, so no commit runs it.
 
 | Signal | Source | Checked | On a finding |
 | --- | --- | --- | --- |
@@ -271,7 +271,7 @@ D009-10 adds the file to the bug form of D006-2.
 | Accessibility | D025 maps each level to an announcement. No message relies on color, hover or a timer. |
 | Help and documentation | D027-7 generates the Messages reference. The [glossary](../glossary.md) gains notice, fault, diagnostic log and safe start. |
 | Tests | The completeness test, the length limits, a scenario per start-up state, and assertions on codes, not English (ARCH-20). |
-| Kernel | All experimental, stable by 2027-Q2: a refusal's `code`, `kind` and `message`, verb `notices`, `refusalCodes`, `validate`, `intersectEdgeFace`. Largest cases verified, in Node: `validate` on 100,500 faces of plain boxes (D011), `intersectEdgeFace` in a body of 1,611 flat faces (this design). Without `validate`, health shows open bodies only. Without `intersectEdgeFace`, crossings go unreported. |
+| Kernel | All experimental, stable by 2027-Q2: a refusal's `code`, `kind` and `message`, verb `notices`, `refusalCodes`, `validate`, `intersectEdgeFace`. Largest cases verified: `validate` on 103,394 faces in browsers (D011), `intersectEdgeFace` in a body of 1,611 flat faces in Node (this design). Without `validate`, health shows open bodies only. Without `intersectEdgeFace`, crossings go unreported. |
 
 ## Risks
 
@@ -308,3 +308,5 @@ The owner accepted the recommendation on 1 January 2027.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | The open question is marked as answered. | The owner answered "Yes, go straight on", which accepts the recommendation. |
+| 2027-01-02 | The non-goal on storage names D034 for history, where it named D012. | A correction of a link. |
+| 2027-01-02 | `validate` of a whole document takes 1.6 and 7.5 s, where 0.4 and 1.6 s stood. Those came from equal boxes, for which the kernel's caches answered. | A correction found while D011 was measured with different definitions. No rule changed. |

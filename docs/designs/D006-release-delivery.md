@@ -48,8 +48,7 @@ A written policy admits dependencies, and one flag table holds unfinished featur
 ### What stays the same
 
 Plumbline remains static files: no server code, no deployment secret.
-The hosting service still builds the repository with `npm run build:site`.
-That name is frozen (DOCS-3).
+The hosting service still builds the repository with `npm run build:site`, a frozen name (DOCS-3).
 
 ### Release identity
 
@@ -104,7 +103,7 @@ flowchart LR
 | Channel | Built from | Origin |
 | --- | --- | --- |
 | Preview | Every branch, including `main` | One per deployment, with its own storage |
-| Production | Branch `release`, moved only to a tagged commit of `main` | The one public address |
+| Production | Branch `release`, moved only to a tagged commit of `main` | The public address, and earlier ones |
 
 The page works out its channel from its origin at run time, so the same bytes serve both.
 Earlier versions keep addresses of their own, such as `/v0/` ([ADR-0013](../decisions/0013-each-version-has-its-own-address.md)).
@@ -112,12 +111,10 @@ Earlier versions keep addresses of their own, such as `/v0/` ([ADR-0013](../deci
 CI builds `dist/` and keeps its `build.json`.
 Once the origin's `build.json` names the same commit, the smoke test compares the hash of every listed file, checks response headers against `_headers`, and starts the page without errors.
 A mismatch fails the release; later a missed budget does too (D007-10, D007-11).
-The proof needs a reproducible build: two clean rebuilds matched the committed bundle byte for byte (OPS report).
-The hosting service's build matches CI's byte for byte (checked after each merge).
+The proof needs a reproducible build: the hosting service's matches CI's byte for byte (checked after each merge).
 
-A release follows a runbook, `docs/runbooks/releasing.md` ([D027](D027-documentation-system.md) sets its format).
+A release follows a runbook, `docs/runbooks/releasing.md`.
 A pull request closes the Unreleased section and opens it with a few sentences for users (D026-8), the owner tags the merged commit, and a workflow checks tag and changelog, keeps the replaced minor release at its address, moves `release` and publishes the notes.
-Not verified: that GitHub lets this workflow push to `release`; if not, the owner does.
 
 **Roll forward by default.**
 A rollback moves `release` to an earlier tag, never past a `barrier`.
@@ -129,7 +126,7 @@ That is safe only once an older build refuses newer data without overwriting it 
 
 | Files | Name | `Cache-Control` |
 | --- | --- | --- |
-| `index.html`, `404.html`, `build.json`, `sw.js`, the web app manifest, notices, help pages and their lists (D026) | Fixed | `no-cache` |
+| `index.html`, `404.html`, the page `/move` (D012), `build.json`, `sw.js`, the web app manifest, notices, help pages and their lists (D026) | Fixed | `no-cache` |
 | Everything else | `assets/<name>.<hash>.<ext>`, one flat folder | `public, max-age=31536000, immutable` |
 
 - **Boot loader.** `index.html` names one small script, which loads the application and shows a readable message if that fails. Phase 0 ships it with today's names and `no-cache` on every file.
@@ -173,9 +170,13 @@ Not verified: offline start and installation in any browser.
 
 ### Origin
 
-Stored documents, the installed application and the worker belong to the origin, and nothing moves them (DATA-13).
-The hosting service owns `cpk-model.pages.dev`, so D006-10 moves production to the owner's address (owner decision 14) before D012-8 keeps documents there.
-An address left behind still exports documents and points to the new one (D012).
+**The address may change, and nothing waits for one ([ADR-0048](../decisions/0048-the-web-address-may-change.md)).**
+Stored documents, the installed application and the worker belong to the origin, and no browser moves them (DATA-13).
+After a change the earlier address keeps serving, points to the new one, and keeps its page `/move`, through which the documents follow (D012).
+
+One list in the build names the addresses, oldest first. The last is in force.
+A page finds its place there at run time, so the same bytes serve all. Outside the list, as in a preview, it moves nothing.
+Assumption: the hosting service can serve one deployment at both.
 
 ### License and notices
 
@@ -226,7 +227,7 @@ A flag at `on` is deleted in the next release.
 
 - **Files:** `LICENSE`, `SECURITY.md` (private reporting; fixes in the latest release), `CONTRIBUTING.md`, `CODEOWNERS`, pull request template, a bug form asking for the build stamp, `.editorconfig`.
 - **Rules:** tags `v*` never move, and only the release procedure moves `release`.
-- **Supported browsers:** the README names only browsers the suite runs in: Chromium until D005 adds Firefox and WebKit.
+- **Supported browsers:** the README names only browsers the suite runs in.
 
 ## Decisions
 
@@ -246,8 +247,8 @@ A flag at `on` is deleted in the next release.
 | Concern | Effect |
 | --- | --- |
 | File format | Saved files gain an optional `generator` object, which D011-1 accepts and ignores. |
-| Performance | Unchanged files are not downloaded again. The offline copy (today's bundle is 4,692 kB, OPS-7) shares the origin's storage quota with documents (D012). |
-| Security and privacy | The hash proof detects altered files. Nothing contacts another origin. |
+| Performance | Unchanged files are not downloaded again. The offline copy (today 4,692 kB, OPS-7) shares the origin's storage quota with documents (D012). |
+| Security and privacy | The hash proof detects altered files. Only a move (D012) contacts another origin. |
 | Accessibility | The update prompt and failure screen follow D025. |
 | Help and documentation | `CHANGELOG.md` feeds D026's "what's new". `AGENTS.md` and `README.md` change when `vendor.js` leaves. |
 | Tests | A smoke test per deployment; offline start, updates and mismatched files in the browser. |
@@ -273,18 +274,16 @@ A flag at `on` is deleted in the next release.
 | D006-6 | Dependency checklist, exact pins, grouped update configuration | 1 | S | D005-1, D003-1, D006-1 | The update bot opens grouped pull requests, and every dependency is pinned exactly. |
 | D006-7 | Flag table with run-time resolution | 1 | S | D002-5 | A sample flag is off in production and on in a preview from the same bytes. |
 | D006-8 | Hashed file names, cache rules, update prompt, deployed source maps | 1 | M | D002-1, D006-4 | In a test, two builds served in turn never mix files, and an open page reloads only after the user accepts. |
-| D006-9 | Offline start and installation: service worker (registered through D008's policy), manifest, recovery action | 2 | M | D006-8, D008-5, D011-1 | A reload without a network opens the stored document, a new release waits until accepted, and the recovery action leaves documents intact. |
-| D006-10 | Production at the owner's permanent address; the earlier one points to it | 1 | S | D006-5 | Releases deploy there, and the earlier address still exports its stored model. |
+| D006-9 | Offline start and installation: service worker (D008's policy), manifest, recovery, erasing the copy | 2 | M | D006-8, D008-5, D011-1 | A reload without a network opens the stored document, a new release waits until accepted, recovery leaves documents intact, and erasing leaves no cache. |
+| D006-10 | A change of address: the runbook, and the list that names the new one | 2 | S | D006-5, D012-11, D034-6 | In a rehearsal between two preview addresses, a library with its histories reaches the second, and the first points there. |
 | D006-11 | Earlier versions: `/v0/` opens the original modeler; a page for unknown addresses | 0 | S | None | `/v0/` opens commit `9f80c51` at its own origin, a test refuses any version on the live site's origin, and an unknown address answers 404. |
 
 ## Open questions
 
-The owner accepted both recommendations on 31 December 2026.
+None. On 31 December 2026 the owner accepted both recommendations:
 
-| # | Question | Options | Recommendation |
-| --- | --- | --- | --- |
-| 1 | May `vendor.js` leave the repository, so that a clone needs a build to run? | Build only; keep committing | Build only, from Phase 1. |
-| 2 | Are weak-copyleft dependencies (changes to the library must be published) acceptable when loaded on demand? | Never; case by case; yes | Case by case, each with a decision record. |
+1. `vendor.js` leaves the repository.
+2. A weak-copyleft dependency (changes to the library must be published) needs a decision record each time.
 
 ## Changes after acceptance
 
@@ -303,3 +302,6 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | "Hosting rules" says how each path gets one cache value. The risk about old hashed files is no longer marked "Not verified": the service can keep them for up to a week, and says that they can go at any time. | Corrections of fact, from the service's documentation and its own tool (wrangler 4.177.0). |
 | 2027-01-01 | The page asks for `build.json` at most once in 10 minutes when it regains the focus. The prompt says first when a reload would lose work, and offers to save a file. A build whose prompt was closed is offered again in that tab only when a lazy load fails, because a reload repairs that. | Details settled while building D006-8. |
 | 2027-01-01 | The page preloads the scripts of its start, which hashed names allow again. A first visit on a slow line is about 11 % shorter in all three engines. | Measured while building D006-8. |
+| 2027-01-02 | "Origin" said that production moves to the owner's permanent address before documents are kept there. Now nothing waits for an address: after a change the earlier one keeps serving, points to the new one and keeps its page `/move`. D006-10 was "Production at the owner's permanent address; the earlier one points to it", in Phase 1, before D012-8. It is now the runbook and the list of addresses, in Phase 2, after D012-11 and D034-6. The file names, the channels and the privacy row name what follows from this. | The owner answered "Why does this matter? I may change the url in the future" to owner decision 14 ([ADR-0048](../decisions/0048-the-web-address-may-change.md)). |
+| 2027-01-02 | To stay within the word limit, the table of open questions became the two answers, and one of two sentences about equal builds went. The README names Firefox and WebKit by now, so "Supported browsers" no longer waits for them. "Not verified" is gone about the workflow that moves `release`: it has moved it, and the [runbook](../runbooks/releasing.md) says what to do if GitHub refuses. | Corrections of fact. |
+| 2027-01-02 | With D006-9, "Erase this browser's data" also takes the offline copy. D008-8 was to do it. But erasing has to cover the library before that goes live (D012-8), and an offline copy made earlier could go on writing to the old place. | Order of work, found while writing [D034](D034-history.md). |

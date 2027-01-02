@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Area | Modeling |
 | Phase | 3 to 4 |
-| Depends on | D003, D004, D007, D009, D010, D011, D022. Phase 4 also: D008, D012. |
+| Depends on | D003, D004, D007, D009, D010, D011, D022, D034. Phase 4 also: D008, D012. |
 | Addresses | 2026-12 review: FEAT-3, FEAT-6, FEAT-9, FEAT-17, IO-14, UX-10, UX-20, FEAT-1, FEAT-20, UX-21, UX-23, VIS-20 |
 | Tracking issue | [#21](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/21) |
 
@@ -109,7 +109,9 @@ interface TagData {                      // `data` of a document object of type 
 }
 // Commands: addTag, changeTag, eraseTag. Changing a level's elevation moves its floor plan's plane (D017) in the same
 // step, and erasing the level ends that link, as does opening a file in which the level is gone (D010).
-// Attribute `tags`: Id[], on instances and placed document objects. At most one is a level.
+// Attribute `tags`: Id[], on instances and placed document objects. It is a set: no id twice, written in the order of
+// the ids. In a merge (D032) each member is added or taken out by itself, so no side's tag is lost. At most one is a
+// level: if the sides chose two, the merge asks.
 // While a scene's tags apply, the Tags panel changes that session filter, not `visible` (D020).
 ```
 
@@ -221,7 +223,7 @@ Not verified: what these rows say about SketchUp.
 
 | Risk | Response |
 | --- | --- |
-| A copy of many outlines uses up a loaded definition's kernel history. | D004's stored path continues the undo, or a notice says where it ends. |
+| A copy of many outlines uses up a loaded definition's kernel history. | Undo goes on from stored steps (D034). |
 | The kernel refuses a fill, perhaps in a wall edited beside the hole. | The move is refused. D016-11 tests such walls first. |
 
 ## Work items

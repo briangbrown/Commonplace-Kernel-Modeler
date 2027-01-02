@@ -132,6 +132,7 @@ Coverage is reported per layer and never gated: 85% of lines hid all twelve.
 
 After each step `validate` must report nothing, and a refused step must change nothing.
 At the end the test undoes every step, redoes, saves and reloads, comparing counts, volumes, bounds and paint, never ids (KC-14).
+Until D004-10 takes Undo from stored records, one difference is left out: a loose line that ended inside a hole ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md)).
 A sequence is shorter than the undo cap.
 Twenty stored seeds run on every pull request, and new seeds run nightly.
 A failing sequence is shrunk by removing steps, then committed.
@@ -159,12 +160,9 @@ D024 extends the first eight.
 
 The *core set* is one scenario per tool, plus keyboard, wheel, focus, save, open and restore (A11Y-27), also run at 1024 by 700.
 A failure is fixed, or becomes a limitation (D027-5) whose test is marked as expected to fail.
-D003-5's worker test runs in all three.
 
 `tests/scenarios/contract.spec.mjs` runs the contract cases of D003-1 in a page.
-The suite has run in all three engines.
 Playwright's WebKit is not Safari, so the release runbook (D006-5) needs a hand check in Safari.
-D006-2 states which browsers are supported.
 
 ### Format, lint and types
 
@@ -319,3 +317,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | A record counts as better only by fewer defects or an open shape that became a solid. A change of the numbers of faces, edges or corners alone fails, because no rule can tell whether it is good. A command accepts it for one named model. | A detail settled while building D005-9. |
 | 2027-01-01 | Coverage has a job of its own, `coverage`, which joins what the jobs `node` and `browser` noted. `gate` does not need it. It tells the Node tests from the browser tests, and not each layer of the table, because the layers of one runner share its processes. | A detail settled while building D005-9. |
 | 2027-01-01 | The workflow Container makes the container for development when a pull request changes what is in it, and plays the core tests there. `gate` does not need it, because nothing that is deployed comes from the container. | The owner, 1 January 2027, about a container file: "so all the dependencies are installed correctly that you have been using and will need for future development". |
+| 2027-01-02 | The difference that random edits leave out after undo and redo, a loose line that ended inside a hole of a face, ends with D004-10. Before, it had no end, because undo used the kernel's history first. D034-1 makes the steps, which hold that line as it was, and D004-10 takes undo from them. Until then the tests still need the exception. Three sentences under "Browsers" that other documents repeat are gone, to stay within the word limit. | The owner answered "Yes" to changing D000, D003, D004, D005 and D010 for the new undo. [ADR-0047](../decisions/0047-undo-follows-stored-changes.md). |

@@ -23,6 +23,7 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | Add a dependency, or take an update | [Adding and updating dependencies](runbooks/updating-dependencies.md) |
 | Know where a user's work is kept, and what leaves the device | [Privacy](guide/explanation/privacy.md) |
 | Know why a rule exists | [Decision records](decisions/README.md) |
+| Know how undo and the history of a document will work | [D034 History](designs/D034-history.md) |
 | Look up a term | [Glossary](glossary.md) |
 | Write or change a document | [Documentation standard](standards/documentation.md) |
 
@@ -47,7 +48,8 @@ The [documentation standard](standards/documentation.md) says how it is organize
 
 | Concern | Designs |
 | --- | --- |
-| Data safety | [D001](designs/D001-stabilization.md), [D012](designs/D012-storage.md), [D009](designs/D009-errors-recovery.md) |
+| Data safety | [D001](designs/D001-stabilization.md), [D012](designs/D012-storage.md), [D034](designs/D034-history.md), [D009](designs/D009-errors-recovery.md) |
+| Undo and history | [D034](designs/D034-history.md), on the transactions of [D004](designs/D004-command-model.md); stored by [D012](designs/D012-storage.md); names, compare and merge in [D032](designs/D032-sharing-history.md) |
 | Ease of use | [D013](designs/D013-units-typed-input.md), [D014](designs/D014-inference-guides.md), [D015](designs/D015-modeling-tools.md), [D022](designs/D022-interface-shell.md), [D023](designs/D023-touch-pen-trackpad.md), [D026](designs/D026-help-onboarding.md) |
 | Performance | [D007](designs/D007-performance.md); loading and saving in [D012](designs/D012-storage.md) and [D011](designs/D011-file-format.md) |
 | Security and privacy | [D008](designs/D008-security-privacy.md); first fixes in [D001](designs/D001-stabilization.md); the strict reader in [D011](designs/D011-file-format.md) |
@@ -58,22 +60,22 @@ The [documentation standard](standards/documentation.md) says how it is organize
 | File format | [D011](designs/D011-file-format.md), on the model of [D010](designs/D010-document-model.md) |
 | Documentation, including in the app | [D027](designs/D027-documentation-system.md), [D026](designs/D026-help-onboarding.md) |
 | Code maintainability | [D002](designs/D002-architecture.md), [D003](designs/D003-kernel-boundary.md), [D004](designs/D004-command-model.md), [D005](designs/D005-quality-engineering.md) |
-| Versioning | Releases [D006](designs/D006-release-delivery.md); files [D011](designs/D011-file-format.md); kernel [D003](designs/D003-kernel-boundary.md); API [D029](designs/D029-scripting-headless.md); document history [D012](designs/D012-storage.md) and [D032](designs/D032-sharing-history.md) |
+| Versioning | Releases [D006](designs/D006-release-delivery.md); files [D011](designs/D011-file-format.md); kernel [D003](designs/D003-kernel-boundary.md); API [D029](designs/D029-scripting-headless.md); versions of a document [D034](designs/D034-history.md) and [D032](designs/D032-sharing-history.md) |
 | Scripting | [D029](designs/D029-scripting-headless.md) |
 | Extensibility | [D030](designs/D030-extensions.md); the declaration tables in [D004](designs/D004-command-model.md), [D014](designs/D014-inference-guides.md), [D015](designs/D015-modeling-tools.md), [D022](designs/D022-interface-shell.md), [D028](designs/D028-interoperability.md) |
-| Agent integration | [D031](designs/D031-agents.md) |
-| Sharing and real-time collaboration | [D032](designs/D032-sharing-history.md), [D033](designs/D033-realtime-collaboration.md) |
+| Agent integration | [D031](designs/D031-agents.md), whose drafts use [D034](designs/D034-history.md) |
+| Sharing and real-time collaboration | [D032](designs/D032-sharing-history.md), [D033](designs/D033-realtime-collaboration.md), on the steps of [D034](designs/D034-history.md) |
 
 ## Reviewing the designs
 
-One overview and 33 designs were written in December 2026.
+One overview and 33 designs were written in December 2026, and [D034](designs/D034-history.md) in January 2027.
 Each is **Proposed** until the owner accepts it, and nobody builds from a Proposed design.
 The [index](designs/README.md) shows which are accepted.
 
 A suggested order, in three batches:
 
 1. **The direction and the foundations**: [D000 Overview](designs/D000-overview.md), then D001 to D006, D009 and D010. D000 holds the direction, the rules and the 14 decisions only the owner can make, with the answers given so far. The owner accepted D001, D003, D005 and D006 on 31 December 2026, and D000, D002, D004, D009 and D010 on 1 January 2027.
-2. **Durable documents**: D008, D011 and D012. They build on D010 and depend on each other.
+2. **Durable documents**: D034 first, because it says what an undo step keeps and lists what accepted designs must change, then D012, D011 and D008. They build on D004 and D010 and depend on each other.
 3. **The rest, phase by phase**, as each phase comes near. Later designs will be sharper if they are re-read then.
 
 Thirty-one work items of later designs are scheduled in Phases 0 and 1, such as the strict reader (D011-1), picture export (D021-1) and the documentation check (D027-1).

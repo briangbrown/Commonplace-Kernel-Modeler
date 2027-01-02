@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Area | Experience |
 | Phase | 3 |
-| Depends on | D002, D003, D004, D009, D010, D012, D013, D014, D015, D016, D018, D020, D022, D024, D029 |
+| Depends on | D002, D003, D004, D009, D010, D012, D013, D014, D015, D016, D018, D020, D022, D024, D029, D034 |
 | Addresses | 2026-12 review: A11Y-5, A11Y-6, A11Y-8, A11Y-11, A11Y-14, A11Y-20, A11Y-22, A11Y-24, A11Y-1 |
 | Tracking issue | [#30](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/30) |
 
@@ -91,12 +91,13 @@ It writes to two hidden regions, one that waits and one that interrupts.
 | --- | --- | --- |
 | Message of level `info` or `warning` (D009) | Its text | No |
 | Message of level `error`; any refusal of the user's own action | Its text | Yes |
-| Commit, undo, redo ([D004](D004-command-model.md)) | The entry's label, such as "Undone: Push/Pull" | No |
+| Commit, undo, redo ([D004](D004-command-model.md)) | The step's label, such as "Undone: Push/Pull" | No |
+| Undo stops at an opening ([D034](D034-history.md)) | Its message | No |
 | Tool, step or lock changed ([D014](D014-inference-guides.md)); view or scene ([D020](D020-views-scenes.md)) | The title and hint, or "Locked: X (red)"; its name | No |
 | Keyboard target or selection changed | Its description, or counts | No |
 | Not saved or Read-only begins or ends ([D012](D012-storage.md)) | The save state | When it begins |
 | Core busy for 1 s (`activity`), or a file opening ([D008](D008-security-privacy.md)) | What runs, how to cancel, and the end | No |
-| Script or agent ([D029](D029-scripting-headless.md)) | One line when its batch ends; script output as a readable log | No |
+| Script or agent ([D029](D029-scripting-headless.md)) | One line when its work ends; script output as a readable log | No |
 
 - **Never while moving.** An action, Describe (proposed key D), says the tool, step, lock, target and live measurement.
 - **Some rows come later:** locks with D025-9, scenes with D025-10, scripts with D029-6.
@@ -255,7 +256,7 @@ Three writing rules keep texts translatable:
 | Performance | Not measured. The outline joins D007's cases. |
 | Security and privacy | Names in descriptions are text, never markup. The browser's languages are read, not sent. |
 | Accessibility | This design. |
-| Help and documentation | Guide pages "Model with the keyboard" and "Accessibility". The [glossary](../glossary.md) gains keyboard target and text outline. |
+| Help and documentation | Guide pages "Model with the keyboard" and "Accessibility". |
 | Tests | "Checks", and the outline in Node. |
 | Kernel | None: the outline reads the read model ([D003](D003-kernel-boundary.md)). |
 

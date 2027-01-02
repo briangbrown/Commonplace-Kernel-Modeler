@@ -2800,3 +2800,55 @@ Left out of the design: the sliders for light and dark, because tokens set the t
 | 6,200 m | 0.27% | 0.27% |
 
 Limits: one model in the viewer and one in the trial, one computer, software rendering only. Speed was not measured.
+
+## D012: bringing a library from one web address to another
+
+Method: made on 2 January 2027 for the rule that the address may change ([ADR-0048](../../decisions/0048-the-web-address-may-change.md)).
+Two small servers on one computer stand for the earlier and the new address, `127.0.0.1` and `localhost` on two ports: two origins, and to a browser two sites.
+Headless Chromium 159.0.8154.112, Firefox 155.0 and WebKit 26.6 ran the trial, driven by Playwright on a shared computer with four cores.
+The earlier address holds 12 documents of 1.4 MB of random bytes in IndexedDB, 16.8 MB together.
+
+A button at the new address opens the page `/move` of the earlier address in a window.
+That page asks, and after a click it reads its own database and hands over one document at a time by `postMessage`.
+The new address stores each in a strict transaction and confirms it, and then the next one comes.
+Both pages check the origin and the sender of every message.
+Script: `move.mjs` in the evidence folder of D012.
+
+### 1. One click, in three engines
+
+The application was sent with `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and `/move` with `unsafe-none`.
+The time runs from the click at the new address to the last document stored, in several runs, and a script clicked at once in the window.
+
+| Engine | Documents that arrived with equal hashes | Time |
+| --- | --- | --- |
+| Chromium | 12 of 12 | 0.20 to 0.38 s |
+| Firefox | 12 of 12 | 0.62 to 1.05 s |
+| WebKit | 12 of 12 | 0.26 to 0.60 s |
+
+WebKit refused to store a `Blob` in a private window.
+It stored the same documents as bytes, and in a profile that is kept it stored both.
+
+### 2. What the header decides
+
+| The application is sent with | `/move` is sent with | The window is linked to the page that opened it | Arrived |
+| --- | --- | --- | --- |
+| `same-origin-allow-popups` | `unsafe-none` | Yes | 12 of 12 |
+| `same-origin-allow-popups` | `same-origin` | No | None |
+| `same-origin`, as today | `unsafe-none` | No | None |
+
+All three engines agreed.
+
+### 3. A page of another site that opens the application
+
+Here the page at the earlier address, sent with `unsafe-none`, opened the application in a window.
+
+| The application is sent with | It is linked to the page that opened it |
+| --- | --- |
+| `same-origin-allow-popups` | No, in all three engines |
+| `unsafe-none` | Yes, in all three engines |
+
+So `same-origin-allow-popups` still cuts the application off from a page that opens it.
+It gives up the same cut toward windows that the application itself opens without `noopener`.
+
+Limits: random bytes in place of models, and none of the checks that a file passes, which take far longer than the move.
+Not tried: a history, a library of hundreds of megabytes, a window that the browser blocks or that is closed half way, a full quota, two real addresses, an installed application, Safari itself, and a tablet.

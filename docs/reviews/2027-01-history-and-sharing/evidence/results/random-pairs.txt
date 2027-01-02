@@ -1,0 +1,49 @@
+pairs 1013 skipped 37 both can be served 915 on one face 243
+plain                      {"right":855,"silently wrong":158,"asks though possible":0,"asks rightly":0,"threw":0}
+guard                      {"right":899,"silently wrong":19,"asks though possible":16,"asks rightly":79,"threw":0}
+after                      {"right":852,"silently wrong":2,"asks though possible":63,"asks rightly":96,"threw":0}
+effect                     {"right":852,"silently wrong":1,"asks though possible":63,"asks rightly":97,"threw":0}
+records                    {"right":756,"silently wrong":12,"asks though possible":152,"asks rightly":93,"threw":0}
+rerun                      {"right":890,"silently wrong":83,"asks though possible":0,"asks rightly":40,"threw":0}
+rule                       {"right":740,"silently wrong":0,"asks though possible":175,"asks rightly":98,"threw":0}
+after, else rule           {"right":857,"silently wrong":2,"asks though possible":58,"asks rightly":96,"threw":0}
+rule, else after           {"right":857,"silently wrong":2,"asks though possible":58,"asks rightly":96,"threw":0}
+after and rule both answer 735 same model 721
+## plain 
+   4 push then push (one face): theirs push; mine push
+   3 line then push (one face): mine push
+   3 window then window (one face): root: 1 open bodies; root: 2 loose lines
+   3 push then window (one face): mine window
+   2 push then line (one face): mine line; root: 1 open bodies; root: 1 loose lines
+   2 push+push then push+line: mine line; root: 1 open bodies; root: 1 loose lines
+   2 push+push then line+window: mine line; root: 1 open bodies; root: 1 loose lines
+## guard 
+   1 paint then paint (one face): theirs paint
+   1 window+window then window+push (one face): theirs window; mine window; root: 1 open bodies
+   1 window+window then line+window (one face): theirs window; root: 1 open bodies
+   1 window+line then line+push (one face): theirs window
+   1 paint+paint+window then window+push+push (one face): theirs window; root: 1 open bodies
+   1 paint+paint+push then paint+push+paint (one face): theirs paint
+   1 line+window+window then line+window+push (one face): theirs window; mine window; root: 1 open bodies
+## after 
+   1 push+window+push+window+window+paint then paint+line+window+window+line+push (one face): theirs window
+   1 push then push: mine push
+## effect 
+   1 push then push: mine push
+## records 
+   2 window then push (one face): theirs window
+   2 push then window (one face): mine window
+   1 paint+line+line+paint+window+window then push+window+paint+push+push+window (one face): theirs window
+   1 push+window+window+paint+window+window then push+line+paint+line+paint+push (one face): theirs window
+   1 window+window then push+push (one face): theirs window
+   1 paint+push then window+window (one face): mine window
+   1 push+push then push+window (one face): mine window
+## rerun 
+   4 push then push (one face): theirs push; mine push
+   3 line then push (one face): mine push
+   1 push then line: root: 1 open bodies; root: 1 loose lines
+   1 push+line then window+push (one face): mine push
+   1 line+window then push+paint (one face): mine push
+   1 push+paint then line+window: root: 1 open bodies; root: 1 loose lines
+   1 window+push then push+window: mine window
+## rule 

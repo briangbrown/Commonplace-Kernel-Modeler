@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Accepted |
+| Status | Superseded by [ADR-0047](0047-undo-follows-stored-changes.md) |
 | Date | 2027-01-01 |
 | Source | [D004](../designs/D004-command-model.md) decisions 3, 4 and 6 and open questions 1 and 2, accepted by the owner's answer "Yes, go straight on" of 1 January 2027 |
 

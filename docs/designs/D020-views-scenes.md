@@ -175,9 +175,11 @@ Measured ([measurements](../reviews/2026-12/measurements.md)) on thin slabs from
 // Envelope (D010): type "scene", name, parent = the root.
 // matrix, rigid: origin at the camera's target, X to the right, Y up the view, Z toward the viewer.
 interface SceneData {
-  order: number                // place in the list; equal numbers sort by id
+  place: string                // where it stands in the list: a text that sorts between its neighbors' ("a0", "a0V",
+                               // "a1"), so moving one scene changes no other, and two people can both add one (D032).
+                               // Equal texts sort by id
   view?: Pick<Camera, "height" | "projection" | "fieldOfView" | "shift">
-  hiddenTags?: Id[]            // every other tag shows
+  hiddenTags?: Id[]            // every other tag shows. A set, like `sections`: members merge one by one
   style?: StyleChoice          // D024
   sections?: Id[]              // the active section planes, D017
   sun?: Sun

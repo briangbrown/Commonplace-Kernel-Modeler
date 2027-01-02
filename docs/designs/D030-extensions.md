@@ -5,23 +5,24 @@
 | Status | Proposed |
 | Area | Platform |
 | Phase | 5 |
-| Depends on | D002, D004, D008, D009, D010, D011, D012, D014, D015, D022, D024, D028, D029 |
+| Depends on | D002, D004, D008, D009, D010, D011, D012, D014, D015, D022, D024, D028, D029, D031, D034 |
 | Addresses | 2026-12 review: API-11, API-14 |
 | Tracking issue | [#35](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/35) |
 
 ## Summary
 
 Users will be able to let other people's code run on their models ([ADR-0041](../decisions/0041-own-scripts-agents-and-extensions.md)).
-This direction design fixes the approach and leaves the detail to a full design.
+This direction design fixes the approach.
 An extension will be one file that the user installs, adding actions, tools, panels, file formats or display styles.
-Its code runs in a *sealed frame*, which the browser treats as another site, with only the powers the user granted and no network.
+It is a caller of [D029](D029-scripting-headless.md)'s, with a grant, limits and a Stop.
+Its code runs in a *sealed frame*, which the browser treats as another site, without network.
 A document made with an extension opens complete without it.
-Seven rules must hold from now on, because stored files and published promises cannot be changed later.
+Seven rules must hold from now on, because files and promises cannot be changed later.
 
 ## Problem
 
-- **Every addition means editing `app.js`.** Snapping, the info panel and export are single functions there: `infer`, `updatePanel` and `exportText`. A tool added at run time had no button, key or overlay (API-11).
-- **Nothing would separate foreign code from the user's work.** Code in the page could rewrite the autosave and take over a tool (API-14).
+- **Every addition means editing `app.js`.** Snapping, the info panel and export are single functions there. A tool added at run time had no button, key or overlay (API-11).
+- **Nothing would separate foreign code from the user's work.** Code in the page could rewrite the autosave (API-14).
 
 ## Goals
 
@@ -32,11 +33,11 @@ Seven rules must hold from now on, because stored files and published promises c
 
 ## Non-goals
 
-- The API and the user's own scripts: [D029](D029-scripting-headless.md).
+- The API, callers, and the user's own scripts: D029.
 - The tables through which built-in features are added (API-11): [D014](D014-inference-guides.md), [D015](D015-modeling-tools.md), [D022](D022-interface-shell.md), [D024](D024-visual-design-rendering.md), [D028](D028-interoperability.md).
-- A store ([D000](D000-overview.md#not-planned)), and automatic updates: code would change unseen.
-- **Snap providers from extensions,** which API-11 asks for. A provider reads the client's own records at every pointer move. An extension's tool can steer the built-in snaps instead, or add guides.
-- Extensions on the command line: Node has no sealed frame.
+- A store ([D000](D000-overview.md#not-planned)), and updates unseen.
+- **Snap providers from extensions,** which API-11 asks for. A provider reads the client's own records at every pointer move. A tool can steer the built-in snaps instead.
+- Extensions on the command line, though D029's interpreter could run them.
 
 ## Design
 
@@ -50,9 +51,9 @@ Seven rules must hold from now on, because stored files and published promises c
 | 2 | An unknown object type, attribute, preference, style or `ext` entry (an extension's slot in a document) is kept and written back. | D010-7, D011-8, D022-5, D024-6 |
 | 3 | When a face or edge is split or joined, an attribute whose key has a colon follows it (`source` in D010), even without its extension. | D010-8 |
 | 4 | An asset, such as a picture, stays in the file while any text in the document record equals its name. | D011-7 |
-| 5 | A program must accept a change whose `source` (D004) it does not know. | D029-2 |
+| 5 | A program must accept an unknown `source` (D004), and a version that changes under it. | D029-2 |
 | 6 | Only plain data crosses the API, and a tool's `on` stays a pure function over plain data. | D002, D015-3, D029-2 |
-| 7 | Foreign code never runs in the page or in a plain worker. | [D008](D008-security-privacy.md), D029-5 |
+| 7 | Foreign code never runs as a program of the page or of a plain worker. | [D008](D008-security-privacy.md), D029-5 |
 
 The tables need no change now, because only our own code reads them.
 
@@ -67,6 +68,7 @@ interface ExtensionHeader {
                                         // Lower-case letters, digits, dots and hyphens
   title: string; author: string; release: string
   api: string                           // the API version it was written for: "1.0". Checked as a script's is
+  key?: string                          // the author's public key, which signs the file. Without one, any changed file asks again
   may: ("read" | "edit" | "export")[]   // "read" gives it an Api (D029). Without it, it sees only what a call hands it
   rows: {                               // rows for the tables; ids are given without the namespace
     actions?: object[]; tools?: object[]; panels?: object[]
@@ -77,7 +79,7 @@ interface ExtensionHeader {
 ```
 
 - **Installing** shows the title, the author ("not checked") and the powers.
-- **Updating** is installing a newer file. It asks again if the powers grew.
+- **Updating** is installing a newer file. It asks again if the powers grew or the author's key changed, because elsewhere the harm came with an update.
 - **Settings** lists installed extensions, to turn off or remove. They are kept in [D012](D012-storage.md)'s database, never in a document.
 
 A library of components is a document ([D016-10](D016-objects.md)), and needs no extension.
@@ -114,9 +116,10 @@ flowchart LR
     api --> core["Core"]
 ```
 
-- **Edits** are accepted only while a call is open, and join the user's undo list. Between calls it may only read.
-- **Identity.** D029's `Caller` and D004's requests gain the source `extension`, and the `Caller` its namespace. Its references name definition versions, as an agent's do (D004).
-- **Failure.** D029's limits and Stop apply. An error cancels the step and names the extension. One that was running when the tab died stays off until turned on again.
+- **Edits** are accepted only while a call is open, and the user's Undo takes them back. Long work goes into a draft ([D031](D031-agents.md)).
+- **Identity.** D029's `Caller` and D004's requests gain the source `extension`, and the `Caller` its namespace.
+- **Agents** use what it adds only with the same powers, and get its texts as data.
+- **Failure.** Each run needs D029's limit inside its own engine, because a full memory can end every sealed frame, and the page too ([study](../reviews/2027-01-history-and-sharing/README.md)). An error cancels the step and names the extension. One that was running when the tab died stays off until turned on again.
 
 ### Its data in a document
 
@@ -129,10 +132,10 @@ A notice says: "This document holds data from the extension “Stairs”, which 
 
 ### When the full design starts
 
-**Decision: the owner wants extensions, so their full design follows the API as the last part of Phase 5.**
+**Decision: it waits for no other decision of the owner (ADR-0041), only for two facts.**
 
 1. API 1.0 is declared (D029-9).
-2. The isolation that D029-5 tests holds in every supported browser. If it does not, no foreign code runs there.
+2. The isolation and limits that D029-5 tests hold in each browser. Where they do not, no foreign code runs.
 
 ## Decisions
 
@@ -160,7 +163,7 @@ A notice says: "This document holds data from the extension “Stairs”, which 
 
 | Risk | Response |
 | --- | --- |
-| An extension fills the memory and the tab closes (D008). | Its actions start only once the document is Saved, as scripts do. D030-1 seeks better. |
+| An extension fills the memory and the tab closes (D008). | Each step is already stored (D012), and D030-1 tries the limits. |
 | A user installs a harmful file. | It can send nothing, and its edits undo. |
 | It hides what it read in a document that is later shared. | An action removes its data. Names and geometry could still hold some. |
 

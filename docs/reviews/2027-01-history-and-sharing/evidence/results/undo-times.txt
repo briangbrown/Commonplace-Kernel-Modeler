@@ -1,0 +1,27 @@
+159.0.8154.112
+median ms                          f500      f2400
+the edit itself                          97      333
+triangles after the edit                 19       26
+save the records                       1.60       11
+compare with the version before        2.20       13
+encode the difference                  0.40     2.10
+compress the difference                0.20     0.30
+bytes of the difference                 390      924
+kernel undo                              19       33
+kernel undo: triangles                   27       25
+kernel undo, all                         46       62
+kernel redo, all                         43       44
+stored: read the difference            0.40     0.60
+stored: apply it                       0.40     1.90
+stored: loadModel                        17       50
+stored: triangles                        55      247
+stored, all                              84      308
+first edit after a load                 216      577
+triangles after that edit                26       36
+bytes of a version                    18331   101044
+read a whole version                   6.80       17
+write a whole version                    12       37
+inner replay                           0.50     2.30
+inner replay: triangles                  16       34
+inner replay, all                        19       36
+first edit after an inner replay        153      415

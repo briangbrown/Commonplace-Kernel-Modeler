@@ -13,7 +13,7 @@
 
 One module, the adapter, holds every kernel call and exchanges only plain data with the rest of Plumbline.
 A contract suite in Node tests each kernel behavior Plumbline relies on, with one *probe* (test) per workaround.
-Every kernel upgrade passes that suite, with early warning from the kernel's `main` branch and a mirror of its source.
+Every kernel upgrade passes that suite, with early warning from the kernel's `main` branch ([ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md)).
 A spike (a short trial) proves the read model before tools depend on it.
 Push/Pull beside a flat face gives a closed solid.
 
@@ -118,7 +118,21 @@ interface Geometry {
   // for it (ARCH-10). D010 walks its recorded lineage backwards, so neither returns any.
   undo(def: Id): Result<void>
   redo(def: Id): Result<void>
-  undoable(def: Id): number                       // workaround 8: a loaded model keeps 50 kernel steps
+  undoable(def: Id): number                       // how many kernel steps it still holds (workaround 8)
+
+  // Steps (D004; from D034-1). The adapter keeps the saved form that each definition had at the last call of `changed`
+  // or `put`. Of a definition that `restore` loads, it is at first what was loaded. One that a command creates, loads or takes
+  // over starts from nothing. Both calls work from that form, and then keep the new one.
+  // For a definition that leaves the document the core asks for the change to nothing, so both changes hold every record.
+  // Where another definition has the same label before and after the step, as for a fresh copy, the change is empty: the
+  // records are found under the other.
+  // A RecordChange here holds the kernel's own tables. The core adds the attributes of faces and edges.
+  changed(def: Id): RecordChange                  // what the kernel would save now that differs from that form. No tables: nothing
+  put(def: Id, change: RecordChange, side: "before" | "after"): Result<void>
+                                                  // loads that form with this side of the change put in. A fault, with nothing
+                                                  // changed, when the form does not hold the change's other side. After an
+                                                  // `undo` that gave other records, the core first puts back what `changed`
+                                                  // found, then the step
 
   // Plain records, never called at pointer rate. The first set is the 19 of 35 kernel queries
   // in use today, with classifyPointInBody and faceSurface. A design adds a query, an edit or another function by naming it
@@ -130,6 +144,7 @@ interface Geometry {
 ```
 
 - **Writer.** The host supplies a new writer at each start, in D010's form. The adapter refuses a writer this process has used before: returning to one reissued its ids, and the next draw returned `ok` and replaced an existing face (measured, COLLAB-6).
+- **Steps.** `changed` gives the kernel's part of a step, and shows whether an `undo` gave the stored records ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md)). `put` loads a definition as it was before or after a step, as no verb puts records into an open model.
 
 ### Results, refusals and notices
 
@@ -288,8 +303,8 @@ All kernel packages share one exact version, because each add-on requires exactl
 5. Run D011's file fixtures, the acceptance suite and D007's benchmark.
 6. If saved files change, mark the release a `barrier` to rollback ([D006](D006-release-delivery.md)): an older kernel drops newer records silently (KC-3).
 
-- **Early warning.** A weekly job builds the kernel from upstream `main`, not the preview, which held none of the 0.2.0 removals (KC-2). It updates one issue and gates nothing.
-- **Mirror.** The owner's copy of the kernel source at each pinned tag, on whose built packages CI runs the suite (KC-7). Not verified: no package was built from source.
+- **Early warning.** A weekly job builds the kernel from upstream `main`, not the preview, which held none of the 0.2.0 removals (KC-2), and runs the suite on it. It updates one issue and gates nothing. Not verified: no package was built from source.
+- **No copy of the source** is kept: it is read where it is published ([ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md)).
 
 ### Upstream requests
 
@@ -346,7 +361,8 @@ These are guides ([D014](D014-inference-guides.md)), mirror, face reversal and s
 | Risk | Response |
 | --- | --- |
 | Upstream breaks its API again. | Only the adapter changes, and early warning shows it first. |
-| Upstream stops, or a security fix comes only with a break. | The pinned tag, plus the fix, is built from the mirror. D011 keeps a STEP copy. |
+| Upstream stops (KC-7). | The published packages remain. D011 keeps a STEP copy. |
+| A security fix comes only with a break. | It is taken with the break, by the upgrade runbook ([ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md)). |
 | The spike fails in an engine, or a read fails its test. | The core stays on the page, and the failed read stays a core query. |
 | Upstream does not answer requests. | Workarounds stay, with their probes. |
 
@@ -363,7 +379,7 @@ These are guides ([D014](D014-inference-guides.md)), mirror, face reversal and s
 | D003-7 | Workarounds 1 to 10 as one function each | 1 | M | D003-6 | No verb is called outside the adapter, and each register row names its function. |
 | D003-8 | Read model built and patched; display, picking and inference read it | 1 | L | D003-5, D003-6, D002-7, D010-3 | The Patching and Agreement tests pass in CI, and no code outside the adapter calls a kernel query. |
 | D003-9 | STEP and flat-pattern output wrapped, kernel imports closed, upgrade runbook rewritten | 1 | M | D003-7, D003-8, D027-6 | D002's structure check finds kernel imports only in `core/kernel/`, and one upgrade, real or rehearsed, has followed the runbook. |
-| D003-10 | Early-warning run and source mirror | 1 | M | D003-1, D005-1 | The job has reported on upstream `main`, and the suite passes on packages built from the mirror. |
+| D003-10 | Early-warning run | 1 | M | D003-1, D005-1 | The job has run the suite on upstream `main` and reported. |
 
 ## Open questions
 
@@ -383,3 +399,5 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-01 | "The read model and its spike" holds the results of D003-5. They correct what is read again after an edit, the rule for a closed body at a seam, when a pick is approximate, when a number counts as changed, and the record of a sampled curve, which gains its middle. The review replaces the earlier measurements in Node. | Corrections found by the spike that this design asks for. |
 | 2027-01-01 | Kernel 0.2.1 ends rows 3, 4 and 9 of the register, so the interface no longer names them, and `insert` joins it. Rows 6 and 7 no longer describe a missing verb, so the sentence about their probes is gone. | Corrections found in the upgrade to kernel 0.2.1. |
 | 2027-01-01 | The interface gains `copy`, which Make Unique and a copied group use. The kernel model is cloned only when one of the two definitions is edited. | Follows from [ADR-0042](../decisions/0042-a-group-is-placed-once.md), the owner's "yes change D010 and D016 as you suggest". |
+| 2027-01-02 | The interface gains `changed` and `put`: the records that an edit changed, and putting a change into a definition. Before, `Geometry` saved and loaded whole definitions only. | The owner answered "Yes" to changing D000, D003, D004, D005 and D010 for the new undo. [ADR-0047](../decisions/0047-undo-follows-stored-changes.md). |
+| 2027-01-02 | No copy of the kernel's source is kept. Before, a mirror held it at each pinned tag, and a fix could be built from it. Changes the Summary, "Pins and upgrades", two risks and D003-10. The early warning stays, and runs the suite on what it builds. | The owner answered "Why do you need a copy? You should have access to the full source history in the repo." [ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md). |

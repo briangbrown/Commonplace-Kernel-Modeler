@@ -120,7 +120,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | Gives a copy, an opened model and the solid of Follow Me a history of 400 steps, as a new model has. Keeps its own undo list: at most 48 transactions, and 144 kernel steps per model ([ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md)). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
+| Plumbline | Gives a copy, an opened model and the solid of Follow Me a history of 400 steps, as a new model has. Keeps its own undo list: at most 48 transactions, and 144 kernel steps per model ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md)). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
 | Kind | Kernel design |
 | Observed at | Kernel 0.2.2, for a clone and a loaded model that are given no history. |
 | Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history), released. |
