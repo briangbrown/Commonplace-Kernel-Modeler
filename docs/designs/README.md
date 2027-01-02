@@ -24,7 +24,7 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D010](D010-document-model.md) | Document model | 1 to 2 | Accepted | A document becomes plain data: identity, settings, definitions, instances and document objects, with the kernel's models held beside it by the adapter. |
 | [D011](D011-file-format.md) | File format: strict reader, compact archive and compatibility | 0 to 2 | Proposed | One strict reader yields a whole, checked document, or refuses with a code and changes nothing. |
 | [D012](D012-storage.md) | Storage: documents and autosave | 2 | Proposed | The single autosave slot becomes a library of documents in the browser's database. |
-| [D034](D034-history.md) | History: undo past saving and opening | 1 to 2 | Proposed | Undo reaches back past a reload, a save, an update of Plumbline and the moment a file was opened, until a document's history fills 500 MB. |
+| [D034](D034-history.md) | History: undo past saving and opening | 1 to 2 | Accepted | Undo reaches back past a reload, a save, an update of Plumbline and the moment a file was opened, until a document's history fills 500 MB. |
 | | **Modeling** | | | |
 | [D013](D013-units-typed-input.md) | Units and typed input | 0 to 3 | Proposed | One grammar reads every typed length, pair of sizes, point, angle, factor and count, and one formatter prints every measurement. |
 | [D014](D014-inference-guides.md) | Inference, guides and drawing axes | 3 | Proposed | Each kind of snap becomes one row of a declared table, tested without a page. |
