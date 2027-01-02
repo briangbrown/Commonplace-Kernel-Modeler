@@ -10,13 +10,24 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+## 0.1.2 (2027-01-02)
+
+This release repairs faults of 0.1.1.
+A window or a door that you drew on a wall can be deleted, and the wall stays whole.
+Delete and Make Group take exactly what you selected.
+A selected face shows its own color between small blue dots.
+[What does not work today](docs/limitations/README.md) lists the known limits.
+
 ### Fixed
 
 - A selected face shows its own color between small blue dots. Its pale blue tint looked like the back of a face.
 - Offset no longer selects the face that it makes. What is selected stays marked while you drag, as long as it is still there.
-- Deleting a shape that you drew on a wall, such as a window or a door, leaves the wall whole, with its own paint. A double click on the shape and then Delete could take the whole wall along. It still can when the shape takes up a whole side of the wall where no other face meets it, when it is as wide and as high as the wall itself and has most of its outline, and [in two cases with an arc or a circle](docs/limitations/live/arched-shape-on-a-single-face.md).
-- Delete takes every line that you selected, and no other. Where several faces met, some lines could stay, and a neighboring one could go.
+- Deleting a shape that you drew on a wall, such as a window or a door, leaves the wall whole, with its own paint. A double click on the shape and then Delete could take the whole wall along. It still can when the shape takes up a whole side of the wall where no other face meets it, when it is as wide and as high as the wall and has most of its outline, and [in two cases with an arc or a circle](docs/limitations/live/arched-shape-on-a-single-face.md).
+- Deleting one line of a painted window or door leaves the wall in its own color. The whole wall could take the color of the shape.
+- Delete takes every line that you selected, and no other. Only a part of the wall's own side stays, such as the lower line of a door. Where several faces met, some lines could stay, and a neighboring one could go.
 - A group holds only what you selected. Some lines of a neighboring shape could come along.
+
+Rollback: safe
 
 ## 0.1.1 (2027-01-01)
 

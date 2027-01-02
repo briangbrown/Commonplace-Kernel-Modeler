@@ -26,8 +26,8 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [A push beside flat faces closes the solid](#a-push-beside-flat-faces-closes-the-solid) | Open upstream | [1549](https://github.com/commonplace-technologies/kernel/issues/1549), part 2 | 1 | [`push-beside-flat-face`](../../tests/kernel-requests/push-beside-flat-face.mjs) |
 | [Sweep a profile where it is drawn](#sweep-a-profile-where-it-is-drawn) | Released | [1550](https://github.com/commonplace-technologies/kernel/issues/1550) | 2 | [`sweep-keeps-position`](../../tests/kernel-requests/sweep-keeps-position.mjs) |
 | [Sweep along a closed path](#sweep-along-a-closed-path) | Released | [1557](https://github.com/commonplace-technologies/kernel/issues/1557) | 3 | [`sweep-closed-path`](../../tests/kernel-requests/sweep-closed-path.mjs) |
-| [Turn at a slight bend in a sweep](#turn-at-a-slight-bend-in-a-sweep) | Open upstream | [1791](https://github.com/commonplace-technologies/kernel/issues/1791) | 2 | [`sweep-slight-bend`](../../tests/kernel-requests/sweep-slight-bend.mjs) |
-| [Sweep along an upright arc](#sweep-along-an-upright-arc) | Open upstream | [1789](https://github.com/commonplace-technologies/kernel/issues/1789) | None | [`sweep-upright-arc`](../../tests/kernel-requests/sweep-upright-arc.mjs) |
+| [Turn at a slight bend in a sweep](#turn-at-a-slight-bend-in-a-sweep) | Built upstream | [1791](https://github.com/commonplace-technologies/kernel/issues/1791) | 2 | [`sweep-slight-bend`](../../tests/kernel-requests/sweep-slight-bend.mjs) |
+| [Sweep along an upright arc](#sweep-along-an-upright-arc) | Built upstream | [1789](https://github.com/commonplace-technologies/kernel/issues/1789) | None | [`sweep-upright-arc`](../../tests/kernel-requests/sweep-upright-arc.mjs) |
 | [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Released | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
 | [Extract a face without the corners of other lines](#extract-a-face-without-the-corners-of-other-lines) | Open upstream | [1797](https://github.com/commonplace-technologies/kernel/issues/1797) | 6 | [`extract-keeps-corner`](../../tests/kernel-requests/extract-keeps-corner.mjs) |
 | [Erase faces that cross without leaving a point](#erase-faces-that-cross-without-leaving-a-point) | Open upstream | [1794](https://github.com/commonplace-technologies/kernel/issues/1794) | 11 | [`erase-leaves-point`](../../tests/kernel-requests/erase-leaves-point.mjs) |
@@ -40,17 +40,20 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Release old display records](#release-old-display-records) | Open upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
 | [Never issue an id twice](#never-issue-an-id-twice) | Open upstream | [1796](https://github.com/commonplace-technologies/kernel/issues/1796) | None | [`writer-named-again`](../../tests/kernel-requests/writer-named-again.mjs) |
 | [Give a clone or a loaded model a history](#give-a-clone-or-a-loaded-model-a-history) | Released | [1556](https://github.com/commonplace-technologies/kernel/issues/1556) | 8 | [`shared-history`](../../tests/kernel-requests/shared-history.mjs) |
-| [Values of a refusal as numbers](#values-of-a-refusal-as-numbers) | Open upstream | [1799](https://github.com/commonplace-technologies/kernel/issues/1799) | None | [`refusal-values`](../../tests/kernel-requests/refusal-values.mjs) |
+| [Values of a refusal as numbers](#values-of-a-refusal-as-numbers) | Built upstream | [1799](https://github.com/commonplace-technologies/kernel/issues/1799) | None | [`refusal-values`](../../tests/kernel-requests/refusal-values.mjs) |
 | [A refusal writes nothing to the console](#a-refusal-writes-nothing-to-the-console) | Released | [1553](https://github.com/commonplace-technologies/kernel/issues/1553) | None | [`refusal-console`](../../tests/kernel-requests/refusal-console.mjs) |
 | [Lineage for corners and healed edges](#lineage-for-corners-and-healed-edges) | Open upstream | [1800](https://github.com/commonplace-technologies/kernel/issues/1800) | None | [`lineage-gaps`](../../tests/kernel-requests/lineage-gaps.mjs) |
 | [Cut a model with a plane](#cut-a-model-with-a-plane) | Built upstream | [1699](https://github.com/commonplace-technologies/kernel/pull/1699) | None | [`section`](../../tests/kernel-requests/section.mjs) |
-| [The kernel's version at run time](#the-kernels-version-at-run-time) | Open upstream | [1801](https://github.com/commonplace-technologies/kernel/issues/1801) | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
+| [The kernel's version at run time](#the-kernels-version-at-run-time) | Built upstream | [1801](https://github.com/commonplace-technologies/kernel/issues/1801) | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
 | [A dry run in every tool of the MCP server](#a-dry-run-in-every-tool-of-the-mcp-server) | Open upstream | [1793](https://github.com/commonplace-technologies/kernel/issues/1793) | None | [`mcp-dry-run`](../../tests/kernel-requests/mcp-dry-run.mjs) |
 | [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Open upstream | [1798](https://github.com/commonplace-technologies/kernel/issues/1798) | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Open upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 
 Twenty-three of the 25 cases were run on 0.2.1: the six marked Released are closed, and the other 17 are open.
-The two of the MCP server were run by hand, with its newest release 0.2.0 on kernel 0.2.1 and with the kernel's `main` branch at `f4a0990` of 1 January 2027, and are open on both.
+The two of the MCP server were run by hand, with its newest release 0.2.0 on kernel 0.2.1, and are open.
+
+All 25 were also run by hand on the kernel's `main` branch at `1304c1c` of 2 January 2027.
+Six of the 19 that are open here are closed there: the five marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
 **Not verified:** the upstream issues themselves, which were not read here.
@@ -82,6 +85,7 @@ A cornice runs around a whole roof.
 A side that is almost straight has a corner that `sweep` does not see.
 After it, the last end of an open path is off square, and Plumbline moves its points.
 A closed path is refused, so Follow Me refuses a path that it took with kernel 0.2.0 ([register row 2](kernel-workarounds.md#workaround-2-after-a-slight-bend-sweep-leaves-the-last-end-off-square)).
+On `main` every bend between two lines is a corner. No release has it yet.
 
 ### Sweep along an upright arc
 
@@ -90,6 +94,7 @@ The application refuses curved paths, so nobody meets this yet.
 Curved paths for Follow Me need it, or a check of the volume.
 On 0.2.1 the option `position: 'keep'` gives the right volume, and the default does not.
 The kernel's list of known limitations there said that a sweep with this frame follows the arc in straight pieces. It did not say that the solid collapses.
+On `main` the default gives the right volume too. No release has it yet.
 
 ### Copy faces and edges between models
 
@@ -173,6 +178,7 @@ Plumbline keeps its own undo list of 48 steps at most until [D004](../designs/D0
 
 A message must show feet and inches, not raw meters (BUG-22).
 Plumbline shows the kernel's sentence as it is.
+On `main` the refusal of an inset holds its limit as a number, as that of a push does. No release has it yet.
 
 ### A refusal writes nothing to the console
 
@@ -194,6 +200,7 @@ On `main` at `3365e05` of 1 January 2027 a verb `section` gives these outlines, 
 
 Saved files and problem reports should name it.
 Plumbline's build reads it from the package, so the page and every saved file name it already.
+On `main` the kernel exports it as `KERNEL_VERSION`. No release has it yet.
 
 ### A dry run in every tool of the MCP server
 

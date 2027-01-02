@@ -55,6 +55,7 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations, and of the [limits](../limitations/README.md) that users meet. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
+| `tests/session.test.mjs` | Tests of what the session does when it hears the events of the core, here those of a made-up core. Run in Node. |
 | `tests/models.test.mjs`, `tests/models/` | The [model library](testing.md#the-model-library): saved models, each with a record that may improve and never regress. Run in Node. |
 | `build/coverage.mjs`, `tests/coverage.test.mjs` | The [coverage report](testing.md#coverage), and its test. |
 | `tests/random.test.mjs`, `tests/random/`, `tests/sequences/` | [Random edits](testing.md#random-edits): sequences made from seeds and played in Node, and those that failed once. |
