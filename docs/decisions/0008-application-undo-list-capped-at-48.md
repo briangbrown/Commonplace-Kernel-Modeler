@@ -39,7 +39,7 @@ The second is inferred.
 
 ## In the code
 
-- `src/app.js`: `history`, `UNDO_CAP`, `KERNEL_CAP`, `Tx.undo`, `Tx.redo`, `trimHistory`, `undoAction` and `redoAction`. `longHistory` gives each model that is edited a kernel history of 400 steps, and `KERNEL_CAP` allows 144 of them, not 48 as in D3.
+- `src/app.js`: `history`, `UNDO_CAP`, `Tx.undo`, `Tx.redo`, `trimHistory`, `undoAction` and `redoAction`. `createModels` in `src/core/kernel/models.ts` gives each model that is edited a kernel history of 400 steps, and `undoable` allows 144 of them, not 48 as in D3.
 - Since D001-5, `trimHistory` keeps the newest transaction whatever it costs, and a `false` from the kernel's `undo` or `redo` clears both lists (`forgetHistory`).
 - `tests/core/undo.test.mjs` walks through full undo lists, and checks that the newest transaction stays.
 - `tests/scenarios/history.spec.mjs` checks the cap and 48 undos, and `undo-integrity.spec.mjs` beside it what refusals leave behind.

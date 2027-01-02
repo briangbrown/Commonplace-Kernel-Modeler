@@ -18,6 +18,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `app.css` | All styles of the page. |
 | `src/hosts/browser/boot.ts` | The first script of the page. It loads `app.js` and calls its `start`. When either fails, it shows [why](#the-start), with a Reload button, in place of the drawing area. Without `app.css` it does not load the application, and shows the message alone. WebKit can run it before the styles are there, so it waits for them. It imports nothing else, so it still runs when a file is missing. |
 | `src/app.js` | The application: one module of about 7,000 lines. |
+| `src/core/kernel/` | The [kernel adapter](#the-kernel-adapter): the kernel model of each definition, and Plumbline's codes for what the kernel refuses. |
+| `src/base/refusal.ts` | The types of what an edit answers: a value or a refusal, and notices. |
 | `src/core/formats/` | The strict reader of [D011](../designs/D011-file-format.md): every document from a file or from storage comes through `read(source, options)` in `read.js`. `version-1.js` holds the shape and rules of a file, `records.js` the limits of its numbers, and `messages.js` the words for each refusal. It uses no page and imports no package, so it runs the same in Node and in a browser. |
 | `src/client/session/` | The [session](#state): the active tool, the group being edited and what is selected. It follows the core by its [events](#the-two-events-of-the-core), and uses no page. |
 | `src/hosts/browser/runner.js`, `runner-worker.js` | The runner of [D008](../designs/D008-security-privacy.md#the-runner). `runner.js` starts the worker `runner-worker.js`, hands it the geometry of a document from outside, and ends it: [Documents from outside](#documents-from-outside). |
@@ -50,8 +52,9 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `.github/dependabot.yml`, `tests/dependencies.test.mjs` | What GitHub's update bot opens pull requests for ([Adding and updating dependencies](../runbooks/updating-dependencies.md)). The test demands one exact version of each package, action and container image, npm's registry as the source of each package, the bot's groups and schedule, and that the bot stays within what the kernel accepts. Run in Node. |
 | `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | Tests of the documentation check, with faults put into a copy of the documents, and of the generated tables. Run in Node. |
 | `tests/check-code.test.mjs`, `tests/structure.test.mjs` | Tests of the check of the code, with faults put into a copy of it, and of the check of the layers, with one violation at a time in a made-up tree. Run in Node. |
+| `tests/adapter.test.mjs` | Tests of the [kernel adapter](#the-kernel-adapter) without the application. Run in Node. |
 | `tests/names.test.mjs`, `tests/runner.test.mjs`, `tests/defects.test.mjs` | Tests of how the build names files by their content, of the worker that tries documents, and of the seeded defects and their runner. Run in Node. |
-| `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that `app.js` relies on, run in Node on the installed packages, with one probe for each entry of the [workaround register](kernel-workarounds.md). A kernel function that `app.js` uses and no case calls fails it. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
+| `tests/contract.test.mjs`, `tests/contract/` | The kernel contract suite: the kernel behavior that Plumbline relies on, run in Node on the installed packages, with one probe for each entry of the [workaround register](kernel-workarounds.md). It reads every script under `src/` that gets the kernel, or works on a model or a query of the adapter. A kernel function that one uses and no case calls fails it, and so does a script that gets the kernel in a way that it cannot read. `tests/contract/uses.mjs` says which uses it cannot see. It is also the upgrade gate, described under [Build and deployment](#build-and-deployment). |
 | `tests/kernel-floor.test.mjs` | The part of the upgrade gate that guards saved files, with `floor.mjs` and `scenarios.mjs` in `tests/contract/`. Run in Node. |
 | `tests/kernel-requests.test.mjs`, `tests/kernel-requests/` | One runnable case for each [kernel request](kernel-requests.md). The test fails when the installed kernel closes a gap that the page calls open. |
 | `tests/core/` | Node tests of the document, the units, undo and the operations, and of the [limits](../limitations/README.md) that users meet. `seam.mjs` loads sections 1 to 5 and 13 of `app.js` without a page. |
@@ -77,8 +80,8 @@ A section that is renamed or moved needs a change in `tests/core/seam.mjs` too.
 | --- | --- | --- |
 | 1 Small helpers | Constants, vectors, ids | `newId`, `Refusal` |
 | 2 Units | Reading typed text, and writing lengths | `parseLength`, `parsePair`, `parseNumber`, `formatLength` |
-| 3 Document | The document, the edit context, the file shape | `Part`, `defOf`, `contextIn`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
-| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument`, `tell` |
+| 3 Document | The document, the edit context, the file shape | `Part`, `emptyDocument`, `partFrom`, `defOf`, `contextIn`, `toLocal`, `isStretched`, `recordsOf`, `serializeDoc`, `readDoc` |
+| 4 Edit queue, transactions, undo | The only write path | `enqueue`, `requestPreview`, `Tx`, `savedText`, `forgetRedo`, `trimHistory`, `targetsOf`, `refuseUnreadable`, `transact`, `undoAction`, `redoAction`, `onDocument`, `tell` |
 | 5 Operations | The 19 document operations | `ops`, `isolate`, `groupFrom`, `drawShape`, `bake`, `solidsOf`, `clearFloor`, `pushFace`, `eraseMarks`, `previewPush`, `followMeSolid` |
 | 6 Display | The session, the operations as the page asks for them, scene, buffers, overlays, redraw | `ctx`, `edit`, `show`, `refuseUnshown`, `makeRenderer`, `watchDensity`, `resize`, `buildGeo`, `worldSnap`, `updateSelectionOverlay`, `showPreviewFrame`, `clearPreview`, `syncView` |
 | 7 Camera | View, rays, picking | `camBasis`, `applyCamera`, `rayAt`, `project`, `pickWorld`, `setView` |
@@ -88,7 +91,7 @@ A section that is renamed or moved needs a change in `tests/core/seam.mjs` too.
 | 11 Interface | Toolbar, 26 commands, notice bar, info panel, preferences | `commands`, `showNotice`, `buildInterface`, `updatePanel`, `fillSlowRows`, `updateGroupList` |
 | 12 Files | Autosave, erasing, open, updates, download, exports | `autosaveNow`, `readStored`, `writeStored`, `showSaving`, `readOutside`, `askToErase`, `restore`, `lookForUpdate`, `showUpdate`, `takeUpdate`, `openText`, `exportText`, `exportPicture` |
 | 13 Sample building | The model shown on a first visit | `buildSample` |
-| 14 Start | Start-up and the test hook | `replaceNow`, `openApplication`, `start` |
+| 14 Start | Start-up and the test hook | `replaceNow`, `newWriter`, `openApplication`, `start` |
 
 ## The start
 
@@ -122,7 +125,7 @@ This is Push/Pull; the other modeling tools commit the same way.
 3. A second click, a drag release or a typed value calls the tool's `commit`, which calls `edit.push`. `edit` holds every operation, and asks for it in the group that `ctx()` gives: the one being edited.
 4. `ops.push` gets that group as its first argument, `inside`, which is null for the model itself. It calls `transact` and names its targets: here one face.
 5. `transact` notes the group and the number of the model, cancels waiting previews, and puts the work on the queue with `enqueue`.
-6. On the queue, `targetsOf` finds the context and the targets again, or refuses the action ([below](#targets)). Then `Tx.k` runs each kernel verb, records which model it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
+6. On the queue, `targetsOf` finds the context and the targets again, or refuses the action ([below](#targets)). Then `Tx.k` runs each kernel verb through the [adapter](#the-kernel-adapter), records which part it touched and carries face colors along. `Tx.app` runs application changes and stores their inverse.
 7. If all steps succeed, `refuseUnreadable` looks at the numbers of every model that the action made or changed, and of every placement. One that the strict reader would refuse, such as a corner more than 1,000,000 km away, refuses the action: what is made here must open again.
 8. The transaction joins `history.undo`, the redo list is emptied, and `trimHistory` drops the oldest transactions beyond the limits, never the newest. The message says so when the list got shorter.
 9. If the action is refused, `Tx.undo` takes back the earlier steps, the message goes to the status line, and the operation resolves to `null`.
@@ -130,8 +133,8 @@ This is Push/Pull; the other modeling tools commit the same way.
 11. First the session selects what the edit made, and then `show` runs `clearPreview` and `syncView` ([below](#an-error-of-the-display)). `syncView` rebuilds the display of the root and of every placed definition, drops selected ids that no longer exist, and updates the panel. The volume in the panel comes [after the frame](#rows-that-take-long).
 12. The status line shows the message. If the document may have changed, `documentChanged` of section 12 notes the work and starts an autosave 300 ms later.
 
-Undo and redo run on the same queue: they walk a transaction's steps with the kernel's `undo` and `redo` or the stored functions, and then tell `ended` too.
-If the kernel answers `false`, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
+Undo and redo run on the same queue: they walk a transaction's steps with the adapter's `undo` and `redo` or the stored functions, and then tell `ended` too.
+If the kernel cannot do one, the steps already walked are walked back, `forgetHistory` clears both lists, and the status line says so.
 
 Every transaction has an `id` and the edit context it was made in.
 A value typed after an edit names that edit by its id, and `transact` compares the two on the queue, just before the value runs.
@@ -168,7 +171,7 @@ So a fault in the page costs no edit, no step of undo and no autosave.
 | Event | When | What it says |
 | --- | --- | --- |
 | `replacing` | New, Open or a redo of them is about to put another model in place of this one | The transaction, `tx` |
-| `ended` | An edit, undo or redo is over, refused or not, or there was nothing to undo or redo | `label`, `tx`, whether the document may have changed, what is to be selected, the words for the user and whether they are a refusal or a warning. The type `Ended` names every field. |
+| `ended` | An edit, undo or redo is over, refused or not, or there was nothing to undo or redo | `label`, `tx`, whether the document may have changed, what is to be selected, the words for the user and whether they are a refusal or a warning, and the refusal as data if the [adapter](#the-kernel-adapter) gave it. The type `Ended` names every field. |
 
 | Order | Who hears `ended` | What it does |
 | --- | --- | --- |
@@ -339,8 +342,24 @@ Edits go on, because they need no graphics card.
 ### The limits of the undo list
 
 The limits are 48 transactions and 144 kernel steps on one model, three for each transaction ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md) says what replaces them).
-Each model that is edited has a kernel history of 400 steps, also a copy and an opened one.
+Each model that is edited has a kernel history of 400 steps, also a copy and an opened one (`createModels`).
 So the steps of a transaction that is refused have room as well.
+
+## The kernel adapter
+
+`src/core/kernel/` is the beginning of the one place that will call the kernel ([ADR-0018](../decisions/0018-one-kernel-adapter-plain-data.md)).
+`createKernel` stands for the kernel of the page, and its `geometry()` for the geometry of one document.
+
+- **Definitions have ids.** A geometry holds the kernel model of each definition under the definition's id, and what is in no group under `root`. New, Open and the sample each make a geometry of their own, because a file that is opened again brings the ids of the open document.
+- **A model goes when nothing can name it.** An edit that adds a definition notes that in its step. `Tx.forget` releases the definition when the edit was refused, when a correction took its place, and when it was undone and can no longer be redone.
+- **One verb at a time.** `one` runs a verb for a named edit, and answers with the faces that came from others and the kernel's own result, or with a refusal.
+- **A refusal is data.** `codes.ts` gives each kernel code a code of Plumbline, a kind and the values that go with it. A verb that `Tx.k` runs on a definition carries them in `Refusal.error`, and the event `ended` in `refusal`. The user still reads the kernel's sentence, until D009-3.
+- **Not every refusal has a code yet.** A verb that runs on a clone or a new model, outside `one`, gives only its sentence: Follow Me, the clone that Explode and the Booleans place, the clone that becomes a group, a shape drawn in its own group, and a solid that a push makes apart. The values of the operands, such as the distance that was asked for, are missing too. `one` answers the kernel's notices, and `Tx.k` does not pass them on. All of this comes with D003-7.
+- **Undo, redo and saving** are asked for only here. `undoable` says how many steps [the undo list](#the-limits-of-the-undo-list) may hold. A model that would keep fewer cannot become a definition.
+- **The writer.** At each start the page names the kernel's *writer*, 12 random characters that begin every new id. The adapter refuses one that it had before, because the kernel would give its ids again. Ids in a file stay as they are.
+
+The operations, the previews, the display and the exports still call the kernel on `Part.model` and `Part.q`, and the reader loads models through `loadModel` of the adapter.
+D003-7 to D003-9 move those calls here.
 
 ## Input
 
@@ -439,7 +458,7 @@ Outside an edit, whoever changes either must call the refresh functions (ARCH-16
 | State | Holds | Changed by |
 | --- | --- | --- |
 | `doc` | The root part, a map of definitions, a flat list of instances, the units, and `id`, which New and Open change | `ops` and their helpers, inside transactions; `refuseUnshown`, for a moment; `replaceNow` at start; the units menu, `loadPrefs` and `restore`, for the units |
-| `Part` | A kernel model, its face colors, and `geo`, the display buffers | `Tx`; `syncView` for `geo` |
+| `Part` | A definition: the geometry that holds its kernel model, its id there, its face colors, and `geo`, the display buffers | `Tx`; `syncView` for `geo` |
 | `history`, `running` | Undo and redo lists of transactions; the transaction that runs now | Section 4; `replaceNow` |
 | `chain`, `previewToken` | The end of the queue; the newest preview or commit | Section 4 |
 | `listeners` | Who hears the events of the core | `onDocument` |
@@ -471,7 +490,7 @@ Push/Pull and Offset keep their last distance, which is only a number, for a dou
 `savedText` makes every text that is saved or stored, from what `serializeDoc` collects.
 In the middle of an edit it gives `null`, so only what an edit, an undo or a redo ended with is ever stored.
 Save waits for its turn on the edit queue, as the exports do.
-Of each kernel model it keeps the records and their format (`recordsOf`), and leaves out what else the kernel's `saveModel` gives: a stamp that is new at each call, the edits since the model was loaded, and the tolerances, which Plumbline never sets and the reader never applies.
+Of each kernel model it keeps the records and their format (`recordsOf`), and leaves out what else the kernel saves: a stamp that is new at each call, the edits since the model was loaded, and the tolerances, which Plumbline never sets and the reader never applies.
 
 So the text lists no steps, and one build gives the same text for an unchanged document: at a second save, after undo and redo, and after the text was opened again.
 Three things are not promised:
@@ -636,8 +655,8 @@ The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-
 
 - **Versions.** `package.json`, `package-lock.json` and the installed packages, from which the site is built, name one exact version for all kernel packages. `kernel-floor`, described under "Saved files", is outside this comparison.
 - **Names.** Every export of the kernel packages, and the members Plumbline reaches through them, equal the list in `tests/contract/stored-names.mjs`. The test says of each name that went whether Plumbline uses it, and names an entry of a package that cannot be loaded.
-- **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`.
-- **Saved files.** The kernel that `KERNEL_FLOOR` names loads and saves again what the installed one saves, and every record must come back the same. The models are those of `tests/contract/scenarios.mjs`, which call every verb that `app.js` uses, and the frozen files. Today the floor is kernel 0.2.0 and the installed kernel is 0.2.2. While the floor is the older one, it is the development dependency `kernel-floor`. The gate also fails when a save of the kernel has a member that `tests/contract/floor.mjs` does not list, and when no frozen file was written with the installed kernel.
+- **Refusal codes.** The codes of each verb in use equal those in `tests/contract/stored-codes.mjs`, and each has its one place in `src/core/kernel/codes.ts`.
+- **Saved files.** The kernel that `KERNEL_FLOOR` names loads and saves again what the installed one saves, and every record must come back the same. The models are those of `tests/contract/scenarios.mjs`, which call every verb that Plumbline uses, and the frozen files. Today the floor is kernel 0.2.0 and the installed kernel is 0.2.2. While the floor is the older one, it is the development dependency `kernel-floor`. The gate also fails when a save of the kernel has a member that `tests/contract/floor.mjs` does not list, and when no frozen file was written with the installed kernel.
 
 `.github/rulesets/` holds the rules of branches and tags.
 Two have been in force since 31 December 2026: `main.json` lets nothing into `main` without a pull request and a passed `gate`, and `v0.json` locks the branch `v0`.
@@ -725,7 +744,7 @@ It has no Web Bluetooth there, so the warning is harmless.
 - **Format and lint.** Biome checks every script, stylesheet and JSON file by `biome.jsonc`, which gives the reason for each rule that is off and names what it leaves alone, such as the fixtures. `index.html` and `404.html` are linted and not formatted.
 - **Our own rules** are pattern files in `build/lint/`. `no-fixed-wait.grit` refuses a fixed wait in a test. `no-markup.grit` refuses, everywhere but in the tests, the names through which a browser reads text as markup: every name that ends in `HTML` or `HTMLUnsafe`, such as `innerHTML`, and a few others. Its first lines say what it cannot see.
 - **Complexity.** A function has a cognitive complexity of at most 15. `build/complexity.json` names the functions of today that have more, most of them in `src/app.js`. The check fails on one that is not listed, and on a listed one that is no longer over the limit. An entry may move to another file with its function, and a test holds the number of entries, so the list only shrinks.
-- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts`, `boot.ts`, `update.ts` and the session, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
+- **Types.** The TypeScript compiler checks the JavaScript in `src/`, `build/` and `tests/` without `strict`, by the types of the kernel, of three.js (`@types/three`, with the same minor version) and of Playwright. The TypeScript files in `src/` it checks with `strict`, by `src/tsconfig.json`, and what the check without `strict` says about them does not count. Today they are `packages.ts`, `library.ts`, `refusal.ts`, `boot.ts`, `update.ts`, the kernel adapter and the session, and the code of `app.js` joins them as it moves ([D002](../designs/D002-architecture.md)). A `.ts` file may hold only what Node can run by deleting the types, so an `enum`, a `namespace` with code and a parameter that makes a property fail. In `app.js` it checks every call of a kernel function, whether on `K`, on a query or on a model. It does not check a value that is handed over without a type, such as the result that `Tx.k` returns, so a new parameter that holds a part says `@param {Part}`. Nor does it check what comes from Node, because its type declarations are not installed.
 - **No comment turns a check off.** `biome-ignore`, `@ts-ignore` and their other forms fail the check themselves.
 
 ## Layers

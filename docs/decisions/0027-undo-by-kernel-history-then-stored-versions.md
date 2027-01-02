@@ -45,6 +45,6 @@ This record supersedes [ADR-0008](0008-application-undo-list-capped-at-48.md) an
 ## In the code
 
 - Not yet built: lists as data (D004-3), the kernel path and D3 (D004-5), D5 (D004-6), D4 and D6 (D004-9), stored versions (D004-10).
-- Until then `src/app.js` keeps one list of at most 48 transactions, with 144 kernel steps on one model (`UNDO_CAP`, `KERNEL_CAP`, `trimHistory`). Cloned and loaded models have a longer kernel history too (`longHistory`). The newest stays.
+- Until then `src/app.js` keeps one list of at most 48 transactions, with 144 kernel steps on one model (`UNDO_CAP`, `trimHistory`, and the adapter's `undoable`). Cloned and loaded models have a longer kernel history (`createModels`). The newest stays.
 - D7 is built (`forgetHistory`). An older form of D5 is, too (`replaces`, `Tx.restore`).
 - Tests: `tests/core/undo.test.mjs` and `tests/core/typed-values.test.mjs`.

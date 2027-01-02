@@ -50,7 +50,7 @@ A refused edit still changes nothing.
 
 ## In the code
 
-- The catalog: not yet built (D009-1 to D009-3, Phase 1). Until then `src/app.js` passes sentences to `Refusal`, `Tx.note` and `setStatus`, and shows the kernel's message, as ADR-0002 D3 says.
+- The catalog: not yet built (D009-1 to D009-3, Phase 1). Until then `src/app.js` passes sentences to `Refusal`, `Tx.note` and `setStatus`, and shows the kernel's message, as ADR-0002 D3 says. A refusal of a verb that runs on a definition through `Tx.k` already carries its code (`src/core/kernel/codes.ts`). One of a verb on a clone or a new model does not, and no refusal has the values of its operands (D003-7).
 - `src/core/formats/messages.js` already gives the file reader's codes their text, and `tests/reader.test.mjs` checks them.
 - `setStatus` and `placeStatus`: the status line, which shows a long message whole. It also carries warnings about an edit, and a change of tool does not clear it.
 - `showNotice`: the notice bar, without a timer. `tests/scenarios/notices.spec.mjs` checks both places in a window 600 pixels wide.

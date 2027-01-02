@@ -113,7 +113,8 @@ interface Formatted { code: string; level: MessageDeclaration["level"]; what: st
 | --- | --- | --- |
 | "Frame inset of 1.524 would make the face cross itself. The most this face allows is about 1.2192." | `geometry.inset-too-deep`, `{ distance: 1.524, limit: 1.2192 }` | "An offset of 5' would make the face cross itself. Use 4' or less." |
 
-That code is an example: D003-6 fixes the names.
+The kernel's codes are in `src/core/kernel/codes.ts`.
+`stops`, a list of distances, is for scripts: a text uses `limit`, the nearest.
 D011's reader codes give a damaged file, a newer file and a foreign file a message each (DOCS-18).
 
 - **Fallback.** Text is looked up in this order: the user's language (D025), English, the kernel's own sentence, then a general sentence for the refusal's kind. After D009-3 the last two serve only a code the kernel adds outside its published list.
@@ -308,5 +309,6 @@ The owner accepted the recommendation on 1 January 2027.
 | Date | Change | Agreed |
 | --- | --- | --- |
 | 2027-01-01 | The open question is marked as answered. | The owner answered "Yes, go straight on", which accepts the recommendation. |
+| 2027-01-02 | Where the kernel's codes are, and what `stops` is for. | Found while building D003-6. |
 | 2027-01-02 | The non-goal on storage names D034 for history, where it named D012. | A correction of a link. |
 | 2027-01-02 | `validate` of a whole document takes 1.6 and 7.5 s, where 0.4 and 1.6 s stood. Those came from equal boxes, for which the kernel's caches answered. | A correction found while D011 was measured with different definitions. No rule changed. |

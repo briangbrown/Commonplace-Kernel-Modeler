@@ -43,7 +43,7 @@ const BROKEN = [
         replace: `await pushFace(tx, c.part, faceId, by, !!moved).then(async (made) => {
             const { q } = c.part,
                 bottom = q.faceIds().filter((id) => q.face(id).outline.every((v) => !q.position(v)[2]));
-            await tx.k(c.part, (m) => K.erase(m, { entityIds: bottom }));
+            await tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: bottom }));
             return made;
         })`,
         model: 'walls-around-a-divided-floor',

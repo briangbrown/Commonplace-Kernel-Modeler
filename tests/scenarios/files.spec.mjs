@@ -176,6 +176,32 @@ test('a model saved again after a reload, and after a loose line was drawn and e
     expect((await save()) === first, 'the same file, byte for byte').toBe(true);
 });
 
+test('each tab gives ids with a beginning of their own, and a file keeps those that it has', async ({ app }) => {
+    const tags = async () => [
+        ...new Set((await app.contents()).root.mesh.mesh.faces.map(({ id }) => id.replace(/_.*/, ''))),
+    ];
+    await app.open();
+    await app.box(6, 4, 3);
+    const first = await tags();
+    expect(first).toEqual([expect.stringMatching(/^[a-y][a-z0-9]{11}$/)]);
+    const before = await app.contents(),
+        file = await app.download('save');
+    await app.open();
+    await app.openFile(file.path);
+    expect(await app.contents()).toEqual(before);
+    await app.lines([
+        [
+            [-3, 0, 0],
+            [-3, 4, 0],
+            [-5, 4, 0],
+            [-3, 0, 0],
+        ],
+    ]);
+    const both = await tags();
+    expect(both).toHaveLength(2);
+    expect(both).toEqual(expect.arrayContaining([...first, expect.stringMatching(/^[a-y][a-z0-9]{11}$/)]));
+});
+
 test('a foreign file is refused with a message', async ({ app }) => {
     await app.open();
     await app.box(6, 4, 3);

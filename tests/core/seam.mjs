@@ -18,7 +18,7 @@ const WANTED = {
 };
 const NAMES = [
     'Refusal',
-    'Part',
+    'emptyDocument',
     'parseLength',
     'parseSize',
     'parsePair',
@@ -124,7 +124,8 @@ function load(source, page) {
 
 /**
  * A new, empty document with its own undo list. Lengths are meters, matrices are 16 numbers by columns.
- * Edits resolve to `{ ok: true, value, message }`, or to `{ ok: false, message }` when they were refused.
+ * Edits resolve to `{ ok: true, value, message }`, or to `{ ok: false, message }` when they were refused, with the refusal
+ * as data in `error` when the kernel adapter gave it.
  * An error that is not a refusal is thrown. `kernel` stands in for the kernel, for a test that watches how it is used.
  * `source` is the text of another app.js, such as a copy with a seeded defect.
  * @param {{ kernel?: any, source?: string }} [options]
@@ -132,6 +133,7 @@ function load(source, page) {
 export async function createCore({ kernel = K, source = OWN } = {}) {
     await K.loadKernel();
     let message = '',
+        error = null,
         broken = null,
         whole = true;
     const errors = [],
@@ -162,8 +164,9 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         whole = !broken;
         if (broken) throw new Error(broken);
     });
-    onDocument('ended', ({ words }) => {
+    onDocument('ended', ({ words, refusal }) => {
         message = words;
+        error = refusal;
     });
 
     const vec = (p) => new THREE.Vector3(...p),
@@ -223,14 +226,14 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
         explode: (a) => edit.explode(instance(a.instance)),
         boolean: (a) => edit.boolean(a.kind, instance(a.instance), instance(a.other)),
         followMe: (a) => edit.followMe(a.path, a.profile),
-        new: () => replace('New', { root: new app.Part(), defs: new Map(), insts: [] }),
+        new: () => replace('New', app.emptyDocument()),
         // Not an operation of the application, which has none with so many steps: one edit with a kernel step for each
         // line. `between` runs after each, before the edit goes on.
         lines(a) {
             const { part: p, inst } = ctx();
             return app.transact('Lines', inst, async (tx) => {
                 for (const line of a.lines) {
-                    await tx.k(p, (m) => K.draw.line(m, { points: line }));
+                    await tx.k(p, 'drawLine', (m) => K.draw.line(m, { points: line }));
                     await a.between?.();
                 }
             });
@@ -239,9 +242,10 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
 
     async function result(work) {
         message = '';
+        error = null;
         const value = await work();
         if (errors.length) throw errors.splice(0)[0];
-        if (!value) return { ok: false, message };
+        if (!value) return { ok: false, message, ...(error && { error: structuredClone(error) }) };
         return {
             ok: true,
             message,
@@ -323,6 +327,8 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
                 matrix: [...i.matrix.elements],
             })),
         }),
+        /** The ids of the definitions whose geometry is kept: those of the document, and those that undo or redo can bring back. */
+        kept: () => doc.root.geometry.definitions().sort(),
         faces(definition = 'root') {
             const { q, colors } = part(definition),
                 at = (ids) => ids.map((v) => q.position(v));
