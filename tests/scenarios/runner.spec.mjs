@@ -423,9 +423,14 @@ test('the worker that tries a file may fetch nothing, not even from this site, w
     await page.goto(address);
     await started(page);
     const begun = page.waitForEvent('worker');
-    await page.evaluate((url) => {
-        new Worker(url, { type: 'module' });
-    }, address + fileNamed(root, 'runner-worker.js'));
+    // Firefox's page crashes when the test tool asks a worker something that still loads its modules, so wait for "ready".
+    await page.evaluate(
+        (url) =>
+            new Promise((ready) => {
+                new Worker(url, { type: 'module' }).onmessage = () => ready(undefined);
+            }),
+        address + fileNamed(root, 'runner-worker.js'),
+    );
     const reach = () =>
         fetch('/build.json').then(
             () => 'reached',

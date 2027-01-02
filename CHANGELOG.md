@@ -19,6 +19,8 @@ Its last line says what happens to your work if the site has to go back to the r
 - A copy of loose shapes stays loose, and is no longer put into a group. Draw a window on a wall, copy it along the wall with Ctrl or Option in Move, and type `5x`: each copy divides the wall, and you can push each one through. It works for faces, lines, circles and whole solids, with Move and Rotate, `5x` and `/5`, also inside a group. The copies are selected afterwards, so you can move them on, or press G to group them. A count that is too large for one undo is refused, and the message says how many copies fit.
 - After `5x` of loose shapes, another count such as `3x` takes its place, in one step of undo.
 - A solid that has flat faces or lines attached counts as a solid. The info panel shows its volume, and Explode, Union, Subtract and Intersect take it.
+- Explode and Union join a solid to what it stands on: a cupboard at a wall on the floor of a room, a bay that goes through a wall, a garage beside a house on one ground, or several columns at once. They were refused, or left a piece of the floor under the solid. The floor ends at the solid afterwards, and a line from it across the floor divides that.
+- A flat face beside a solid is joined to it, and goes along when you move the solid. To move the solid alone, press G first.
 
 ### Fixed
 
@@ -28,8 +30,10 @@ Its last line says what happens to your work if the site has to go back to the r
 - A face with an opening keeps the opening when you delete, group or copy another shape on the same plane. A new face could fill it.
 - A room that is closed on all sides no longer counts as a solid of its own.
 - When a floor is pushed down through to the ground, the status line says that an opening is left. Drawing a rectangle over an outline without a face now makes the face.
-- When Union or Explode is refused because one solid stands on a flat face beside the other, the message says what to do.
-- Moving a face could leave a point behind that nobody sees and that counted as an open shape.
+- After you pull up a part of a floor at a wall, a line that you draw across the rest of the floor divides it, also from an arc. It was refused or divided nothing.
+- Follow Me around the corner of a solid that stands on a flat ground is joined to that solid. It was refused.
+- Union and Explode refuse a solid that fills the corner between two solids which touch only along a line, and say what to do. The kernel lost it there, or left it apart with double walls.
+- Moving a face, or drawing over an older shape, could leave a point behind that nobody sees and that counted as an open shape.
 - Pushing one part of a divided face that is connected to a wall or to another solid gives a closed solid. It left an open shape, with a warning.
 - After you type a size, the measurements box shows that size. It went back to the size that the pointer had.
 

@@ -1,0 +1,42 @@
+{
+  "seed": 98022,
+  "commit": "b4c9a66dbc3979092d1270a8b6cd3377da4a7953",
+  "failure": {
+    "check": "loose point",
+    "kind": "rectangle",
+    "step": 4,
+    "message": "root holds a point that no line reaches"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[16, 10, 0], [19.5, 10, 0], [19.5, 16, 0], [16, 16, 0]]
+    },
+    {
+      "do": "rectangle",
+      "corners": [[20, 6, 0], [29.5, 6, 0], [29.5, 15.5, 0], [20, 15.5, 0]]
+    },
+    {
+      "do": "line",
+      "points": [[24.75, 6, 0], [24.75, 6, 1], [24.75, 5, 1], [24.75, 5, 0]],
+      "closed": true
+    },
+    {
+      "do": "followMe",
+      "path": {
+        "around": {
+          "at": [24.75, 10.75, 0],
+          "toward": [0, 0, 1]
+        }
+      },
+      "profile": {
+        "at": [24.75, 5.5, 0.5],
+        "toward": [1, 0, 0]
+      }
+    },
+    {
+      "do": "rectangle",
+      "corners": [[14, 8, 0], [20, 8, 0], [20, 11.5, 0], [14, 11.5, 0]]
+    }
+  ]
+}

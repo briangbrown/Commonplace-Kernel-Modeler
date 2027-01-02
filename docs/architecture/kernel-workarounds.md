@@ -12,6 +12,7 @@ Entry 11 was found while Plumbline moved to that version, and entry 12 by the [r
 Kernel 0.2.2 changed none of the twelve.
 Entries 13 to 15 were found while the push beside other faces was built ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).
 Entries 17 and 18 were found while copies of loose shapes were made to stay loose ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
+Entries 19 to 21 were found while Union and Explode were made to join what stands on a floor.
 
 Two known behaviors have no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -164,11 +165,11 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | Erases each point that no line reaches, after every erase, push and move. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
+| Plumbline | Erases each point that no line reaches at the end of every edit, in each model that the edit touched. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.0, 0.2.1 and 0.2.2. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push or a move takes in. Such a point counts as a body that is not closed. |
+| Observed at | Kernel 0.2.0, 0.2.1 and 0.2.2. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push or a move takes in, or that a drawn circle covers. Such a point counts as a body that is not closed. |
 | Upstream | [Erase faces that cross without leaving a point](kernel-requests.md#erase-faces-that-cross-without-leaving-a-point), [Push without leaving a point](kernel-requests.md#push-without-leaving-a-point) |
-| Code | `erasePoints`, `eraseWhole`, `ops.push`, `ops.transform`, `ops.explode`, `shapesOf` |
+| Code | `erasePoints`, `eraseWhole`, `transact`, `ops.explode`, `shapesOf` |
 | Probe | `register row 11` |
 | Findings | None: the review did not find it. |
 | Retire when | A released `erase` takes such a corner with its lines, and a released push takes it with the shape. What Explode and the panel do stays, for the files. |
@@ -192,11 +193,11 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | Joins the two solids with a thin pin around their line first, then unites the third with them, and cuts off what stands out of the pin. Only when the plain union left the pushed face out of a solid, or left more solids than there should be. A face of a solid that is pushed outward and leaves more solids than before goes the same way. |
+| Plumbline | Joins the two solids with a thin pin around their line first, then unites the third with them, and cuts off what stands out of the pin. Only when the plain union left the pushed face out of a solid, or left more solids than there should be. A face of a solid that is pushed outward and leaves more solids than before goes the same way. Union and Explode refuse such a solid, [and say what to do](../limitations/live/solid-in-a-corner-is-not-joined.md). |
 | Kind | Gap |
 | Observed at | Kernel 0.2.1 and 0.2.2. Four rooms, two by two, each of another height: the last one fills the corner between two that touch along an upright line. `unite` and a push say `ok` without a notice, and leave it a body of its own with double walls inside. In a floor of six rooms it was lost altogether. |
 | Upstream | [Unite a solid between two that touch along a line](kernel-requests.md#unite-a-solid-between-two-that-touch-along-a-line) |
-| Code | `pushSolid`, `pushApart`, `pinsFor`, `touchingLines`, `pinAt`, `solidsAfter` |
+| Code | `pushSolid`, `pushApart`, `pinsFor`, `touchingLines`, `pinAt`, `solidsAfter`, `isLost` |
 | Probe | `register row 13` |
 | Findings | None: the review did not find it. |
 | Retire when | `unite` makes one body of such solids. |
@@ -279,6 +280,58 @@ Nothing that could not be drawn is put in on a face.
 | Probe | `register row 18` |
 | Findings | None: the review did not find it. |
 | Retire when | A released `erase` makes no face in the opening of a shape that was not named. |
+| Status | Live |
+
+## Workaround 19: `unite` refuses a solid that stands on a flat face at a wall
+
+| | |
+| --- | --- |
+| Plumbline | Where a solid stands on a flat face beside the other one, cuts its place out of the flat faces and the solids there first, and lets `unite` fill that place. What the other solids fill already is cut out of it. Where two flat faces would lie on each other, the one that is there stays, and gets the lines of the other. Refuses when a part of the volume or of the flat faces would be lost. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. Walls stand around a floor, and a box on that floor touches or crosses a wall. `unite` refuses it with `postcondition-refused`, because two faces would lie on each other. A box that touches no wall is taken, and so is one beside a house on one ground. Then a piece of the floor stays below it, without a notice. |
+| Upstream | [Unite a solid that stands on a floor at a wall](kernel-requests.md#unite-a-solid-that-stands-on-a-floor-at-a-wall) |
+| Code | `uniteOnFaces`, `cutPlace`, `facesOnto`, `eraseBelow`, `divideAs`, `combined` |
+| Probe | `register row 19` |
+| Findings | None: the review did not find it. |
+| Retire when | `unite` takes away the piece of an open face that a solid covers. |
+| Status | Live |
+
+## Workaround 20: `unite` joins no flat face to the new solid
+
+| | |
+| --- | --- |
+| Plumbline | After a union or a push, moves the flat faces that end at the new solid a thousandth of a meter away and back. The kernel joins what moves to what it meets. Only faces that the edit itself brought there are moved. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. The place of a box is cut out of a floor, and `unite` fills it. Around the foot of the box two lines lie in one place, one of the box and one of the floor. So a line that is drawn from the box across the floor divides nothing or is refused, and the floor stays behind when the solid moves. |
+| Upstream | [Join a flat face to a solid that is united beside it](kernel-requests.md#join-a-flat-face-to-a-solid-that-is-united-beside-it) |
+| Code | `joinFlat`, `liftedAndBack`, `waysToLift`, `dividedFor`, `linesToHoles`, `halved`, `doubleLines`, `ops.push` |
+| Probe | `register row 20` |
+| Findings | None: the review did not find it. |
+| Retire when | `unite` joins the flat faces that end at the new solid, or a verb does that alone. |
+| Status | Live |
+
+Four things decide how the faces move, in `liftedAndBack`:
+
+- It is a stretch from a plane beside the face, and no shift. After a shift the kernel makes one face of two that a line divides.
+- All level faces that share a corner with them move too, so no wall has to bend, and every corner comes back to the last digit. Where a round or a sloping face is in the way, fewer corners move.
+- The kernel joins nothing around a hole with corners. So two lines are drawn to the hole while the face is away, and erased afterwards.
+- It joins nothing either to a line beside which another one has the same two ends, such as the arc and the straight side of a half disc. Both are divided in the middle then.
+
+An edit takes at most 96 kernel steps for this, so that none of the steps before it goes out of Undo.
+What cannot be joined that way stays as `unite` left it.
+
+## Workaround 21: `subtract` puts a corner of a flat face in the wrong place
+
+| | |
+| --- | --- |
+| Plumbline | After the cut of workaround 19, looks at each straight line of the flat faces there: it has to lie on one that was there before, or on one of the solid. If one does not, cuts again with solids that reach a millimeter through the flat face, and if that does not help, with every second of them first. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. Two boxes stand on a floor at one wall, and both are cut out in one step. A corner of the floor comes to lie more than a foot beside the corner of the second box, without a notice. The same happens with one box across a line that divides the floor. An edge that is cut at more than two places in one step seems to be the cause. |
+| Upstream | [Cut at the right place where an edge is cut more than twice](kernel-requests.md#cut-at-the-right-place-where-an-edge-is-cut-more-than-twice) |
+| Code | `cutPlace`, `linesIn`, `isNewTo` |
+| Probe | `register row 21` |
+| Findings | None: the review did not find it. |
+| Retire when | `subtract` puts each corner where the cutter has it. |
 | Status | Live |
 
 ## Upstream changes to watch

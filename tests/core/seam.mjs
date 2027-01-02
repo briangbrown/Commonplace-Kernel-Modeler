@@ -42,6 +42,13 @@ const NAMES = [
     'buildSample',
 ];
 
+/** The lines of a model, with three points on each. */
+const linesIn = (q) =>
+    q.edgeIds().map((id) => {
+        const { start, end, curve, wire } = q.edge(id);
+        return { id, start: q.position(start), middle: q.edgePointAt(id, 0.5), end: q.position(end), curve, wire };
+    });
+
 /**
  * What app.js imports, by the names it gives them, so that a function keeps its name here when it moves to a module.
  * @param {string} source
@@ -300,6 +307,7 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
                 volume: q.massProperties()?.volume ?? null,
                 problems: K.validate(model).problems.length,
                 paint: [...colors.values()].sort(),
+                lines: linesIn(q),
             };
         },
         undo: () => result(app.undoAction),
@@ -345,20 +353,7 @@ export async function createCore({ kernel = K, source = OWN } = {}) {
                 };
             });
         },
-        edges(definition = 'root') {
-            const { q } = part(definition);
-            return q.edgeIds().map((id) => {
-                const e = q.edge(id);
-                return {
-                    id,
-                    start: q.position(e.start),
-                    middle: q.edgePointAt(id, 0.5),
-                    end: q.position(e.end),
-                    curve: e.curve,
-                    wire: e.wire,
-                };
-            });
-        },
+        edges: (definition = 'root') => linesIn(part(definition).q),
 
         /** The text that Save and autosave store, or null in the middle of an edit. */
         save: () => app.savedText(),

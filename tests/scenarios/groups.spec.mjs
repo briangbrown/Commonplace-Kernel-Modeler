@@ -156,6 +156,54 @@ test('explode unites a solid group into the model', async ({ app }) => {
     expect(after.groups.map((g) => g.name)).toEqual(before.groups.map((g) => g.name).filter((n) => n !== 'Porch roof'));
 });
 
+test('a box that stands on the floor at a wall is exploded, joins both, and a line from it divides the floor', async ({
+    app,
+}) => {
+    await app.open();
+    await app.box(4, 3, 2);
+    await app.click([2, 1.5, 2], { count: 3 });
+    await app.press('g');
+    await app.wheel([2, 1, 0], 900);
+    await app.wheel([2, 1, 0], 900);
+    await app.press('r');
+    await app.click([-1, -4, 0]);
+    await app.hover([6, 5, 0]);
+    await app.type(`12',12'`);
+    await app.view('fit');
+    await app.press('f');
+    await app.click([8, -2, 0]);
+    await app.hover([7, -2, 0]);
+    await app.type(`1'`);
+    await app.press('p');
+    await app.click([10.5, -1, 0]);
+    await app.nudge(0, -40);
+    await app.type(`1'`);
+    const walls = await app.model();
+    expect(walls.volume, `walls 1' thick and 1' high around the floor`).toBeCloseTo(44, 2);
+    await app.press('Space');
+    await app.click([2, 1.5, 2]);
+    await app.command('g-explode');
+    let m = await app.model();
+    expect(await app.status()).not.toMatch(/nothing was changed/);
+    expect(m.volume, 'the walls and the box').toBeCloseTo(68, 2);
+    expect(m, 'one solid, without a group').toMatchObject({ solids: 1, open: 0, groups: [] });
+
+    const { faces } = m;
+    await app.press('l');
+    await app.click([4, 1.5, 0]); // the middle of a side of the box, where the floor has no corner of its own
+    await app.hover([7, 1.5, 0]);
+    await app.type(`6'`);
+    m = await app.model();
+    expect(m.faces, 'the line to the other wall makes two faces of the floor').toBe(faces + 1);
+    await app.press('p');
+    await app.click([7, -1, 0]);
+    await app.nudge(0, -20);
+    await app.type('6"');
+    m = await app.model();
+    expect(m.volume, 'one of them is pulled up 6"').toBeCloseTo(68 + 19.5, 2);
+    expect(m).toMatchObject({ solids: 1, open: 0 });
+});
+
 test('a closed group from a file of release 0.1.0 is a solid, although that release left a point in it that nobody sees', async ({
     app,
 }) => {

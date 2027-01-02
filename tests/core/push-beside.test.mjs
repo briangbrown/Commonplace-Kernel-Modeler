@@ -576,6 +576,14 @@ test('a pull is one step for Undo, and a typed height corrects it, whichever way
     }
 });
 
+/** Whether each of some straight lines runs along others, however these are divided. */
+const runAlong = (lines, others) => {
+    const between = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])),
+        isOn = (p) =>
+            others.some((o) => Math.abs(between(o.start, p) + between(p, o.end) - between(o.start, o.end)) < 1e-9);
+    return lines.every(({ start, middle, end }) => [start, middle, end].every(isOn));
+};
+
 test('the preview of a pull shows what the pull makes, and changes nothing', async () => {
     for (const [order, draw] of /** @type {const} */ ([
         ['1', rooms(2, 2).draw],
@@ -594,8 +602,12 @@ test('the preview of a pull shows what the pull makes, and changes nothing', asy
             shown = await core.preview({ face: face.id, distance });
         assert.equal(core.save(), was);
         await ok(core.run('push', { face: face.id, distance }));
-        const { counts, solids, volume, problems } = core.read().definitions[0];
-        assert.deepEqual(shown, { counts, solids, volume, problems, paint: ['#a8482e'] }, order);
+        // the pull then joins the flat faces beside it, which divides lines and makes one of two, but moves and draws none
+        const { lines, counts: seen, ...rest } = shown,
+            { counts, solids, volume, problems } = core.read().definitions[0];
+        assert.deepEqual(rest, { solids, volume, problems, paint: ['#a8482e'] }, order);
+        assert.equal(seen.faceCount, counts.faceCount, order);
+        assert.ok(runAlong(lines, core.edges()) && runAlong(core.edges(), lines), order);
     }
     const core = await divided(10, 10, HALF);
     await assert.rejects(core.preview({ face: core.faces()[0].id, distance: 1e-7 }), {

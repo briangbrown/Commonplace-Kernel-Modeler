@@ -284,4 +284,15 @@ export const DEFECTS = [
         replace: 'if (!strokes || own.faceIds().length) return false;',
         caughtBy: ['a window outline copied with Ctrl and 5x divides the wall, and each window is pushed through'],
     },
+    {
+        id: 'floor-not-joined',
+        title: 'A floor is not joined to the solid that is exploded beside it',
+        finding: 'ADR-0051',
+        file: 'src/app.js',
+        find: "(['plain', 'plain', 'holes', 'halves'])",
+        replace: '([])',
+        caughtBy: [
+            'a box that stands on the floor at a wall is exploded, joins both, and a line from it divides the floor',
+        ],
+    },
 ];

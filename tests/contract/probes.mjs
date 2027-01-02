@@ -50,6 +50,51 @@ async function cutWindow(K, model) {
     return K.offset(model, { mode: 'push', faceIds: [outline.created.faces[0]], distance: -0.5 });
 }
 
+/** Walls 1 thick around a floor that stays joined to them, as Push/Pull leaves both. */
+async function room(K, width, depth, height) {
+    const model = await sheet(K, 0, 0, width, depth),
+        q = K.query(model),
+        inner = rect(1, 1, width - 1, depth - 1);
+    accepted(await K.draw.rectangle(model, { corners: inner }), 'the inside of the walls');
+    const ring = q.faceIds().find((id) => q.face(id).holes.length),
+        distance = height * q.face(ring).normal[2];
+    accepted(await K.offset(model, { mode: 'wall', faceIds: [ring], distance }), 'the walls');
+    return model;
+}
+/** The level faces at the ground that look up. */
+const floors = (q) =>
+    q.faceIds().filter((id) => {
+        const { flat, normal, outline } = q.face(id);
+        return flat && normal[2] > 0.5 && outline.every((v) => Math.abs(q.position(v)[2]) < 1e-9);
+    });
+const areas = (q) =>
+    floors(q)
+        .map((id) => q.face(id).area)
+        .sort((a, b) => a - b);
+/** How many lines have the same two ends as another one. */
+function doubled(q) {
+    const ends = q.edgeIds().map((id) =>
+        [q.edge(id).start, q.edge(id).end]
+            .map((v) => q.position(v).map((x) => x.toFixed(6)))
+            .sort()
+            .join(' ~ '),
+    );
+    return ends.length - new Set(ends).size;
+}
+/** Move all that lies in the plane z = 0 a little away from it and back, by a stretch or by a shift. */
+async function lifted(
+    K,
+    model,
+    [out, back] = [matrix([1, 1, 2], [0, 0, 2 ** -10]), matrix([1, 1, 0.5], [0, 0, -(2 ** -11)])],
+) {
+    const q = K.query(model),
+        isLevel = (id) => q.face(id).flat && q.face(id).outline.every((v) => Math.abs(q.position(v)[2]) < 1e-9),
+        entityIds = q.faceIds().filter(isLevel),
+        away = await K.transformEntities(model, { entityIds, matrix: out }, { bend: 'fold', imprint: false });
+    accepted(away, 'the way out');
+    const left = entityIds.filter((id) => q.kindOf(id));
+    accepted(await K.transformEntities(model, { entityIds: left, matrix: back }, { bend: 'fold' }), 'the way back');
+}
 /** How many faces have another one at every edge, and how many have an edge of their own. */
 const floorParts = (K, model) => {
     const q = K.query(model),
@@ -676,5 +721,107 @@ export const probes = [
         // what the workaround does then
         accepted(await K.erase(model, { entityIds: made }), 'erasing that face');
         equal(q.counts().faceCount, 1, 'the frame');
+    }),
+
+    probe(19, 'unite refuses a solid on a flat face beside the model, or leaves that face below it', async ({ K }) => {
+        // a box goes through a wall of a room, and its bottom is level with the floor
+        const walls = await room(K, 10, 10, 3),
+            q = K.query(walls),
+            other = await box(K, -2, 4, 3, 6, 0, 2);
+        await quietly(async () =>
+            refused(await K.unite(walls.clone(), { other }), 'postcondition-refused', 'the box in the wall'),
+        );
+
+        // beside a house on one ground it says ok, and the ground goes on below the box
+        const house = await box(K, 0, 0, 10, 10, 0, 8),
+            ground = await sheet(K, -5, -5, 25, 15);
+        accepted(await K.draw.rectangle(ground, { corners: rect(0, 0, 10, 10) }), 'the place of the house');
+        const place = K.query(ground)
+            .faceIds()
+            .filter((id) => Math.abs(K.query(ground).face(id).area - 100) < 1e-6);
+        accepted(await K.erase(ground, { entityIds: place }), 'its hole');
+        accepted(await K.insert(house, { other: ground }), 'the ground around it');
+        const { notices } = accepted(await K.unite(house, { other: await box(K, 10, 2, 18, 8, 0, 7) }), 'the garage');
+        equal(notices.length, 0, 'the notices');
+        near(areas(K.query(house)), [48, 452], 'the ground, with a piece below the garage');
+
+        // the workaround: the place of the box is cut out of the walls and the floor first, and then filled
+        accepted(await K.subtract(walls, { other }), 'the cut');
+        near(areas(q), [4, 60], 'the floor after the cut');
+        const below = floors(q).filter((id) => q.face(id).area < 5);
+        accepted(await K.erase(walls, { entityIds: below }), 'erasing the piece below the box');
+        accepted(await K.unite(walls, { other }), 'the box in its place');
+        near([volume(K, walls), ...areas(q)], [124, 60], 'the volume and the floor');
+    }),
+
+    probe(
+        20,
+        'unite joins no flat face to the new solid, and lifting one joins it except around a hole',
+        async ({ K }) => {
+            const walls = await room(K, 10, 10, 3),
+                q = K.query(walls),
+                other = await box(K, -2, 4, 3, 6, 0, 2);
+            accepted(await K.subtract(walls, { other }), 'the cut');
+            const below = floors(q).filter((id) => q.face(id).area < 5);
+            accepted(await K.erase(walls, { entityIds: below }), 'erasing the piece below the box');
+            accepted(await K.unite(walls, { other }), 'the box in its place');
+            /** The areas of the floor after a line is drawn from the box to the wall, in a copy of the model. */
+            const across = async () => {
+                const model = walls.clone(),
+                    points = /** @type {any} */ ([
+                        [3, 5, 0],
+                        [9, 5, 0],
+                    ]);
+                accepted(await K.draw.line(model, { points }), 'a line across the floor');
+                return areas(K.query(model));
+            };
+            const floor = floors(q);
+            equal(doubled(q), 3, 'the lines around the foot of the box that lie twice');
+            near(await across(), [60], 'the floor with a line across it: nothing is divided');
+            await lifted(K, walls);
+            equal([doubled(q), floors(q)], [0, floor], 'the lines that lie twice after that, and the floor itself');
+            near(await across(), [30, 30], 'the floor with a line across it');
+
+            // around a hole nothing is joined, unless lines divide the face there. A shift makes one face of the two parts.
+            const ground = async (/** @type {any[]} */ lines, /** @type {any} */ ways = undefined) => {
+                const model = await box(K, 4, 4, 6, 6, 0, 2),
+                    flat = await sheet(K, 0, 0, 10, 10),
+                    own = K.query(flat);
+                accepted(await K.draw.rectangle(flat, { corners: rect(4, 4, 6, 6) }), 'the place of the box');
+                const place = own.faceIds().filter((id) => own.face(id).area < 5);
+                accepted(await K.erase(flat, { entityIds: place }), 'its hole');
+                for (const points of lines) accepted(await K.draw.line(flat, { points }), 'a line from the hole');
+                accepted(await K.insert(model, { other: flat }), 'the ground around the box');
+                await lifted(K, model, ways);
+                return [doubled(K.query(model)), floors(K.query(model)).length];
+            };
+            const corner = (/** @type {number} */ from, /** @type {number} */ to) => [
+                    [from, from, 0],
+                    [to, to, 0],
+                ],
+                lines = [corner(4, 0), corner(6, 10)];
+            equal(await ground([]), [4, 1], 'the lines around the box that lie twice, and the parts of the ground');
+            equal(await ground(lines), [0, 2], 'the same with two lines from the hole');
+            equal(await ground(lines, [shift(0, 0, 1), shift(0, 0, -1)]), [0, 1], 'the same with a shift');
+        },
+    ),
+
+    probe(21, 'subtract puts a corner of a divided floor in the wrong place', async ({ K }) => {
+        // a room of 12 by 10 whose floor is divided at y = 5.5, and a box on it at the right wall, across that line
+        const cut = async (/** @type {number} */ z) => {
+            const model = await room(K, 12, 10, 4),
+                q = K.query(model),
+                points = /** @type {any} */ ([
+                    [1, 5.5, 0],
+                    [11, 5.5, 0],
+                ]);
+            accepted(await K.draw.line(model, { points }), 'the line across the floor');
+            accepted(await K.subtract(model, { other: await box(K, 4.5, 2.5, 11, 7, z, 1 - z) }), 'the cut');
+            const corners = floors(q).flatMap((id) => q.face(id).outline.map((v) => q.position(v)));
+            return Math.max(...corners.filter(([x, y]) => x > 10.9 && y < 8.9).map(([, y]) => y));
+        };
+        near(await cut(0), 7.923076923, 'the corner at the wall, which belongs at 7', 1e-6);
+        // the workaround: a box that reaches a little through the floor
+        near(await cut(-0.001), 7, 'with a box that reaches a little through the floor');
     }),
 ];
