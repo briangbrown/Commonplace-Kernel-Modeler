@@ -7,20 +7,21 @@ This is a living document.
 
 For every new kernel version, in a pull request that changes nothing else ([ADR-0019](../decisions/0019-take-every-kernel-release.md)).
 A version that repairs a weakness goes first.
-Look often: the update bot looks once a month.
-Its pull request is only a notice, and fails: close it when yours is open.
+The issue of the [early warning](../architecture/testing.md#the-early-warning) says what the next version changes.
+Look often: the update bot looks monthly.
+Its pull request is a notice, and fails: close it when yours is open.
 
 ## Steps
 
-1. **Look for each package's version.** `npm view @commonplace-technologies/kernel version` and `npm view @commonplace-technologies/kernel-step version` print the same number. Otherwise wait.
+1. **Look for each package's version.** `npm view @commonplace-technologies/kernel version` and `npm view @commonplace-technologies/kernel-step version` print one number. Otherwise wait.
 2. **Read what changed.** The [kernel's repository](https://github.com/commonplace-technologies/kernel) has release notes, and [its documentation](https://github.com/commonplace-technologies/kernel/tree/main/docs/kernel) a guide for each breaking version.
 3. **Raise both packages at once,** on a new branch: `npm install --save-exact @commonplace-technologies/kernel@<version> @commonplace-technologies/kernel-step@<version>`. Only `package.json` and `package-lock.json` change.
 4. **Build the site:** `npm run build:site`. `out/THIRD-PARTY-NOTICES.txt` names the new version. The command fails on a license that is not allowed. Commit nothing that it writes.
-5. **Run the Node tests:** `npm run test:node`. The tables below say what to do about each failure.
+5. **Run the Node tests:** `npm run test:node`. The tables below say what each failure means.
 6. **Run the rest:** `npm run test:browser`, then `npm run test:defects`. Both pass.
 7. **Open older files.** Save the sample building with the live site, and open it with `npm run serve`. Model, groups and paint are the same.
 8. **Look at [the workaround register](../architecture/kernel-workarounds.md).** Correct both lists under "Upstream changes to watch".
-9. **Open the pull request.** Its description lists what changed for Plumbline, the workarounds that went, and whether `KERNEL_FLOOR` rose. Merge it when `gate` passes. It ships as a release of its own.
+9. **Open the pull request.** It lists what changed for Plumbline, the workarounds that went, and whether `KERNEL_FLOOR` rose. Merge it when `gate` passes. It ships as its own release.
 
 | The tests say | Do |
 | --- | --- |
@@ -45,7 +46,7 @@ For saved files, `KERNEL_FLOOR` in `src/packages.ts` is the oldest kernel that r
 | A record of an earlier file is gone or changed | Compare the model with the live site. If nothing is lost, make the table an exception in the test, and say why. |
 
 When each difference is settled, `npm run contract:update` stores the kernel's names and codes.
-Do not run it before: it hides what the suite shows.
+Never run it before: it hides what the suite shows.
 
 ## Check
 

@@ -307,7 +307,7 @@ All kernel packages share one exact version, because each add-on requires exactl
 5. Run D011's file fixtures, the acceptance suite and D007's benchmark.
 6. If saved files change, mark the release a `barrier` to rollback ([D006](D006-release-delivery.md)): an older kernel drops newer records silently (KC-3).
 
-- **Early warning.** A weekly job builds the kernel from upstream `main`, not the preview, which held none of the 0.2.0 removals (KC-2), and runs the suite on it. It updates one issue and gates nothing. Not verified: no package was built from source.
+- **Early warning.** A weekly job builds the kernel from upstream `main`, not the preview, which held none of the 0.2.0 removals (KC-2), and runs the suite on it. It updates one issue and gates nothing. The build takes minutes.
 - **No copy of the source** is kept: it is read where it is published ([ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md)).
 
 ### Upstream requests
@@ -408,3 +408,4 @@ The owner accepted both recommendations on 31 December 2026.
 | 2027-01-02 | The counts are those of kernels 0.2.1 and 0.2.2. New are the 22 codes of another kind, `geometry.unlisted`, the kernel's words in a notice, the limits of notices and `undoable`, and lineage of faces first. | Corrections found while building D003-6. |
 | 2027-01-02 | A floor inside a ring no longer moves into a group of its own. | The owner's words on [issue #479](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/479): "In general groups should not be automatically created." [ADR-0051](../decisions/0051-no-automatic-groups.md). |
 | 2027-01-02 | The interface names `bringIn` and its workaround 17 where it named `copyOutlines`. It puts in, draws or moves in every loose shape, and not outlines alone. | The owner's words on [issue #479](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/479), above. |
+| 2027-01-02 | The packages were built from source, three times, in 3 to 5 minutes on four busy cores. Before: "Not verified". | A correction of fact. |

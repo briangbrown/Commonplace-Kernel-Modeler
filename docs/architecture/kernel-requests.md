@@ -328,5 +328,5 @@ A trial patch of the kernel loaded 103,394 faces in 0.84 s instead of 2.7 s, and
 - `node --test tests/kernel-requests.test.mjs` runs every case, and `node tests/kernel-requests/mirror.mjs` runs one.
 - The test fails when a kernel release closes a gap. The upgrade's pull request then changes the row to Released and retires the workaround.
 - It also fails when a row has no case, a case has no row, or a row lacks what its state needs.
-- The two MCP cases need `@commonplace-technologies/kernel-mcp`, which is not installed here, so the test skips them. They were run by hand, and will run by themselves once D031 adds the package.
+- The two MCP cases need `@commonplace-technologies/kernel-mcp`, which is not installed here, so the test skips them. They were run by hand, and will run by themselves once D031 adds the package. The [early warning](testing.md#the-early-warning) runs them on `main`.
 - A new request brings its case and its row in the same pull request. A case uses only the public entries of the kernel's packages, and starts from the smallest input that shows the gap.

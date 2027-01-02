@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tell } from '../build/nightly-issue.mjs';
+import { tell } from '../build/issue.mjs';
 
 export const MOST = 5;
 const LIST = 'tests/quarantine.json';

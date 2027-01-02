@@ -62,6 +62,7 @@ Test here everything that needs no page, no pointer and no browser storage.
 | `tests/check-code.test.mjs`, `tests/structure.test.mjs`, `tests/check-docs.test.mjs`, `tests/doc-tables.test.mjs` | That the checks of code, layers and documents find each fault put into a copy |
 | `tests/defects.test.mjs` | That each [seeded defect](#seeded-defects) is still there, fits the code and names tests that exist, and that their runner tells each one that the tests do not notice |
 | `tests/quarantine.test.mjs`, `tests/nightly-issue.test.mjs` | That a test in quarantine is skipped and counted, and that a failed nightly run is told in one issue |
+| `tests/early-warning.test.mjs` | What the report and the issue of the [early warning](#the-early-warning) say, on made-up results, and which packages it replaces |
 | `tests/coverage.test.mjs` | That the [coverage report](#coverage) finds what ran at its place in the sources, a built script included |
 | `tests/review-evidence.test.mjs` | The files kept with the December 2026 review |
 
@@ -173,11 +174,35 @@ It blocks nothing.
 A failure is told in one issue, "The nightly run failed": `build/nightly-issue.mjs` opens it, or adds a comment while it is open.
 The shortened sequences are kept with the run, as the artifact `failed-sequences`.
 
-To add a job, give it an output `report`, which `tell()` in that script writes, and add the job to `needs` of the job `tell`.
+To add a job, give it an output `report`, which `tell()` in `build/issue.mjs` writes, and add the job to `needs` of the job `tell`.
 A job that runs in parts gives one output for each part, `report_1` and so on.
 A part that passed gives an empty one, so the issue can name a part that gave none.
 A report over 6,000 characters is cut, and more than ten reports share 60,000 characters equally.
 Only `tell` may write issues, and it runs no test.
+
+## The early warning
+
+`.github/workflows/early-warning.yml` runs every Monday on `main`, and by hand.
+A pull request that changes it or `build/early-warning.mjs` tries it, without an issue.
+It builds the kernel from the newest code of its project, which no release holds yet, and runs the contract suite and the cases of the [kernel requests](kernel-requests.md) on it.
+It gates nothing.
+
+One issue, "What the kernel's newest code would change", holds the report of the last run.
+The workflow opens it when there is something to tell, and replaces its text each week.
+Close it only to have a new one: the next run that finds something opens it.
+
+- A test that fails there is no fault of today. The [upgrade runbook](../runbooks/upgrading-the-kernel.md#steps) says what each failure means, once a release brings the change.
+- Of each test the first eight lines are told. Names that Plumbline uses and that are gone come first.
+- Requests with the state Built upstream are expected to be answered there, and share one paragraph. So do refusal codes that changed alike.
+- The test that all kernel packages have one version is left out, because the version on `main` is that of no release.
+- When the kernel needs a package that is not installed here, the report names only that, and nothing was tested.
+- A build that fails is a report too. The run itself fails only when it could make none.
+
+The job `try` runs code that nobody here has read, so it gets no token and no right to write, and stores no cache.
+One risk is left: code that took over the machine could still save a cache, which later runs on `main` would use.
+
+To try it yourself, build a checkout of the kernel as the step `build` of the workflow does, then run `node build/early-warning.mjs <its folder>`.
+This replaces the kernel's packages in `node_modules/`, and `npm ci` puts them back.
 
 ## Quarantine
 

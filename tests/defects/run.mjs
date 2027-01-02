@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
-import { tell } from '../../build/nightly-issue.mjs';
+import { tell } from '../../build/issue.mjs';
 import { WANTED } from '../quarantine.mjs';
 import { DEFECTS } from './defects.mjs';
 

@@ -64,6 +64,8 @@ The code's "part", a kernel model with its colors, is close to the [glossary](..
 | `tests/random.test.mjs`, `tests/random/`, `tests/sequences/` | [Random edits](testing.md#random-edits): sequences made from seeds and played in Node, and those that failed once. |
 | `tests/quarantine.json`, `tests/quarantine.mjs`, `tests/run-node.mjs`, `tests/quarantine.test.mjs` | The list of unreliable tests, its check and its run, the run of the Node tests without them, and their test: [Quarantine](testing.md#quarantine). |
 | `build/nightly-issue.mjs`, `tests/nightly-issue.test.mjs` | Tells of a failed [nightly run](testing.md#the-nightly-run) in one issue, and its test. |
+| `build/early-warning.mjs`, `build/early-warning-issue.mjs`, `tests/early-warning.test.mjs` | Try our tests on the kernel's newest code, and keep the issue about it: the [early warning](testing.md#the-early-warning), and its test. |
+| `build/issue.mjs`, `tests/on-github.mjs` | What both of these share: how a report becomes an issue, and what stands in for GitHub in their tests. |
 | `tests/reader.test.mjs`, `tests/scenarios/reader.spec.mjs` | Checks of the strict reader, in Node and through Open and the restore at start. |
 | `tests/fixtures/` | The files they read. `first-release.mjs` is the reader of the first release, which must open what is saved today. `tests/fixtures/v1/` is frozen: it holds files that a release wrote, with what each must show. Add one for a new release and for a new kernel, with the entry that `describe.mjs` prints for `manifest.json`, and one more for `reader.spec.mjs` in `tests/scenarios/count.json`. Never change one. `resaved-by-0.1.6.json` is what an older kernel made of one of them. `tests/fixtures/refused/` holds small files with one thing wrong each, and at least one for each code. A new rule of the reader needs a file there, or a case in `tests/reader.test.mjs`, which alters documents itself for the rules without a file. A new limit always needs a file, which must open when that limit is out of the way. |
 
@@ -661,7 +663,8 @@ Its last job, `gate`, passes only if all the others did, but for `coverage`, whi
 `.github/workflows/nightly.yml` plays new random edits, the tests in quarantine, every browser test on each broken copy, and every browser test in Firefox and WebKit, every night on `main`. It blocks nothing, and [tells of a failure in one issue](testing.md#the-nightly-run).
 `.github/workflows/pictures.yml` is started by hand on a branch, draws the reference pictures there, and commits those that changed to the branch.
 `.github/workflows/container.yml` makes the container for development on Intel and ARM processors, and plays the core tests in it, when a pull request changes what is in it. It blocks nothing.
-Only three jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run.
+`.github/workflows/early-warning.yml` runs the contract suite and the kernel requests on the newest code of the kernel, every week. It blocks nothing, and [keeps one issue](testing.md#the-early-warning).
+Only four jobs of all workflows may write, and none of them runs a package or a test: `move` of the release, `save` of the pictures, and `tell` of the nightly run and of the early warning.
 The job `node` holds the gate for kernel upgrades ([ADR-0019](../decisions/0019-take-every-kernel-release.md)), which compares four things:
 
 - **Versions.** `package.json`, `package-lock.json` and the installed packages, from which the site is built, name one exact version for all kernel packages. `kernel-floor`, described under "Saved files", is outside this comparison.
