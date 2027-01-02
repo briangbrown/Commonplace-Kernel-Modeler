@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Proposed |
+| Status | Accepted |
 | Area | Data |
 | Phase | 1 to 2 |
 | Depends on | D002, D003, D004, D007, D008, D009, D010, D011, D012, D022 |
