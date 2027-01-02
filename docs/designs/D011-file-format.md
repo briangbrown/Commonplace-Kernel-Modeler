@@ -122,7 +122,7 @@ Contents whose instances show most for their bytes come first. A reader takes an
 - **Nothing is appended.** A save writes a whole file, and copies compressed entries that did not change. An appended file would keep erased work.
 - **Open places,** where unknown data is kept: `ext`, attribute keys, setting keys, unknown object types whole, unknown keys in a known type's `data`, and entry roles. Elsewhere an unknown key refuses the file.
 - **No history.** A file holds one document version: no kernel edit record, undo steps or lineage steps (D010).
-- **STEP copy.** It keeps geometry readable without this kernel. It is never read back, and is off by default (IO-3). D028's size limit applies.
+- **STEP copy.** It keeps geometry readable without this kernel. Never read back, and off by default (IO-3). D028's size limit applies.
 
 ### Tables in CBOR
 
@@ -399,10 +399,12 @@ interface Content {       // one definition version, never rewritten
 
 ## Open questions
 
+The owner accepted both recommendations on 2 January 2027.
+
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| 1 | Which extension and media type? They cannot change once version 2 ships. | `.plumbline` and `application/vnd.plumbline+zip`. A shorter extension. | As given. |
-| 2 | Is the STEP copy written by default? | Only when asked. On every Save. | When asked, until D028 writes instances as placements. |
+| 1 | Which extension and media type? They cannot change once version 2 ships. | `.plumbline` and `application/vnd.plumbline+zip`. A shorter extension. | The first. |
+| 2 | Is the STEP copy written by default? | Only when asked. On every Save. | Only when asked. |
 
 ## Changes after acceptance
 
@@ -410,3 +412,4 @@ interface Content {       // one definition version, never rewritten
 | --- | --- | --- |
 | 2027-01-01 | "Leaves no trace" in the row of D011-2 holds for a line that never bounded a face. A line that divided or closed a face, erased alone, leaves one unused surface record with a point and its direction, which survives save and open and adds to the size of the file (measured). Plumbline cannot drop such records: see the non-goals, which now name these lines, as do the privacy rows here and in D008. | A correction found while reviewing D011-2. The owner approved that work item with Phase 0, while this design is still Proposed. |
 | 2027-01-01 | "The kernel floor" compares the kernel of the floor, not the previous one, because a floor can outlast several upgrades. While that kernel is older than the installed one, it is the development dependency `kernel-floor`, pinned by its hash and never in the bundle. | A correction found while building D011-3. |
+| 2027-01-02 | Both open questions are marked as answered. The recommendation for the STEP copy says "Only when asked", without "until D028 writes instances as placements". | The question was: "I suggest that files end in .plumbline, which can't change once the format ships, and that a file holds a STEP copy for other programs only when you ask for one. All right?" The owner answered "Yes, both (Recommended)", while this design is still Proposed. |
