@@ -1,11 +1,11 @@
-// Undo and redo: each step goes back and forth exactly, up to the cap: 48, or 42 where the kernel keeps only 50 steps (ADR-0023).
+// Undo and redo: each step goes back and forth exactly, up to the cap of 48 edits, or 144 steps of the kernel on one model.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { box, boxGroup, everything, faceToward, FT, ft, level, model, moveBy, ok, UP } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
 const CAP = 48,
-    SHORT_CAP = 42;
+    KERNEL_CAP = 144;
 
 /** Run the edits one by one and return the document as it was before the first and after each. */
 /** @param {(core: any) => any} look */
@@ -57,27 +57,61 @@ test('sixty pushes of a new model leave 48 steps, and each undoes and redoes exa
     assert.equal(await backAndForth(core, await record(core, pushes(core, 60))), CAP);
 });
 
-// Limitation: undo-reaches-48-steps
-test('inside a group, which has a shorter history in the kernel, 42 steps are left', async () => {
-    const core = await createCore();
-    // a loose face and a loose edge, so that making the group takes two steps the undo list does not know
-    await box(core, 0, 0, 4, 4, 4);
-    const solid = core.faces().map((f) => f.id);
-    await ok(core.run('rectangle', { corners: level(10, 0, 12, 2) }));
-    await ok(core.run('line', { points: [ft(20, 0, 0), ft(22, 0, 0)] }));
-    const inside = (await ok(core.run('makeGroup', { faces: solid }))).instance;
-    const { definition } = core.read().instances[0];
-    assert.equal(await backAndForth(core, await record(core, pushes(core, 60, { definition, inside }))), SHORT_CAP);
-});
+// The kernel keeps 50 steps of a copy and of an opened model, unless it is told to keep more (workaround 8).
+const PLACES = {
+    'a group made of faces': async (core) => {
+        // a loose face and a loose edge, so that making the group takes two steps the undo list does not know
+        await box(core, 0, 0, 4, 4, 4);
+        const faces = core.faces().map((f) => f.id);
+        await ok(core.run('rectangle', { corners: level(10, 0, 12, 2) }));
+        await ok(core.run('line', { points: [ft(20, 0, 0), ft(22, 0, 0)] }));
+        return (await ok(core.run('makeGroup', { faces }))).instance;
+    },
+    'a group made unique': async (core) => {
+        const first = await boxGroup(core, 0, 0, 4, 4, 4);
+        const made = await ok(core.run('transform', { instances: [first], matrix: moveBy(9, 0, 0), copy: true }));
+        await ok(core.run('makeUnique', { instance: made.instances[0] }));
+        return made.instances[0];
+    },
+    'what Follow Me made': async (core) => {
+        const corners = [ft(0, 0, 0), ft(0, 1, 0), ft(0, 1, 1), ft(0, 0, 1)];
+        const [profile] = (await ok(core.run('line', { points: corners, closed: true }))).faces;
+        const path = (await ok(core.run('line', { points: [ft(0, 2, 0), ft(4, 2, 0)] }))).edges;
+        return (await ok(core.run('followMe', { path, profile }))).instance;
+    },
+    'an opened model': async (core) => {
+        const before = await createCore();
+        await box(before, 0, 0, 4, 4, 4);
+        await ok(core.open(before.save()));
+    },
+};
+for (const [where, make] of Object.entries(PLACES)) {
+    test(`sixty edits of two kernel steps in ${where} leave 48 steps too`, async () => {
+        const core = await createCore(),
+            inside = await make(core);
+        const edits = Array.from(
+            { length: 60 },
+            (_, i) => () => core.run('lines', { lines: apart(2, 100 + 2 * i), inside }),
+        );
+        assert.equal(await backAndForth(core, await record(core, edits)), CAP);
+    });
+}
 
-// Limitation: undo-reaches-48-steps
-test('a model that was opened keeps 42 steps too', async () => {
-    const before = await createCore(),
-        core = await createCore();
-    await box(before, 0, 0, 4, 4, 4);
-    await ok(core.open(before.save()));
-    assert.equal(await backAndForth(core, await record(core, pushes(core, 60))), SHORT_CAP);
-});
+// Deleting or grouping a loose face with its lines takes two steps of the kernel, so these once counted as two edits.
+for (const [what, edit] of Object.entries({
+    Delete: (core, [face, ...lines]) => core.run('erase', { entities: [face, ...lines] }),
+    'Make group': (core, [face]) => core.run('makeGroup', { faces: [face] }),
+})) {
+    test(`sixty times ${what} on a loose face leave 48 steps in an opened model`, async () => {
+        const before = await createCore(),
+            core = await createCore();
+        for (let i = 0; i < 60; i++) await ok(before.run('rectangle', { corners: level(3 * i, 0, 3 * i + 2, 2) }));
+        await ok(core.open(before.save()));
+        const shapes = core.faces().map((f) => [f.id, ...f.edges]);
+        const edits = shapes.map((shape) => () => edit(core, shape));
+        assert.equal(await backAndForth(core, await record(core, edits, model), model), CAP);
+    });
+}
 
 test('edits that never reach the kernel leave 48 steps wherever they are made', async () => {
     const core = await createCore();
@@ -92,7 +126,7 @@ test('edits that never reach the kernel leave 48 steps wherever they are made', 
     assert.equal(await backAndForth(core, await record(core, edits)), CAP);
 });
 
-// The kernel keeps 400 steps of a new model, but 50 of a group's or an opened one (workaround 8).
+// The kernel keeps 400 steps of each model. The list stops at 144, so that the steps of a refused edit have room too.
 for (const [where, setUp] of Object.entries({
     'a new model': [(core) => core.run('rectangle', { corners: level(0, 0, 100, 100) })],
     'a group': [
@@ -109,16 +143,16 @@ for (const [where, setUp] of Object.entries({
 })) {
     test(`edits of several kernel steps in ${where} are dropped before the kernel forgets them`, async () => {
         const core = await createCore();
-        const pairs = Array.from({ length: 40 }, (_, i) => apart(2, 100 + 2 * i));
+        const fives = Array.from({ length: 40 }, (_, i) => apart(5, 100 + 5 * i));
         // recorded from the empty document on, so that an undo too many is compared too
         const steps = await backAndForth(
             core,
             await record(core, [
                 ...setUp.map((edit) => () => edit(core)),
-                ...pairs.map((lines) => () => core.run('lines', { lines, inside: core.read().instances[0]?.id })),
+                ...fives.map((lines) => () => core.run('lines', { lines, inside: core.read().instances[0]?.id })),
             ]),
         );
-        assert.ok(steps > 0 && steps < pairs.length, `${steps} steps`);
+        assert.equal(steps, Math.floor(KERNEL_CAP / 5));
     });
 }
 
@@ -127,19 +161,37 @@ const apart = (count, from = 0) =>
     Array.from({ length: count }, (_, i) => [ft(60 + from + i, 0, 0), ft(60 + from + i, 1, 0)]);
 const lineByLine = (core, lines) => lines.map((points) => () => core.run('line', { points }));
 
-test('an edit that costs two kernel steps takes one step from a full list, and says so', async () => {
-    const core = await createCore();
-    let message;
-    const states = await record(core, [
-        ...lineByLine(core, apart(48)),
-        async () => {
-            const r = await core.run('lines', { lines: apart(2, 100) });
-            message = r.message;
+// Limitation: undo-reaches-48-steps
+test('an edit of more steps than the kernel has room for makes the list shorter, and says so', async () => {
+    const core = await createCore(),
+        messages = [];
+    const states = await record(
+        core,
+        [
+            ...lineByLine(core, apart(48)),
+            ...[2, 100].map((n) => () => core.run('lines', { lines: apart(n, 2 * n) })),
+        ].map((edit) => async () => {
+            const r = await edit();
+            messages.push(r.message);
             return r;
-        },
-    ]);
-    assert.equal(message, 'The undo list was shortened: it goes back 47 steps now.');
-    assert.equal(await backAndForth(core, states), 47);
+        }),
+    );
+    // the edit of two steps takes the place of the oldest, as each edit does
+    assert.deepEqual(messages.slice(-2), ['', 'The undo list was shortened: it goes back 44 steps now.']);
+    assert.equal(await backAndForth(core, states), 44);
+});
+
+test('an edit that makes the list shorter says so after its own words', async () => {
+    const core = await createCore();
+    await ok(core.run('line', { points: apart(1)[0] }));
+    await ok(core.run('lines', { lines: apart(KERNEL_CAP - 3, 1) })); // with the next two, all the steps that there is room for
+    await ok(core.run('rectangle', { corners: level(0, 0, 20, 14) }));
+    await ok(core.run('line', { points: [ft(10, 0, 0), ft(10, 14, 0)] }));
+    const { message } = await core.run('push', { face: core.faces()[0].id, distance: 2 * FT });
+    assert.equal(
+        message,
+        'The face beside the one you pushed was moved into its own group, “Faces”, so the push made a solid. The undo list was shortened: it goes back 3 steps now.',
+    );
 });
 
 test('the newest step is kept, even when it alone is longer than the limit', async () => {
@@ -151,7 +203,7 @@ test('the newest step is kept, even when it alone is longer than the limit', asy
     const states = await record(core, [
         ...lineByLine(core, apart(3)),
         async () => {
-            const r = await core.run('lines', { lines: apart(45, 10) });
+            const r = await core.run('lines', { lines: apart(KERNEL_CAP + 1, 10) });
             message = r.message;
             return r;
         },
@@ -181,7 +233,7 @@ const ZERO = 1e-6; // the kernel takes a push of a millionth of a meter for zero
 // Each filled hole was once a step of its own, so that this push emptied the undo list (BUG-24).
 for (const [where, left, setUp] of /** @type {[string, number, (core: any) => Promise<any[]>][]} */ ([
     // each of the 61 rectangles is a step, and the push costs two
-    ['a new model', 47, async (core) => facade(core, 60)],
+    ['a new model', 48, async (core) => facade(core, 60)],
     // 47 steps on the model before it, then Open
     [
         'an opened model',
@@ -210,7 +262,7 @@ for (const [where, left, setUp] of /** @type {[string, number, (core: any) => Pr
     });
 }
 
-// The kernel keeps 50 steps of an opened model, and a refused edit uses some of them before it is taken back (ARCH-23).
+// A refused edit uses steps of the kernel before it is taken back, and once took them from the oldest edits (ARCH-23).
 for (const [what, message, edit] of /** @type {[string, RegExp, (core: any) => any][]} */ ([
     [
         'a push of a face with eight filled holes',
@@ -230,7 +282,7 @@ for (const [what, message, edit] of /** @type {[string, RegExp, (core: any) => a
         const refused = await edit(core);
         assert.equal(refused.ok, false);
         assert.match(refused.message, message);
-        assert.equal(await backAndForth(core, states), SHORT_CAP);
+        assert.equal(await backAndForth(core, states), CAP);
     });
 }
 

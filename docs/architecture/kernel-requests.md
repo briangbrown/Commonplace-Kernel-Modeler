@@ -170,9 +170,8 @@ Plumbline never names a writer today, and [D003](../designs/D003-kernel-boundary
 
 ### Give a clone or a loaded model a history
 
-After every reload the undo depth falls from 400 kernel steps to 50 (ARCH-10).
-`clone` and `loadModel` take a history now.
-Plumbline keeps its own undo list of 48 steps at most until [D004](../designs/D004-command-model.md) replaces it.
+After every reload the undo depth fell from 400 kernel steps to 50 (ARCH-10).
+`clone` and `loadModel` take a history now, and Plumbline gives both one of 400 steps.
 
 ### Values of a refusal as numbers
 

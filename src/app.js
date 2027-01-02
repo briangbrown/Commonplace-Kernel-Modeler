@@ -248,13 +248,13 @@ const formatVolume = (m3) => (doc.units === 'ftin' ? `${(m3 / FT ** 3).toFixed(2
 
 /* ───────────────────────────── 3. Document ───────────────────────────── */
 
-/** Models made here. Their kernel history is longer than the undo list; a clone or a loaded model keeps 50 steps (workaround 8). */
-const longHistory = new WeakSet();
-function newModel() {
-    const model = new K.Model({ history: new K.MeshHistory({ maxStackSize: 400 }) });
-    longHistory.add(model);
-    return model;
-}
+/**
+ * The kernel's history of a model that is edited. A copy and an opened model would keep 50 steps without it (workaround 8).
+ * It has room for KERNEL_CAP and for the steps of a transaction that is refused.
+ */
+const longHistory = () => ({ history: new K.MeshHistory({ maxStackSize: 400 }) });
+const newModel = () => new K.Model(longHistory());
+const copyOf = (model) => model.clone(longHistory());
 
 /** A kernel model with the face colors the kernel does not keep. The root and every group definition is one. */
 class Part {
@@ -350,7 +350,11 @@ const models = () => [doc.root, ...[...doc.defs.values()].map((d) => d.part)].ma
 const READER = {
     limits: LIMITS,
     z,
-    geometry: { kernel: KERNEL_RELEASE, loadModel: K.loadModel, validate: K.validate },
+    geometry: {
+        kernel: KERNEL_RELEASE,
+        loadModel: (saved, options) => K.loadModel(saved, { ...options, ...longHistory() }),
+        validate: K.validate,
+    },
 };
 /**
  * Read a saved document, a file or its text, into fresh parts: { next, units, notes }, or { refused, code } with the
@@ -434,8 +438,8 @@ function requestPreview(fn) {
     }).catch(() => {});
 }
 
-const UNDO_CAP = 48; // transactions, and kernel steps on one model
-const SHORT_CAP = 42; // kernel steps on a clone or a loaded model: the steps of a refused transaction still fit in its 50 (ADR-0023)
+const UNDO_CAP = 48; // transactions
+const KERNEL_CAP = 144; // kernel steps on one model, which keeps 400: three for each transaction (ADR-0027)
 const history = { undo: [], redo: [] };
 
 /** @type {Tx | null} */
@@ -612,8 +616,7 @@ function trimHistory() {
         const count = new Map();
         for (const t of history.undo)
             for (const s of t.steps) if (s.model) count.set(s.model, (count.get(s.model) || 0) + 1);
-        for (const [model, n] of count) if (n > (longHistory.has(model) ? UNDO_CAP : SHORT_CAP)) return true;
-        return false;
+        return [...count.values()].some((n) => n > KERNEL_CAP);
     };
     while (history.undo.length > 1 && over()) history.undo.shift();
 }
@@ -1092,7 +1095,7 @@ async function isolate(model, faceIds, edgeIds = []) {
  * @param {{ part: Part, matrix: THREE.Matrix4, inst: any }} c
  */
 async function groupFrom(tx, c, faceIds, edgeIds, name, { remove = true, matrix = c.matrix } = {}) {
-    const clone = await isolate(c.part.model.clone(), faceIds, edgeIds);
+    const clone = await isolate(copyOf(c.part.model), faceIds, edgeIds);
     const colors = new Map([...c.part.colors].filter(([f]) => faceIds.includes(f)));
     const def = addDef(tx, uniqueName(name), new Part(clone, colors));
     const inst = addInstance(tx, def.id, matrix);
@@ -1582,7 +1585,7 @@ const ops = {
                     tx.note('This group is already unique.');
                     return;
                 }
-                const nd = addDef(tx, uniqueName(d.name), new Part(d.part.model.clone(), new Map(d.part.colors)));
+                const nd = addDef(tx, uniqueName(d.name), new Part(copyOf(d.part.model), new Map(d.part.colors)));
                 const old = inst.defId;
                 tx.app(
                     () => {
@@ -1695,7 +1698,7 @@ const ops = {
                 const names = [a, b].map((i) => defOf(i).name);
                 if (a.defId === b.defId || doc.insts.some((i) => i !== a && i.defId === a.defId)) {
                     const d = defOf(a);
-                    const nd = addDef(tx, uniqueName(d.name), new Part(d.part.model.clone(), new Map(d.part.colors)));
+                    const nd = addDef(tx, uniqueName(d.name), new Part(copyOf(d.part.model), new Map(d.part.colors)));
                     const old = a.defId;
                     tx.app(
                         () => {
@@ -1724,7 +1727,7 @@ const ops = {
             inside,
             async (tx, c) => {
                 const model = await followMeSolid(c.part, path, profileFaceId);
-                const def = addDef(tx, uniqueName('Follow Me'), new Part(model));
+                const def = addDef(tx, uniqueName('Follow Me'), new Part(copyOf(model)));
                 const inst = addInstance(tx, def.id, c.matrix);
                 await eraseLoose(tx, c.part, [profileFaceId], []);
                 tx.selects = { insts: c.inst ? [] : [inst] };
