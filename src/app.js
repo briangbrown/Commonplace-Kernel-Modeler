@@ -4041,6 +4041,10 @@ function repeatDistance(tool) {
     setStatus(''); // not what the small move measured, or why it was refused
     tool.commit(d);
 }
+/** The box shows the size that an edit got, once it is made: where one was typed, the pointer's was another. Not while the next step goes on. */
+function showSize(tool, text) {
+    if (activeTool() === tool && !tool.s) setMeasure(tool.measure, text);
+}
 /** The first click found nothing to begin a step on. So it is not the first of a double-click, and a quick one after it begins the step. */
 function beginsNothing(text, error = false) {
     pointer.last.n = 0;
@@ -4180,6 +4184,7 @@ tools.push = {
             if (r) {
                 this.made = d;
                 done.way = Math.sign(d);
+                if (this.done === done) showSize(this, formatLength(Math.abs(d)));
             } else if (!opts.replaces && this.done === done) this.done = null;
             if (this.last === tried) this.last = this.made; // unless another distance was typed meanwhile
         });
@@ -4309,7 +4314,10 @@ tools.offset = {
         }
         this.last = d;
         edit.inset(s.faceId, d / s.scale).then((r) => {
-            if (r) this.made = d;
+            if (r) {
+                this.made = d;
+                showSize(this, formatLength(Math.abs(d)));
+            }
             if (this.last === d) this.last = this.made; // unless another distance was tried meanwhile
         });
     },
@@ -4332,6 +4340,7 @@ tools.offset = {
 /**
  * What Move and Rotate share: the last edit, for typed sizes, `5x` and `/5`. It holds the id of its transaction and of
  * the `counts` after it, its `amount`, and its `way`: the amount of size 1, which a size typed after it is multiplied with.
+ * The tool's `textOf` says an amount as the box shows it.
  */
 function repeatable(tool, label, copyLabel, matrixFor) {
     tool.apply = function (target, amount, copy) {
@@ -4347,7 +4356,9 @@ function repeatable(tool, label, copyLabel, matrixFor) {
         this.last = last;
         edit.transform(copy ? copyLabel : label, target, matrixFor(amount, last.frame), { copy, id: last.id }).then(
             (r) => {
-                if (!r && this.last === last) this.last = null;
+                if (this.last !== last) return;
+                if (r) showSize(this, this.textOf(amount));
+                else this.last = null;
             },
         );
         this.s = null;
@@ -4368,6 +4379,7 @@ function repeatable(tool, label, copyLabel, matrixFor) {
                 if (r) {
                     last.amount = amount;
                     if (size < 0) last.way = this.scaleAmount(last.way, -1);
+                    if (this.last === last) showSize(this, this.textOf(amount));
                 }
             },
         );
@@ -4435,6 +4447,7 @@ tools.move = {
     },
     wayOf: (delta) => (delta.length() > 0 ? delta.clone().normalize() : null),
     scaleAmount: (delta, k) => delta.clone().multiplyScalar(k),
+    textOf: (delta) => formatLength(delta.length()),
     move(ev) {
         const s = this.s;
         const snap = infer(ev.x, ev.y, { from: s ? s.p0 : null });
@@ -4442,7 +4455,7 @@ tools.move = {
         if (!s) return;
         s.delta = snap.p.clone().sub(s.p0);
         setOverlay([rubber(s.p0, snap.p), ...refLine(snap)]);
-        setMeasure('Distance', formatLength(s.delta.length()));
+        setMeasure('Distance', this.textOf(s.delta));
         if (s.delta.length() > 1e-9)
             previewTransform(s.target, new M4().makeTranslation(s.delta.x, s.delta.y, s.delta.z));
     },
@@ -4510,6 +4523,7 @@ tools.rotate = {
     },
     wayOf: (angle) => (angle < 0 ? -1 : 1),
     scaleAmount: (angle, k) => angle * k,
+    textOf: (angle) => `${((angle * 180) / Math.PI).toFixed(1)}°`,
     frameOf() {
         return { c0: this.s.c0.clone(), axis: this.s.axis.clone() };
     },
@@ -4558,7 +4572,7 @@ tools.rotate = {
                 color: 0x26221d,
             },
         ]);
-        setMeasure('Angle', `${((ang * 180) / Math.PI).toFixed(1)}°`);
+        setMeasure('Angle', this.textOf(ang));
         if (Math.abs(ang) > 1e-9) previewTransform(s.target, rotationAbout(s.c0, s.axis, ang));
     },
     click(ev) {
@@ -4761,7 +4775,9 @@ tools.scale = {
             this.layout();
             return;
         }
-        edit.transform('Scale', target, this.matrix(g, f));
+        edit.transform('Scale', target, this.matrix(g, f)).then((r) => {
+            if (r) showSize(this, f.toFixed(2));
+        });
     },
     value(text) {
         const f = parseNumber(text, 'a factor', '1.5');

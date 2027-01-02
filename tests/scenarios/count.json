@@ -36,7 +36,7 @@
     "targets.spec.mjs": 11,
     "tools.spec.mjs": 18,
     "two-builds.spec.mjs": 3,
-    "typed-values.spec.mjs": 25,
+    "typed-values.spec.mjs": 30,
     "undo-integrity.spec.mjs": 12,
     "units.spec.mjs": 12,
     "update.spec.mjs": 34,
