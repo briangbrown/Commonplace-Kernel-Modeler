@@ -16,6 +16,20 @@
      {"id":"d-myc26wekhif","name":"Cut block","faces":10,"edges":23,"vertices":14,"solids":1,"open":0,"volume":1.3191135970557382,"paint":{}}
    ]
   },
+  "divided-floors.json": {
+   "writtenBy": "The build of main at commit 2431f87, from which release 0.1.3 was prepared, with kernel 0.2.2.",
+   "holds": "Two floors that lines divide. A push of one part moved the parts beside it into a group of their own, as every release up to this one did. The group of the first floor was then pulled up and painted, and that of the second is still flat.",
+   "sha256": "1747304c6ad2139574ab8575ee3feab214fbcae3168a016ee61e24d40af6172e",
+   "kernel": "0.2.2",
+   "units": "ftin",
+   "placed": 2,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":12,"edges":24,"vertices":16,"solids":2,"open":0,"volume":2.5485155331486173,"paint":{}},
+     {"id":"d-mydv1yhc6v1","name":"Faces","faces":6,"edges":12,"vertices":8,"solids":1,"open":0,"volume":1.5291093666074482,"paint":{"#4a4f57":1}},
+     {"id":"d-mydv21apcnq","name":"Faces 2","faces":2,"edges":8,"vertices":8,"solids":0,"open":2,"volume":null,"paint":{}}
+   ]
+  },
   "empty.json": {
    "holds": "An empty model.",
    "sha256": "06f7bdc9547c94d26140e3c67389f6c64f9720dacbf5c869b8e167bceb135f60",

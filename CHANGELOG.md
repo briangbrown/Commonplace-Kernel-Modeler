@@ -10,9 +10,16 @@ Its last line says what happens to your work if the site has to go back to the r
 
 ## Unreleased
 
+## 0.1.3 (2027-01-02)
+
+This release brings version 0.2.2 of the geometry kernel, and changes nothing else.
+[What does not work today](docs/limitations/README.md) lists the known limits.
+
 ### Changed
 
 - Plumbline uses version 0.2.2 of its geometry kernel. It opens damaged files with less work, and refuses more of them.
+
+Rollback: safe
 
 ## 0.1.2 (2027-01-02)
 
