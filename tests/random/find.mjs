@@ -33,7 +33,8 @@ function nearest(list, distances, limit = FAR) {
     return ranked[0]?.item ?? null;
 }
 
-function toSegment(p, a, b) {
+/** How far a point is from a straight line between two others. */
+export function toSegment(p, a, b) {
     const d = sub(b, a),
         t = Math.min(1, Math.max(0, dot(sub(p, a), d) / (dot(d, d) || 1)));
     return Math.hypot(...sub(p, along(a, d, t)));
@@ -41,7 +42,7 @@ function toSegment(p, a, b) {
 const sidesOf = (ring) => ring.map((p, i) => [p, ring[(i + 1) % ring.length]]);
 
 /** How far a point is from a face: from its plane when it is over the face, and else from its outline. */
-function toFace(p, { outline, holes, normal }) {
+export function toFace(p, { outline, holes, normal }) {
     const height = dot(sub(p, outline[0]), normal),
         foot = along(p, normal, -height);
     const sides = [outline, ...holes].flatMap(sidesOf);
@@ -55,6 +56,21 @@ function toFace(p, { outline, holes, normal }) {
         if (av > 0 !== bv > 0 && au - (av * (bu - au)) / (bv - av) > 0) over = !over;
     }
     return over ? Math.abs(height) : Math.min(...sides.map(([a, b]) => toSegment(p, a, b)));
+}
+
+/** Whether two flat faces that meet lie in one plane. */
+export const isInPlane = (f, g) => Math.hypot(...cross(f.normal, g.normal)) < 1e-6;
+
+/** A point in a flat face, a millimeter beside the middle of one of its sides. Null for a curved face. */
+export function insideOf(face) {
+    for (const [a, b] of face.normal ? sidesOf(face.outline) : []) {
+        const across = unit(cross(face.normal, sub(b, a)));
+        for (const far of [0.001, -0.001]) {
+            const p = along(along(a, sub(b, a), 0.5), across, far);
+            if (toFace(p, face) < 1e-6) return p;
+        }
+    }
+    return null;
 }
 
 const ROOT = { id: null, definition: 'root', matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] };

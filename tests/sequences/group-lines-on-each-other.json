@@ -1,0 +1,84 @@
+{
+  "seed": 90004,
+  "commit": "b081a677a9a9d1eb521f4d907dd02b2b6a7b023d",
+  "failure": {
+    "check": "leftover",
+    "kind": "makeGroup",
+    "step": 9,
+    "message": "2 lines without a face are left in the model, where 0 were"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[4, 0, 0], [11, 0, 0], [11, 10, 0], [4, 10, 0]]
+    },
+    {
+      "do": "inset",
+      "face": {
+        "at": [7.5, 5, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 0.5
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [4.25, 5, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 6.5
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [11, 5, 3.25],
+        "toward": [1, 0, 0]
+      },
+      "from": [0.125, 0.75],
+      "to": [0.5, 0.875]
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -0.5
+    },
+    {
+      "do": "line",
+      "on": {
+        "at": [4.25, 5, 6.5],
+        "toward": [0, 0, 1]
+      },
+      "from": [0.5, 0],
+      "to": [0.5, 1]
+    },
+    {
+      "do": "move",
+      "edges": [[7.5, 5, 6.5]],
+      "by": [0, 0, 1]
+    },
+    {
+      "do": "line",
+      "on": {
+        "at": [4.25, 5, 6.5],
+        "toward": [0, 0, 1]
+      },
+      "from": [0.5, 0],
+      "to": [0.5, 1]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [4.25, 5, 6.5],
+        "toward": [0, 0, 1]
+      },
+      "distance": -1
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [4.25, 5, 6.5],
+        "toward": [0, 0, 1]
+      }
+    }
+  ]
+}

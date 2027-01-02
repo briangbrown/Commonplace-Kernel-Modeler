@@ -1,0 +1,64 @@
+{
+  "seed": null,
+  "commit": "9204d8d60ecb8c00f49e6a356a022532ee1d4ea5",
+  "failure": {
+    "check": "leftover",
+    "kind": "makeGroup",
+    "step": 6,
+    "message": "In the model: The line [3.658, 8.534, 2.591] to [3.658, 8.534, 2.286] is still there"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[12, 24, 0], [16, 24, 0], [16, 32, 0], [12, 32, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [14, 28, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 8.5
+    },
+    {
+      "do": "line",
+      "on": {
+        "at": [14, 28, 8.5],
+        "toward": [0, 0, 1]
+      },
+      "from": [0, 0.5],
+      "to": [1, 0.5]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [14, 28, 8.5],
+        "toward": [0, 0, 1]
+      },
+      "distance": -1
+    },
+    {
+      "do": "inset",
+      "face": {
+        "at": [14, 28, 8.5],
+        "toward": [0, 0, 1]
+      },
+      "distance": 0.5
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [14, 28, 8.5],
+        "toward": [0, 0, 1]
+      },
+      "distance": 1
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [14, 28, 8.5],
+        "toward": [0, 0, 1]
+      }
+    }
+  ]
+}

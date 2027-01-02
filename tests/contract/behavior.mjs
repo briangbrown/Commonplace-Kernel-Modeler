@@ -847,6 +847,36 @@ export const behavior = [
 
     /* ── What the queries answer ── */
     {
+        name: 'vertex: names every edge that ends at a corner, a loose line too, by the ids that edgeIds gives',
+        async run({ K }) {
+            const model = await box432(K),
+                q = K.query(model),
+                [corner] = q.face(top(K, model)).outline,
+                [x, y, z] = q.position(corner);
+            accepted(
+                await K.draw.line(model, {
+                    points: [
+                        [x, y, z],
+                        [x, y, z + 1],
+                    ],
+                }),
+                'a line up from the corner',
+            );
+            const there = [...q.vertex(corner).edgeIds],
+                ends = (id) => [q.edge(id).start, q.edge(id).end];
+            equal(
+                there.sort(),
+                q
+                    .edgeIds()
+                    .filter((id) => ends(id).includes(corner))
+                    .sort(),
+                'the edges',
+            );
+            equal([there.length, there.filter((id) => q.edge(id).wire).length], [4, 1], 'all and loose ones');
+            equal(q.vertex('nothing-has-this-id') ?? null, null, 'an unknown corner');
+        },
+    },
+    {
         name: 'queries of a box: counts, records, positions, bodies and measures',
         async run({ K }) {
             const model = await box432(K),

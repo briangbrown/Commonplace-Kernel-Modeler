@@ -875,25 +875,196 @@ const must = (r, what) => {
 const shapesOf = (/** @type {Part['q']} */ q) => q.bodies().filter((b) => b.edgeIds.length);
 /**
  * Workaround 11: erase the points that no line reaches, with one call of `erase`. The kernel leaves one where an erased line went
- * through an erased face. Nobody sees it, but it counts as a shape that is not closed.
+ * through an erased face, and where a push takes in a corner of an open shape. Nobody sees it, but it counts as a shape that is
+ * not closed.
  */
 async function erasePoints(/** @type {Part['q']} */ q, erase) {
     const ids = q.bodies().flatMap((b) => (b.edgeIds.length ? [] : b.vertexIds));
     if (ids.length) await erase(ids);
 }
 
+/** Where an edge lies: its two ends, or the middle of a curved one. */
+function placeOf(/** @type {Part['q']} */ q, edgeId) {
+    const { start, end, curve } = q.edge(edgeId);
+    return curve === 'line' ? [vec(q.position(start)), vec(q.position(end))] : [vec(q.edgePointAt(edgeId, 0.5))];
+}
+/** Whether an edge in the place `here` is made of nothing but some of those in `places`: the kernel can join straight ones. */
+function isMadeOf(/** @type {THREE.Vector3[]} */ [a, b], /** @type {THREE.Vector3[][]} */ places) {
+    if (!b) return places.some((p) => p.length === 1 && p[0].distanceTo(a) < 1e-6);
+    const length = a.distanceTo(b),
+        isOn = (p) => p.distanceTo(a) + p.distanceTo(b) < length + 1e-9,
+        parts = places
+            .filter((p) => p.length === 2 && p.every(isOn))
+            .map((p) => p.map((end) => end.distanceTo(a)).sort((x, y) => x - y))
+            .sort((x, y) => x[0] - y[0]);
+    let reached = 0; // not the sum of the parts, because two of them can lie on each other
+    for (const [from, to] of parts) if (from < reached + 1e-6) reached = Math.max(reached, to);
+    return reached > length - 1e-6;
+}
+/** The direction in which a straight edge leaves one of its ends, or null. */
+function wayFrom(/** @type {Part['q']} */ q, edgeId, corner) {
+    const { curve, start, end } = q.edge(edgeId);
+    return curve === 'line'
+        ? vec(q.position(start === corner ? end : start))
+              .sub(vec(q.position(corner)))
+              .normalize()
+        : null;
+}
+/** Whether two edges that meet at a corner are one straight line through it. */
+function goesOn(/** @type {Part['q']} */ q, edgeId, otherId, corner) {
+    const [a, b] = [edgeId, otherId].map((id) => wayFrom(q, id, corner));
+    return !!a && !!b && a.add(b).length() < 1e-3;
+}
+/** Whether an edge only divides a plane: when it goes, the kernel makes one face of the two beside it. */
+function divides(/** @type {Part['q']} */ q, edgeId) {
+    const [f, g, ...more] = q.edge(edgeId).faceIds.map((id) => q.face(id));
+    const isFlat = (face) => face.flat && !!face.normal; // where two circles touch, a flat face can have no normal
+    return !!g && !more.length && isFlat(f) && isFlat(g) && vec(f.normal).cross(vec(g.normal)).length() < 1e-6;
+}
+const linesOf = (/** @type {Part['q']} */ q, faceId) => q.face(faceId).edgeIds.map((id) => q.edgeIdOf(id));
+
+/** Whether an edge is only a piece of a side of the faces with the edges `sides`: past an end it goes straight on in one that stays. */
+function isPiece(/** @type {Part['q']} */ q, edgeId, sides, named) {
+    const leadsOn = (id, corner) =>
+        q.vertex(corner).edgeIds.some((next) => {
+            if (next === id || !sides.has(next) || !goesOn(q, id, next, corner)) return false;
+            const { start, end } = q.edge(next);
+            return !named.has(next) || leadsOn(next, start === corner ? end : start);
+        });
+    const { start, end } = q.edge(edgeId);
+    return leadsOn(edgeId, start) || leadsOn(edgeId, end);
+}
+
+/** The faces that become one when the edges `free` go, from one of these edges on. */
+function facesAcross(/** @type {Part['q']} */ q, edgeId, free) {
+    const faces = new Set(q.edge(edgeId).faceIds);
+    for (const id of faces)
+        for (const e of linesOf(q, id).filter((line) => free.has(line)))
+            for (const beside of q.edge(e).faceIds) faces.add(beside);
+    return [...faces];
+}
+
+/** How far faces reach: the diagonal of the box around their lines. Not their area, which a large window takes from its wall. */
+function reachOf(/** @type {Part['q']} */ q, faceIds) {
+    const along = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => i / 8), // a circle is one line, so its ends alone say nothing
+        points = faceIds.flatMap((id) => linesOf(q, id)).flatMap((id) => along.map((t) => q.edgePointAt(id, t)));
+    return new THREE.Box3().setFromPoints(points.map(vec)).getSize(new V3()).length();
+}
+
 /**
- * Erase faces and edges with one call of `erase`, which throws a refusal. A line that outlives the faces beside it makes
- * the kernel fill the hole again when it goes. Some drawings are refused that way: then the faces go first.
+ * Those of the planes with a face around the shapes that are taken back: each of their bounds, the named edges around
+ * the plane, has to be in the outline of a shape, and has to stay. It stays where a face of another plane stays, which
+ * would go along with it, or where it is only a piece of a longer side. Two planes can need each other at a bound that
+ * they share. So at first all count as taken back, and those that fail are dropped until none does.
  */
-async function eraseTogether(/** @type {Part['q']} */ q, faces, edges, erase) {
-    try {
-        if (faces.length || edges.length) await erase([...faces, ...edges]);
-    } catch (e) {
-        if (!(e instanceof Refusal) || !faces.length || !edges.length) throw e;
-        await erase(faces);
-        const wires = edges.filter((id) => q.kindOf(id) === 'edge' && q.edge(id)?.wire);
-        if (wires.length) await erase(wires);
+function takenBack(/** @type {Part['q']} */ q, planes, named, outlines) {
+    const taken = new Set(planes.filter((plane) => plane.hasAround)),
+        stays = (id) => !named.has(id) || [...taken].some((plane) => plane.faces.includes(id)),
+        isHeld = (id, { faces }) => q.edge(id).faceIds.some((face) => !faces.includes(face) && stays(face)),
+        fails = (plane) =>
+            plane.bounds.some((id) => !outlines.has(id) || !(isHeld(id, plane) || isPiece(q, id, plane.sides, named)));
+    for (let failed = [...taken].filter(fails); failed.length; failed = [...taken].filter(fails))
+        for (const plane of failed) taken.delete(plane);
+    return taken;
+}
+
+/**
+ * What to erase where someone deletes `ids`. A shape that was drawn on a face, and is deleted with its whole outline, is
+ * taken back: only the edges go that divide it from the face around it, and this face is whole again. What the outline
+ * shares with a side of that face stays, as a part of this side. A door is no face around the wall in which it is: where
+ * the wall itself is deleted, and reaches as far as the whole plane, all goes.
+ * In any case a face that an edge to erase divides from one that stays is not named to the kernel, because the one face
+ * that it makes of the two can have the id of either. So `merged` lists these faces, and the one whose color counts: the
+ * largest, because a window that loses one line opens into the wall, and not the wall into the window.
+ */
+function toErase(/** @type {Part['q']} */ q, ids) {
+    const named = new Set(ids.map((id) => q.edgeIdOf(id) ?? id)),
+        edges = [...named].filter((id) => q.kindOf(id) === 'edge'),
+        free = new Set(edges.filter((id) => q.edge(id).wire || divides(q, id))),
+        beside = new Set(edges.flatMap((id) => q.edge(id).faceIds)),
+        shapes = new Set([...beside].filter((id) => linesOf(q, id).every((e) => named.has(e)))),
+        outlines = new Set([...shapes].flatMap((id) => linesOf(q, id))),
+        found = new Set(),
+        merged = [];
+    for (const edgeId of free) {
+        if (q.edge(edgeId).faceIds.some((id) => found.has(id))) continue;
+        const faces = facesAcross(q, edgeId, free);
+        for (const id of faces) found.add(id);
+        if (faces.every((id) => named.has(id))) continue;
+        const sides = new Set(faces.flatMap((id) => linesOf(q, id)).filter((id) => !free.has(id))),
+            reach = new Map(faces.map((id) => [id, reachOf(q, [id])])),
+            others = faces.filter((id) => !shapes.has(id)).sort((a, b) => reach.get(b) - reach.get(a)),
+            whole = reachOf(q, faces) - 1e-6,
+            reachAll = faces.filter((id) => reach.get(id) > whole);
+        merged.push({
+            faces,
+            sides,
+            bounds: [...sides].filter((id) => named.has(id)),
+            around: others[0],
+            hasAround: others.some((id) => !named.has(id)) && (!reachAll.length || reachAll.includes(others[0])),
+        });
+    }
+    const taken = takenBack(q, merged, named, outlines),
+        stays = new Set(merged.flatMap((plane) => [...plane.faces, ...(taken.has(plane) ? plane.bounds : [])]));
+    return { ids: [...named].filter((id) => !stays.has(id)), merged };
+}
+
+/**
+ * Erase faces and edges with calls of `erase`, which throws a refusal. Workaround 12: one call for all can leave a named
+ * edge behind, or take along one that nobody named. Two edges in line become one as soon as nothing else ends where they
+ * meet. So an edge waits until those are gone that go straight on in the only edge that stays there. The one edge can have
+ * the id of either or a new one, and an edge of more than two faces can change its id when one of them goes. So after each
+ * call the edges are known again by where they lie, and first those that stay, because two can lie on each other.
+ * Curved edges go after the straight ones, because the face around a circle can go along when a part of it goes first.
+ * A shape of which nothing stays goes by its faces first: with their edges in the same call, one line between three faces
+ * makes this call slow in the whole model.
+ */
+async function eraseWhole(/** @type {Part['q']} */ q, ids, erase) {
+    const named = new Set(ids.map((id) => q.edgeIdOf(id) ?? id)),
+        edges = [...named].filter((id) => q.kindOf(id) === 'edge'),
+        places = edges.map((id) => placeOf(q, id)),
+        others = new Map(
+            edges.length ? q.edgeIds().flatMap((id) => (named.has(id) ? [] : [[id, placeOf(q, id)]])) : [],
+        );
+    const take = async (them) => {
+        await erase(them);
+        if (!edges.length) return;
+        const gone = [...others].filter(([id]) => !q.kindOf(id));
+        for (const [id] of gone) others.delete(id);
+        for (const id of q.edgeIds().filter((id) => !named.has(id) && !others.has(id))) {
+            const place = placeOf(q, id),
+                stays = gone.findIndex(([, was]) => isMadeOf(place, [was]));
+            if (stays < 0 && isMadeOf(place, places)) named.add(id);
+            else others.set(id, place);
+            if (stays >= 0) gone.splice(stays, 1);
+        }
+    };
+    const waits = (id) =>
+        [q.edge(id).start, q.edge(id).end].some((corner) => {
+            const there = q.vertex(corner).edgeIds,
+                [stays, ...more] = there.filter((other) => !named.has(other));
+            return (
+                !!stays
+                && !more.length
+                && there.some((other) => other !== id && other !== stays && goesOn(q, other, stays, corner))
+            );
+        });
+    const left = () => [...named].filter((id) => q.kindOf(id)),
+        whole = q.bodies().filter((b) => b.faceIds.length && [...b.faceIds, ...b.edgeIds].every((id) => named.has(id)));
+    if (whole.length) await take(whole.flatMap((b) => b.faceIds));
+    for (let now = left(), last = Infinity; now.length && now.length < last; now = left()) {
+        last = now.length;
+        const next = now.filter((id) => q.kindOf(id) === 'face' || !waits(id)),
+            straight = next.filter((id) => (q.edge(id)?.curve ?? 'line') === 'line'),
+            them = [straight, next, now].find((some) => some.length),
+            first = them.filter((id) => q.kindOf(id) === 'face');
+        try {
+            await take(them);
+        } catch (e) {
+            // the kernel refuses some faces with their lines in one call, and takes the same faces alone
+            if (!(e instanceof Refusal) || !first.length || first.length === them.length) throw e;
+            await take(first);
+        }
     }
     await erasePoints(q, erase);
 }
@@ -904,10 +1075,9 @@ async function isolate(model, faceIds, edgeIds = []) {
     const keepF = new Set(faceIds);
     const keepE = new Set(edgeIds.map((e) => q.edgeIdOf(e)).filter(Boolean));
     for (const f of keepF) for (const e of q.face(f)?.edgeIds || []) keepE.add(q.edgeIdOf(e));
-    await eraseTogether(
+    await eraseWhole(
         q,
-        q.faceIds().filter((f) => !keepF.has(f)),
-        q.edgeIds().filter((e) => !keepE.has(e)),
+        [...q.faceIds().filter((f) => !keepF.has(f)), ...q.edgeIds().filter((e) => !keepE.has(e))],
         async (ids) => must(await K.erase(model, { entityIds: ids }), 'Erase'),
     );
     return model;
@@ -941,11 +1111,8 @@ async function eraseLoose(tx, part, faceIds, edgeIds) {
     const edges = new Set(
         [...edgeIds, ...[...gone].flatMap((f) => q.face(f).edgeIds)].map((e) => q.edgeIdOf(e)).filter(Boolean),
     );
-    await eraseTogether(
-        q,
-        [...gone],
-        [...edges].filter((e) => q.edge(e)?.faceIds.every((f) => gone.has(f))),
-        (ids) => tx.k(part, (m) => K.erase(m, { entityIds: ids })),
+    await eraseWhole(q, [...gone, ...[...edges].filter((e) => q.edge(e)?.faceIds.every((f) => gone.has(f)))], (ids) =>
+        tx.k(part, (m) => K.erase(m, { entityIds: ids })),
     );
 }
 
@@ -1238,6 +1405,7 @@ const ops = {
                 const moved = await clearBeside(tx, c, faceId);
                 const by = typeof distance === 'function' ? distance() : distance;
                 const r = await tx.k(c.part, (m) => K.offset(m, { mode: 'push', faceIds: [faceId], distance: by }));
+                await erasePoints(q, (ids) => tx.k(c.part, (m) => K.erase(m, { entityIds: ids })));
                 // A push that raises new walls is to make a solid. One that only stretches the walls of an open shape leaves it as the user made it.
                 const open = wasSolid || r.created?.faces?.length ? openAfterPush(q, faceId, !!c.inst) : null;
                 if (moved) tx.note(moved(q.bodyOf(faceId)?.closed));
@@ -1346,9 +1514,18 @@ const ops = {
             async (tx, c) => {
                 for (const inst of insts) removeInstance(tx, inst);
                 if (!ids.length) return;
-                const erase = (them) => tx.k(c.part, (m) => K.erase(m, { entityIds: them }));
-                await erase(ids);
-                await erasePoints(c.part.q, erase);
+                const { q, colors } = c.part,
+                    { ids: these, merged } = toErase(q, ids);
+                await eraseWhole(q, these, (them) => tx.k(c.part, (m) => K.erase(m, { entityIds: them })));
+                if (!merged.length) return;
+                // the one face can have the id of a shape that was drawn on it, and with it the color of this shape
+                tx.setColors(c.part, (map) => {
+                    for (const { faces, around } of merged)
+                        for (const id of faces.filter((face) => around && q.kindOf(face))) {
+                            if (colors.has(around)) map.set(id, colors.get(around));
+                            else map.delete(id);
+                        }
+                });
             },
             { ids, insts },
         );

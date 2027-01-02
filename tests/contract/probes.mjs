@@ -320,4 +320,107 @@ export const probes = [
         accepted(await K.erase(model, { entityIds: q.vertexIds() }), 'erasing the point');
         equal([q.counts().vertexCount, q.bodies().length], [0, 0], 'corners and bodies that are left');
     }),
+
+    probe(11, 'a push leaves a point where it takes in a corner of an open shape', async ({ K }) => {
+        const model = await box(K, 2, 2, 6, 6, 0, 1),
+            q = K.query(model);
+        const farTop = q.edgeIds().filter((id) => q.edgePointAt(id, 0.5).join() === '4,6,1');
+        accepted(await K.erase(model, { entityIds: farTop }), 'opening the box');
+        const points = [
+            [0, 0, 0],
+            [4, 0, 0],
+            [4, 4, 0],
+            [0, 4, 0],
+        ];
+        accepted(await K.draw.line(model, { points, closed: true }), 'a floor that reaches into the corner of the box');
+        const { faceId } = q.pickFace([1, 1, 9], [0, 0, -1]),
+            up = Math.sign(q.face(faceId).normal[2]);
+        accepted(await K.offset(model, { mode: 'push', faceIds: [faceId], distance: 3 * up }), 'the push');
+        const alone = q.bodies().filter((b) => !b.edgeIds.length);
+        equal(
+            alone.map((b) => b.vertexIds.map((id) => q.position(id))),
+            [[[2, 2, 1]]],
+            'the points that no line reaches',
+        );
+        // what the workaround does then
+        const { faceCount, edgeCount } = q.counts();
+        accepted(await K.erase(model, { entityIds: alone.flatMap((b) => b.vertexIds) }), 'erasing the point');
+        equal(
+            [q.counts().faceCount, q.counts().edgeCount, q.bodies().length],
+            [faceCount, edgeCount, 1],
+            'faces, edges and bodies that are left',
+        );
+    }),
+
+    probe(12, 'erase leaves a line where three erased faces met', async ({ K }) => {
+        const model = await sheet(K, 0, 0, 4, 4),
+            q = K.query(model);
+        const points = [
+            [2, 0, 0],
+            [2, 4, 0],
+            [2, 4, 3],
+            [2, 0, 3],
+        ];
+        accepted(await K.draw.line(model, { points, closed: true }), 'an upright face across the sheet');
+        const named = [...q.faceIds(), ...q.edgeIds()],
+            [shared] = q.edgeIds().filter((id) => q.edge(id).faceIds.length > 2);
+        const r = accepted(await K.erase(model, { entityIds: named }), 'erasing everything');
+        const { faceCount, edgeCount, vertexCount } = q.counts();
+        equal([faceCount, edgeCount, vertexCount], [0, 1, 2], 'faces, edges and corners that are left');
+        const [left] = q.edgeIds(),
+            { start, end } = q.edge(left);
+        equal([start, end].map((id) => q.position(id)).sort(), [points[0], points[1]], 'where the line is');
+        equal([named.includes(left), r.removed.halfEdges.includes(shared)], [false, true], 'its id, and the old one');
+        // what the workaround does then
+        accepted(await K.erase(model, { entityIds: [left] }), 'erasing the line');
+        equal(Object.values(q.counts()).slice(0, 3), [0, 0, 0], 'faces, edges and corners that are left');
+    }),
+
+    probe(12, 'erase takes along a face and a line that become one with a named one', async ({ K }) => {
+        // above the ground: on the plane z = 0 the kernel takes the face along, and no line
+        const square = (x0, y0, x1, y1) => ({
+            corners: [
+                [x0, y0, 1],
+                [x1, y0, 1],
+                [x1, y1, 1],
+                [x0, y1, 1],
+            ],
+        });
+        /** Draws a second square. Answers its face and its edges. */
+        const withSquare = async (model, x0, y0, x1, y1) => {
+            accepted(await K.draw.rectangle(model, square(x0, y0, x1, y1)), 'a second square');
+            const q = K.query(model),
+                { faceId } = q.pickFace([(x0 + x1) / 2, (y0 + y1) / 2, 9], [0, 0, -1]);
+            return { q, face: faceId, edges: q.face(faceId).edgeIds.map((id) => q.edgeIdOf(id)) };
+        };
+        const inside = await sheet(K, 0, 0, 4, 4, 1);
+        {
+            const { q, face, edges } = await withSquare(inside, 1, 1, 3, 3),
+                left = () => [q.counts().faceCount, q.counts().edgeCount];
+            accepted(await K.erase(inside, { entityIds: [face, ...edges] }), 'erasing the inner one with its edges');
+            equal(left(), [0, 4], 'faces and edges that are left');
+            K.undo(inside);
+            // what the workaround does
+            accepted(await K.erase(inside, { entityIds: edges }), 'erasing only its edges');
+            equal(left(), [1, 4], 'faces and edges that are left');
+        }
+        const beside = await sheet(K, 2, 0, 4, 2, 1),
+            { q, face, edges } = await withSquare(beside, 0, 0, 2, 2),
+            lines = () =>
+                q
+                    .edgeIds()
+                    .map((id) => q.edgePointAt(id, 0.5).join())
+                    .sort();
+        accepted(await K.erase(beside, { entityIds: [face, ...edges] }), 'erasing one of two with its edges');
+        equal(lines(), ['2,2,1', '4,1,1'], 'the middles of the lines: one of the other is gone, and one is too long');
+        K.undo(beside);
+        // what the workaround does
+        const shared = edges.filter((id) => q.edge(id).faceIds.length > 1);
+        accepted(
+            await K.erase(beside, { entityIds: edges.filter((id) => !shared.includes(id)) }),
+            'erasing three edges',
+        );
+        accepted(await K.erase(beside, { entityIds: shared }), 'erasing the one between them');
+        equal(lines(), ['3,0,1', '3,2,1', '4,1,1'], 'the middles of the lines that are left');
+    }),
 ];

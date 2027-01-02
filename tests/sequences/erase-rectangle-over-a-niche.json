@@ -1,0 +1,52 @@
+{
+  "seed": 910217,
+  "commit": "bebeff3c5c1d48ad3f9ea954ad878fdc5ed78e18",
+  "failure": {
+    "check": "leftover",
+    "kind": "erase",
+    "step": 5,
+    "message": "In the model: The face [2.743, 6.248, 0.000] to [2.743, 6.248, 2.134] to [2.743, 4.877, 2.134] to [2.743, 4.877, 1.067] to [2.743, 4.877, 0.000] went along, and only shapes on faces were to go"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[6, 16, 0], [9, 16, 0], [9, 20.5, 0], [6, 20.5, 0]]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [6.25, 18.25, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 7
+    },
+    {
+      "do": "circle",
+      "on": {
+        "at": [7.5, 16, 3.5],
+        "toward": [0, -1, 0]
+      },
+      "center": [0.625, 0.5],
+      "radius": 0.2
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -0.5
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [7.5, 16, 3.5],
+        "toward": [0, -1, 0]
+      },
+      "from": [0.5, 0.5],
+      "to": [1, 1]
+    },
+    {
+      "do": "erase",
+      "faces": ["last"],
+      "outline": true
+    }
+  ]
+}

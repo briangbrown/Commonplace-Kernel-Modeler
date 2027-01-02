@@ -1,0 +1,84 @@
+{
+  "seed": null,
+  "commit": "9204d8d60ecb8c00f49e6a356a022532ee1d4ea5",
+  "failure": {
+    "check": "leftover",
+    "kind": "makeGroup",
+    "step": 10,
+    "message": "In the group: The line [10.516, 8.230, 1.467] to [9.982, 8.230, 1.467] is still there"
+  },
+  "steps": [
+    {
+      "do": "rectangle",
+      "corners": [[32, 22, 0], [35, 22, 0], [35, 27.5, 0], [32, 27.5, 0]]
+    },
+    {
+      "do": "inset",
+      "face": {
+        "at": [33.5, 24.75, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 0.5
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [32.25, 24.75, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 5.5
+    },
+    {
+      "do": "rectangle",
+      "on": {
+        "at": [33.5, 27.5, 2.75],
+        "toward": [0, 1, 0]
+      },
+      "from": [0, 0.625],
+      "to": [0.75, 0.875]
+    },
+    {
+      "do": "push",
+      "face": "last",
+      "distance": -0.5
+    },
+    {
+      "do": "line",
+      "on": {
+        "at": [32.25, 24.75, 5.5],
+        "toward": [0, 0, 1]
+      },
+      "from": [0, 0.5],
+      "to": [1, 0.5]
+    },
+    {
+      "do": "line",
+      "points": [[22, 19.5, 0], [22, 12, 0], [26, 12, 0], [26, 19.5, 0]]
+    },
+    {
+      "do": "arc",
+      "start": [26, 19.5, 0],
+      "end": [22, 19.5, 0],
+      "bulge": [24, 20.5, 0]
+    },
+    {
+      "do": "push",
+      "face": {
+        "at": [24, 15.75, 0],
+        "toward": [0, 0, 1]
+      },
+      "distance": 2
+    },
+    {
+      "do": "correct",
+      "distance": 8
+    },
+    {
+      "do": "makeGroup",
+      "connectedTo": {
+        "at": [24, 15.75, 8],
+        "toward": [0, 0, 1]
+      }
+    }
+  ]
+}

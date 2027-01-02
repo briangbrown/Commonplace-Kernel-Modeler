@@ -84,6 +84,31 @@ const loseThePointer = (page) =>
         canvas.addEventListener('pointermove', lose, { once: true });
     });
 
+test('a window and a door drawn on a wall, double-clicked and deleted, leave the wall whole', async ({ app }) => {
+    await app.open();
+    await app.box(10, 6, 8);
+    const counts = async () => {
+        const { faces, edges, solids, open } = await app.model();
+        return { faces, edges, solids, open };
+    };
+    const box = await counts();
+    for (const [what, from, to] of [
+        ['window', [3, 0, 3], [6, 0, 6]],
+        ['door', [4, 0, 0], [7, 0, 7]],
+    ]) {
+        await app.press('r');
+        await app.click(from);
+        await app.click(to);
+        expect((await counts()).faces, `the ${what} is drawn`).toBe(box.faces + 1);
+        await app.press('Space');
+        await app.click([5, 0, 4], { count: 2 });
+        const { faces, edges } = (await app.session()).selection;
+        expect([faces.length, edges.length], `the ${what} and its outline are selected`).toEqual([1, 4]);
+        await app.press('Delete');
+        expect(await counts(), `without the ${what}`).toEqual(box);
+    }
+});
+
 test('a window goes away when the canvas loses the pointer, and selects nothing', async ({ app, page }) => {
     await app.open();
     await app.box(6, 4, 3);

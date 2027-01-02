@@ -8,7 +8,7 @@ Its *probe* is the case of the kernel contract suite, in `tests/contract/probes.
 The review ran the first eight against 0.2.0 and found each needed there (KA-6; KA, Appendix D).
 Entries 9 and 10 answer refusals that the review recorded (KA-18, KA-10), confirmed for this register ([measurements](../reviews/2026-12/measurements.md)).
 Kernel 0.2.1 ended three of these ten, and changed the reason for four.
-Entry 11 was found while Plumbline moved to that version.
+Entry 11 was found while Plumbline moved to that version, and entry 12 by the [random edits](testing.md#random-edits) of a night.
 
 One known behavior has no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -90,11 +90,11 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 
 | | |
 | --- | --- |
-| Plumbline | Clones the model, erases the rest, then erases the selection from the original. Each time faces and lines go in one call, because a line that goes last makes the kernel fill the hole that it crossed. Where the kernel refuses that call, the faces go first. |
+| Plumbline | Clones the model, erases the rest, then erases the selection from the original. How it erases is [entry 12](#workaround-12-erase-leaves-named-lines-and-takes-things-that-nobody-named). |
 | Kind | Gap |
 | Observed at | Kernel 0.2.1. An erased line leaves no corner on a straight edge, and a copy made with `extract` has one. Pushed, such a face gets two walls where one belongs. Erasing the corner from the copy is no way out: on the outline of a hole, the kernel fills the hole. |
 | Upstream | [Extract a face without the corners of other lines](kernel-requests.md#extract-a-face-without-the-corners-of-other-lines). `extract` itself was [another request](kernel-requests.md#copy-faces-and-edges-between-models), which is released. |
-| Code | `isolate`, `groupFrom`, `eraseTogether`, `eraseLoose`, `followMeSolid` |
+| Code | `isolate`, `groupFrom`, `eraseLoose`, `followMeSolid` |
 | Probe | `register row 6` |
 | Findings | API-18: clones keep their ids. |
 | Retire when | A released `extract` leaves no such corner, or `erase` removes one and keeps the hole. |
@@ -156,18 +156,32 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | Retire when | A released verb applies any matrix to a whole model, a mirror among them. |
 | Status | Live |
 
-## Workaround 11: `erase` leaves a point where a line went through a face
+## Workaround 11: `erase` and a push leave a point that no line reaches
 
 | | |
 | --- | --- |
-| Plumbline | Erases each point that no line reaches after every other erase. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
+| Plumbline | Erases each point that no line reaches, after every erase and after every push. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1, and 0.2.0. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. It counts as a body that is not closed. |
-| Upstream | [Erase faces that cross without leaving a point](kernel-requests.md#erase-faces-that-cross-without-leaving-a-point) |
-| Code | `erasePoints`, `eraseTogether`, `ops.erase`, `ops.explode`, `shapesOf` |
+| Observed at | Kernel 0.2.1, and 0.2.0. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push takes in. Such a point counts as a body that is not closed. |
+| Upstream | [Erase faces that cross without leaving a point](kernel-requests.md#erase-faces-that-cross-without-leaving-a-point), [Push without leaving a point](kernel-requests.md#push-without-leaving-a-point) |
+| Code | `erasePoints`, `eraseWhole`, `ops.push`, `ops.explode`, `shapesOf` |
 | Probe | `register row 11` |
 | Findings | None: the review did not find it. |
-| Retire when | A released `erase` takes such a corner with its lines. What Explode and the panel do stays, for the files. |
+| Retire when | A released `erase` takes such a corner with its lines, and a released push takes it with the shape. What Explode and the panel do stays, for the files. |
+| Status | Live |
+
+## Workaround 12: `erase` leaves named lines, and takes things that nobody named
+
+| | |
+| --- | --- |
+| Plumbline | Erases in several calls, in an order in which no line that goes is joined to one that stays, and knows every line again by its place after each call. Curved lines go after the straight ones, and together, because [a wall can go along where some arcs of a circle go before the others](kernel-requests.md#erase-a-line-in-a-face-that-has-an-arc). It names no face that becomes one with a face that stays, and gives the one face the color of the largest of them, which is the face around a shape. Lines that wait for each other in a ring have no such order: they go in one call, and one of them may be left. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.1, and 0.2.0. While it erases, the kernel makes one face of two, and one line of two in a row, under the id of either. When that id was named, the other goes along, and when it was not, the named one stays. So a window that was deleted with its outline took the wall along, and a group kept lines of the shape beside it. A line where three named faces met stays too, under a new id. |
+| Upstream | [Erase every line that is named](kernel-requests.md#erase-every-line-that-is-named), [Erase nothing that is not named](kernel-requests.md#erase-nothing-that-is-not-named) |
+| Code | `toErase`, `takenBack`, `isPiece`, `eraseWhole`, `ops.erase`, `isolate`, `eraseLoose` |
+| Probe | `register row 12` |
+| Findings | None: the review did not find it. |
+| Retire when | After one call of a released `erase`, everything that was named is gone, and everything else is there. What `toErase` says about a shape that is taken back stays. |
 | Status | Live |
 
 ## Upstream changes to watch
