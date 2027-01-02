@@ -211,8 +211,8 @@ class Watch {
 
 /** What the step was to erase is gone, and nothing else. */
 function checkErased(watch, table) {
-    for (const { definition, was, gone } of table.erases) {
-        const wrong = wrongAfterErase(was, gone, table.part(definition));
+    for (const { definition, was, gone, isOpening } of table.erases) {
+        const wrong = wrongAfterErase(was, gone, table.part(definition), isOpening);
         if (wrong)
             throw watch.failure('leftover', `${definition === 'root' ? 'In the model' : 'In the group'}: ${wrong}`);
     }

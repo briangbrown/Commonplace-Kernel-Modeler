@@ -22,6 +22,7 @@ Each entry links to a page with the cause, and with the work that will end the l
 | [The title inside a PDF keeps only plain English letters](live/pdf-title-loses-letters.md) | Give the file a name that says what it holds. |
 | [A shape drawn around a round solid gets no hole for it](live/shape-around-a-round-solid-covers-it.md) | Draw the rectangle first, and the circle on it. Pulling the ground up works either way. |
 | [Union and Explode do not join a solid that fills the corner between two others](live/solid-in-a-corner-is-not-joined.md) | Draw the solid there and pull it up with Push/Pull, which joins it. |
+| [Some openings are copied as bare faces, and leave a hole when they are deleted](live/some-openings-stay-bare-faces.md) | For a copy, draw the opening again at the new place and push it through. To close one, undo, or push its bottom or a side until the opening is gone. |
 | [A STEP file holds no names and no colors](live/step-holds-no-names-or-colors.md) | Send a picture of the painted model beside the file, and name the parts in the other program. |
 | [Inside a stretched group, sizes are not shown and some tools do not work](live/stretched-group-shows-no-sizes.md) | Measure with Tape Measure, which is right everywhere. Draw on sloped faces with Line. Draw circles and arcs outside the group. |
 | [Undo goes back 48 steps at most](live/undo-reaches-48-steps.md) | Save a file before a long change that you may want to take back. |

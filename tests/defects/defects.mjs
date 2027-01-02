@@ -295,4 +295,26 @@ export const DEFECTS = [
             'a box that stands on the floor at a wall is exploded, joins both, and a line from it divides the floor',
         ],
     },
+    {
+        id: 'copied-opening-cuts-nothing',
+        title: 'A copied opening that was pushed through puts its bare sides into the wall',
+        finding: 'D016-6',
+        file: 'src/app.js',
+        find: 'else if (meets(near(q, block.box))) waiting.push(block);',
+        replace: '',
+        caughtBy: [
+            'a window that was pushed through is copied with Ctrl and 5x, and a deleted one leaves the wall whole',
+        ],
+    },
+    {
+        id: 'deleted-opening-leaves-a-hole',
+        title: 'Delete takes the sides of an opening and leaves the wall open',
+        finding: 'D016-6',
+        file: 'src/app.js',
+        find: 'if (!(await closeBlocks(tx, part, [block]))) open.push(block);',
+        replace: 'open.push(block);',
+        caughtBy: [
+            'a window that was pushed through is copied with Ctrl and 5x, and a deleted one leaves the wall whole',
+        ],
+    },
 ];

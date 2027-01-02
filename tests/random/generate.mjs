@@ -219,6 +219,23 @@ const PHRASES = {
             );
         },
     },
+    // a finished opening, or what stands out of a side: it is copied, and then one of them may be taken away (D016-6)
+    'repeat an opening': {
+        weight: 3,
+        for: 'loose',
+        make(p, t) {
+            const inside = t.group ? { inside: within(t) } : {},
+                on = p.side(t),
+                by = p.g.pick([0.5, 1, 2, -1]);
+            p.add(
+                { do: 'rectangle', on, ...spot(p, 5), ...inside },
+                { do: 'push', face: 'last', distance: p.g.pick([-(t.wall ?? t.w), -0.25, 0.5]), ...inside },
+                { do: 'move', opening: true, by: on.toward[0] ? [0, by, 0] : [by, 0, 0], copy: true, ...inside },
+            );
+            if (p.chance(0.4)) p.add({ do: 'count', times: p.g.whole(2, 4), divide: p.chance(0.3), ...inside });
+            if (p.chance(0.6)) p.add({ do: 'erase', opening: true, ...inside });
+        },
+    },
     'push or pull a face': {
         weight: 4,
         for: 'loose',

@@ -13,6 +13,7 @@ Kernel 0.2.2 changed none of the twelve.
 Entries 13 to 15 were found while the push beside other faces was built ([ADR-0050](../decisions/0050-a-push-keeps-the-faces-beside-it.md)).
 Entries 17 and 18 were found while copies of loose shapes were made to stay loose ([ADR-0051](../decisions/0051-no-automatic-groups.md)).
 Entries 19 to 21 were found while Union and Explode were made to join what stands on a floor.
+Entry 22 was found while copied openings were made to cut, and holds for Explode, Union and Subtract too.
 
 Two known behaviors have no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -332,6 +333,20 @@ What cannot be joined that way stays as `unite` left it.
 | Probe | `register row 21` |
 | Findings | None: the review did not find it. |
 | Retire when | `subtract` puts each corner where the cutter has it. |
+| Status | Live |
+
+## Workaround 22: `unite` and `subtract` remove loose lines elsewhere in the model
+
+| | |
+| --- | --- |
+| Plumbline | While solids are united or one is cut out of another, puts a small face far away into a model that has lines without a face and no open face. Intersect does not, because it keeps only what both solids have. |
+| Kind | Gap |
+| Observed at | Kernel 0.2.2. A wall, and a line that lies far from it or hangs on it. Cutting a box out of the wall, or uniting one with it, says `ok` without a notice, and the line is gone. With an open face anywhere in the model every line stays. |
+| Upstream | [Unite without removing loose lines](kernel-requests.md#unite-without-removing-loose-lines) |
+| Code | `keepLines`, `combined`, `pushApart`, `cutApart` |
+| Probe | `register row 22` |
+| Findings | None: the review did not find it. |
+| Retire when | `unite` and `subtract` leave each line that touches neither solid. |
 | Status | Live |
 
 ## Upstream changes to watch

@@ -168,9 +168,11 @@ const at = (points) => points.map((p) => `[${p.map((v) => v.toFixed(3)).join(', 
  * lines before and after.
  * - What nobody named stays: each line, each face that has no line that was named, and each face from which only shapes
  *   went that were drawn on it.
- * - What was named is gone, apart from the lines of such a shape that are sides of the face on which it was drawn.
+ * - What was named is gone, apart from the lines of such a shape that are sides of the face on which it was drawn. Of an
+ *   opening, and of what stands out, a line stays too where it is an edge of something else, such as a recess beside it:
+ *   the solid is closed there, and has that edge.
  */
-export function wrongAfterErase(was, gone, is) {
+export function wrongAfterErase(was, gone, is, isOpening = false) {
     const isNamed = (x) => gone.has(x.id),
         lines = was.edges.filter((e) => !isNamed(e)),
         lost = lines.find((line) => !isWhole(line, is.edges));
@@ -194,12 +196,17 @@ export function wrongAfterErase(was, gone, is) {
     const leftFace = was.faces.find((f) => isNamed(f) && !hasNamed(f) && f.flat && insideOf(f) && isThere(f, is.faces));
     if (leftFace) return `The face ${at(leftFace.outline)} is still there`;
 
+    const isEdge = (line) => {
+        const [f, g] = is.faces.filter(({ edges }) => edges.includes(line.id));
+        return !!g && !(f.flat && g.flat && isInPlane(f, g));
+    };
+    const edges = isOpening ? is.edges.filter((line) => !isEdge(line)) : is.edges;
     const mayStay = new Set(whole.flatMap((w) => w.around)),
         left = was.edges.find(
             (line) =>
                 isNamed(line)
                 && !mayStay.has(line)
-                && pointsAlong(line).some((p) => isOn(p, is.edges) && !isOn(p, [...lines, ...mayStay])),
+                && pointsAlong(line).some((p) => isOn(p, edges) && !isOn(p, [...lines, ...mayStay])),
         );
     return left ? `The line ${at([left.start, left.end])} is still there` : '';
 }

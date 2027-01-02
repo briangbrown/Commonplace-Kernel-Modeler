@@ -57,6 +57,50 @@ test('a window outline copied with Ctrl and 5x divides the wall, and each window
     expect(await app.model(), 'the copy, without the count').toMatchObject({ groups: [], faces: 8 });
 });
 
+test('a window that was pushed through is copied with Ctrl and 5x, and a deleted one leaves the wall whole', async ({
+    app,
+}) => {
+    await app.open();
+    await app.box(32, 1, 9);
+    await app.view('front');
+    await app.view('fit');
+    await app.press('r');
+    await app.click([1, 0, 3]);
+    await app.hover([3, 0, 6]);
+    await app.type(`3',4'`);
+    await app.press('p');
+    await app.click([2.5, 0, 5]);
+    await app.nudge(0, -30);
+    await app.type(`-1'`);
+    const cut = await app.model();
+    expect(cut).toMatchObject({ solids: 1, faces: 10 });
+    expect(cut.volume).toBeCloseTo(32 * 9 - 12, 2);
+    // a box around the window, drawn to the right, selects what lies in it: its sides and their lines
+    const around = async (k) => {
+        await app.press('Space');
+        await app.drag([0.5 + 5 * k, 0, 7.5], [4.5 + 5 * k, 0, 2.5]);
+        const { selection } = await app.session();
+        expect([selection.faces.length, selection.edges.length], 'the window is selected').toEqual([4, 12]);
+    };
+    await around(0);
+    await app.press('m');
+    await app.click([1, 0, 3], { hold: 'Control' });
+    await app.press('ArrowRight');
+    await app.hover([4, 0, 3]);
+    await app.type(`5'`);
+    await app.type('5x');
+    const six = await app.model();
+    expect(six).toMatchObject({ groups: [], solids: 1, open: 0, faces: 6 + 6 * 4 });
+    expect(six.volume, 'each copy cuts the wall').toBeCloseTo(32 * 9 - 6 * 12, 2);
+    await around(2);
+    await app.press('Delete');
+    const five = await app.model();
+    expect(five).toMatchObject({ groups: [], solids: 1, open: 0, faces: 6 + 5 * 4 });
+    expect(five.volume, 'the wall is whole where the window was').toBeCloseTo(32 * 9 - 5 * 12, 2);
+    await app.press('Control+z');
+    expect((await app.model()).volume).toBeCloseTo(32 * 9 - 6 * 12, 2);
+});
+
 test('a turn by the pointer to 62° snaps to 60°', async ({ app }) => {
     await app.open();
     await app.box(6, 4, 2);

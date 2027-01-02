@@ -264,6 +264,17 @@ What meets nothing waits, and comes in with one step.
 `isWhole` then compares areas, and what is not there as a whole is taken back: it goes in beside, or is refused where a face lies in its place.
 A count that one undo could not take back is refused, and the words say how many copies fit. The steps of the first copy tell that before the others are drawn.
 
+An opening that was pushed through a solid has only its own faces, and so has what stands out of one.
+`blockOf` closes such faces to a solid, the *block*. It fills the ends (*rims*), which lie where faces of the solid go on that were not named.
+A window with the sill that touches it is a block of two solids, one to cut out and one to join. They come apart where their faces go through a plane in which they end.
+What closes at a face that the solid has, and that was not named, has no block: four walls of a house are no tower.
+A copy cuts its block out of what it lands on, or unites them (`bringBlocks`). Blocks that do not meet go in one step.
+Then the middle of each of its solids has to be air, or solid, and a face on it has to be new or larger (`cameIn`).
+Where a copy runs into another opening, the faces of the whole are selected (`facesBrought`).
+Delete does the opposite with the block where it is (`closeBlocks`). Then it takes the lines away that are left of the outline, and draws those again that nobody named.
+Here the volume, the number of solids and the faces beside are compared with what has to come out.
+In both, what does not fit is taken back, and the faces are copied or erased as they are ([known limit](../limitations/live/some-openings-stay-bare-faces.md)).
+
 A group is *stretched* when its matrix scales its axes unequally or skews them (`isStretched`).
 Its geometry is edited in the shape from before the stretch, until [D010-9](../designs/D010-document-model.md#work-items).
 

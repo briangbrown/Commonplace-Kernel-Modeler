@@ -174,11 +174,13 @@ What it lands on decides how it gets there, because the kernel lets one face lie
 | --- | --- | --- |
 | Closed solids | Put in | Solids of their own, also where they touch or overlap others |
 | A flat shape or a line that lands on something | Drawn there again | It divides the face, and windows push through |
+| An opening, or what stands out, that meets something | Closed to a solid, cut out or united | It cuts the wall, or stands out |
 | Any other open shape that meets something | Moved in | It cuts what it crosses |
 | What meets nothing | Put in, in one step | It keeps its front |
 
 - Move, Rotate and counts share `bringIn`. Paste and Duplicate will.
 - A count adds to the first copy, and another count replaces it. One beyond the kernel steps of a transaction (144 today, 48 from [D004-5](D004-command-model.md#work-items)) is refused, with the number that fits.
+- **Delete** of one makes the wall whole. [A few kinds](../limitations/live/some-openings-stay-bare-faces.md) stay bare faces.
 - A copied face keeps its paint, or takes that of the face below. The copies are selected.
 - Where the kernel cannot divide the face, the copy is refused.
 
@@ -186,12 +188,11 @@ What it lands on decides how it gets there, because the kernel lets one face lie
 
 **Decision: an opening is a component with one face marked as its cutting outline. On a flat wall it cuts the wall, and when moved it fills the old hole and cuts a new one.**
 
-- **Repeats.** It sits inside the wall's definition, so every copy of the wall has it, and an array of openings is a row of windows (FEAT-6).
-- **Cut.** The outline is drawn on the wall and pushed through. A mirrored outline works, so handed doors need no mirror verb (measured).
-- **Fill.** The missing piece is rebuilt from the outline and the wall's present thickness, then united. A window, a door at the floor and a window in a thickened wall filled back to a plain wall (measured).
-- **Edit.** Leaving an edited opening recuts every wall that holds it. D016-11's breakdown settles the same for programs.
+Today [copies and Delete](#copies-of-loose-geometry) cut and fill plain openings.
 
-Not verified: curved walls, corners, painted walls and a browser.
+- **Repeats.** It sits inside the wall's definition, so every copy of the wall has it, and an array of openings is a row of windows (FEAT-6).
+- **Cut and fill.** As copies and Delete do. A mirrored outline works, so handed doors need no mirror verb (measured).
+- **Edit.** Leaving an edited opening recuts every wall that holds it. D016-11's breakdown settles the same for programs.
 
 ## Decisions
 
@@ -219,7 +220,7 @@ Not verified: what these rows say about SketchUp.
 | Accessibility | The outliner works from the keyboard. [D025](D025-accessibility-i18n.md)'s text outline reads the same data. |
 | Help and documentation | The user guide explains components and groups (D027-12). The [glossary](../glossary.md) gains fragment and opening. |
 | Tests | [D005](D005-quality-engineering.md)'s random edits gain nesting, copied groups and locks. The copy routes join the kernel contract suite. |
-| Kernel | `draw`, `offset`, `unite`, `move`, `erase` and `Model.clone`: experimental, stable by 2027-Q2. Verified for this design: copies among 2,400 flat faces; cut and fill on one straight wall. Without them: hand-cut openings. Missing, requested through D003: that a face divides the one it lands on. |
+| Kernel | `draw`, `offset`, `unite`, `move`, `erase` and `Model.clone`: experimental, stable by 2027-Q2. Verified for this design: copies among 2,400 flat faces; cut and fill. Without them: hand-cut openings. Missing, requested through D003: that a face divides the one it lands on. |
 
 ## Risks
 
@@ -237,7 +238,7 @@ Not verified: what these rows say about SketchUp.
 | D016-3 | Hide, isolate and lock, with `visible` behind drawing, picking, snapping and selection | 3 | M | D016-2, D010-8 | A hidden roof is not drawn, picked, snapped to or taken by Select All, and moving a locked object is refused. |
 | D016-4 | Tags and levels, with their panel | 3 | M | D016-3, D010-7, D022-4 | Hiding one of an object's two tags hides it, and Assign to levels sorts a two-level model. |
 | D016-5 | Outliner and component list | 3 | L | D016-4, D007-2 | The four posts are one row that opens to four, every row action works from the keyboard, and the benchmark case meets its budget. |
-| D016-6 | Copies of loose geometry stay loose, with their register row, probe and kernel request | 3 | L | D004-6, D010-8, D003-3 | Seven copies of a window outline push through with it, one undo removes them, and no copy makes a group. |
+| D016-6 | Copies of loose geometry stay loose, with their register row, probe and kernel request | 3 | L | D004-6, D010-8, D003-3 | Seven copies of a window outline push through with it, one undo removes them, and no copy makes a group. A copied window cuts, a deleted one fills. |
 | D016-7 | Fragments: copy, cut, paste, paste in place and duplicate inside a document; Insert from the component list | 3 | M | D016-2, D016-6, D007-7 | Each action works on faces, a group and a nested component, and two pastes of a group edit apart. |
 | D016-8 | Properties on components and instances | 3 | S | D016-5 | A property of "Post" shows on four copies, one copy overrides it, and both survive save and open. |
 | D016-9 | Copy and paste between documents and tabs | 4 | L | D016-7, D011-8, D008-7 | A nested component pasted into another tab keeps its names and tags, and a damaged fragment is refused. |

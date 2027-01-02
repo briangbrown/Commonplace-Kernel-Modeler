@@ -39,6 +39,7 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Unite takes curved lines too](#unite-takes-curved-lines-too) | Ready to file | None known | 14 | [`unite-keeps-circle`](../../tests/kernel-requests/unite-keeps-circle.mjs) |
 | [Cut through a wall without marks on the floor](#cut-through-a-wall-without-marks-on-the-floor) | Ready to file | None known | 15 | [`push-marks-floor`](../../tests/kernel-requests/push-marks-floor.mjs) |
 | [Unite a solid that a loose line goes through](#unite-a-solid-that-a-loose-line-goes-through) | Ready to file | None known | 16 | [`unite-with-a-line`](../../tests/kernel-requests/unite-with-a-line.mjs) |
+| [Unite without removing loose lines](#unite-without-removing-loose-lines) | Ready to file | None known | 20 | [`unite-drops-lines`](../../tests/kernel-requests/unite-drops-lines.mjs) |
 | [Divide the face that a face lands on](#divide-the-face-that-a-face-lands-on) | Ready to file | None known | 17 | [`face-onto-a-face`](../../tests/kernel-requests/face-onto-a-face.mjs) |
 | [Erase without filling an opening](#erase-without-filling-an-opening) | Ready to file | None known | 18 | [`erase-fills-an-opening`](../../tests/kernel-requests/erase-fills-an-opening.mjs) |
 | [Make a face around a solid](#make-a-face-around-a-solid) | Ready to file | None known | 5 | [`outline-around-a-solid`](../../tests/kernel-requests/outline-around-a-solid.mjs) |
@@ -62,10 +63,10 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Built upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
 | [Save and load as typed arrays](#save-and-load-as-typed-arrays) | Ready to file | None known | None | [`save-as-arrays`](../../tests/kernel-requests/save-as-arrays.mjs) |
 
-Thirty-six of the 38 cases were run on 0.2.2: the six marked Released are closed, and the other 30 are open.
+Thirty-seven of the 39 cases were run on 0.2.2: the six marked Released are closed, and the other 31 are open.
 The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
-All but `unite-with-a-line`, `face-onto-a-face`, `erase-fills-an-opening`, `outline-around-a-solid`, `unite-beside-a-floor`, `unite-joins-no-face` and `subtract-misplaces-corner` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
+All but `unite-with-a-line`, `unite-drops-lines`, `face-onto-a-face`, `erase-fills-an-opening`, `outline-around-a-solid`, `unite-beside-a-floor`, `unite-joins-no-face` and `subtract-misplaces-corner` were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
 Twelve of those that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
@@ -184,6 +185,12 @@ Plumbline erases these lines after every push, and makes a cut that took too muc
 A pipe starts on a wall, and the line that Follow Me takes as its path goes through the middle of it.
 `unite` then answers `ok`, and leaves the pipe a body of its own.
 Plumbline takes the line away first, and draws it again ([register row 16](kernel-workarounds.md#workaround-16-unite-leaves-a-solid-apart-when-a-loose-line-goes-through-it)).
+
+### Unite without removing loose lines
+
+Someone draws a line in the open for later, and then explodes a group into the model, or copies a window along a wall.
+The union or the cut takes the line away, wherever it is, without a notice.
+Plumbline puts a small face far away into the model meanwhile ([register row 22](kernel-workarounds.md#workaround-22-unite-and-subtract-remove-loose-lines-elsewhere-in-the-model)), which takes two more steps.
 
 ### Divide the face that a face lands on
 

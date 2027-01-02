@@ -17,6 +17,8 @@ Its last line says what happens to your work if the site has to go back to the r
 - A rectangle drawn around solids, such as the ground around a house, gets a hole for each of them, as when you draw it first. It used to lie under them in a group of its own.
 - Follow Me no longer makes a group. When the profile is a face of a solid, the result becomes a part of that solid, or cuts a groove where the path goes into it. A profile of its own gives a solid of its own, which stays selected: press G if you want it as a group.
 - A copy of loose shapes stays loose, and is no longer put into a group. Draw a window on a wall, copy it along the wall with Ctrl or Option in Move, and type `5x`: each copy divides the wall, and you can push each one through. It works for faces, lines, circles and whole solids, with Move and Rotate, `5x` and `/5`, also inside a group. The copies are selected afterwards, so you can move them on, or press G to group them. A count that is too large for one undo is refused, and the message says how many copies fit.
+- A copied window or door cuts the wall. Push a window through, drag a box around it, copy it along the wall with Ctrl or Option in Move, and type `5x`: you get five more openings. A copy through a thicker wall makes a recess. What stands out of a wall, such as a block or a sill, is copied as a part of the wall that it lands on. The copies used to lie in the wall as bare faces, and cut nothing.
+- Deleting a window, a door or what stands out of a wall leaves the wall whole. Drag a box around it and press Delete. It left a hole in the wall, which was then no solid any more. [A few kinds of openings](docs/limitations/live/some-openings-stay-bare-faces.md) still do that.
 - After `5x` of loose shapes, another count such as `3x` takes its place, in one step of undo.
 - A solid that has flat faces or lines attached counts as a solid. The info panel shows its volume, and Explode, Union, Subtract and Intersect take it.
 - Explode and Union join a solid to what it stands on: a cupboard at a wall on the floor of a room, a bay that goes through a wall, a garage beside a house on one ground, or several columns at once. They were refused, or left a piece of the floor under the solid. The floor ends at the solid afterwards, and a line from it across the floor divides that.
@@ -25,6 +27,7 @@ Its last line says what happens to your work if the site has to go back to the r
 ### Fixed
 
 - Follow Me with a face of a solid as its profile keeps that solid closed. It took the face away and left an open shape.
+- Explode, Union, Subtract and Push/Pull keep the loose lines that lie elsewhere in the model. Lines that you had drawn for later could vanish without a word.
 - A door that is wider than a step behind its wall no longer cuts a piece out of that step.
 - A loose shape that you move onto a wall divides the wall, and you can push it through. It lay there twice, and a push cut nothing.
 - A face with an opening keeps the opening when you delete, group or copy another shape on the same plane. A new face could fill it.

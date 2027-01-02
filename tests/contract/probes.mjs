@@ -824,4 +824,27 @@ export const probes = [
         // the workaround: a box that reaches a little through the floor
         near(await cut(-0.001), 7, 'with a box that reaches a little through the floor');
     }),
+
+    probe(22, 'unite and subtract remove every loose line of a model without an open face', async ({ K }) => {
+        const left = async (/** @type {'unite' | 'subtract'} */ verb, /** @type {boolean} */ hasSheet) => {
+            const model = await box(K, 0, 0, 20, 1, 0, 9),
+                q = K.query(model),
+                line = async (/** @type {any} */ points) => accepted(await K.draw.line(model, { points }), 'a line');
+            await line([
+                [0, -20, 0],
+                [1, -20, 1],
+            ]);
+            // this one hangs on the top of the wall
+            await line([
+                [15, 0, 9],
+                [15, -3, 9],
+            ]);
+            if (hasSheet) accepted(await K.insert(model, { other: await sheet(K, 50, 50, 51, 51) }), 'a face far away');
+            accepted(await K[verb](model, { other: await box(K, 9, -0.5, 12, 0.5, 3, 4) }), verb);
+            return q.edgeIds().filter((id) => q.edge(id).wire).length;
+        };
+        equal([await left('unite', false), await left('subtract', false)], [0, 0], 'the lines that are left');
+        // the workaround: a small face is there meanwhile
+        equal([await left('unite', true), await left('subtract', true)], [2, 2], 'with an open face far away');
+    }),
 ];

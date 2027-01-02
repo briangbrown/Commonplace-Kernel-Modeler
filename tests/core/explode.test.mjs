@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { frozen } from '../fixtures/index.mjs';
-import { box, boxGroup, ft, level, moveBy, ok } from './helpers.mjs';
+import { box, boxGroup, FT, ft, ft3, level, moveBy, ok } from './helpers.mjs';
 import { createCore } from './seam.mjs';
 
 const RED = '#ff0000',
@@ -143,4 +143,37 @@ test('a refused Explode leaves what can be redone, also in a model that holds a 
     assert.equal(core.save(), before);
     assert.deepEqual(core.history(), history);
     await ok(core.redo());
+});
+
+test('lines that lie elsewhere stay when solids are united, cut, or pushed through', async () => {
+    // the kernel removes every line without a face from a model that has no open face (workaround 22)
+    const loose = (core, id) => core.edges(id).filter((e) => e.wire).length,
+        drawn = (core) => core.run('line', { points: [ft(30, 0, 0), ft(34, 0, 0), ft(34, 4, 0)], closed: false });
+    for (const way of ['explode', 'unite', 'subtract']) {
+        const core = await createCore(),
+            other = await boxGroup(core, 3, 1, 6, 3, 2);
+        await box(core, 0, 0, 4, 4, 4);
+        await ok(drawn(core));
+        if (way === 'explode') {
+            await ok(core.run('explode', { instance: other }));
+            assert.equal(loose(core), 2, way);
+            continue;
+        }
+        const entities = { faces: core.faces().map((f) => f.id), edges: core.edges().map((e) => e.id) },
+            { instance } = await ok(core.run('makeGroup', entities));
+        await ok(core.run('boolean', { kind: way, instance, other }));
+        const { definition } = core.read().instances.find((i) => i.id === instance);
+        assert.equal(loose(core, definition), 2, way);
+    }
+    // a door that is wider than the step behind the wall is cut out as a solid of its own
+    const core = await createCore();
+    await box(core, 0, 0, 20, 1, 9);
+    await box(core, 5, 1, 8, 2, 3);
+    await ok(drawn(core));
+    await ok(core.run('rectangle', { corners: [ft(4, 0, 0), ft(9, 0, 0), ft(9, 0, 7), ft(4, 0, 7)] }));
+    const door = core
+        .faces()
+        .find((f) => f.outline.length === 4 && f.outline.every((p) => p[0] > 3.9 * FT && p[1] === 0));
+    await ok(core.run('push', { face: door.id, distance: -FT }));
+    assert.deepEqual([ft3(core.read().definitions[0].volume).toFixed(2), loose(core)], ['154.00', 2]);
 });

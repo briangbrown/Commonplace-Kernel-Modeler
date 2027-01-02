@@ -944,11 +944,15 @@ const must = (r, what) => {
 /** The shapes of a model. Workaround 11: a file of a version before 0.1.1 can hold points that nobody sees, which are none. */
 const shapesOf = (/** @type {Part['q']} */ q) => q.bodies().filter((b) => b.edgeIds.length);
 const linesOf = (/** @type {Part['q']} */ q, faceId) => q.face(faceId).edgeIds.map((id) => q.edgeIdOf(id));
-/** Some faces and all that their edges lead to, over and over. Those that are not `wanted` are left out and lead nowhere. */
-function facesFrom(/** @type {Part['q']} */ q, faceIds, wanted = (_id) => true) {
+/**
+ * Some faces and all that their edges lead to, over and over. Those that are not `wanted` are left out and lead nowhere, and no
+ * edge among the `ends` leads on.
+ */
+function facesFrom(/** @type {Part['q']} */ q, faceIds, wanted = (_id) => true, ends = new Map()) {
     const found = new Set(faceIds);
     for (const id of found)
-        for (const e of linesOf(q, id)) for (const f of q.edge(e).faceIds) if (wanted(f)) found.add(f);
+        for (const e of linesOf(q, id))
+            if (!ends.has(e)) for (const f of q.edge(e).faceIds) if (wanted(f)) found.add(f);
     return [...found];
 }
 /**
@@ -1538,14 +1542,11 @@ function pointIn(/** @type {ReturnType<typeof K.query>} */ q, faceId) {
     }
     return best.point;
 }
-/** Whether any face holds a point. */
-const isOnFace = (/** @type {Part['q']} */ q, /** @type {THREE.Vector3} */ point) =>
-    q
-        .faceIds()
-        .some(
-            (id) =>
-                q.tangentPlane(id, arr(point))?.distance < 1e-6 && q.classifyPointOnFace(id, arr(point)) === 'inside',
-        );
+/** Whether any face, or any of some, holds a point. */
+const isOnFace = (/** @type {Part['q']} */ q, /** @type {THREE.Vector3} */ point, faceIds = q.faceIds()) =>
+    faceIds.some(
+        (id) => q.tangentPlane(id, arr(point))?.distance < 1e-6 && q.classifyPointOnFace(id, arr(point)) === 'inside',
+    );
 /** Whether a face is there already where a shape drawn in a model of its own lies. Its lines can be there without one. */
 async function isCovered(/** @type {Part} */ { q, geometry }, draw) {
     const other = geometry.newModel();
@@ -1633,8 +1634,8 @@ const planeOfFace = (/** @type {Part['q']} */ q, faceId) => {
 const isIn = (/** @type {{ point: THREE.Vector3, normal: THREE.Vector3 }} */ { point, normal }, p) =>
     Math.abs(vec(p).sub(point).dot(normal)) < 1e-6;
 /** The faces of a model that lie in a plane. */
-const facesIn = (/** @type {Part['q']} */ q, plane) =>
-    q.faceIds().filter((id) => {
+const facesIn = (/** @type {Part['q']} */ q, plane, faceIds = q.faceIds()) =>
+    faceIds.filter((id) => {
         const { flat, normal, outline } = q.face(id);
         return (
             flat
@@ -1702,7 +1703,7 @@ function curveOf(/** @type {Part['q']} */ q, edgeId) {
 }
 /** @typedef {{ edit: 'drawLine' | 'drawArc' | 'drawCircle', draw: (m: K.Model) => Promise<any> }} Stroke */
 /**
- * The calls that draw a piece again, the outline first, or null where no verb can.
+ * The calls that draw a piece again, or some of its lines, the outline first, or null where no verb can.
  * @returns {Stroke[] | null}
  */
 function strokesOf(/** @type {Part['q']} */ q, ids = q.edgeIds()) {
@@ -1751,7 +1752,7 @@ async function placed(
         q,
         isSolid,
         plane: planeOf(q),
-        box: boxAround(q.edgeIds().flatMap((id) => q.edgePolyline(id))),
+        box: boxOf(q),
         strokes: isSolid ? null : strokesOf(q),
     };
 }
@@ -1842,8 +1843,7 @@ function bareLines(/** @type {Part['q']} */ q, /** @type {Placed} */ { q: own, p
 function isWhole(/** @type {Part['q']} */ q, /** @type {Placed} */ piece) {
     const { q: own, plane } = piece;
     if (!plane) return true;
-    const areaOf = (/** @type {Part['q']} */ of, faceIds) => of.massProperties({ faceIds })?.area ?? 0,
-        there = facesOf(q, piece).map(([id]) => id);
+    const there = facesOf(q, piece).map(([id]) => id);
     if (areaOf(q, there) < areaOf(own, own.faceIds()) * (1 - 1e-6)) return false;
     return !bareLines(q, piece).length;
 }
@@ -2016,6 +2016,332 @@ function foundOf(/** @type {Part['q']} */ q, /** @type {Placed} */ piece) {
         edges: lines.length ? q.edgeIds().filter((id) => lines.some((line) => liesIn(placeOf(q, id), line))) : [],
     };
 }
+/*
+ * An opening in a solid, or what stands out of one, as a closed solid of its own: its block. The faces that a user takes for a
+ * window are only the sides of a hole. A copy of them cuts nothing, and without them the wall is open. The block can be cut out
+ * of another solid, or be put back into the hole.
+ */
+
+/**
+ * A plane in which some faces of a solid end: the lines there, each of which has one face beyond, and the `ties`, the lines that
+ * are missing to close them, as at the threshold of a door.
+ * @typedef {{ point: THREE.Vector3, normal: THREE.Vector3, lines: string[], ties: THREE.Vector3[][] }} Rim
+ */
+/**
+ * The parts that some faces make of solids, without whole solids: each as its faces, which hang together, and the faces of its
+ * solid. One flat face alone is no such part, because a shape that is only drawn on a solid has nothing to cut with.
+ */
+function partsOfSolids(/** @type {Part['q']} */ q, faceIds) {
+    return facesInSolids(q, faceIds).filter(({ faces }) => faces.length > 1 || !q.face(faces[0]).flat);
+}
+/** The same, with flat faces that are alone. */
+function facesInSolids(/** @type {Part['q']} */ q, faceIds) {
+    const chosen = new Set(faceIds),
+        found = [];
+    for (const solid of chosen.size ? solidsOf(q) : []) {
+        const own = new Set(solid.filter((id) => chosen.has(id)));
+        if (own.size === solid.length) continue;
+        for (const id of own) {
+            const faces = facesFrom(q, [id], (f) => own.has(f));
+            for (const f of faces) own.delete(f);
+            found.push({ faces, solid: new Set(solid) });
+        }
+    }
+    return found;
+}
+/** The plane of a flat face, or null. */
+function planeUnder(/** @type {Part['q']} */ q, faceId) {
+    const { flat, normal, outline } = q.face(faceId);
+    return flat && normal ? { point: vec(q.position(outline[0])), normal: vec(normal) } : null;
+}
+/**
+ * The planes in which some faces end, or null where a face beyond them is not flat. At a line of the `cuts` they end in the plane
+ * that it has there, whatever the face beyond it.
+ */
+function rimsOf(
+    /** @type {Part['q']} */ q,
+    /** @type {string[]} */ faces,
+    /** @type {Set<string>} */ solid,
+    /** @type {Map<string, Rim>} */ cuts = new Map(),
+) {
+    const own = new Set(faces),
+        rims = /** @type {Rim[]} */ ([]);
+    for (const id of new Set(faces.flatMap((f) => linesOf(q, f)))) {
+        const there = q.edge(id).faceIds.filter((f) => solid.has(f)),
+            beyond = there.filter((f) => !own.has(f));
+        // where two of the faces meet they do not end, also when another opening touches them along that line
+        if (!beyond.length || there.length - beyond.length === 2) continue;
+        const plane = there.length === 2 ? (cuts.get(id) ?? planeUnder(q, beyond[0])) : null;
+        if (!plane) return null;
+        const { point, normal } = plane,
+            rim = rims.find((r) => Math.abs(r.normal.dot(normal)) > 1 - 1e-9 && isIn(r, arr(point)));
+        if (rim) rim.lines.push(id);
+        else rims.push({ point, normal, lines: [id], ties: [] });
+    }
+    return rims;
+}
+/**
+ * Some faces of a solid, apart where a line between two of them lies in a plane in which they end. So a window comes apart from
+ * the sill at its foot, whose top goes on into the wall, and each of the two can be closed there. A plane in which some of the
+ * faces lie themselves parts nothing: it is the ground under a step.
+ */
+function apartAtRims(/** @type {Part['q']} */ q, /** @type {string[]} */ faces, /** @type {Rim[]} */ rims) {
+    const left = new Set(faces),
+        cuts = /** @type {Map<string, Rim>} */ (new Map()),
+        some = /** @type {string[][]} */ ([]),
+        planes = rims.filter((rim) => !facesIn(q, rim, faces).length);
+    for (const id of new Set(faces.flatMap((f) => linesOf(q, f)))) {
+        const points = q.edgePolyline(id),
+            rim = planes.find((r) => !r.lines.includes(id) && points.every((p) => isIn(r, p)));
+        if (rim) cuts.set(id, rim);
+    }
+    for (const id of left) {
+        const found = facesFrom(q, [id], (f) => left.has(f), cuts);
+        for (const f of found) left.delete(f);
+        some.push(found);
+    }
+    return { cuts, some };
+}
+/** The corners at which some lines end and do not go on. */
+function endsOf(/** @type {Part['q']} */ q, edgeIds) {
+    const ends = new Set();
+    for (const id of edgeIds) for (const v of [q.edge(id).start, q.edge(id).end]) if (!ends.delete(v)) ends.add(v);
+    return [...ends];
+}
+/**
+ * Give the rims that are open the lines that close them. Such a line lies in two of the planes, so it goes between the only two
+ * corners where the lines of both end. False where that is not so, as at the end of a wall, where three planes meet.
+ */
+function tieRims(/** @type {Part['q']} */ q, /** @type {Rim[]} */ rims) {
+    const at = /** @type {Map<string, Rim[]>} */ (new Map()),
+        pairs = /** @type {{ two: Rim[], corners: string[] }[]} */ ([]);
+    for (const rim of rims) for (const corner of endsOf(q, rim.lines)) at.set(corner, [...(at.get(corner) ?? []), rim]);
+    for (const [corner, two] of at) {
+        const pair = pairs.find((p) => p.two.every((rim, i) => rim === two[i]));
+        if (two.length !== 2) return false;
+        if (pair) pair.corners.push(corner);
+        else pairs.push({ two, corners: [corner] });
+    }
+    for (const { two, corners } of pairs) for (const rim of two) rim.ties.push(corners.map((v) => vec(q.position(v))));
+    return pairs.every(({ corners }) => corners.length === 2);
+}
+/** Some flat faces with straight lines, closed: the kernel fills a ring when one of its lines is drawn again. */
+async function filledRims(/** @type {Part} */ part, faces, /** @type {Rim[]} */ rims) {
+    const model = await isolate(extracted(part, bodiesWith(part.q, new Set(faces))), faces),
+        q = K.query(model),
+        draw = async (points) => must(await K.draw.line(model, { points }), 'Draw');
+    for (const ends of new Set(rims.flatMap(({ ties }) => ties))) await draw(ends.map(arr));
+    for (const id of q.edgeIds())
+        if (q.edge(id)?.faceIds.length === 1) await draw([q.position(q.edge(id).start), q.position(q.edge(id).end)]);
+    return model;
+}
+/** How far some points lie from a plane, along its normal, when all that do not lie in it lie equally far. Null when not. */
+function depthFrom(/** @type {Rim} */ { point, normal }, /** @type {THREE.Vector3[]} */ points) {
+    const depths = points.map((p) => p.clone().sub(point).dot(normal)).filter((d) => Math.abs(d) > 1e-6);
+    return depths.length && depths.every((d) => Math.abs(d - depths[0]) < 1e-6) ? depths[0] : null;
+}
+/**
+ * Some faces with curves, closed. The kernel does not fill a ring with an arc as it does a straight one, so the ring is drawn
+ * alone, and pushed as deep as the faces go. Null where they are no such push.
+ */
+async function pushedRim(/** @type {Part} */ { q, geometry }, faces, /** @type {Rim[]} */ rims) {
+    const points = faces.flatMap((f) => linesOf(q, f)).flatMap((id) => q.edgePolyline(id).map(vec));
+    for (const rim of rims) {
+        const depth = depthFrom(rim, points),
+            strokes = depth && strokesOf(q, rim.lines);
+        if (!strokes) continue;
+        const model = geometry.newModel(),
+            ownQ = K.query(model);
+        for (const { draw } of strokes) must(await draw(model), 'Draw');
+        for (const ends of rim.ties) must(await K.draw.line(model, { points: ends.map(arr) }), 'Draw');
+        const faceIds = ownQ.faceIds();
+        if (faceIds.length !== 1) continue;
+        const distance = depth * Math.sign(vec(ownQ.face(faceIds[0]).normal).dot(rim.normal));
+        must(await K.offset(model, { mode: 'push', faceIds, distance }), 'Push/Pull');
+        return model;
+    }
+    return null;
+}
+/** A point on a face, well inside it. */
+function pointOn(/** @type {Part['q']} */ q, faceId) {
+    const point = pointIn(q, faceId);
+    return point && !q.face(faceId).flat ? vec(q.tangentPlane(faceId, arr(point))?.point ?? point) : point;
+}
+const areaOf = (/** @type {Part['q']} */ q, faceIds) => (faceIds.length && q.massProperties({ faceIds })?.area) || 0;
+/**
+ * Whether a closed solid, whose sides lie on some faces of a solid as `under` tells, is all air there, or all solid. Null where
+ * it is some of each, and where something of that solid lies inside it. Null too for what is solid and ends at a face that is
+ * there: that is no piece that stands out, but the solid itself without this face, such as the walls of a house without its roof.
+ */
+function isAirIn(
+    /** @type {Part['q']} */ q,
+    /** @type {{ faces: string[], solid: Set<string> }} */ { faces, solid },
+    /** @type {Part['q']} */ blockQ,
+    /** @type {Map<string, string>} */ under,
+) {
+    const own = new Set(faces),
+        close = near(q, boxOf(blockQ)),
+        isOther = (ids) => ids.some((f) => solid.has(f)) && !ids.some((f) => own.has(f)),
+        lines = close.edges.filter((id) => isOther(q.edge(id).faceIds)),
+        others = close.faces.filter((id) => isOther([id])),
+        points = [
+            ...lines.map((id) => q.edgePointAt(id, 0.5)),
+            ...others.flatMap((id) => pointOn(q, id)?.toArray() ?? []),
+        ],
+        middle = pointInside(blockQ, blockQ.faceIds());
+    if (!middle || points.some((p) => blockQ.classifyPointInBody(p) === 'in')) return null;
+    const isAir = q.classifyPointInBody(middle, [...solid]) !== 'in',
+        isTurned = ([side, face]) => vec(blockQ.face(side).normal).dot(vec(q.face(face).normal)) < 0;
+    if ([...under].some((pair) => blockQ.face(pair[0]).flat && isTurned(pair) !== isAir)) return null;
+    return !isAir && others.some((id) => isOnSolids(q, id, [{ q: blockQ, wide: wideBoxOf(blockQ) }])) ? null : isAir;
+}
+/** The faces of a block that lie on those that it was made from, each with that face. The others close it. */
+function sidesOf(/** @type {Part['q']} */ q, faces, /** @type {Part['q']} */ blockQ) {
+    const sides = new Map();
+    for (const id of blockQ.faceIds()) {
+        const point = pointOn(blockQ, id),
+            under = point && faces.find((face) => isOnFace(q, point, [face]));
+        if (under) sides.set(id, under);
+    }
+    return sides;
+}
+const boxOf = (/** @type {Part['q']} */ q) => boxAround(q.edgeIds().flatMap((id) => q.edgePolyline(id)));
+/** A box that holds all of a model. A curve goes a little beyond the points of its polyline. */
+const wideBoxOf = (/** @type {Part['q']} */ q) => {
+    const box = boxOf(q);
+    return box.expandByScalar(box.getSize(new V3()).length() / 10);
+};
+/**
+ * The closed solid that some faces of a solid bound, which end in the `rims`, or null where they bound none. Its `sides` are as
+ * large as these faces, and all others lie in the planes in which these end.
+ */
+async function closedOf(
+    /** @type {Part} */ part,
+    /** @type {{ faces: string[], solid: Set<string> }} */ { faces, solid },
+    /** @type {Rim[] | null} */ rims,
+) {
+    const q = part.q,
+        lines = [...new Set(faces.flatMap((f) => linesOf(q, f)))];
+    if (!rims?.length || !tieRims(q, rims)) return null;
+    const isStraight = faces.every((id) => q.face(id).flat) && lines.every((id) => q.edge(id).curve === 'line'),
+        model = await refusedAsNull(() => (isStraight ? filledRims : pushedRim)(part, faces, rims)),
+        blockQ = model && K.query(model);
+    if (!blockQ || shapesOf(blockQ).length !== 1 || !isAllSolid(blockQ, shapesOf(blockQ)[0])) return null;
+    const under = sidesOf(q, faces, blockQ),
+        sides = [...under.keys()],
+        ends = new Set(rims.flatMap((rim) => facesIn(blockQ, rim))),
+        isClosed = blockQ.faceIds().every((id) => under.has(id) || ends.has(id)),
+        area = areaOf(q, faces),
+        isOpening = isAirIn(q, { faces, solid }, blockQ, under);
+    if (isOpening === null || !isClosed || Math.abs(areaOf(blockQ, sides) - area) > 1e-6 * area) return null;
+    // a side that goes through an end, as of a block that comes out of a recess: `validate` does not see that
+    const isThrough = ([from, to]) => isOnFace(blockQ, from.clone().add(to).multiplyScalar(0.5), [...ends]);
+    if (faces.some((id) => rims.some((rim) => crossings(q, id, rim).some(isThrough)))) return null;
+    if (K.validate(model).problems.length) return null;
+    const painted = sides.filter((id) => part.colors.has(under.get(id)));
+    return {
+        isOpening,
+        sides,
+        model,
+        colors: new Map(painted.map((id) => [id, part.colors.get(under.get(id))])),
+    };
+}
+/** The lines along which a plane crosses a flat face with straight sides, each as its ends. */
+function crossings(/** @type {Part['q']} */ q, faceId, /** @type {Rim} */ rim) {
+    const own = planeUnder(q, faceId),
+        along = own?.normal.clone().cross(rim.normal),
+        lines = linesOf(q, faceId);
+    if (!along || along.length() < 1e-6 || lines.some((id) => q.edge(id).curve !== 'line')) return [];
+    const points = lines
+        .flatMap((id) => {
+            const [a, b] = placeOf(q, id),
+                [from, to] = [a, b].map((p) => p.clone().sub(rim.point).dot(rim.normal));
+            if (Math.abs(from) < 1e-6 || Math.abs(to) < 1e-6) return [a, b].filter((p) => isIn(rim, arr(p)));
+            return from * to < 0 ? [a.clone().lerp(b, from / (from - to))] : [];
+        })
+        .sort((a, b) => a.dot(along) - b.dot(along));
+    return points.slice(1).flatMap((to, i) => {
+        const from = points[i],
+            middle = from.clone().add(to).multiplyScalar(0.5),
+            isInside = from.distanceTo(to) > 1e-6 && isOnFace(q, middle, [faceId]);
+        return isInside && !lines.some((id) => passes(q, id, middle)) ? [[from, to]] : [];
+    });
+}
+/** More lines than these are no window with a sill, and would take long. */
+const MOST_CROSSINGS = 40;
+/**
+ * Some faces of a solid, divided where they go through a plane in which they end: the kernel makes one face of the bottom of a window
+ * and the top of its sill. Resolves to them in a copy of the solid, or to null where there is nothing to divide.
+ */
+async function dividedAtRims(
+    /** @type {Part} */ part,
+    /** @type {{ faces: string[], solid: Set<string> }} */ { faces, solid },
+    /** @type {Rim[]} */ rims,
+) {
+    const lines = faces.flatMap((id) => rims.flatMap((rim) => crossings(part.q, id, rim)));
+    if (!lines.length || lines.length > MOST_CROSSINGS) return null;
+    const copy = partBeside(copyOf(part), new Map(part.colors)),
+        tx = ownTx(),
+        [own, all] = [new Set(faces), new Set(solid)];
+    for (const ends of lines) {
+        const r = await tx.k(copy, 'drawLine', (m) => K.draw.line(m, { points: ends.map(arr) }));
+        for (const { face, from } of r.became.faces)
+            for (const some of [own, all]) if (from.some((id) => some.has(id))) some.add(face);
+    }
+    const isThere = (id) => copy.q.kindOf(id) === 'face';
+    return { part: copy, faces: [...own].filter(isThere), solid: new Set([...all].filter(isThere)) };
+}
+/**
+ * The block of some faces of a solid: the closed solids that they bound, or null where they bound none. An opening and what stands
+ * out beside it, such as a window and its sill, hang together, and are one solid each.
+ */
+async function blockOf(
+    /** @type {Part} */ part,
+    /** @type {{ faces: string[], solid: Set<string> }} */ { faces, solid },
+) {
+    const q = part.q,
+        lines = [...new Set(faces.flatMap((f) => linesOf(q, f)))],
+        rims = rimsOf(q, faces, solid);
+    if (!rims?.length) return null;
+    const whole = await closedOf(part, { faces, solid }, rims);
+    if (whole) return { faces, lines, solids: [whole] };
+    const parted = (await refusedAsNull(() => dividedAtRims(part, { faces, solid }, rims))) ?? { part, faces, solid },
+        { cuts, some } = apartAtRims(parted.part.q, parted.faces, rims),
+        solids = [];
+    for (const own of cuts.size ? some : []) {
+        const these = { faces: own, solid: parted.solid },
+            one = await closedOf(parted.part, these, rimsOf(parted.part.q, own, parted.solid, cuts));
+        if (!one) return null;
+        solids.push(one);
+    }
+    return solids.length ? { faces, lines, solids } : null;
+}
+/** @typedef {NonNullable<Awaited<ReturnType<typeof blockOf>>>} Block */
+/** The blocks of some parts of solids, without those that have none. */
+async function blocksOf(/** @type {Part} */ part, /** @type {ReturnType<typeof partsOfSolids>} */ some) {
+    const blocks = [];
+    for (const one of some) {
+        const block = await blockOf(part, one);
+        if (block) blocks.push(block);
+    }
+    return blocks;
+}
+/** Unite the solid of some blocks with a part, or cut it out. No two of the blocks may meet. */
+async function combineBlocks(
+    /** @type {Tx} */ tx,
+    /** @type {Part} */ part,
+    /** @type {{ model: K.Model, colors: Map<string, string> }[]} */ blocks,
+    /** @type {'unite' | 'subtract'} */ kind,
+) {
+    const copies = blocks.map(({ model, colors }) => partBeside(part.geometry.copyOf(model), colors)),
+        { model, colors } = await joined(copies),
+        { q } = part,
+        before = linesBeside(q),
+        r = await combined(tx, part, model, kind, 'Copy', colors);
+    await eraseMarks(tx, part, before);
+    return r;
+}
+
 /** Some parts as one. They are joined in pairs, because a step takes the longer, the more the model holds. */
 async function joined(/** @type {Part[]} */ parts) {
     let left = parts;
@@ -2026,6 +2352,253 @@ async function joined(/** @type {Part[]} */ parts) {
     return left[0];
 }
 const meets = ({ edges, faces }) => edges.length + faces.length > 0;
+/** How many kernel steps of an edit changed a part. */
+const stepsOn = (/** @type {Tx} */ tx, /** @type {Part} */ part) =>
+    tx.steps.filter((step) => step.part === part).length;
+
+/** Loose shapes to copy, as `piecesOf` gives them, where each opening, and each part that stands out, comes with its block. */
+async function piecesToCopy(/** @type {Part} */ part, faces, edges) {
+    const blocks = await blocksOf(part, partsOfSolids(part.q, faces)),
+        own = new Set(blocks.flatMap((block) => [...block.faces, ...block.lines])),
+        [otherFaces, otherEdges] = [faces, edges.map((id) => part.q.edgeIdOf(id))].map((ids) =>
+            ids.filter((id) => !own.has(id)),
+        ),
+        pieces = otherFaces.length + otherEdges.length ? await piecesOf(part, otherFaces, otherEdges) : [];
+    for (const block of blocks) {
+        const [piece] = await piecesOf(part, block.faces, []);
+        pieces.push({ ...piece, block });
+    }
+    return pieces;
+}
+/** The block of a piece at a place to which the piece is copied, the `copy`-th. */
+async function placedBlock(/** @type {Part} */ { geometry }, piece, /** @type {THREE.Matrix4} */ matrix, copy) {
+    const solids = [],
+        box = new THREE.Box3();
+    for (const { model, colors, sides, isOpening } of /** @type {Block} */ (piece.block).solids) {
+        const placedModel = await bake(geometry.copyOf(model), matrix),
+            q = K.query(placedModel);
+        solids.push({
+            model: placedModel,
+            q,
+            colors,
+            sides,
+            isOpening,
+            spots: spotsOn(q),
+            wide: wideBoxOf(q),
+            box: boxOf(q),
+        });
+        box.union(boxOf(q));
+    }
+    return { piece, copy, solids, box };
+}
+/** @typedef {Awaited<ReturnType<typeof placedBlock>>} PlacedBlock */
+/** @typedef {PlacedBlock['solids'][number]} PlacedSolid */
+/** A point on each face of the solids of a model, the direction in which the face looks there, and a box around its lines. */
+const spotsOn = (/** @type {Part['q']} */ q) =>
+    solidsOf(q).flatMap((faces) =>
+        faces.flatMap((id) => {
+            const point = pointOn(q, id),
+                box = boxAround(linesOf(q, id).flatMap((e) => q.edgePolyline(e))).expandByScalar(1e-6);
+            return point ? [{ id, point, normal: vec(q.tangentPlane(id, arr(point)).normal), box }] : [];
+        }),
+    );
+/** @typedef {ReturnType<typeof spotsOn>[number]} Spot */
+/** The faces of a model, given by their `spots`, that have a place in common with a side of a placed solid, given by its own. */
+function facesOnSide(
+    /** @type {Part['q']} */ q,
+    /** @type {Spot[]} */ spots,
+    /** @type {PlacedSolid} */ solid,
+    /** @type {Spot} */ side,
+) {
+    const turn = solid.isOpening ? -1 : 1, // the sides of an opening look into the solid around it
+        // a point can lie on the edge of a face that is square to its own
+        isAt = (/** @type {Part['q']} */ ownQ, id, /** @type {Spot} */ { point, normal }) =>
+            isOnFace(ownQ, point, [id]) && vec(ownQ.tangentPlane(id, arr(point)).normal).dot(normal) * turn > 0.9,
+        isOn = (/** @type {Spot} */ spot) =>
+            (solid.wide.containsPoint(spot.point) && isAt(solid.q, side.id, spot))
+            || (spot.box.containsPoint(side.point) && isAt(q, spot.id, side));
+    return spots.filter(isOn).map(({ id }) => id);
+}
+/** Whether a face lies as a whole on some placed solids, or on the one face of them that is named. */
+function isOnSolids(
+    /** @type {Part['q']} */ q,
+    faceId,
+    /** @type {Pick<PlacedSolid, 'q' | 'wide'>[]} */ solids,
+    faceIds = undefined,
+) {
+    const points = linesOf(q, faceId).flatMap((id) => [0, 0.5, 1].map((t) => vec(q.edgePointAt(id, t))));
+    return points.every((p) =>
+        solids.some(
+            (solid) =>
+                solid.wide.containsPoint(p)
+                && (isOnFace(solid.q, p, faceIds)
+                    || (faceIds ?? solid.q.faceIds()).some((f) =>
+                        linesOf(solid.q, f).some((e) => passes(solid.q, e, p)),
+                    )),
+        ),
+    );
+}
+/** Whether all that a block is copied for is there already: faces that fill each of its sides, and go no further. */
+const isBlockThere = (/** @type {Part['q']} */ q, /** @type {PlacedBlock} */ { solids }, /** @type {Spot[]} */ spots) =>
+    solids.every((solid) =>
+        solid.sides.every((id) => {
+            const side = solid.spots.find((spot) => spot.id === id),
+                faces = side ? facesOnSide(q, spots, solid, side) : [],
+                area = areaOf(solid.q, [id]);
+            return (
+                Math.abs(areaOf(q, faces) - area) < 1e-6 * area
+                && faces.every((face) => isOnSolids(q, face, [solid], [id]))
+            );
+        }),
+    );
+/** Some blocks in as few lots as it takes, so that no two of a lot meet: one step takes a whole lot. */
+function lotsOf(/** @type {PlacedBlock[]} */ blocks) {
+    const lots = /** @type {PlacedBlock[][]} */ ([]);
+    for (const block of blocks) {
+        const fits = (b) => !b.box.intersectsBox(block.box),
+            lot = lots.find((some) => some.every(fits));
+        if (lot) lot.push(block);
+        else lots.push([block]);
+    }
+    return lots;
+}
+/**
+ * Cut the openings of a lot into the solids on which they land, and join what stands out with them. Resolves to the blocks for
+ * which that cannot be: in the air, or where the kernel refuses it. Such a block alone is taken back, as a whole.
+ */
+async function bringLot(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {PlacedBlock[]} */ lot) {
+    const q = part.q,
+        mark = tx.steps.length,
+        before = spotsOn(q),
+        solids = lot.flatMap((block) => block.solids);
+    const bring = async () => {
+        for (const isOpening of [true, false]) {
+            const some = solids.filter((solid) => solid.isOpening === isOpening),
+                most = solidsOf(q).length,
+                volume = volumeIn(q);
+            if (!some.length) continue;
+            await combineBlocks(tx, part, some, isOpening ? 'subtract' : 'unite');
+            if (Math.abs(volumeIn(q) - volume) < 1e-9 * volume) return false;
+            // what stands out and touches no solid would be one of its own
+            if (!isOpening && solidsOf(q).length > most) return false;
+        }
+        return solids.every(cameIn(q, before));
+    };
+    if (await refusedAsNull(bring)) return [];
+    tx.rewind(mark);
+    if (lot.length === 1) return lot;
+    const left = [];
+    for (const block of lot) left.push(...(await bringLot(tx, part, [block])));
+    return left;
+}
+/**
+ * Tells of a placed solid whether it came into a model: its middle is air now, or solid, and a face on it is new, or reaches
+ * elsewhere than `before`. A face that only touches it stays as it was.
+ */
+function cameIn(/** @type {Part['q']} */ q, /** @type {Spot[]} */ before) {
+    const old = new Map(before.map((spot) => [spot.id, spot])),
+        isFar = (/** @type {THREE.Vector3} */ a, /** @type {THREE.Vector3} */ b) => a.distanceTo(b) > 1e-6,
+        isNew = (/** @type {Spot} */ { id, box }) => {
+            const was = old.get(id)?.box;
+            return !was || isFar(was.min, box.min) || isFar(was.max, box.max);
+        },
+        spots = spotsOn(q),
+        faces = spots.map(({ id }) => id),
+        changed = spots.filter(isNew);
+    return (/** @type {PlacedSolid} */ solid) => {
+        const middle = pointInside(solid.q, solid.q.faceIds());
+        return (
+            (!middle || (q.classifyPointInBody(middle, faces) === 'in') !== solid.isOpening)
+            && solid.spots.some((side) => facesOnSide(q, changed, solid, side).length)
+        );
+    };
+}
+/**
+ * The faces on some blocks: those that lie on one as a whole, and the larger ones. `there` names the faces before the blocks came:
+ * one of these can only be a side of them.
+ */
+function facesOnBlocks(
+    /** @type {Part['q']} */ q,
+    /** @type {PlacedBlock[]} */ blocks,
+    /** @type {Set<string>} */ there,
+) {
+    const spots = blocks.length ? spotsOn(q) : [],
+        whole = /** @type {Set<string>} */ (new Set()),
+        larger = /** @type {Set<string>} */ (new Set());
+    for (const { solids } of blocks) {
+        const facesOf = (/** @type {PlacedSolid} */ solid, /** @type {Spot} */ side) =>
+                facesOnSide(q, spots, solid, side).filter((id) => solid.sides.includes(side.id) || !there.has(id)),
+            faces = solids.flatMap((solid) => solid.spots.flatMap((side) => facesOf(solid, side)));
+        for (const id of faces) (isOnSolids(q, id, solids) ? whole : larger).add(id);
+    }
+    return { whole, larger };
+}
+/**
+ * The faces of some blocks in the model that they came into. Where a copy runs into another opening, its own faces are no opening,
+ * so those of the whole are found.
+ */
+async function facesBrought(
+    /** @type {Part} */ part,
+    /** @type {PlacedBlock[]} */ blocks,
+    /** @type {Set<string>} */ there,
+) {
+    const q = part.q,
+        { whole, larger } = facesOnBlocks(q, blocks, there),
+        solids = blocks.flatMap((block) => [...block.solids, .../** @type {Block} */ (block.piece.block).solids]),
+        ends = solids.flatMap(endsOn),
+        hasOpening = solids.some(({ isOpening }) => isOpening);
+    for (const { faces, solid } of facesInSolids(q, [...whole, ...larger])) {
+        const rims = rimsOf(q, faces, solid);
+        if (!faces.some((id) => larger.has(id)) && rims?.length && tieRims(q, rims)) continue;
+        const corners = [...new Set([...solid].flatMap((id) => q.face(id).outline))].map((v) => vec(q.position(v))),
+            isBeyond = (id) =>
+                ends.some((plane) => facesIn(q, plane, [id]).length) || (hasOpening && isOutside(q, id, corners)),
+            all = facesFrom(q, faces, (id) => solid.has(id) && !isBeyond(id));
+        if (await blockOf(part, { faces: all, solid })) for (const id of all) whole.add(id);
+    }
+    return [...whole];
+}
+/** The planes in which the sides of a closed solid end. */
+function endsOn({ model, sides }) {
+    const q = K.query(model);
+    return q.faceIds().flatMap((id) => (sides.includes(id) ? [] : (planeUnder(q, id) ?? [])));
+}
+/** Whether all of a solid, given by its corners, lies behind one of its flat faces. No side of an opening is such a face. */
+function isOutside(/** @type {Part['q']} */ q, faceId, /** @type {THREE.Vector3[]} */ corners) {
+    const plane = planeUnder(q, faceId);
+    return !!plane && corners.every((p) => p.clone().sub(plane.point).dot(plane.normal) < 1e-6);
+}
+/**
+ * Bring the openings among some pieces into a part once for each matrix, and what stands out. Resolves to the blocks that are
+ * `left` to come as open shapes, and to a function that finds the faces of the others with their lines.
+ */
+async function bringBlocks(/** @type {Tx} */ tx, /** @type {Part} */ part, pieces, matrices, tooMany) {
+    const q = part.q,
+        there = new Set(q.faceIds()),
+        spots = pieces.length ? spotsOn(q) : [],
+        same = /** @type {PlacedBlock[]} */ ([]),
+        left = /** @type {PlacedBlock[]} */ ([]),
+        waiting = /** @type {PlacedBlock[]} */ ([]);
+    for (const [copy, matrix] of matrices.entries())
+        for (const piece of pieces) {
+            const block = await placedBlock(part, piece, matrix, copy);
+            if (isBlockThere(q, block, spots)) same.push(block);
+            else if (meets(near(q, block.box))) waiting.push(block);
+            else left.push(block);
+        }
+    const before = stepsOn(tx, part),
+        lots = lotsOf(waiting);
+    for (const [i, lot] of lots.entries()) {
+        left.push(...(await bringLot(tx, part, lot)));
+        const room = Math.floor((part.geometry.undoable(part.id) * (i + 1)) / (stepsOn(tx, part) - before || 1));
+        if (lots.length > room) throw tooMany(lots[room][0].copy);
+    }
+    const find = async () => {
+        const faces = await facesBrought(part, [...same, ...waiting.filter((b) => !left.includes(b))], there);
+        return { faces, edges: faces.flatMap((id) => linesOf(q, id)) };
+    };
+    return { left, find };
+}
 /**
  * How many of some copies fit into what undo can take back, after the steps that were `taken`. Each piece that is to be drawn
  * counts as many steps as it took in the first copy that drew it, by `needs`. Before that it counts the fewest that it can need,
@@ -2054,21 +2627,25 @@ function fitting(
 /**
  * Bring loose shapes into a part once for each matrix. A solid stays one of its own, as one does that is moved there. A flat
  * piece, or a line, that lands on something is drawn there again (workaround 17). Any other open shape that meets something is
- * moved there, which cuts what it meets. What meets nothing waits, and all of it comes in with one step.
+ * moved there, which cuts what it meets. What meets nothing waits, and all of it comes in with one step. A piece with a block
+ * comes first, and cuts a solid or joins it, so that what stands in an opening is not cut with it.
  * Resolves to functions that find what came, once the edit is through. `tooMany` makes the refusal when this takes more steps
  * than undo can take back, from how many copies fit.
  */
 async function bringIn(/** @type {Tx} */ tx, /** @type {Part} */ part, pieces, matrices, tooMany) {
-    const finds = [],
-        copies = /** @type {Placed[][]} */ ([]);
+    const copies = /** @type {Placed[][]} */ ([]),
+        [blocks, others] = [true, false].map((has) => pieces.filter((piece) => !!piece.block === has)),
+        { left, find } = await bringBlocks(tx, part, blocks, matrices, tooMany),
+        finds = /** @type {(() => any)[]} */ ([find]);
     let waiting = /** @type {Placed[]} */ ([]);
-    for (const matrix of matrices) {
+    for (const [i, matrix] of matrices.entries()) {
         const copy = [];
-        for (const piece of pieces) copy.push(await placed(part, piece, matrix));
+        for (const piece of [...others, ...left.filter((b) => b.copy === i).map((b) => b.piece)])
+            copy.push(await placed(part, piece, matrix));
         copies.push(copy);
     }
     const needs = new Map(),
-        taken = () => tx.steps.filter((step) => step.part === part).length,
+        taken = () => stepsOn(tx, part),
         refuseTooMany = (done) => {
             const fit = done + fitting(part, copies.slice(done), needs, taken());
             if (fit < copies.length) throw tooMany(fit);
@@ -2344,7 +2921,7 @@ async function pushApart(/** @type {Tx} */ tx, /** @type {Part} */ part, faceId,
         return face;
     };
     for (const way of solidsOf(q).length ? [() => take('unite', box, own), pinned] : []) {
-        const face = await refusedAsNull(way);
+        const face = await refusedAsNull(() => keepLines(tx, part, way));
         if (face && isSolidAt(q, face, most)) return { face, raised: true, solid: true };
         tx.rewind(mark);
     }
@@ -2385,7 +2962,7 @@ async function cutApart(/** @type {Tx} */ tx, /** @type {Part} */ part, faceId, 
     const { model: box } = must(K.extract(part.model, { entityIds: [faceId] }), 'Push/Pull');
     must(await K.offset(box, { mode: 'push', faceIds: K.query(box).faceIds(), distance }), 'Push/Pull');
     const there = new Set(part.q.faceIds()),
-        r = await tx.k(part, 'combine', (m) => K.subtract(m, { other: box }), 'subtract');
+        r = await keepLines(tx, part, () => tx.k(part, 'combine', (m) => K.subtract(m, { other: box }), 'subtract'));
     tx.takeColors(part, there, r, new Map());
     return { face: partOf(r, faceId), raised: true, solid: true };
 }
@@ -3058,6 +3635,32 @@ function isLost(/** @type {Part['q']} */ q, /** @type {Part['q']} */ other, ther
     return points.some((point) => q.classifyPointInBody(point, solids) !== 'in');
 }
 /**
+ * Workaround 22: in a model without an open face, `unite` and `subtract` drop every line that has no face, wherever it is. So
+ * such a model gets a small face far away from everything as long as `combine` runs.
+ */
+async function keepLines(/** @type {Tx} */ tx, /** @type {Part} */ part, combine) {
+    const q = part.q,
+        isAtRisk =
+            q.edgeIds().some((id) => q.edge(id).wire)
+            && q.bodies().every((b) => closedFaces(q, b).size === b.faceIds.length);
+    if (!isAtRisk) return combine();
+    const sheet = part.geometry.newModel(),
+        { max } = boxOf(q),
+        [x, y, z] = arr(max.addScalar(2 * boxOf(q).getSize(new V3()).length())),
+        side = 0.1,
+        corners = [
+            [x, y, z],
+            [x + side, y, z],
+            [x + side, y + side, z],
+            [x, y + side, z],
+        ];
+    must(await K.draw.rectangle(sheet, { corners: /** @type {any} */ (corners) }), 'Draw');
+    const { faces, edges } = await putIn(tx, part, partBeside(sheet)),
+        r = await combine();
+    await tx.k(part, 'erase', (m) => K.erase(m, { entityIds: [...faces, ...edges] }));
+    return r;
+}
+/**
  * Make one of two solids. `name` is that of the second, and `colors` holds the paint that it brings, if it keeps any. Resolves to
  * whether anything changed.
  */
@@ -3079,8 +3682,9 @@ async function combined(
         r = null;
     const combine = { unite: K.unite, subtract: K.subtract, intersect: K.intersect }[kind];
     const take = async (/** @type {Part} */ one) => {
+        const step = () => tx.k(part, 'combine', (m) => combine(m, { other: one.model }), kind);
         there = new Set(q.faceIds());
-        r = await tx.k(part, 'combine', (m) => combine(m, { other: one.model }), kind);
+        r = await (kind === 'intersect' ? step() : keepLines(tx, part, step)); // an intersection keeps only what both have
         if (colors) tx.takeColors(part, there, r, one.colors);
         return !changedNothing(r);
     };
@@ -3100,16 +3704,135 @@ const NOTHING_COMBINED = {
     intersect: (a, b) => `“${a}” lies inside “${b}”, so they share all of it.`,
 };
 
+/** Erase faces and lines, so that a plane from which a drawn shape is gone is one face again, with the paint that it had. */
+async function eraseNamed(/** @type {Tx} */ tx, /** @type {Part} */ part, ids) {
+    const { q, colors } = part,
+        { ids: these, merged } = toErase(q, ids);
+    await eraseWhole(q, these, (them) => tx.k(part, 'erase', (m) => K.erase(m, { entityIds: them })));
+    if (!merged.length) return;
+    // the one face can have the id of a shape that was drawn on it, and with it the color of this shape
+    tx.setColors(part, (map) => {
+        for (const { faces, around } of merged)
+            for (const id of faces.filter((face) => around && q.kindOf(face))) {
+                if (colors.has(around)) map.set(id, colors.get(around));
+                else map.delete(id);
+            }
+    });
+}
+/**
+ * The blocks of the openings that someone deletes, and of what stands out: all their faces are named, or all the lines of these,
+ * and so is each line where they end.
+ */
+async function blocksNamed(/** @type {Part} */ part, ids) {
+    const q = part.q,
+        named = new Set(ids.map((id) => q.edgeIdOf(id) ?? id)),
+        beside = [...named].flatMap((id) => (q.kindOf(id) === 'face' ? [id] : (q.edge(id)?.faceIds ?? []))),
+        faces = [...new Set(beside)].filter((id) => named.has(id) || linesOf(q, id).every((e) => named.has(e))),
+        isOutlined = ({ faces: own }) =>
+            own.every((f) =>
+                linesOf(q, f).every((e) => named.has(e) || q.edge(e).faceIds.every((g) => own.includes(g))),
+            );
+    return blocksOf(part, partsOfSolids(q, faces).filter(isOutlined));
+}
+/** The faces at the edges of some blocks, and the lines of these faces that are none of the blocks' own. */
+function pastBlocks(/** @type {Part['q']} */ q, /** @type {Block[]} */ blocks) {
+    const own = new Set(blocks.flatMap(({ faces, lines }) => [...faces, ...lines])),
+        edges = [...own].flatMap((id) => q.edge(id)?.faceIds ?? []),
+        faces = [...new Set(edges)].filter((id) => !own.has(id));
+    return { faces, lines: [...new Set(faces.flatMap((id) => linesOf(q, id)))].filter((id) => !own.has(id)) };
+}
+/** Draw those of some lines again that went with what was closed: the kernel makes one face of all that touches there. */
+async function drawLost(/** @type {Tx} */ tx, /** @type {Part} */ part, lines) {
+    const q = part.q,
+        gone = lines.filter(({ id, middle }) => !q.kindOf(id) && !q.edgeIds().some((e) => passes(q, e, middle)));
+    for (const { edit, draw } of gone.flatMap(({ strokes }) => strokes ?? [])) await tx.k(part, edit, draw);
+}
+/**
+ * The lines that are left of the outlines of some blocks, between two faces of one plane. The kernel can have divided them anew.
+ * They come in one list for each outline, because one call of `erase` for the arches on both sides of a wall takes the wall too.
+ */
+function outlinesLeft(/** @type {Part['q']} */ q, /** @type {Block[]} */ blocks) {
+    const outlines = blocks
+            .flatMap(({ solids }) => solids)
+            .map(({ model }) => {
+                const ownQ = K.query(model);
+                return { ownQ, box: wideBoxOf(ownQ) };
+            }),
+        isOn = (/** @type {THREE.Vector3} */ p) =>
+            outlines.some(({ ownQ, box }) => box.containsPoint(p) && ownQ.edgeIds().some((id) => passes(ownQ, id, p))),
+        isLeft = (id) => [0.5, 0, 1].every((t) => isOn(vec(q.edgePointAt(id, t)))) && divides(q, id);
+    return byShape(q, q.edgeIds().filter(isLeft));
+}
+/** Fill some openings, and cut off what stands out. False, with nothing changed, when the solids are not as they were without them. */
+async function closeBlocks(/** @type {Tx} */ tx, /** @type {Part} */ part, /** @type {Block[]} */ blocks) {
+    const q = part.q,
+        mark = tx.steps.length,
+        solids = solidsOf(q).length,
+        volume = volumeIn(q),
+        all = blocks.flatMap((block) => block.solids),
+        sizes = all.map(({ model, isOpening }) => volumeIn(K.query(model)) * (isOpening ? 1 : -1)),
+        expected = sizes.reduce((sum, size) => sum + size, volume),
+        past = pastBlocks(q, blocks),
+        points = past.faces.flatMap((id) => pointOn(q, id) ?? []),
+        lines = past.lines.map((id) => ({
+            id,
+            middle: vec(q.edgePointAt(id, 0.5)),
+            strokes: strokesOf(q, [id]),
+        }));
+    const close = async () => {
+        for (const isOpening of [true, false]) {
+            const some = all.filter((solid) => solid.isOpening === isOpening);
+            if (some.length) await combineBlocks(tx, part, some, isOpening ? 'unite' : 'subtract');
+        }
+        for (const left of outlinesLeft(q, blocks)) await eraseNamed(tx, part, left);
+        await drawLost(tx, part, lines);
+        return (
+            solidsOf(q).length === solids
+            && Math.abs(volumeIn(q) - expected) < 1e-6 * Math.min(...sizes.map(Math.abs)) + 1e-9 * volume
+            && points.every((p) => isOnFace(q, p))
+        );
+    };
+    if (await refusedAsNull(close)) return true;
+    tx.rewind(mark);
+    return false;
+}
+/**
+ * Erase what someone deletes. An opening of which all is named is filled, and what stands out of a solid is cut off, so that the
+ * solid is as if it had never been there. What cannot be closed like that is erased as it is, and leaves the solid open.
+ */
+async function eraseParts(/** @type {Tx} */ tx, /** @type {Part} */ part, ids) {
+    const q = part.q,
+        mark = tx.steps.length,
+        blocks = await blocksNamed(part, ids),
+        idsOf = (some) => new Set(some.flatMap(({ faces, lines }) => [...faces, ...lines])),
+        own = idsOf(blocks),
+        others = ids.filter((id) => !own.has(q.edgeIdOf(id) ?? id)),
+        open = [];
+    if (blocks.length && others.length) await eraseNamed(tx, part, others);
+    const isClosed = blocks.length > 1 && (await closeBlocks(tx, part, blocks));
+    for (const block of isClosed ? [] : blocks) if (!(await closeBlocks(tx, part, [block]))) open.push(block);
+    if (open.length === blocks.length) {
+        tx.rewind(mark);
+        await eraseNamed(tx, part, ids);
+    } else if (open.length)
+        await eraseNamed(
+            tx,
+            part,
+            [...idsOf(open)].filter((id) => q.kindOf(id)),
+        );
+}
+
 /** A matrix of the world, in the frame of an edit context. */
 const inPart = (c, /** @type {THREE.Matrix4} */ world) => ctxInv(c).multiply(world).multiply(c.matrix);
 /** All that some functions of `bringIn` find. */
-function foundBy(finds) {
-    const found = finds.map((find) => find());
+async function foundBy(finds) {
+    const found = [];
+    for (const find of finds) found.push(await find());
     return { faces: [...new Set(found.flatMap((f) => f.faces))], edges: [...new Set(found.flatMap((f) => f.edges))] };
 }
 /** Have the copies selected, so that they can be moved on, or made a group. Copied groups alone leave the selection as it is. */
-function selectCopies(/** @type {Tx} */ tx, finds, insts) {
-    const { faces, edges } = foundBy(finds);
+async function selectCopies(/** @type {Tx} */ tx, finds, insts) {
+    const { faces, edges } = await foundBy(finds);
     tx.selects = { faces, edges, insts };
     return { faces };
 }
@@ -3124,10 +3847,10 @@ async function copied(/** @type {Tx} */ tx, c, ids, insts, world) {
     if (!ids.length) return { made, bases };
     const [faces, edges] = ['face', 'edge'].map((kind) => ids.filter((id) => q.kindOf(id) === kind));
     if (!faces.length && !edges.length) throw new Refusal('Select faces or edges to copy.');
-    const pieces = await piecesOf(c.part, faces, edges),
+    const pieces = await piecesToCopy(c.part, faces, edges),
         finds = await bringIn(tx, c.part, pieces, [inPart(c, world)], () => new Refusal(TOO_MANY_LINES));
     if (!tx.steps.length) tx.thereAlready('Copy');
-    return { made, bases, loose: { pieces, world, finds }, ...selectCopies(tx, finds, made) };
+    return { made, bases, loose: { pieces, world, finds }, ...(await selectCopies(tx, finds, made)) };
 }
 const TOO_MANY_LINES =
     'That has too many lines to be drawn again on what lies there. Take a part of it, or make it a group with G first.';
@@ -3284,7 +4007,7 @@ const ops = {
                     );
                 }
                 const finds = ids.length ? await bringAlong(tx, c.part, ids, inPart(c, world)) : null;
-                if (finds) tx.selects = { ...foundBy(finds), insts, instead: true };
+                if (finds) tx.selects = { ...(await foundBy(finds)), insts, instead: true };
                 else if (ids.length)
                     await tx.k(c.part, 'transform', (m) =>
                         K.transformEntities(m, { entityIds: ids, matrix: kmat(inPart(c, world)) }, { bend: 'fold' }),
@@ -3323,7 +4046,7 @@ const ops = {
                             ),
                     );
                 if (!tx.steps.length && count > 1) tx.thereAlready('Copy');
-                return { made, bases, loose, ...selectCopies(tx, [...loose.finds, ...finds], made) };
+                return { made, bases, loose, ...(await selectCopies(tx, [...loose.finds, ...finds], made)) };
             },
             opts,
         );
@@ -3335,18 +4058,7 @@ const ops = {
             async (tx, c) => {
                 for (const inst of insts) removeInstance(tx, inst);
                 if (!ids.length) return;
-                const { q, colors } = c.part,
-                    { ids: these, merged } = toErase(q, ids);
-                await eraseWhole(q, these, (them) => tx.k(c.part, 'erase', (m) => K.erase(m, { entityIds: them })));
-                if (!merged.length) return;
-                // the one face can have the id of a shape that was drawn on it, and with it the color of this shape
-                tx.setColors(c.part, (map) => {
-                    for (const { faces, around } of merged)
-                        for (const id of faces.filter((face) => around && q.kindOf(face))) {
-                            if (colors.has(around)) map.set(id, colors.get(around));
-                            else map.delete(id);
-                        }
-                });
+                await eraseParts(tx, c.part, ids);
             },
             { ids, insts },
         );
