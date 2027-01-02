@@ -12,25 +12,26 @@ Its pull request is only a notice, and fails: close it when yours is open.
 
 ## Steps
 
-1. **Look for the version of every package.** `npm view @commonplace-technologies/kernel version` and `npm view @commonplace-technologies/kernel-step version` print the same number. Otherwise wait.
+1. **Look for each package's version.** `npm view @commonplace-technologies/kernel version` and `npm view @commonplace-technologies/kernel-step version` print the same number. Otherwise wait.
 2. **Read what changed.** The [kernel's repository](https://github.com/commonplace-technologies/kernel) has release notes, and [its documentation](https://github.com/commonplace-technologies/kernel/tree/main/docs/kernel) a guide for each breaking version.
 3. **Raise both packages at once,** on a new branch: `npm install --save-exact @commonplace-technologies/kernel@<version> @commonplace-technologies/kernel-step@<version>`. Only `package.json` and `package-lock.json` change.
 4. **Build the site:** `npm run build:site`. `out/THIRD-PARTY-NOTICES.txt` names the new version. The command fails on a license that is not allowed. Commit nothing that it writes.
-5. **Run the Node tests:** `npm run test:node`. Each failure is a sentence, and the tables below say what to do.
+5. **Run the Node tests:** `npm run test:node`. The tables below say what to do about each failure.
 6. **Run the rest:** `npm run test:browser`, then `npm run test:defects`. Both pass.
-7. **Open older files.** Save the sample building with the live site, and open it with `npm run serve`. The model, its groups and its paint are the same.
+7. **Open older files.** Save the sample building with the live site, and open it with `npm run serve`. Model, groups and paint are the same.
 8. **Look at [the workaround register](../architecture/kernel-workarounds.md).** Correct both lists under "Upstream changes to watch".
 9. **Open the pull request.** Its description lists what changed for Plumbline, the workarounds that went, and whether `KERNEL_FLOOR` rose. Merge it when `gate` passes. It ships as a release of its own.
 
 | The tests say | Do |
 | --- | --- |
-| A name is gone, and Plumbline uses it | Change the code that uses it. The kernel's guide names what replaces it. |
+| A name is gone, and Plumbline uses it | Change the code that uses it. The kernel's guide names its replacement. |
 | A name is gone or new, and Plumbline does not use it | Nothing. |
-| A verb has a refusal code that is new or gone | Look at where the code shows that refusal. |
-| A probe fails, and the kernel now does the right thing | Remove the workaround and its probe, and set its entry in the register to Retired, unless the entry says to keep it. |
-| "The gap is closed", from the case of a [kernel request](../architecture/kernel-requests.md) | Set the request's state to Released, and remove what Plumbline did meanwhile, unless the register says to keep it. |
-| A probe fails, and the kernel does something else that is wrong | Correct the workaround, its entry and its probe. |
+| A verb's refusal code is new or gone | Look at where the code shows that refusal. |
+| A probe fails, and the kernel now does the right thing | Remove the workaround and its probe, and set its entry to Retired, unless the entry says to keep it. |
+| "The gap is closed", from the case of a [kernel request](../architecture/kernel-requests.md) | Set the request to Released, and remove what Plumbline did meanwhile, unless the register says to keep it. |
+| A probe fails, and the kernel does something else wrong | Correct the workaround, its entry and its probe. |
 | A behavior case fails | Plumbline relies on it: change the code, or ask for it to be put back. |
+| The list of bundled packages changed | Find out why, and correct the list in `tests/site.test.mjs`. If the kernel now holds a package's code, also demand its license there. |
 | The update bot must ignore another range | Change `.github/dependabot.yml` as the sentence says. |
 
 The next table is about saved files.
@@ -50,10 +51,10 @@ Do not run it before: it hides what the suite shows.
 ## Check
 
 - `git diff --stat main` lists only the package files and what step 5 needed.
-- The preview of the pull request opens the sample building, and a push, a cut and an undo work in it.
+- In the pull request's preview, a push, a cut and an undo work in the sample building.
 
 ## Undo
 
 Revert the pull request.
-If `KERNEL_FLOOR` rose in a release with the new version, do not go back: an older kernel drops what it does not know without saying so ([KC-3](../reviews/2026-12/reports/KC.md)).
+If `KERNEL_FLOOR` rose and the release is out, do not go back: an older kernel silently drops what it does not know ([KC-3](../reviews/2026-12/reports/KC.md)).
 Repair the fault and release again.

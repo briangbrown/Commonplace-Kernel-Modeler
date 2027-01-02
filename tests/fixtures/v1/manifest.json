@@ -70,6 +70,19 @@
      {"id":"d-myd7vmu9i8s","name":"Follow Me","faces":40,"edges":80,"vertices":40,"solids":1,"open":0,"volume":0.04852931109066553,"paint":{}}
    ]
   },
+  "kernel-0.2.2.json": {
+   "writtenBy": "The build that first had kernel 0.2.2. It was made on the branch of that upgrade before its merge, so the commit in its stamp is not on `main`.",
+   "holds": "A painted wall with a round window, a beam that was moved into a block and became one solid with it by a push, and half a round table in a painted group.",
+   "sha256": "8ed802b6f4d14bbf272ec33ff1910f0e8c03b65685d88bf1a6542077f5329c96",
+   "kernel": "0.2.2",
+   "units": "ftin",
+   "placed": 1,
+   "notices": [],
+   "definitions": [
+     {"id":"root","name":"Model","faces":18,"edges":39,"vertices":26,"solids":2,"open":0,"volume":4.424380550980768,"paint":{"#c96f4a":1}},
+     {"id":"d-mydsst5egfh","name":"Group","faces":4,"edges":6,"vertices":4,"solids":1,"open":0,"volume":0.05026548245743681,"paint":{"#7a8f5a":4}}
+   ]
+  },
   "long-name.json": {
    "holds": "A name of 299 characters.",
    "sha256": "d32b26ba6338fe07ce223658faa4115cda5f36207adbbe95cdaf5526a3007d0f",

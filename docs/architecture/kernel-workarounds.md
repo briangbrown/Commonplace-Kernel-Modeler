@@ -1,7 +1,7 @@
 # Kernel workaround register
 
 Code in `src/app.js` that exists only because of how the geometry kernel behaves.
-Living document, true for kernel 0.2.1.
+Living document, true for kernel 0.2.2.
 
 Each entry has a number, and a comment in the code marks the place with the same number.
 Its *probe* is the case of the kernel contract suite, in `tests/contract/probes.mjs`, that fails when the kernel no longer behaves this way.
@@ -9,6 +9,7 @@ The review ran the first eight against 0.2.0 and found each needed there (KA-6; 
 Entries 9 and 10 answer refusals that the review recorded (KA-18, KA-10), confirmed for this register ([measurements](../reviews/2026-12/measurements.md)).
 Kernel 0.2.1 ended three of these ten, and changed the reason for four.
 Entry 11 was found while Plumbline moved to that version, and entry 12 by the [random edits](testing.md#random-edits) of a night.
+Kernel 0.2.2 changed none of the twelve.
 
 Two known behaviors have no workaround.
 [A face drawn alone can turn over](../limitations/live/face-alone-turns-over.md), and no verb reverses a face.
@@ -20,7 +21,7 @@ Two known behaviors have no workaround.
 | --- | --- |
 | Plumbline | Moves the other faces, and the loose lines on them, into one group first when the whole body lies in one plane ([ADR-0020](../decisions/0020-push-groups-faces-in-its-plane.md)). Of any other open body, only the faces that fill a hole. The sample building erases its inner face instead. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1. A later window cut is refused with `cannot-build`. |
+| Observed at | Kernel 0.2.2. A later window cut is refused with `cannot-build`. |
 | Upstream | [A push beside flat faces closes the solid](kernel-requests.md#a-push-beside-flat-faces-closes-the-solid) |
 | Code | `facesBeside`, `clearBeside`, `ops.push`, `buildSample` |
 | Probe | `register row 1` |
@@ -34,7 +35,7 @@ Two known behaviors have no workaround.
 | --- | --- |
 | Plumbline | Moves the points of a skewed end until that is square. Takes a corner of a closed path that lies less than a micrometer beside the straight line as none, and refuses a closed path with any other such bend in words of its own. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1. After a bend of less than about 0.08° the last end is square to the run before it. A closed path with such a bend is refused with `path-curve-kind`. |
+| Observed at | Kernel 0.2.2. After a bend of less than about 0.08° the last end is square to the run before it. A closed path with such a bend is refused with `path-curve-kind`. |
 | Upstream | [Turn at a slight bend in a sweep](kernel-requests.md#turn-at-a-slight-bend-in-a-sweep) |
 | Code | `squareEnd`, `sweptAlong`, `dropCollinear` |
 | Probe | `register row 2` |
@@ -79,7 +80,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | --- | --- |
 | Plumbline | Takes the outline back and draws the shape in a group of its own. A circle drawn over itself makes no face either: that one is only taken back. |
 | Kind | Kernel design |
-| Observed at | Kernel 0.2.1. The verb succeeds. For a rectangle and a closed line it gives the notice `point-touch`. For a circle, and for an outline that is drawn side by side, it gives none. |
+| Observed at | Kernel 0.2.2. The verb succeeds. For a rectangle and a closed line it gives the notice `point-touch`. For a circle, and for an outline that is drawn side by side, it gives none. |
 | Upstream | By design: see [Not on the list](kernel-requests.md#not-on-the-list). |
 | Code | `drawShape`, `boundsFace`, `ops.closeChainAsGroup`, `tools.line.place` |
 | Probe | `register row 5` |
@@ -93,7 +94,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | --- | --- |
 | Plumbline | Clones the model, erases the rest, then erases the selection from the original. How it erases is [entry 12](#workaround-12-erase-leaves-named-lines-and-takes-things-that-nobody-named). |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1. An erased line leaves no corner on a straight edge, and a copy made with `extract` has one. Pushed, such a face gets two walls where one belongs. Erasing the corner from the copy is no way out: on the outline of a hole, the kernel fills the hole. |
+| Observed at | Kernel 0.2.2. An erased line leaves no corner on a straight edge, and a copy made with `extract` has one. Pushed, such a face gets two walls where one belongs. Erasing the corner from the copy is no way out: on the outline of a hole, the kernel fills the hole. |
 | Upstream | [Extract a face without the corners of other lines](kernel-requests.md#extract-a-face-without-the-corners-of-other-lines). `extract` itself was [another request](kernel-requests.md#copy-faces-and-edges-between-models), which is released. |
 | Code | `isolate`, `groupFrom`, `eraseLoose`, `followMeSolid` |
 | Probe | `register row 6` |
@@ -121,7 +122,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | --- | --- |
 | Plumbline | Gives a copy, an opened model and the solid of Follow Me a history of 400 steps, as a new model has. Keeps its own undo list: at most 48 transactions, and 144 kernel steps per model ([ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md)). Reads each answer of `undo` and `redo`. Runs a replaced operation again when a refused correction has ended the kernel's redo. |
 | Kind | Kernel design |
-| Observed at | Kernel 0.2.1, for a clone and a loaded model that are given no history. |
+| Observed at | Kernel 0.2.2, for a clone and a loaded model that are given no history. |
 | Upstream | [Give a clone or a loaded model a history](kernel-requests.md#give-a-clone-or-a-loaded-model-a-history), released. |
 | Code | `history`, `UNDO_CAP`, `KERNEL_CAP`, `longHistory`, `copyOf`, `Tx`, `trimHistory`, `forgetHistory` |
 | Probe | `register row 8` |
@@ -149,7 +150,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | --- | --- |
 | Plumbline | Applies every other matrix with `transformEntities`, to all faces and loose edges. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1. The refusal is `not-rigid`. `transformEntities` refuses a mirror too. |
+| Observed at | Kernel 0.2.2. The refusal is `not-rigid`. `transformEntities` refuses a mirror too. |
 | Upstream | [Mirror geometry](kernel-requests.md#mirror-geometry) |
 | Code | `bake` |
 | Probe | `register row 10` |
@@ -163,7 +164,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | --- | --- |
 | Plumbline | Erases each point that no line reaches, after every erase and after every push. Explode takes such points out of the group and the model first, and the panel leaves them out, because files of earlier versions hold some. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1, and 0.2.0. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push takes in. Such a point counts as a body that is not closed. |
+| Observed at | Kernel 0.2.0, 0.2.1 and 0.2.2. Two faces that go through each other are erased in one call, and the corner where a side of one met the inside of the other stays. So does the corner of an open shape that a push takes in. Such a point counts as a body that is not closed. |
 | Upstream | [Erase faces that cross without leaving a point](kernel-requests.md#erase-faces-that-cross-without-leaving-a-point), [Push without leaving a point](kernel-requests.md#push-without-leaving-a-point) |
 | Code | `erasePoints`, `eraseWhole`, `ops.push`, `ops.explode`, `shapesOf` |
 | Probe | `register row 11` |
@@ -177,7 +178,7 @@ Its option `position: 'keep'` ended that ([request](kernel-requests.md#sweep-a-p
 | --- | --- |
 | Plumbline | Erases in several calls, in an order in which no line that goes is joined to one that stays, and knows every line again by its place after each call. Curved lines go after the straight ones, and together, because [a wall can go along where some arcs of a circle go before the others](kernel-requests.md#erase-a-line-in-a-face-that-has-an-arc). It names no face that becomes one with a face that stays, and gives the one face the color of the largest of them that does not go with its whole outline, which is the face around a shape. Lines that wait for each other in a ring have no such order: they go in one call, and one of them may be left. |
 | Kind | Gap |
-| Observed at | Kernel 0.2.1, and 0.2.0. While it erases, the kernel makes one face of two, and one line of two in a row, under the id of either. When that id was named, the other goes along, and when it was not, the named one stays. So a window that was deleted with its outline took the wall along, and a group kept lines of the shape beside it. A line where three named faces met stays too, under a new id. |
+| Observed at | Kernel 0.2.0, 0.2.1 and 0.2.2. While it erases, the kernel makes one face of two, and one line of two in a row, under the id of either. When that id was named, the other goes along, and when it was not, the named one stays. So a window that was deleted with its outline took the wall along, and a group kept lines of the shape beside it. A line where three named faces met stays too, under a new id. |
 | Upstream | [Erase every line that is named](kernel-requests.md#erase-every-line-that-is-named), [Erase nothing that is not named](kernel-requests.md#erase-nothing-that-is-not-named) |
 | Code | `toErase`, `takenBack`, `isPiece`, `eraseWhole`, `ops.erase`, `isolate`, `eraseLoose` |
 | Probe | `register row 12` |
@@ -194,7 +195,7 @@ On the kernel's `main` branch at `1304c1c` of 2 January 2027, not yet released, 
 - **2:** every bend between two lines is a corner. The last end comes out square, and a closed path with a slight bend is taken, so the workaround can go.
 - **10:** a verb `mirror` reflects bodies. A stretch still needs `transformEntities`.
 
-What 0.2.1 offers and Plumbline does not use yet:
+What 0.2.2 offers and Plumbline does not use yet:
 
 - **1:** the kernel's guide says to call `offset` with the mode `wall` when the pushed face lies in one plane with its neighbors.
 - **5:** the notice `point-touch` could replace the detection for a rectangle and a closed line (KC-6).
