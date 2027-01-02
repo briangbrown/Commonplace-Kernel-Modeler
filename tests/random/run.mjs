@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { tell } from '../../build/nightly-issue.mjs';
+import { tell } from '../../build/issue.mjs';
 import { generate } from './generate.mjs';
 import { play } from './play.mjs';
 import { shrink } from './shrink.mjs';

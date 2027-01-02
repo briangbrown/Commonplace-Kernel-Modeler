@@ -1,7 +1,7 @@
 // Gives the browser tests that failed to the issue about the nightly run (D005). Only .github/workflows/nightly.yml adds this reporter.
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { tell } from '../../build/nightly-issue.mjs';
+import { tell } from '../../build/issue.mjs';
 
 export default class Nightly {
     onBegin(_config, suite) {

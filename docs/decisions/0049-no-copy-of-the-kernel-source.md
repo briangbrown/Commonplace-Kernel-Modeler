@@ -30,4 +30,4 @@ This record changes what D003 says about a mirror.
 
 ## In the code
 
-- Not yet built: the early warning (D003-10).
+- The early warning: `.github/workflows/early-warning.yml`, `build/early-warning.mjs` and `build/early-warning-issue.mjs`.

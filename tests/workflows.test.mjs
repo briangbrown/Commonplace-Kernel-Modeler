@@ -19,7 +19,11 @@ const WRITERS = {
     'release/move': 'contents', // moves the branch of the live site
     'pictures/save': 'contents', // saves reference pictures on the branch it was started on
     'nightly/tell': 'issues', // opens one issue about a night that failed, or adds to it
+    'early-warning/tell': 'issues', // keeps one issue about the kernel's newest code
 };
+
+/** What a workflow says before its jobs, and for all of them. */
+const headOf = (workflow) => read(workflow).split(/^jobs:\n/m)[0];
 
 /** The jobs of a workflow, each as its text. */
 const jobsOf = (workflow) =>
@@ -48,7 +52,8 @@ test('only the jobs named here may write, and they run no package', () => {
 
 test('every other job may only read, and no workflow uses a secret', () => {
     for (const workflow of WORKFLOWS) {
-        assert.match(read(workflow), /^permissions:\n {2}contents: read$/m, workflow);
+        // what stands before the jobs holds for each of them, so it may give no other right
+        assert.match(headOf(workflow), /^permissions:\n {2}contents: read\n(?! )/m, workflow);
         assert.doesNotMatch(read(workflow), /secrets\./, workflow);
     }
     for (const { id, text, writes } of JOBS) {
@@ -114,6 +119,24 @@ test('every job of the nightly run is told of when it fails, with the report of 
         );
         assert.match(text, /^ {6}- id: play$/m, name);
     }
+});
+
+test('the job that runs code of the kernel that nobody has read gets no right, no token and no cache', () => {
+    const { try: untrusted, tell, ...others } = jobsOf('early-warning'),
+        times = (text, what) => text.split(what).length - 1;
+    assert.deepEqual(Object.keys(others), []);
+    assert.match(untrusted, /^ {10}repository: commonplace-technologies\/kernel$/m);
+    assert.equal(times(untrusted, 'uses: actions/checkout@'), 2);
+    assert.equal(times(untrusted, /^ {10}persist-credentials: false$/m), 2);
+    assert.doesNotMatch(untrusted, /permissions:|token|secrets|persist-credentials: true/i);
+    // what is set for all jobs reaches this one, and that event gives the code of a pull request the rights of main
+    assert.doesNotMatch(headOf('early-warning'), /^env:|token|pull_request_target/im);
+    // a cache that a run on main saves is used by every later run
+    assert.doesNotMatch(read('early-warning'), /^ *cache\b|actions\/cache|upload-artifact/m);
+    for (const job of [untrusted, tell])
+        assert.equal(times(job, /^ {10}package-manager-cache: false$/m), times(job, 'uses: actions/setup-node@'));
+    assert.doesNotMatch(tell, /commonplace-technologies/);
+    assert.match(tell, /^ {4}if: github\.ref == 'refs\/heads\/main'$/m);
 });
 
 test('the gate needs every other job of its run but the coverage report, which blocks nothing', () => {

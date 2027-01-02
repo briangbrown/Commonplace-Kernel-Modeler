@@ -1,0 +1,80 @@
+# Every week: our contract suite and our kernel requests on the newest code of the kernel, which no release holds yet.
+# It gates nothing, and keeps one issue up to date (D003). A pull request that changes it tries it, and tells no one.
+name: Early warning
+
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/early-warning.yml
+      - build/early-warning.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: early-warning-${{ github.ref }}
+
+jobs:
+  # This job runs code that nobody here has read. So it has no secret and no token, neither checkout keeps its credentials, and
+  # it stores no cache: one that is saved on main is used by later runs. Code that took over the machine could still save one.
+  try:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      report: ${{ steps.play.outputs.report }}
+      found: ${{ steps.play.outputs.found }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci
+      # Its default branch and no fixed commit, on purpose: the newest code is what this run is about. The report names the commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: commonplace-technologies/kernel
+          path: kernel-main
+          fetch-depth: 1
+          persist-credentials: false
+      # A build that fails is a report too. With `shell: bash`, the step fails with the build, and not with `tee`.
+      - id: build
+        continue-on-error: true
+        timeout-minutes: 20
+        shell: bash
+        working-directory: kernel-main
+        run: |
+          { npm ci --ignore-scripts && npm run build:kernel; } 2>&1 | tee ../kernel-build.log
+      - id: play
+        env:
+          BUILT: ${{ steps.build.outcome }}
+        run: node build/early-warning.mjs kernel-main kernel-build.log
+
+  # The only job that may write. It runs no code but ours, and installs nothing.
+  tell:
+    if: github.ref == 'refs/heads/main'
+    needs: [try]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Open the issue, or replace its text
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.try.outputs.report }}
+          FOUND: ${{ needs.try.outputs.found }}
+        run: node build/early-warning-issue.mjs

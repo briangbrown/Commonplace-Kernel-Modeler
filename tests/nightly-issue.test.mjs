@@ -1,54 +1,16 @@
 // The nightly run tells of a failure in one issue (D005). A small server stands in for GitHub here.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { tell } from '../build/nightly-issue.mjs';
+import { tell } from '../build/issue.mjs';
+import { BOT, runOnGitHub } from './on-github.mjs';
 import Nightly from './scenarios/nightly.mjs';
 
-const SCRIPT = path.join(import.meta.dirname, '../build/nightly-issue.mjs');
-const TITLE = 'The nightly run failed',
-    BOT = { login: 'github-actions[bot]' };
+const TITLE = 'The nightly run failed';
 
-/** Runs the script on what the jobs before it answered. Answers what it printed and what it wrote. */
-async function run(t, needs, issues = []) {
-    const written = [];
-    const server = http.createServer(async (request, response) => {
-        let body = '';
-        for await (const part of request) body += part;
-        const url = new URL(request.url, 'http://github');
-        assert.equal(request.headers.authorization, 'Bearer a-token');
-        const page = Number(url.searchParams.get('page'));
-        if (body && JSON.parse(body).body.length > 65_536) response.statusCode = 422; // as GitHub answers
-        if (request.method === 'POST') written.push({ to: url.pathname, ...JSON.parse(body) });
-        response.setHeader('content-type', 'application/json');
-        response.end(JSON.stringify(page ? issues.slice((page - 1) * 100, page * 100) : { number: 501 }));
-    });
-    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
-    t.after(() => server.close());
-    const address = /** @type {{ port: number }} */ (server.address());
-    const env = {
-        GITHUB_API_URL: `http://127.0.0.1:${address.port}`,
-        GITHUB_SERVER_URL: 'https://github.example',
-        GITHUB_REPOSITORY: 'owner/name',
-        GITHUB_RUN_ID: '42',
-        GITHUB_SHA: 'abc123',
-        GITHUB_TOKEN: 'a-token',
-        NEEDS: JSON.stringify(needs),
-    };
-    const child = spawn(process.execPath, [SCRIPT], { env });
-    let printed = '';
-    for (const stream of [child.stdout, child.stderr])
-        stream.on('data', (d) => {
-            printed += d;
-        });
-    const status = await new Promise((done) => child.on('close', done));
-    assert.equal(status, 0, printed);
-    return { printed: printed.trim(), written };
-}
+const run = (t, needs, issues) => runOnGitHub(t, 'nightly-issue.mjs', { NEEDS: JSON.stringify(needs) }, issues);
 
 const HOSTILE = '`seed` 7 fails\n````\n$(touch /tmp/x) "; exit #\n<b>bold</b>';
 const failing = {
@@ -118,8 +80,8 @@ test('a later failure adds a comment to the issue that is open', async (t) => {
     const { printed, written } = await run(t, failing, issues);
     assert.equal(printed, 'Added to issue 77.');
     assert.deepEqual(
-        written.map((w) => [w.to, w.title]),
-        [['/repos/owner/name/issues/77/comments', undefined]],
+        written.map((w) => [w.how, w.to, w.title]),
+        [['POST', '/repos/owner/name/issues/77/comments', undefined]],
     );
     assert.match(written[0].body, /seed/);
 });
