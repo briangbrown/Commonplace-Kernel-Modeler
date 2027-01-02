@@ -30,30 +30,33 @@ The numbers under Register are entries of the [workaround register](kernel-worka
 | [Sweep along an upright arc](#sweep-along-an-upright-arc) | Built upstream | [1789](https://github.com/commonplace-technologies/kernel/issues/1789) | None | [`sweep-upright-arc`](../../tests/kernel-requests/sweep-upright-arc.mjs) |
 | [Copy faces and edges between models](#copy-faces-and-edges-between-models) | Released | [1555](https://github.com/commonplace-technologies/kernel/issues/1555) | 6 | [`copy-between-models`](../../tests/kernel-requests/copy-between-models.mjs) |
 | [Extract a face without the corners of other lines](#extract-a-face-without-the-corners-of-other-lines) | Open upstream | [1797](https://github.com/commonplace-technologies/kernel/issues/1797) | 6 | [`extract-keeps-corner`](../../tests/kernel-requests/extract-keeps-corner.mjs) |
-| [Erase faces that cross without leaving a point](#erase-faces-that-cross-without-leaving-a-point) | Open upstream | [1794](https://github.com/commonplace-technologies/kernel/issues/1794) | 11 | [`erase-leaves-point`](../../tests/kernel-requests/erase-leaves-point.mjs) |
+| [Erase faces that cross without leaving a point](#erase-faces-that-cross-without-leaving-a-point) | Built upstream | [1794](https://github.com/commonplace-technologies/kernel/issues/1794) | 11 | [`erase-leaves-point`](../../tests/kernel-requests/erase-leaves-point.mjs) |
 | [Push without leaving a point](#push-without-leaving-a-point) | Ready to file | None known | 11 | [`push-leaves-point`](../../tests/kernel-requests/push-leaves-point.mjs) |
 | [Erase every line that is named](#erase-every-line-that-is-named) | Ready to file | None known | 12 | [`erase-keeps-line`](../../tests/kernel-requests/erase-keeps-line.mjs) |
 | [Erase nothing that is not named](#erase-nothing-that-is-not-named) | Ready to file | None known | 12 | [`erase-takes-more`](../../tests/kernel-requests/erase-takes-more.mjs) |
 | [Erase a line in a face that has an arc](#erase-a-line-in-a-face-that-has-an-arc) | Ready to file | None known | None | [`erase-takes-arched-face`](../../tests/kernel-requests/erase-takes-arched-face.mjs) |
 | [Set the color of a face](#set-the-color-of-a-face) | Released | [1559](https://github.com/commonplace-technologies/kernel/issues/1559) | 7 | [`face-color`](../../tests/kernel-requests/face-color.mjs) |
 | [Mirror geometry](#mirror-geometry) | Not asked for | None known | 10 | [`mirror`](../../tests/kernel-requests/mirror.mjs) |
-| [Release old display records](#release-old-display-records) | Open upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
-| [Never issue an id twice](#never-issue-an-id-twice) | Open upstream | [1796](https://github.com/commonplace-technologies/kernel/issues/1796) | None | [`writer-named-again`](../../tests/kernel-requests/writer-named-again.mjs) |
+| [Release old display records](#release-old-display-records) | Built upstream | [1792](https://github.com/commonplace-technologies/kernel/issues/1792) | None | [`display-records`](../../tests/kernel-requests/display-records.mjs) |
+| [Never issue an id twice](#never-issue-an-id-twice) | Built upstream | [1796](https://github.com/commonplace-technologies/kernel/issues/1796) | None | [`writer-named-again`](../../tests/kernel-requests/writer-named-again.mjs) |
 | [Give a clone or a loaded model a history](#give-a-clone-or-a-loaded-model-a-history) | Released | [1556](https://github.com/commonplace-technologies/kernel/issues/1556) | 8 | [`shared-history`](../../tests/kernel-requests/shared-history.mjs) |
+| [Put changed records into an open model](#put-changed-records-into-an-open-model) | Ready to file | None known | None | [`changes-into-model`](../../tests/kernel-requests/changes-into-model.mjs) |
 | [Values of a refusal as numbers](#values-of-a-refusal-as-numbers) | Built upstream | [1799](https://github.com/commonplace-technologies/kernel/issues/1799) | None | [`refusal-values`](../../tests/kernel-requests/refusal-values.mjs) |
 | [A refusal writes nothing to the console](#a-refusal-writes-nothing-to-the-console) | Released | [1553](https://github.com/commonplace-technologies/kernel/issues/1553) | None | [`refusal-console`](../../tests/kernel-requests/refusal-console.mjs) |
 | [Lineage for corners and healed edges](#lineage-for-corners-and-healed-edges) | Open upstream | [1800](https://github.com/commonplace-technologies/kernel/issues/1800) | None | [`lineage-gaps`](../../tests/kernel-requests/lineage-gaps.mjs) |
+| [Name the face that an inset divided](#name-the-face-that-an-inset-divided) | Ready to file | None known | None | [`inset-lineage`](../../tests/kernel-requests/inset-lineage.mjs) |
 | [Cut a model with a plane](#cut-a-model-with-a-plane) | Built upstream | [1699](https://github.com/commonplace-technologies/kernel/pull/1699) | None | [`section`](../../tests/kernel-requests/section.mjs) |
 | [The kernel's version at run time](#the-kernels-version-at-run-time) | Built upstream | [1801](https://github.com/commonplace-technologies/kernel/issues/1801) | None | [`kernel-version`](../../tests/kernel-requests/kernel-version.mjs) |
-| [A dry run in every tool of the MCP server](#a-dry-run-in-every-tool-of-the-mcp-server) | Open upstream | [1793](https://github.com/commonplace-technologies/kernel/issues/1793) | None | [`mcp-dry-run`](../../tests/kernel-requests/mcp-dry-run.mjs) |
-| [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Open upstream | [1798](https://github.com/commonplace-technologies/kernel/issues/1798) | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
-| [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Open upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
+| [A dry run in every tool of the MCP server](#a-dry-run-in-every-tool-of-the-mcp-server) | Built upstream | [1793](https://github.com/commonplace-technologies/kernel/issues/1793) | None | [`mcp-dry-run`](../../tests/kernel-requests/mcp-dry-run.mjs) |
+| [A canceled call that waits is not run](#a-canceled-call-that-waits-is-not-run) | Built upstream | [1798](https://github.com/commonplace-technologies/kernel/issues/1798) | None | [`mcp-cancel`](../../tests/kernel-requests/mcp-cancel.mjs) |
+| [Undo keeps a line that hangs into an opening](#undo-keeps-a-line-that-hangs-into-an-opening) | Built upstream | [1795](https://github.com/commonplace-technologies/kernel/issues/1795) | None | [`undo-hanging-line`](../../tests/kernel-requests/undo-hanging-line.mjs) |
+| [Save and load as typed arrays](#save-and-load-as-typed-arrays) | Ready to file | None known | None | [`save-as-arrays`](../../tests/kernel-requests/save-as-arrays.mjs) |
 
-Twenty-three of the 25 cases were run on 0.2.2: the six marked Released are closed, and the other 17 are open.
+Twenty-six of the 28 cases were run on 0.2.2: the six marked Released are closed, and the other 20 are open.
 The two of the MCP server were run by hand, with its release 0.2.2 on kernel 0.2.2, and are open.
 
-All 25 were also run by hand on the kernel's `main` branch at `1304c1c` of 2 January 2027.
-Six of the 19 that are open here are closed there: the five marked Built upstream, and the one for mirroring.
+All 28 were also run by hand on the kernel's `main` branch at `4477f27` of 2 January 2027.
+Twelve of the 22 that are open here are closed there: the eleven marked Built upstream, and the one for mirroring.
 
 The issue numbers from 1789 on come from the owner, who filed those requests on 1 January 2027, and the others from upstream commit messages.
 **Not verified:** the upstream issues themselves, which were not read here.
@@ -113,6 +116,7 @@ Erasing two faces that go through each other must leave nothing.
 Today one point stays, where a side of one met the inside of the other.
 Nobody sees it, but it counts as a body that is not closed, so a closed box beside it was no solid to Plumbline, and Explode refused it.
 Erasing the lines one after another leaves no such point.
+On `main` none stays. No release has it yet.
 
 ### Push without leaving a point
 
@@ -162,16 +166,25 @@ There is nothing to ask for: `main` at `e18df2a` of 1 January 2027 has a verb `m
 After a push, each frame keeps the one before it, so a long session uses more and more memory (PERF-16).
 No public call releases them, so Plumbline does nothing.
 [D007](../designs/D007-performance.md) will suggest a reload.
+On `main` an older frame goes once a newer one is drawn. No release has it yet.
 
 ### Never issue an id twice
 
 Returning to an earlier writer replaces existing faces without a word (COLLAB-6).
 Plumbline never names a writer today, and [D003](../designs/D003-kernel-boundary.md)'s adapter will refuse a repeated one.
+On `main` a writer that is named again goes on counting. No release has it yet.
 
 ### Give a clone or a loaded model a history
 
 After every reload the undo depth fell from 400 kernel steps to 50 (ARCH-10).
 `clone` and `loadModel` take a history now, and Plumbline gives both one of 400 steps.
+
+### Put changed records into an open model
+
+[D034](../designs/D034-history.md) keeps every edit as the records it changed, so that undo reaches past a saved file.
+To go back, Plumbline must load the whole definition anew, and the kernel fills every face with triangles again.
+With 2,400 faces that took about 250 ms in a trial, against 59 ms by the kernel's own undo.
+[D033](../designs/D033-realtime-collaboration.md) needs the same for the edits of other people.
 
 ### Values of a refusal as numbers
 
@@ -189,6 +202,13 @@ A refused `offset` writes nothing there now.
 Dimensions and notes will follow edges and corners.
 [D010](../designs/D010-document-model.md) resolves both by id alone, so a healed edge loses what was attached to it.
 
+### Name the face that an inset divided
+
+A note or a comment on a face must stay with it when somebody offsets the outline.
+A line across a face names the face it divided, and an inset names none.
+Plumbline carries the color over by itself, because it knows which face it offset.
+Two saved versions that are compared or merged ([D032](../designs/D032-sharing-history.md)) do not say that.
+
 ### Cut a model with a plane
 
 Plans and sections need exact outlines (KA-10).
@@ -205,11 +225,13 @@ On `main` the kernel exports it as `KERNEL_VERSION`. No release has it yet.
 
 Three tools ignore `dryRun` and make the edit (KB-7).
 Plumbline does not use the server, and [D031](../designs/D031-agents.md) makes a dry run work for every command of its own.
+On `main` every edit of the server takes `dryRun`. No release has it yet.
 
 ### A canceled call that waits is not run
 
 The server reads a cancel only after the calls sent before it (KB-10).
 The kernel's documentation says that a running call is not stopped. It does not mention a waiting one.
+On `main` a canceled call that waits is dropped. No release has it yet.
 
 ### Undo keeps a line that hangs into an opening
 
@@ -217,6 +239,13 @@ A rectangle that is drawn partly over a window leaves two sides in the open air,
 After any later edit, undo takes that side out of the outline and counts it as a wire.
 The shape, the counts and the volume stay the same, so nobody sees it.
 The [random edits](testing.md#random-edits) found it, and leave this difference out after undo and redo.
+On `main` the outline stays. No release has it yet.
+
+### Save and load as typed arrays
+
+Large buildings must open and save fast, and [D011](../designs/D011-file-format.md) stores tables of numbers instead of text.
+The kernel takes and gives one plain object for each corner, half-edge and face, so Plumbline makes millions of them on both ways.
+A trial patch of the kernel loaded 103,394 faces in 0.84 s instead of 2.7 s, and saved them in 0.30 s instead of 1.2 s.
 
 ## Not on the list
 
