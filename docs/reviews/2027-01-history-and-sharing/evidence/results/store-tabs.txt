@@ -1,0 +1,48 @@
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":71,"refused":129},{"kept":130,"refused":70}] afterwards {"head":201,"rows":201,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":123,"refused":77},{"kept":79,"refused":121}] afterwards {"head":202,"rows":202,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":60,"refused":140},{"kept":142,"refused":58}] afterwards {"head":202,"rows":202,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":75,"refused":125},{"kept":126,"refused":74}] afterwards {"head":201,"rows":201,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":72,"refused":128},{"kept":130,"refused":70}] afterwards {"head":202,"rows":202,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":false}
+head checked in the same transaction [{"kept":168,"refused":32},{"kept":34,"refused":166}] afterwards {"head":202,"rows":202,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":139,"refused":61},{"kept":65,"refused":135}] afterwards {"head":204,"rows":204,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":151,"refused":49},{"kept":50,"refused":150}] afterwards {"head":201,"rows":201,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":164,"refused":36},{"kept":37,"refused":163}] afterwards {"head":201,"rows":201,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":false}
+head checked in the same transaction [{"kept":7,"refused":193},{"kept":196,"refused":4}] afterwards {"head":203,"rows":203,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":true}
+head checked in the same transaction [{"kept":101,"refused":99},{"kept":100,"refused":100}] afterwards {"head":201,"rows":201,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true
+no check [{"kept":200,"refused":0},{"kept":200,"refused":0}] afterwards {"head":200,"rows":200,"whole":false}
+head checked in the same transaction [{"kept":85,"refused":115},{"kept":115,"refused":85}] afterwards {"head":200,"rows":200,"whole":true}
+Web Lock: first tab true second tab false
+after the first tab is closed, second tab true

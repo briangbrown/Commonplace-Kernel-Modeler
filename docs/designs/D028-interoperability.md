@@ -146,7 +146,7 @@ interface ReferenceData {
   source: { format: string; file: string; part?: string }   // the file's name without its folder; page or area
 }
 // Assets. picture:  PNG or JPEG, encoded afresh by Host.images, which drops hidden data.
-//         linework: JSON of lines, arcs, ellipses, splines and texts with their layers, in meters.
+//         linework: lines, arcs, ellipses, splines and texts with their layers, in meters, as tables in D011's encoding.
 //         mesh:     glTF binary with triangles, sharp edges as lines, and per part a name, class, id and level.
 
 { type: "addReference", parent, matrix, name, data }             // an asset is held by the core until a command names it

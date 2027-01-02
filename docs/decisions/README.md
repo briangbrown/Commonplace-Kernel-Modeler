@@ -39,7 +39,7 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0024](0024-typescript-sources-and-a-two-stage-build.md) | The sources are TypeScript with erasable syntax, schemas use the library already shipped, and the build has two stages | Accepted | 2027-01-01 |
 | [ADR-0025](0025-layers-and-a-core-of-plain-data.md) | One package in layers that our own check holds, with a core that exchanges plain data at one entry | Accepted | 2027-01-01 |
 | [ADR-0026](0026-transactions-taken-back-call-by-call.md) | An edit is a transaction on one queue, taken back call by call if refused, and every change gives one event | Accepted | 2027-01-01 |
-| [ADR-0027](0027-undo-by-kernel-history-then-stored-versions.md) | Undo takes back an actor's own newest step, by kernel history, then stored versions, or ends visibly | Accepted | 2027-01-01 |
+| [ADR-0027](0027-undo-by-kernel-history-then-stored-versions.md) | Undo takes back an actor's own newest step, by kernel history, then stored versions, or ends visibly | Superseded by [ADR-0047](0047-undo-follows-stored-changes.md) | 2027-01-01 |
 | [ADR-0028](0028-messages-travel-as-codes.md) | Messages travel as codes, get their text where they are shown, and never leave on a timer | Accepted | 2027-01-01 |
 | [ADR-0029](0029-drawing-never-undoes-an-edit.md) | A failure to draw never undoes an edit, and a start that failed is followed by a safe one | Accepted | 2027-01-01 |
 | [ADR-0030](0030-self-crossing-transform-refused.md) | A transform that pushes a solid through itself is refused | Accepted | 2027-01-01 |
@@ -58,6 +58,10 @@ The record stays in force until that design is accepted and a later record says 
 | [ADR-0043](0043-a-stretched-copy-is-edited-as-it-looks.md) | A stretched copy is edited as it looks, and only Make Unique separates a copy | Accepted | 2027-01-01 |
 | [ADR-0044](0044-ids-are-a-session-name-and-a-count.md) | Ids are the session's random name and a count | Accepted | 2027-01-01 |
 | [ADR-0045](0045-the-largest-face-decides.md) | Where faces merge, the largest decides what the new one carries | Accepted | 2027-01-01 |
+| [ADR-0046](0046-undo-goes-back-past-the-opening.md) | Undo goes back past the opening of a model, and stops there once | Accepted | 2027-01-02 |
+| [ADR-0047](0047-undo-follows-stored-changes.md) | Undo follows stored changes, and the kernel's own undo is a checked shortcut | Accepted | 2027-01-02 |
+| [ADR-0048](0048-the-web-address-may-change.md) | The web address may change, so no design may depend on it | Accepted | 2027-01-02 |
+| [ADR-0049](0049-no-copy-of-the-kernel-source.md) | Plumbline keeps no copy of the kernel's source | Accepted | 2027-01-02 |
 
 ## Adding a record
 

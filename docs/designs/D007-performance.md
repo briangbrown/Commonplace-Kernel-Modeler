@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Area | Foundations |
 | Phase | 1 to 3 |
-| Depends on | D002, D003, D004, D005, D006, D009, D010, D011 |
+| Depends on | D002, D003, D004, D005, D006, D009, D010, D011, D012, D034 |
 | Addresses | 2026-12 review: KA-3, PERF-3, PERF-4, ARCH-12, BUG-15, COLLAB-9, KA-8, KA-9, KA-13, PERF-5, PERF-6, PERF-7, PERF-8, PERF-9, PERF-11, PERF-14, PERF-16, KA-17, KC-5, PERF-12, PERF-15, PERF-13 |
 | Tracking issue | [#12](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/12) |
 
@@ -23,9 +23,8 @@ Counts and sizes gate merges, and times gate releases.
 - **Previews block.** A Push/Pull drag runs kernel dry runs and rebuilds the part's display each time (PERF-3, KA-3).
 - **Pointer moves scan everything**: `infer`, `edgesNear` and `pickWorld` test every point, edge and face (PERF-4, KA-9).
 - **Drawing ignores sharing** (PERF-9), and buffers of deleted groups are never released (BUG-15, PERF-7).
-- **The kernel sets limits** that nothing states (PERF-5, PERF-14, PERF-15, PERF-16, KA-13, KA-17, KC-5).
+- **Kernel limits** that nothing states (PERF-5, PERF-14, PERF-15, PERF-16, KA-13, KA-17, KC-5).
 - **A first visit** loads 4.69 MB and builds the sample (PERF-11, PERF-12).
-- **CI measures nothing.**
 
 ## Goals
 
@@ -36,12 +35,11 @@ Counts and sizes gate merges, and times gate releases.
 
 ## Non-goals
 
-- Save, load and autosave timing: [D012](D012-storage.md). File size, and the open and save budgets: [D011](D011-file-format.md).
+- The budgets for a file's size, opening and saving: [D011](D011-file-format.md#opening-in-three-steps). Those for making and storing a step: [D012](D012-storage.md#budgets).
 - The read model's content: [D003](D003-kernel-boundary.md). The queue, and previews per drag: [D004](D004-command-model.md).
 - How previews, highlights and shadows look: [D024](D024-visual-design-rendering.md). Stand-ins for new tools: [D015](D015-modeling-tools.md).
 - The format table and its loaders (IO-2): [D028](D028-interoperability.md).
 - Removing unused definitions (ARCH-24): D010-5. Kernel history depth (KA-15): D004-5.
-- Simplified display of distant parts, unless measured to be needed.
 
 ## Design
 
@@ -63,10 +61,8 @@ const RECIPE_1 = {
 }
 ```
 
-Assumption: a definition has 100 faces on average.
-
 Budgets are upper limits.
-Times are warm medians on CI's runner, and the longest task is the worst run's.
+Times are warm medians on CI's runner; the longest task is the worst run's.
 "Today" was measured at 6,000 faces or 1,000 groups, or as stated.
 
 | Budget | House | Building | Today |
@@ -76,10 +72,11 @@ Times are warm medians on CI's runner, and the longest task is the worst run's.
 | Orbit frame, script time | 6 ms | 12 ms | 12 to 28 ms (PERF-9) |
 | Draw calls a frame | 500 | 2,000 | 4,003 (PERF-9) |
 | Frames a second on the reference device, at least | 60 | 30 | Not measured |
-| Transition, outside the kernel's calls | 10 ms | 20 ms | 75 ms (PERF-8) |
+| Transition, outside the kernel's calls and the making of its step (D012) | 10 ms | 20 ms | 75 ms (PERF-8) |
 | Commit to drawn, in a 2,400-face definition | 200 ms | 200 ms | Kernel alone 135 ms (KA-3) |
 | Exact preview, from the request | 400 ms | 400 ms | 233 to 341 ms at 2,400 faces (KA report) |
-| Undo or redo, each of 8 in a row | 100 ms | 200 ms | 230 to 370 ms (PERF-14) |
+| Undo or redo by the kernel, each of 8 in a row | 100 ms | 200 ms | 230 to 370 ms (PERF-14) |
+| Undo or redo from stored steps ([D034](D034-history.md)), at 500 and at 2,400 faces | 100 and 400 ms | The same | 84 and 308 ms at most ([study](../reviews/2027-01-history-and-sharing/README.md)) |
 | Heap growth per edit, history full | 16 KB | 16 KB | 122 to 130 KB (PERF-16) |
 | Heap after open and 500 edits | 250 MB | 750 MB | 53 MB before the edits (PERF report) |
 | Ready, first visit, with the sample | 400 ms | None | 902 ms (PERF-11) |
@@ -87,7 +84,7 @@ Times are warm medians on CI's runner, and the longest task is the worst run's.
 
 First use of an operation may take three times its budget (PERF-15).
 The House model is the supported size (KC-5).
-D007-1 may correct any budget once, D011's and D012's included.
+D007-1 may correct any budget once, D011's, D012's and D034's included.
 
 ### The benchmark
 
@@ -159,7 +156,6 @@ flowchart LR
 ### Picking and snapping
 
 **Decision: each definition has bounding-volume trees in its own coordinates, shared by its instances, and a parent's tree holds its child instances as boxes.**
-A tree nests boxes in boxes, and a query skips those its ray misses.
 
 ```ts
 // client/view: built from read models. The trees find candidates in the display geometry; the exact point
@@ -202,7 +198,7 @@ Not verified: rotated, scaled and nested instances, snaps to edges, and a browse
 ### Idle work
 
 **Decision: whole-model work never runs before a frame: it waits for idle time, and the next transition cancels what has not started.**
-This covers panel values such as volume (PERF-8, replacing D001-12's fix), tree rebuilds, and [D009](D009-errors-recovery.md)'s health check after a commit the kernel marks `postcondition-skipped` (KC-5).
+This covers panel values such as volume (PERF-8), tree rebuilds, and [D009](D009-errors-recovery.md)'s health check after a commit the kernel marks `postcondition-skipped` (KC-5).
 Not verified: which engines report idle time. Elsewhere a timer stands in.
 
 ### Drawing
@@ -226,17 +222,17 @@ The on-page core stays behind a flag for one more release.
 
 ### Memory and history
 
-**Decision: memory has a budget, a long-session case, and a byte cap on history.**
-History counts against the heap budget (PERF-13): D007-6 measures the bytes an undo step holds, then sets D004's `UNDO_STEPS` and the cap.
-At the cap the oldest steps go, with D004's `history.shortened` notice.
-A new tessellation object did not stop the kernel's leak (PERF-16, measured).
-The growth row stops no release until upstream fixes it (D003's request).
+**Decision: memory has a budget, a long-session case, and a byte cap on the steps it holds.**
+Every step is also in storage (D034), so the cap ends no undo: beyond it, steps are read back.
+What stays in memory counts against the heap budget (PERF-13), with the last saved form of each definition in work, 9 MB at 2,400 faces (D034).
+D007-6 measures what a step holds, then sets D004's `UNDO_STEPS` and the cap.
+The growth row stops no release until upstream fixes the kernel's leak (PERF-16).
 
 ### Start-up and size
 
 **Decision: the sample ships as a committed file, the shell paints before the kernel loads, and only what the first edit needs loads up front.**
 
-- The sample is a saved document, read by D011's strict reader. Ids differ per run, so it is committed to keep builds identical (D006).
+- The sample is a saved document, read by D011's strict reader. Its display parts show it before the kernel is ready (D011-10). Ids differ per run, so it is committed to keep builds identical (D006).
 - Help, the console, importers and exporters load on demand, except STEP, which stays in the kernel's file (D002).
 - D007-10 trials the kernel's `/core` entry, which loads parts on demand, with a bundler that suits it, and adopts it if 1 MB, uncompressed, leaves the up-front load (PERF-12). Not verified.
 - D006's smoke test checks that scripts are served compressed (PERF-11).
@@ -267,11 +263,11 @@ The growth row stops no release until upstream fixes it (D003's request).
 
 | Concern | Effect |
 | --- | --- |
-| File format | None. The sample becomes a saved file. |
+| File format | None. |
 | Performance | This design. |
 | Security and privacy | `stats()` returns counts only. The worker does not replace [D008](D008-security-privacy.md)'s isolation. |
 | Accessibility | A stand-in must not rely on color alone (D024). [D025](D025-accessibility-i18n.md) announces a busy core from D004's `activity` event. |
-| Help and documentation | The limitations register gains the supported size. The [glossary](../glossary.md) gains stand-in and recipe. |
+| Help and documentation | The limitations register gains the supported size. |
 | Tests | The benchmark, and index answers compared with a full scan. |
 | Kernel | All experimental, stable by 2027-Q2. Frames with `reemittedFaces` and `reemittedEdges` (2,400 faces, this design): else a definition's read model is rebuilt. `dryRun` (6,000 faces, PERF report): else stand-ins. `postcondition-skipped` (never seen): else no check. `loadKernel` in a worker (2,400 faces, three engines, D003-5): else the core stays on the page. `/core` (not built here): else the main entry. |
 
@@ -280,7 +276,6 @@ The growth row stops no release until upstream fixes it (D003's request).
 | Risk | Response |
 | --- | --- |
 | A real GPU behaves unlike PERF-9's software rendering. | A hand run on the reference device before D007-9 and each release. |
-| Curves cost more: 20 cylinders raised a frame from 1.5 to 14 ms (D003). | The recipe includes them. |
 | A running dry run delays the commit that follows it. | The stand-in stays until the commit is drawn. |
 | Upstream does not fix the leak. | A notice suggests a reload when the estimated leak reaches a quarter of the heap budget. |
 
@@ -293,11 +288,11 @@ The growth row stops no release until upstream fixes it (D003's request).
 | D007-3 | View state per definition, patched and released | 1 | M | D007-2, D004-4, D003-8, D002-8 | Moving one of 1,000 instances writes no display buffer, a seeded full rebuild fails the gate, and 60 cycles of deleting a group, and of New and Open, end at the starting buffer count. |
 | D007-4 | Spatial index, rebuilt at idle; picking and inference read it | 2 | M | D007-3 | On both models 1,000 seeded picks and snaps equal a full scan, and the pointer cases meet budget at House. |
 | D007-5 | The worker decision, and the move if all hold | 2 | L | D003-5, D004-8, D006-7, D007-2 | The criteria table has three engines' results; if all hold, the suite passes with the core in a worker. |
-| D007-6 | Long-session case; history measured and capped | 2 | S | D004-10, D007-2 | `UNDO_STEPS` and the cap cite the report's heap per undo step, and a history over the cap ends with the notice. |
+| D007-6 | Long-session case; the steps in memory measured and capped | 2 | S | D034-2, D007-2 | `UNDO_STEPS` and the cap cite the report's heap per step, and Undo goes on past the cap from stored steps. |
 | D007-7 | Preview pipeline: stand-ins and exact overlays | 3 | L | D004-6, D007-3, D007-5 | A push drag in a 2,400-face definition meets goal 3, and the exact preview equals the committed display. |
 | D007-8 | Idle work; the large-definition and reload notices | 3 | M | D007-4, D007-6, D009-4, D009-8 | No transition case starts a whole-model query before its frame, and each notice shows once. |
 | D007-9 | Drawing: instancing, shadows on change, culling | 3 | L | D007-3, D010-6 | At House a frame in the Shaded style makes at most 500 draw calls, and an orbit redraws no shadow. |
-| D007-10 | Start-up: sample file, shell first, on-demand loading, `/core` trial | 3 | M | D004-8, D011-8, D006-5, D007-2 | The sample is ready within 120 ms of an empty start, the up-front load is within budget, and an uncompressed script fails the smoke test. |
+| D007-10 | Start-up: sample file, shell first, on-demand loading, `/core` trial | 3 | M | D004-8, D011-10, D006-5, D007-2 | The sample is ready within 120 ms of an empty start, the up-front load is within budget, and an uncompressed script fails the smoke test. |
 | D007-11 | Release gate and the supported size | 3 | S | D006-5, D027-5, D007-7, D007-8, D007-9, D007-10 | A commit that misses a House budget cannot be released, and the limitations register states the supported size. |
 
 ## Open questions

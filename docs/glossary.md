@@ -63,13 +63,19 @@ The last column names the document that defines the term in full.
 | Entity reference | An entity named by definition id, entity id and the definition version it was read at, plus an instance path where placement matters. | [D010](designs/D010-document-model.md) |
 | Lineage | The kernel's report of what each touched face and edge became after an edit. | [D010](designs/D010-document-model.md) |
 | Anchor | A document object's hold on the model: an entity reference and a point, brought up to date after each commit. | [D010](designs/D010-document-model.md) |
-| Definition version | A label a definition receives at each commit that changes it. Undo returns it to the earlier label. | [D010](designs/D010-document-model.md) |
+| Definition version | A label a definition receives at each commit that changes it. Undo returns it to the earlier label, with equal records. | [D010](designs/D010-document-model.md) |
 | Document version | One version of each definition, plus the instances, document objects and settings. | [D010](designs/D010-document-model.md) |
-| Common version | The newest document version that two copies of a document both grew from. | [D032](designs/D032-sharing-history.md) |
+| Common version | The newest document version that two copies, or a draft and its document, both grew from. | [D032](designs/D032-sharing-history.md) |
 | Revision | An issued change to a drawing, shown in its title block. Used for nothing else. | [D021](designs/D021-drawings-output.md) |
 | Resolver | The one function that carries an entity reference forward through recorded lineage, or refuses it as stale. | [D010](designs/D010-document-model.md) |
-| Lineage step | The lineage of one commit, folded into one record for each changed definition. It is read both ways, so a reference still resolves after an undo. | [D010](designs/D010-document-model.md) |
-| Marked version | A kept version that storage never thins: made at a file save or open, before a restore or replacement, or when migrated, issued or named. | [D012](designs/D012-storage.md) |
+| Lineage step | The lineage of one commit, folded into one record for each changed definition. It is read both ways, so a reference still resolves after an undo. Each step carries it. | [D010](designs/D010-document-model.md) |
+| Step | One transaction, kept as data: each record that changed, before and after, who made it and for whom. It never changes. | [D004](designs/D004-command-model.md) |
+| Line | The steps that follow one another from a document's first version to one end. Undo and Redo walk along it. | [D034](designs/D034-history.md) |
+| Head | The document version on screen: where Undo and Redo stand on the line. A draft has a head of its own. | [D034](designs/D034-history.md) |
+| Set aside | Said of steps that were undone before a new edit. They stand in the History list, and Redo no longer leads to them. | [D034](designs/D034-history.md) |
+| History list | The list of all steps of a document, in which a click goes to any of them. | [D034](designs/D034-history.md) |
+| Opening, of a document | The moment a user opened a document: from the library, by a file or a link, or in a new tab. A reload is none. Undo stops there once. | [D034](designs/D034-history.md) |
+| Whole version | A document version that storage also keeps whole, after it was rebuilt from the steps and compared. A named one stays until the user removes it. | [D012](designs/D012-storage.md) |
 | Stored model | The one model the browser keeps, until D012's document storage takes its place. The next visit restores it. | [D001](designs/D001-stabilization.md) |
 | Previous copy | The stored model that was last replaced, by New, Open or a choice in the notice bar, kept beside the one that replaced it. Never an empty model. | [D001](designs/D001-stabilization.md) |
 
@@ -79,12 +85,11 @@ The last column names the document that defines the term in full.
 | --- | --- | --- |
 | Command | Plain data that names a change to a document. The only way to change one. It never reads the session. | [D004](designs/D004-command-model.md) |
 | Action | What a user invokes by key, button or name. It may read the session, and it issues commands or changes the session. | [D022](designs/D022-interface-shell.md) |
-| Transaction | Commands that succeed or fail together, and are one undo step. | [D004](designs/D004-command-model.md) |
-| Batch | Consecutive transactions of one actor that undo as one step. | [D004](designs/D004-command-model.md) |
-| Actor | The person or agent a command comes from. Each has an undo list of its own. | [D004](designs/D004-command-model.md) |
+| Transaction | Commands that succeed or fail together, and are one step. | [D004](designs/D004-command-model.md) |
+| Batch | Consecutive transactions of one actor that undo together, and are one row of the History list. | [D004](designs/D004-command-model.md) |
+| Actor | The person or program a command comes from. Each undoes only its own steps. The step of a script or an extension counts for the person whose click it answered. | [D004](designs/D004-command-model.md) |
 | Change record | What one transition changed: the ids added, changed and removed, what each touched entity became, and which kind of transition it was. It carries no state. | [D004](designs/D004-command-model.md) |
-| Restore point | Definitions saved before a batch, so that it can be undone past the kernel's own history. | [D004](designs/D004-command-model.md) |
-| Parked definition | A definition that has left the document but is kept while an undo step still names it. | [D004](designs/D004-command-model.md) |
+| Parked definition | A definition that has left the document but stays in the adapter while a step in memory names it. | [D004](designs/D004-command-model.md) |
 | Preview | A display of what a command would do, made without committing it. | [D004](designs/D004-command-model.md) |
 | Refusal | An edit that a command or the kernel declined. The document is unchanged, and the caller gets a code with its values. | [D009](designs/D009-errors-recovery.md) |
 | Notice | Something the user should know that is not a refusal: a warning that comes with a result, or a condition that lasts. | [D009](designs/D009-errors-recovery.md) |
@@ -204,16 +209,19 @@ The last column names the document that defines the term in full.
 | Term | Meaning | Source |
 | --- | --- | --- |
 | Strict reader | The one reader for documents. It checks everything, and refuses what it does not understand. | [D011](designs/D011-file-format.md) |
-| Archive | A version 2 file: one ZIP file with an entry for each definition. | [D011](designs/D011-file-format.md) |
-| Manifest | The list of an archive's entries, with their hashes and the versions needed to read it. | [D011](designs/D011-file-format.md) |
+| Archive | A version 2 file: one ZIP file with an entry for each content, its display part beside it. | [D011](designs/D011-file-format.md) |
+| Manifest | An archive's first list: the versions needed to read it, the hash of the document record, and the entries that the record does not name. | [D011](designs/D011-file-format.md) |
+| Content | The exact form of one definition version in an archive: the kernel's records and the attributes of its faces and edges. | [D011](designs/D011-file-format.md) |
+| Table, in a file | Many records of one kind, written as one column for each of their members. | [D011](designs/D011-file-format.md) |
+| Display part | What a content looks like when drawn, kept beside it. It shows a model before the kernel has read it, and nobody trusts it. | [D011](designs/D011-file-format.md) |
+| Text twin | A document written as one JSON text, for people and agents. Read back, it has the same hashes. | [D011](designs/D011-file-format.md) |
+| CBOR | A standard for writing data as bytes, with one fixed spelling for each value ([RFC 8949](https://www.rfc-editor.org/rfc/rfc8949.html)). | [D011](designs/D011-file-format.md) |
 | Canonical form | The one way an entry is written, so that equal content gives equal bytes. | [D011](designs/D011-file-format.md) |
 | Open place | A place in the format where data an older release does not know is kept and written back. | [D011](designs/D011-file-format.md) |
 | Kernel floor | The oldest kernel version that reads a file without loss. | [D011](designs/D011-file-format.md) |
 | Fixture | A file that a release wrote, kept unedited to test every later reader. | [D011](designs/D011-file-format.md) |
 | Library | The documents kept in this browser. | [D012](designs/D012-storage.md) |
-| Head | The newest document version that storage holds. | [D012](designs/D012-storage.md) |
-| Kept version | An earlier document version that storage still holds and can restore. | [D012](designs/D012-storage.md) |
-| Quarantine | Where a stored document waits after it failed to open. It is never opened by itself, written or thinned. | [D012](designs/D012-storage.md) |
+| Quarantine | Where a stored document waits after it failed to open. It is never opened by itself, written or shortened. | [D012](designs/D012-storage.md) |
 | Loss report | The notices an import or export returns, listing what was left out, changed or assumed. | [D028](designs/D028-interoperability.md) |
 | STEP, DXF, glTF, IFC | Exchange formats: for exact solids, for drawings, for display meshes with materials, and for building models with their classes. | [D028](designs/D028-interoperability.md) |
 | Salvage | Reading a damaged file again and leaving out, and listing, what cannot be read. The result is a new document. | [D011](designs/D011-file-format.md) |
@@ -249,17 +257,20 @@ The last column names the document that defines the term in full.
 | Term | Meaning | Source |
 | --- | --- | --- |
 | API | What scripts, agents and other programs may call. | [D029](designs/D029-scripting-headless.md) |
-| Caller | One program with an API of its own, and what it may do. | [D029](designs/D029-scripting-headless.md) |
+| Caller | One program with an API of its own, and what it may do: a script, an agent or an extension. | [D029](designs/D029-scripting-headless.md) |
 | Script | JavaScript text that runs against the API. | [D029](designs/D029-scripting-headless.md) |
 | Macro | A script that Plumbline wrote from what the user did. | [D029](designs/D029-scripting-headless.md) |
 | Surface | The committed list of everything the API offers. CI compares each change with it. | [D029](designs/D029-scripting-headless.md) |
 | Agent | A program that works for a person from plain requests, such as an AI assistant. | [D031](designs/D031-agents.md) |
 | Agent program | The application in which a person talks to an agent. | [D031](designs/D031-agents.md) |
-| Turn | All changes an agent makes for one request. It is one undo step. | [D031](designs/D031-agents.md) |
+| Turn | All changes an agent makes for one request. They are taken back together. | [D031](designs/D031-agents.md) |
+| Handle | The name by which an agent's calls say which document or turn they belong to. A connection says neither. | [D031](designs/D031-agents.md) |
+| Draft | A copy beside the model in which an agent or a script works, while the user goes on. Keeping it is one step. | [D031](designs/D031-agents.md) |
+| Draft, of a transaction | The working copy of the document's records that a transaction's handlers write to. Commit swaps it in, and rollback drops it. | [D004](designs/D004-command-model.md) |
 | Trial | Commands run on copies to report what they would do, then dropped. | [D031](designs/D031-agents.md) |
-| Grant | What a connected agent may do: look, suggest or edit. | [D031](designs/D031-agents.md) |
-| Proposal | A turn that waits until the user keeps or discards it. | [D031](designs/D031-agents.md) |
-| Short name | A brief name, such as `f7`, that an agent uses for a face, edge or object during one connection. | [D031](designs/D031-agents.md) |
+| Grant | What the user lets a caller do. An agent may look, suggest or edit. | [D031](designs/D031-agents.md) |
+| Bridge | The first agent server on a computer, which later ones join to reach the same tabs. | [D031](designs/D031-agents.md) |
+| Short name | A brief name, such as `f7`, that an agent uses for a face, edge or object of one document. | [D031](designs/D031-agents.md) |
 | Extension | One file of other people's code, installed by the user, that adds actions, tools, panels, formats or styles. | [D030](designs/D030-extensions.md) |
 | Namespace | The part before the colon in an extension's ids. Plumbline's own ids hold no colon. | [D030](designs/D030-extensions.md) |
 | Registry | The run-time form of the declaration tables: built-in rows, then those of extensions. | [D030](designs/D030-extensions.md) |
@@ -267,9 +278,8 @@ The last column names the document that defines the term in full.
 | Review mode | The application with editing switched off, for tablets, phones and shared links. | [D023](designs/D023-touch-pen-trackpad.md) |
 | Review copy | A new document without what the sender leaves out. Only its comments come back. | [D032](designs/D032-sharing-history.md) |
 | Share link | An address that opens an encrypted review copy, until its sender ends it. | [D032](designs/D032-sharing-history.md) |
-| Commit, in live editing | What a person's browser sends when a transaction commits: the state it produced, sealed. | [D033](designs/D033-realtime-collaboration.md) |
-| Relay | A service that puts the commits of several people in one order, and cannot read them. | [D033](designs/D033-realtime-collaboration.md) |
-| Held change | A change of one's own that could not be merged by itself. It is kept, and shown as not shared. | [D033](designs/D033-realtime-collaboration.md) |
+| CRDT | Conflict-free replicated data type: data that merges by itself, and so must accept every change. Plumbline uses none for the model. | [D033](designs/D033-realtime-collaboration.md) |
+| Relay | A service that puts the steps of several people in one order, and cannot read them. | [D033](designs/D033-realtime-collaboration.md) |
 | Agent server | The local server that an agent program starts, through which an agent works on files or on a connected tab. | [D031](designs/D031-agents.md) |
 | Share service | The optional service that stores encrypted review copies it cannot read. | [D032](designs/D032-sharing-history.md) |
 
@@ -292,6 +302,7 @@ The last column names the document that defines the term in full.
 | --- | --- |
 | "version" alone | Definition version, document version, release version, API version, or the version of the file format or kernel |
 | "Revision" for a saved state | Document version |
+| "Kept version", "marked version", "local history" | Step, whole version, History list |
 | "File", "scene" or "project" for what is being edited | Document |
 | "Part" for a definition. Today's code and the 2026-12 review do so | Definition |
 | "Copy" for a placement, in data shapes and code | Instance. In text for users, "copy" stays |

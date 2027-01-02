@@ -326,7 +326,7 @@ Edits go on, because they need no graphics card.
 
 ### The limits of the undo list
 
-The limits are 48 transactions and 144 kernel steps on one model, three for each transaction ([ADR-0027](../decisions/0027-undo-by-kernel-history-then-stored-versions.md)).
+The limits are 48 transactions and 144 kernel steps on one model, three for each transaction ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md) says what replaces them).
 Each model that is edited has a kernel history of 400 steps, also a copy and an opened one.
 So the steps of a transaction that is refused have room as well.
 

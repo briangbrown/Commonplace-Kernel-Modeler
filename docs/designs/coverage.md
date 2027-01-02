@@ -217,7 +217,7 @@ These findings are addressed, but not in the way the review recommended.
 | UX-12 | medium | Backspace while correcting a number deletes geometry | [D001](D001-stabilization.md), [D013](D013-units-typed-input.md) |
 | UX-13 | medium | A stray digit or a focused menu turns shortcuts into something else | [D001](D001-stabilization.md), [D013](D013-units-typed-input.md), [D022](D022-interface-shell.md) |
 | UX-14 | medium | Shapes cannot be corrected by typing after they are drawn | [D013](D013-units-typed-input.md), [D004](D004-command-model.md), [D015](D015-modeling-tools.md) |
-| UX-15 | medium | Undo holds as few as 24 actions | [D004](D004-command-model.md) |
+| UX-15 | medium | Undo holds as few as 24 actions | [D004](D004-command-model.md), [D034](D034-history.md) |
 | UX-16 | medium | Axis lock claims to act where it does nothing | [D014](D014-inference-guides.md), [D015](D015-modeling-tools.md) |
 | UX-17 | medium | Phone and small-tablet layouts hide needed controls without a cue | [D023](D023-touch-pen-trackpad.md), [D022](D022-interface-shell.md) |
 | UX-18 | medium | Top, Front and side views are perspective only | [D020](D020-views-scenes.md) |
@@ -341,7 +341,7 @@ These findings are addressed, but not in the way the review recommended.
 | DATA-8 | medium | Paint lives outside the kernel record, so some operations lose it and STEP omits it | [D018](D018-materials.md), [D001](D001-stabilization.md), [D010](D010-document-model.md) |
 | DATA-9 | medium | A loaded document is not validated | [D011](D011-file-format.md), [D001](D001-stabilization.md), [D008](D008-security-privacy.md) |
 | DATA-10 | medium | A saved or shared file discloses edit history, including erased geometry | [D011](D011-file-format.md), [D032](D032-sharing-history.md), [D008](D008-security-privacy.md) |
-| DATA-11 | medium | Undo history and working state do not survive a reload | [D012](D012-storage.md), [D004](D004-command-model.md) |
+| DATA-11 | medium | Undo history and working state do not survive a reload | [D012](D012-storage.md), [D004](D004-command-model.md), [D034](D034-history.md) |
 | DATA-12 | medium | Save and Open are a fixed-name download and a file input | [D012](D012-storage.md), [D022](D022-interface-shell.md) |
 | DATA-13 | medium | Local work is tied to one origin and to storage the browser may clear | [D012](D012-storage.md), [D006](D006-release-delivery.md) |
 | DATA-14 | low | Saving the same model twice gives different bytes | [D011](D011-file-format.md) |
@@ -465,7 +465,7 @@ These findings are addressed, but not in the way the review recommended.
 | --- | --- | --- | --- |
 | COLLAB-1 | critical | Two tabs overwrite each other's autosaved model | [D001](D001-stabilization.md), [D012](D012-storage.md) |
 | COLLAB-2 | high | Operations are closures, and a transaction records nothing that can be sent or replayed | [D004](D004-command-model.md), [D033](D033-realtime-collaboration.md) |
-| COLLAB-3 | high | Undo is one list, and it takes back the model's last step whoever made it | [D004](D004-command-model.md), [D033](D033-realtime-collaboration.md) |
+| COLLAB-3 | high | Undo is one list, and it takes back the model's last step whoever made it | [D004](D004-command-model.md), [D033](D033-realtime-collaboration.md), [D034](D034-history.md) |
 | COLLAB-4 | high | Per-user state is global, decides where an edit goes, and is changed inside the write path | [D002](D002-architecture.md), [D004](D004-command-model.md), [D033](D033-realtime-collaboration.md) |
 | COLLAB-5 | high | The document has no identity, revision or author, and its ids are not safe to share | [D010](D010-document-model.md), [D032](D032-sharing-history.md), [D033](D033-realtime-collaboration.md) |
 | COLLAB-6 | medium | Entity ids are not reproducible between replicas with the public API | [D033](D033-realtime-collaboration.md), [D003](D003-kernel-boundary.md), [D010](D010-document-model.md) |

@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Area | Modeling |
 | Phase | 0 to 7 |
-| Depends on | D002, D003, D004, D007, D008, D009, D010, D011, D012, D013, D016, D017, D018, D019, D020, D022, D024, D028, D029 |
+| Depends on | D002, D003, D004, D007, D008, D009, D010, D011, D013, D016, D017, D018, D019, D020, D022, D024, D028, D029, D034 |
 | Addresses | 2026-12 review: FEAT-2, IO-8, IO-9, KA-12, VIS-13, IO-19, KC-11, A11Y-15, UX-21, KB-12 |
 | Tracking issue | [#26](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/26) |
 
@@ -169,7 +169,8 @@ A perspective view has no scale: switch to parallel, or export a picture.
 ```ts
 // `data` of document objects (D010). A sheet's name is its title.
 interface SheetData {                       // type "sheet"
-  order: number; number: string             // "A-101", as printed
+  place: string                             // in the list, as a scene's (D020)
+  number: string                            // "A-101", as printed
   paper: { width: number; height: number }  // mm, as the sheet lies
   notes?: string                            // general notes, above the title block
   revisions: { mark: string; date: string; note: string }[]
@@ -202,7 +203,7 @@ interface TitleBlock { place: "right" | "bottom"; fields: { label: string; text:
 
 - Results stay in memory, so undo finds them again.
 - On an open sheet, a commit marks the views it touches "Out of date". They are redrawn when editing pauses, or on Update if the last drawing took over 2 s.
-- **Issue** adds a revision to the chosen sheets, writes one PDF, and marks the document version so that [D012](D012-storage.md)'s history keeps it.
+- **Issue** adds a revision to the chosen sheets, writes one PDF, and makes a whole version that stays ([D034](D034-history.md)).
 
 ### Large models
 
@@ -260,7 +261,7 @@ The kernel reports no progress, so the dialog shows elapsed time, and Cancel end
 | D021-3 | `Page`, the PDF and SVG module, and the font with its license | 7 | M | D021-2, D006-6 | A 10 m wall at 1:100 measures 100 mm in both files, and accented, Greek and Cyrillic text reads back as typed. |
 | D021-4 | Export View: dialog, scales, paper, caption, scale bar | 7 | M | D021-3, D021-9, D016-3 | The sample's front elevation at 1:100 measures 54.9 mm wide on A4 and on Letter, without its hidden objects. |
 | D021-6 | Sheets and placed views, as lines or pictures: objects, commands, panel, sheet on screen, redrawing | 7 | L | D021-4, D010-7, D011-8, D020-7, D022-4 | A sheet with a plan, two elevations and a perspective survives save and open, and moving a wall changes each view that shows it. |
-| D021-7 | Title block, revisions, north point, Issue | 7 | M | D021-6, D012-10, D020-5, D028-2 | Issuing revision B adds its row to the chosen sheets and writes one PDF. |
+| D021-7 | Title block, revisions, north point, Issue | 7 | M | D021-6, D034-3, D020-5, D028-2 | Issuing revision B adds its row to the chosen sheets, writes one PDF, and shows in the History list. |
 | D021-8 | DXF of a view at true size | 7 | M | D021-4, D028-6 | A 10 m wall reads back as 10,000 mm, a circle as a circle, and plans of two levels line up. |
 | D021-10 | Section views, annotations and reference content on drawings | 7 | L | D021-6, D021-8, D017-4, D019-4, D019-6 | A level plan prints heavy cut lines around filled walls, its dimensions, and the survey under it. |
 | D021-11 | Flat patterns of several objects, with options, SVG and DXF | 7 | M | D021-3, D021-5, D021-8 | The sample's four posts give one pattern marked "make 4", and a part's DXF reads back at its size. |

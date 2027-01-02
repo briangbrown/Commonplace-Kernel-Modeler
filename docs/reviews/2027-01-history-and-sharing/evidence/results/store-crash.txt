@@ -1,0 +1,2 @@
+strict {"rounds":12,"whole":12,"lostAfterAnswer":0,"worstLoss":0}
+relaxed {"rounds":12,"whole":12,"lostAfterAnswer":0,"worstLoss":0}

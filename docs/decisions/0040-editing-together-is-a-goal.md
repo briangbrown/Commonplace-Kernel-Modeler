@@ -33,4 +33,4 @@ They want no early design that leaves the later work stuck, and see "everything 
 
 ## In the code
 
-- Not yet built: commands (D004-1 and on), random ids (D010-4), change records (D004-3).
+- Not yet built: commands (D004-1 and on), ids that never clash (D010-2), change records (D004-4).

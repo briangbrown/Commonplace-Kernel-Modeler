@@ -5,7 +5,7 @@
 | Status | Accepted |
 | Area | Overview |
 | Addresses | [2026-12 application review](../reviews/2026-12/README.md), all 18 reports |
-| Sub-designs | D001 to D033, listed in [The designs](#the-designs) |
+| Sub-designs | D001 to D034, listed in [The designs](#the-designs) |
 | Tracking issue | [#4](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/4), the design review |
 
 ## Summary
@@ -61,7 +61,7 @@ Every sub-design follows these rules, or says in its Decisions table why not.
 3. **Familiar first.** Where users of SketchUp have a habit (a key, a gesture, a word), Plumbline matches it, without copying branding or artwork.
 4. **The kernel makes all geometry, behind one adapter.** Only the adapter imports the kernel.
 5. **One write path.** Every change to a document is a command: plain data, checked, atomic, undoable and recorded. Tools, menus, scripts, agents and collaborators use it.
-6. **One change record.** Every transition of a document (commit, undo, redo, restore, remote change) emits one record of what changed. Display, storage, history, events and collaboration are driven by that record alone.
+6. **One change record.** Every transition of a document (commit, undo, redo, restore, remote change) emits one record of what changed. Display, storage, history, events and collaboration follow the message that carries it.
 7. **The core is headless.** Kernel adapter, document model, commands and formats run without a page, in Node or a worker. The client reaches them only through plain data and promises.
 8. **Three kinds of state.** Document state travels in the file and changes only by command; units and precision are document settings. Device preferences persist per browser. Session state (selection, edit context, camera, active tool) never enters the file; a host may remember it per browser. A command names what it acts on and never reads the session.
 9. **Files are a contract.** Every release opens every file an earlier release wrote. Unknown data is preserved. Nothing read from outside is trusted.
@@ -126,8 +126,8 @@ Imports point downward only, and CI checks it ([D002](D002-architecture.md)).
 1. A tool, menu, script, agent or collaborator issues a command, such as `{ type: "push", face: { definition, kind, id, version }, distance }`.
 2. The executor checks it against the command's schema and the document, then runs it on the core's one queue inside a transaction.
 3. The command's handler calls kernel verbs through the adapter. If any step is refused, the transaction rolls back and the caller receives a coded refusal.
-4. On success the transaction commits and emits one change record.
-5. Subscribers act on the record: history adds an undo step, storage writes what changed, the view redraws only what changed, and panels, scripts and sharing hosts receive an event.
+4. On success the transaction commits, becomes one step of the history, and emits one change record.
+5. Subscribers act on the record: storage writes the step, the view redraws only what changed, and panels, scripts and sharing hosts receive an event.
 
 ### Core terms
 
@@ -152,8 +152,8 @@ The [glossary](../glossary.md) lists every term.
 Three consequences:
 
 - **The client holds no kernel object.** Code that runs at pointer rate reads only the read model, which the adapter patches from what each kernel frame re-emits. Every other read is a core query. Commands, queries and previews return promises, so the core can move to a worker when measurement says so ([D007](D007-performance.md)).
-- **Undo uses kernel history first.** Measured for this design ([measurements](../reviews/2026-12/measurements.md)) on one 2,400-face model, the kernel's own undo took about 5 ms with its redraw, and restoring a stored state about 160 ms. Stored definition versions serve undo only where kernel history cannot: past its depth, or for one collaborator's own steps ([D004](D004-command-model.md)).
-- **Stored history is document versions, never a log to replay.** Autosave writes the definition versions that changed. Version history keeps document versions. The command log serves macros and tests. Replaying the edits of a 1,002-face model took 156 s; loading it took under 50 ms (COLLAB-8).
+- **Undo puts back what a step changed.** Each transaction is kept as a *step*: each record that changed, before and after ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md)). The kernel's own undo is a shortcut whose result is compared. On a 2,400-face definition it took 62 ms, about 86 with the comparison, and loading the stored records 308 ([study](../reviews/2027-01-history-and-sharing/README.md), headless Chromium).
+- **Stored history is steps, never a log to replay.** Storage writes each step as it happens, and some versions whole ([D034](D034-history.md)). Replaying the edits of a 1,002-face model took 156 s; loading it, under 50 ms (COLLAB-8).
 
 ### Conventions
 
@@ -163,7 +163,7 @@ Three consequences:
 | Results | A command or query resolves to `{ ok, value, notices, error }`. An expected failure is a refusal with a code, never an exception, except in script text (D029). | D004, D009 |
 | Identifiers | Random, minted by whoever creates the thing, never reused. Each session gives the kernel a unique writer. | D010 |
 | Schemas | One schema source describes commands, files and messages. JSON Schema is the published form. | D002, D011 |
-| Reference models | Budgets use two models. *House*: 20,000 faces in definitions, 2,000 instances. *Building*: 100,000 faces, 20,000 instances. Measured so far: plain boxes in Node (D007, D011). | D007 |
+| Reference models | Budgets use two models. *House*: 20,000 faces in definitions, 2,000 instances. *Building*: 100,000 faces, 20,000 instances. Measured in Node (D007) and in browsers (D011). | D007 |
 
 ## The designs
 
@@ -185,7 +185,8 @@ D030 and D033 are *direction designs*, detailed only when their trigger is met.
 | | **Data** | | |
 | [D010](D010-document-model.md) | Document model | 1 to 2 | Definitions, nested instances, document objects, references that survive edits. |
 | [D011](D011-file-format.md) | File format | 0 to 2 | A strict reader, then a versioned, compact container with migrations. |
-| [D012](D012-storage.md) | Storage | 2 | A document library, crash-safe autosave, local history, save in place. |
+| [D012](D012-storage.md) | Storage | 2 | Document library, crash-safe autosave, save in place. |
+| [D034](D034-history.md) | History | 1 to 2 | Undo past saving and opening. |
 | | **Modeling** | | |
 | [D013](D013-units-typed-input.md) | Units and typed input | 0 to 3 | One grammar for lengths, angles and counts. Typed values bound to their edit. |
 | [D014](D014-inference-guides.md) | Inference, guides and axes | 3 | More inferences, guides as objects, drawing axes that turn. |
@@ -210,7 +211,7 @@ D030 and D033 are *direction designs*, detailed only when their trigger is met.
 | [D031](D031-agents.md) | Agent integration | 2 to 5 | An agent server on files, and agents connected to the open document. |
 | | **Collaboration** | | |
 | [D032](D032-sharing-history.md) | Sharing and version history | 6 | Version history, compare and merge, view-only links, comments. |
-| [D033](D033-realtime-collaboration.md) | Real-time collaboration | 6 | Direction: co-editing through ordered commits that carry state. |
+| [D033](D033-realtime-collaboration.md) | Real-time collaboration | 6 | Direction: co-editing by steps in one order. |
 
 ## Order of work
 
@@ -260,7 +261,7 @@ Each sub-design lists its own narrower questions.
 | 11 | Keep the tool names Push/Pull, Follow Me and Tape Measure, which another product also uses? | Keep them: users look for these words. The owner may want a legal view. | Keep for now, 2027-01-01. [ADR-0039](../decisions/0039-tool-names-stay.md) | D015, D026 |
 | 12 | Is sharing without simultaneous editing enough for the first years? | Yes. Build links, comments and version history first. Design live editing in full only when they are in use. | Later, but a goal that early work keeps open, 2027-01-01. [ADR-0040](../decisions/0040-editing-together-is-a-goal.md) | D032, D033 |
 | 13 | How far are programs let in at first? | User scripts, and a local agent server driven by the user's own agent. An in-app assistant and third-party extensions wait for their own decisions. | More: several agents at once, and extensions that the user authorizes, 2027-01-01. [ADR-0041](../decisions/0041-own-scripts-agents-and-extensions.md) | D026, D029 to D031 |
-| 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address and do not follow a move. | As recommended, 2027-01-01. The address is still open. | D006, D012, D032 |
+| 14 | At which web address will Plumbline live for good? | Choose one the owner controls before Phase 2. Documents kept in the browser belong to the address. | None for good: the address may change, and work has to follow it, 2027-01-02. [ADR-0048](../decisions/0048-the-web-address-may-change.md) | D006, D012, D032 |
 
 ## Not planned
 
@@ -281,7 +282,7 @@ Each sub-design lists its own narrower questions.
 
 | Risk | Response |
 | --- | --- |
-| The kernel is experimental until 2027-Q2 and has one maintainer (KC-2, KC-7). | Adapter, contract tests, exact pins, a mirror of the kernel source at the pinned tag, stored file fixtures and a STEP copy inside archive files (D003, D011). |
+| The kernel is experimental until 2027-Q2 and has one maintainer (KC-2, KC-7). | Adapter, contract tests, exact pins, early warning from the kernel's newest source, stored file fixtures and a STEP copy inside archive files (D003, D011). No copy of the source ([ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md)). |
 | The plan is years of work for a small team. | Phases with exit tests. Designs accepted phase by phase. |
 | Foundations starve visible progress. | Early items in Phase 0, pictures among them. Phase 3 opens with tracing. |
 | Restructuring breaks working behavior. | The suite is hardened before the first fix (D005). Each step ships on its own. |
@@ -294,3 +295,7 @@ Each sub-design lists its own narrower questions.
 | 2027-01-01 | The owner's answers to questions 3, 7, 8 and 14 are filled in. Questions 1, 10, 11, 12 and 13 stay open: they shape only designs that are still proposed. This is a cautious reading and not the owner's words, which can also be read as accepting those recommendations. The owner is asked to confirm. Two sentences that the glossary and the designs index repeat are gone or shorter, to stay within the word limit. | The owner answered "Yes, go straight on", which accepts this overview with its recommendations, and "Yes, TypeScript". |
 | 2027-01-01 | The owner's answers to questions 1, 10, 11, 12 and 13 are filled in, each with its decision record. What follows from them has changed: the product direction, the exit tests of Phases 3 and 4, the new Phase 7, and the row on undocumented formats under "Not planned". The section on the state at the review is shorter, to stay within the word limit, and the risk that only Chromium was tried is gone, because every change is now tested in Firefox and WebKit too. | The owner's answers of 1 January 2027, quoted in [ADR-0037](../decisions/0037-models-and-pictures-first.md) to [ADR-0041](../decisions/0041-own-scripts-agents-and-extensions.md). |
 | 2027-01-01 | The row "Component, group" says that a copy of a group is independent, where it said that copies share until one is edited. | The owner answered "yes change D010 and D016 as you suggest". [ADR-0042](../decisions/0042-a-group-is-placed-once.md). |
+| 2027-01-02 | The table of designs gains the row of [D034](D034-history.md), and the row of D012 no longer names local history, which is D034's. The row of D033 says "steps in one order", where it said "ordered commits". The header counts D034 too. | A correction of the table. Both designs are still Proposed, and only the owner accepts them. |
+| 2027-01-02 | Undo puts back the records that a step changed, and the kernel's undo is a compared shortcut. Before, undo used the kernel's history first, and stored definition versions where that could not serve. Stored history is steps, with some versions whole, where it was document versions. Changes two consequences under "Core terms", two points of "An edit, end to end", and the end of rule 6, which said that display, storage and the others are driven by the change record alone. The step that storage keeps comes beside the record, in the same message (D004). The times are those of the new study, in a browser, and replace 5 and 160 ms, which were measured in Node. The row of D034 names its two phases. A sentence on the command log, which D004 repeats, is gone. | The owner answered "Yes" to changing D000, D003, D004, D005 and D010 for the new undo. [ADR-0047](../decisions/0047-undo-follows-stored-changes.md). |
+| 2027-01-02 | The answer to question 14 has changed: no address is chosen for good. Before, the recommendation was accepted and the address was open. | The owner answered "Why does this matter? I may change the url in the future." [ADR-0048](../decisions/0048-the-web-address-may-change.md). |
+| 2027-01-02 | The risk about the kernel's one maintainer no longer names a mirror of its source, but the early warning. | The owner answered "Why do you need a copy? You should have access to the full source history in the repo." [ADR-0049](../decisions/0049-no-copy-of-the-kernel-source.md). |

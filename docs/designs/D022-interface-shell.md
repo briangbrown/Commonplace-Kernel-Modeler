@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Area | Experience |
 | Phase | 3 |
-| Depends on | D002, D004, D006, D009, D010, D012, D013 |
+| Depends on | D002, D004, D006, D009, D010, D012, D013, D034 |
 | Addresses | 2026-12 review: A11Y-4, DOCS-5, A11Y-7, A11Y-17, VIS-19, A11Y-21, API-10, DOCS-9, UX-10, UX-17, UX-19, A11Y-24 |
 | Tracking issue | [#27](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/27) |
 
@@ -121,7 +121,7 @@ interface ActionDeclaration<A = void> {
 | Status line | The last action's result, over the viewport | It wraps. |
 | Panel dock | Panels | A drawer, opened by Panels and closed by Escape. |
 | Bottom bar | Lock and axes indicator (D014), hint, measurements box and its read-back (D013), units | The hint wraps, then takes a row of its own. |
-| Screens | [D012](D012-storage.md)'s library and restore screens | Never over the top bar or a message. |
+| Screens | [D012](D012-storage.md)'s library, [D034](D034-history.md)'s History | Never over the top bar or a message. |
 
 - **One function decides** what folds, from the window's and contents' widths, so Node tests cover every size.
 - **A message never resizes the viewport, and only a dialog may cover one.** The status line lies over the view and lets clicks through. D009's longest message, 200 characters, needs about 1,160 px ([measured](../reviews/2026-12/measurements.md)): two or three lines in a 680 px window.
@@ -186,7 +186,7 @@ interface PanelDeclaration {
 }
 ```
 
-This design fills two panels: Info, about the selection, and History, the undo steps from D004's `history` event, a connected agent's among them (D031); choosing one goes back to it.
+This design fills two panels: Info, about the selection, and History, D034's list: each step with its time, name and maker, and those set aside. A click goes there.
 Outliner and Tags are D016's, Materials [D018](D018-materials.md)'s, Scenes [D020](D020-views-scenes.md)'s and the instructor D026's.
 Until then, today's paint swatches and group list fill Materials and Outliner.
 Open panels, their order and the dock's width are device preferences.
@@ -212,7 +212,7 @@ Until [D019](D019-annotations-quantities.md) corrects the totals, a figure witho
 
 **Decision: the document's name and D012's save state stand together in the top bar at every width.**
 The name is edited in place, and the state opens the actions D012 lists.
-A connected agent ([D031](D031-agents.md)) shows there too.
+Connected agents ([D031](D031-agents.md)) show there too.
 
 **Decision: a dialog is the browser's own modal `<dialog>`, one at a time, only for a choice that cannot wait or for Settings.**
 
@@ -303,8 +303,8 @@ If the module needs more than 400 lines, Preact is adopted, a new record replace
 | --- | --- | --- | --- | --- | --- |
 | D022-1 | `client/shell/ui`; today's info panel and group list rebuilt on it | 3 | M | D002-10, D009-4, D005-8 | Over 100 edits a focused row and half-typed text survive in three engines, and the 400-line test decides on Preact. |
 | D022-2 | The full action table, the dispatcher, focus rules and platform key names | 3 | L | D022-1, D004-8, D006-7 | Every key handled today, except those listed as not actions, runs a row, two rows with one key fail the build, and A11Y-7's four cases pass. |
-| D022-3 | Regions, menus, folding, status line, short hints, name and save state | 3 | L | D022-2, D012-5, D012-7, D012-10 | At the four test sizes no bar scrolls sideways, each action is reachable, and D009's longest message is readable. |
-| D022-4 | Panel table, dock and drawer, with the history panel | 3 | M | D022-3, D004-4 | At 680 × 430 a user renames a group, paints a face and reads a refusal (A11Y-4). |
+| D022-3 | Regions, menus, folding, status line, short hints, name and save state | 3 | L | D022-2, D012-5, D012-7, D034-3 | At the four test sizes no bar scrolls sideways, each action is reachable, and D009's longest message is readable. |
+| D022-4 | Panel table, dock and drawer, with the History panel | 3 | M | D022-3, D004-4, D034-3 | At 680 × 430 a user renames a group, paints a face and reads a refusal (A11Y-4). |
 | D022-5 | Preference table and Settings; `plumbline.prefs` carried over | 3 | M | D022-3, D013-4, D013-5 | Undo reverses a unit change, a damaged value falls back alone, and today's theme survives. |
 | D022-6 | Shortcut editor and the switch for letters | 3 | M | D022-5 | With letters off no letter acts, and a changed key survives a reload and shows in menus and tooltips. |
 | D022-7 | Command palette | 3 | M | D022-3 | Every action without arguments is found by title, and "extrude" finds Push/Pull. |

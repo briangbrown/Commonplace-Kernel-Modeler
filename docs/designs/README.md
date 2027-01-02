@@ -22,8 +22,9 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D009](D009-errors-recovery.md) | Errors, messages and recovery | 1 | Accepted | Every message Plumbline shows gets a stable code, typed parameters and text in one catalog, and lengths appear in the document's units. |
 | | **Data** | | | |
 | [D010](D010-document-model.md) | Document model | 1 to 2 | Accepted | A document becomes plain data: identity, settings, definitions, instances and document objects, with the kernel's models held beside it by the adapter. |
-| [D011](D011-file-format.md) | File format: strict reader, schema, container and compatibility | 0 to 2 | Proposed | One strict reader stands between every outside document and Plumbline: it yields a whole, checked document, or refuses with a code and changes nothing. |
-| [D012](D012-storage.md) | Storage: documents, autosave and local history | 2 | Proposed | The single autosave slot becomes a library of documents in the browser's database. |
+| [D011](D011-file-format.md) | File format: strict reader, compact archive and compatibility | 0 to 2 | Proposed | One strict reader yields a whole, checked document, or refuses with a code and changes nothing. |
+| [D012](D012-storage.md) | Storage: documents and autosave | 2 | Proposed | The single autosave slot becomes a library of documents in the browser's database. |
+| [D034](D034-history.md) | History: undo past saving and opening | 1 to 2 | Proposed | Undo reaches back past a reload, a save, an update of Plumbline and the moment a file was opened, until a document's history fills 500 MB. |
 | | **Modeling** | | | |
 | [D013](D013-units-typed-input.md) | Units and typed input | 0 to 3 | Proposed | One grammar reads every typed length, pair of sizes, point, angle, factor and count, and one formatter prints every measurement. |
 | [D014](D014-inference-guides.md) | Inference, guides and drawing axes | 3 | Proposed | Each kind of snap becomes one row of a declared table, tested without a page. |
@@ -45,10 +46,10 @@ A design's work items are its issues. Progress is tracked there, not here.
 | [D028](D028-interoperability.md) | Interoperability: import, export and reference content | 3 to 7 | Proposed | An architect can start from what they are given: a picture or PDF page to trace, then a DXF survey, a STEP part, a mesh or an IFC model. |
 | [D029](D029-scripting-headless.md) | Scripting API and headless runtime | 1 to 5 | Proposed | Programs get one documented interface to a document: commands, queries and events as plain data, with its own API version. |
 | [D030](D030-extensions.md) | Extensions | 5 | Proposed | |
-| [D031](D031-agents.md) | Agent integration | 2 to 5 | Proposed | An *agent* is a program that works for a person from plain requests, such as an AI assistant the user already runs. |
+| [D031](D031-agents.md) | Agent integration | 2 to 5 | Proposed | An *agent* is a program that works for a person from plain requests, such as an AI assistant. |
 | | **Collaboration** | | | |
 | [D032](D032-sharing-history.md) | Sharing, comments and version history | 6 | Proposed | A model can be sent as a file, as a review copy without its hidden objects, or as a link that opens in a browser. |
-| [D033](D033-realtime-collaboration.md) | Real-time collaboration | 6 | Proposed | This direction design settles how several people will edit one document at once. |
+| [D033](D033-realtime-collaboration.md) | Real-time collaboration | 6 | Proposed | This direction design lets several people, and their agents, edit one document at once. |
 
 ## Adding a design
 

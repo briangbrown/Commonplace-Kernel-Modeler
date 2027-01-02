@@ -5,7 +5,7 @@
 | Status | Proposed |
 | Area | Experience |
 | Phase | 0 to 3 |
-| Depends on | Phase 0: D003, D005. Phase 1: D002, D004, D006, D009. Phase 2: D011. Phase 3: D012, D013, D014, D015, D016, D021, D022, D028. |
+| Depends on | Phase 0: D003, D005. Phase 1: D002, D004, D006, D009. Phase 2: D011. Phase 3: D012, D013, D014, D015, D016, D021, D022, D028, D034. |
 | Addresses | 2026-12 review: DOCS-1, DOCS-3, DOCS-6, DOCS-7, DOCS-14, DOCS-17, DOCS-10, DOCS-19 |
 | Tracking issue | [#32](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/32) |
 
@@ -27,7 +27,6 @@ The standard, `AGENTS.md`, an architecture description and a workaround register
 - No procedure exists for a release or a kernel upgrade (DOCS-6). Two deployments failed because the hosting service's build command named a script the commit lacked (DOCS-3).
 - Nothing programmable has a reference (DOCS-10).
 - The README says "three static files"; `build/site.mjs` copies five. The product has four names (DOCS-17).
-- The scripts behind the review's numbers sit in a temporary folder (DOCS-14).
 
 ## Goals
 
@@ -147,7 +146,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `commands.md`, `commands.json` | Command and query tables | D004, D029 | 1 |
 | `messages.md`, `messages.json` | Message catalog | D009 | 1 |
-| `file-format.md` | Published JSON Schema | D011 | 2 |
+| `file-format.md` | JSON Schema, with the exact rules of the tables | D011 | 2 |
 | `actions.md`, with shortcuts | Action table | D022 | 3 |
 | `tools.md` | Tool table | D015 | 3 |
 | `snaps.md` | Snap table | D014 | 3 |
@@ -169,7 +168,7 @@ The kinds are `tutorials/`, `how-to/` (one task per page), `explanation/` and th
 - Pictures are committed. The check fails for one that no scenario produces or that has no text alternative.
 
 The first edition has one tutorial, which follows the exit test of Phase 3, and how-to and explanation pages for exact sizes, groups, files and snapping.
-It states the real undo limit as [D004](D004-command-model.md) leaves it (DOCS-19).
+It says how far Undo goes back, and what "Clear history" removes ([D034](D034-history.md), DOCS-19).
 
 ### Living pages and how each stays true
 
@@ -220,11 +219,11 @@ The review text is frozen, so the [reviews index](../reviews/README.md) links to
 
 | Concern | Effect |
 | --- | --- |
-| File format | None. `file-format.md` is generated from D011's schema. |
+| File format | None. |
 | Performance | None in the application. |
 | Security and privacy | Entries describe a weakness and its fix, never the steps ([D008](D008-security-privacy.md)). Private reports never enter the repository. |
 | Accessibility | Guide pictures need a text alternative. Guide pages become in-app help, so [D025](D025-accessibility-i18n.md)'s rules apply. |
-| Help and documentation | This design is the source D026 builds help from. |
+| Help and documentation | This design. |
 | Tests | Seeded defects, one test per limitation, tutorial scenarios, parsed typed-input examples. |
 | Kernel | No kernel feature is needed. Probes run in D003's contract suite. |
 
@@ -250,9 +249,9 @@ The review text is frozen, so the [reviews index](../reviews/README.md) links to
 | D027-7 | Reference generator; command and message pages with JSON lists | 1 | M | D027-1, D004-2, D009-3 | Adding a command or a message without regenerating fails CI. |
 | D027-8 | Architecture description of the layered code | 1 | S | D027-7, D002-11 | The page has the seven headings, and moving a module between layers without regenerating fails CI. |
 | D027-9 | Truth pass: issue template and release runbook step | 1 | S | D006-5 | The release runbook holds the step, and one pass has run with its corrections merged. |
-| D027-10 | File format reference page | 2 | S | D027-7, D011-6 | Changing the schema without regenerating fails CI. |
+| D027-10 | File format reference page | 2 | S | D027-7, D011-6, D011-10 | Changing the schema without regenerating fails CI, and a second reader, written from the page alone, reads every fixture. |
 | D027-11 | Action, tool and snap reference pages; guide pictures from scenarios | 3 | M | D027-7, D014-1, D015-3, D022-2 | Every handled key is in `actions.md` or `tools.md`, and the check fails for a picture no scenario produces. |
-| D027-12 | User guide, first edition | 3 | L | D027-11, D012-9, D013-7, D014-4, D016-4, D021-9, D028-2 | The tutorial runs as an acceptance scenario, each typed-input example parses, and the first-edition pages exist. |
+| D027-12 | User guide, first edition | 3 | L | D027-11, D012-9, D013-7, D014-4, D016-4, D021-9, D028-2, D034-4 | The tutorial runs as an acceptance scenario, each typed-input example parses, and the first-edition pages exist. |
 
 ## Open questions
 

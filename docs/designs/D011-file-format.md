@@ -1,49 +1,47 @@
-# D011 File format: strict reader, schema, container and compatibility
+# D011 File format: strict reader, compact archive and compatibility
 
 | | |
 | --- | --- |
 | Status | Proposed |
 | Area | Data |
 | Phase | 0 to 2 |
-| Depends on | D002, D003, D005, D006, D008, D010 |
+| Depends on | D002, D003, D005, D006, D007, D008, D010 |
 | Addresses | 2026-12 review: SEC-5, DATA-5, COLLAB-12, DATA-6, DATA-9, DATA-10, IO-4, IO-21, KC-3, PERF-10, DATA-14, DATA-18, DATA-19, KC-14, ARCH-3, BUG-14, DATA-4, IO-1, SEC-1, SEC-4, API-17, COLLAB-13, DATA-17, DOCS-10, DOCS-18, OPS-5 |
 | Tracking issue | [#16](https://github.com/briangbrown/Commonplace-Kernel-Modeler/issues/16) |
 
 ## Summary
 
-One strict reader stands between every outside document and Plumbline: it yields a whole, checked document, or refuses with a code and changes nothing.
-It ships in Phase 0 for today's files, which are frozen as version 1 and stay readable for good.
-Version 2, in Phase 2, is an archive: one compressed entry per definition, binary assets, hashes, and no edit history.
-Two stamps and a four-sentence promise govern compatibility, and stored files from every release prove it in CI.
+One strict reader yields a whole, checked document, or refuses with a code and changes nothing.
+Today's files are frozen as version 1 and stay readable.
+Version 2 is an archive of binary tables: for a large model two fifths of compressed JSON, and no slower to read.
+Each definition's display triangles lie beside its exact content, so a model shows before the kernel has read it, while the file arrives.
+A text twin holds the same document as JSON, for people and agents.
+No existing format can be the base, so this one is made from standards.
 
 ## Problem
 
-`deserializeDoc` in `app.js` checks only `app` and `root`, then hands each part to the kernel.
+Phase 0 made files safe. Three problems are left.
 
-- **Unchecked.** 448 altered documents loaded with problems, one altered file made every later autosave fail, and repeated instance ids hid geometry (SEC-5, DATA-9, IO-4).
-- **Unversioned.** `version` is never read, unknown data is dropped at the next save, and no earlier file is kept as a test (DATA-5).
-- **Leaky and growing.** A file lists each edit since a reload: an erased line's coordinates stayed in it (DATA-10), and 400 pushes grew a box from 5,480 to 41,405 bytes (DATA-6).
-- **Not comparable.** The kernel stamps each save, so two saves of one model differ (DATA-14, KC-14, COLLAB-12).
-- **One text.** 1,000 boxes make at least 5.6 MB of JSON (PERF-10), with no place for an image (IO-21).
-- **Kernel-blind.** Kernel 0.1.6 opened a 0.2.0 file and silently dropped three tables, under one format date (KC-3).
+- **Large.** JSON repeats every name and id: House, a test model of 20,606 faces, takes 28 MB, 3.4 compressed (PERF-10).
+- **Slow to show.** Nothing shows until the kernel has loaded, checked and drawn everything: 4 s for House.
+- **One text.** An image has no place (IO-21), and a change to one definition writes all of them.
 
 ## Goals
 
 1. No outside document reaches the model, the page or storage unchecked.
-2. Every release opens every file an earlier release wrote, proved in CI on stored files.
+2. Every release opens every file an earlier release wrote, proved in CI.
 3. An older release never damages a newer file.
-4. A file holds no edit history and no per-save stamp, so an unchanged definition keeps its hash.
-5. A file of the House reference model is at most 4 MB, opens in 2 s and saves in 1.5 s.
+4. Equal content gives one hash, and a file holds no edit history.
+5. A House file is at most 2 MB, and shows within 1 s.
+6. Every document can be written as text and read back without loss.
 
 ## Non-goals
 
-- Where documents are kept, autosave and quarantine: [D012](D012-storage.md).
+- Where documents are kept: [D012](D012-storage.md). Undo past saving: [D034](D034-history.md). Compare and merge: [D032](D032-sharing-history.md).
 - The reader's limit values, its isolation, and hostile test files: [D008](D008-security-privacy.md).
-- Foreign formats and the kernel's scene file: [D028](D028-interoperability.md).
-- Refusal wording: [D009](D009-errors-recovery.md). The reference page: [D027](D027-documentation-system.md).
-- Earlier document versions in a file, compare and merge: [D032](D032-sharing-history.md).
-- Signing, encryption, and a binary geometry codec (DATA-17).
-- Removing unused surface records, which keep an erased face's plane and edges, and erased lines that bounded a face (measured, DATA-6): upstream offers no supported way.
+- Other programs' formats: [D028](D028-interoperability.md)'s converters. Refusal wording: [D009](D009-errors-recovery.md).
+- Signing and encryption.
+- Removing unused surface records, which keep an erased face's plane and edges (DATA-6): upstream offers no supported way.
 
 ## Design
 
@@ -51,13 +49,12 @@ Two stamps and a four-sentence promise govern compatibility, and stored files fr
 
 **Decision: four sentences are the contract (D000 rule 9), and every release is tested against them.**
 
-1. **Old files always open.** Every release opens every file that any earlier release wrote, back to version 1.
-2. **Newer files are refused cleanly.** A release that cannot read a file in full says what is needed and changes nothing: not the open document, not storage, not the file.
-3. **Unknown data is preserved.** What a release does not understand, in a place the schema declares open, it keeps and writes back.
-4. **A document that was not fully read is never rewritten.** It can be saved only as a new document.
+1. **Old files always open:** every release opens every file that any earlier release wrote.
+2. **Newer files are refused cleanly.** A release that cannot read a file in full says what is needed and changes nothing.
+3. **Unknown data is preserved,** in every place that the schema declares open.
+4. **A document that was not fully read is never rewritten.** It can only be saved as a new document.
 
-Sentence 1 rests on kernel decision 301.
-Sentence 3 stops at the kernel's records: the kernel drops keys it does not know (measured), so a kernel stamp guards them.
+Sentence 3 stops at the kernel's records: it drops keys it does not know (measured), so a stamp guards them.
 
 ### The strict reader
 
@@ -79,59 +76,203 @@ flowchart LR
     g -.-> no
 ```
 
+Its types and calls stand [below](#types-and-calls).
+
+- **A candidate.** The reader builds beside the open document, which Open replaces only once the candidate passed and was displayed (D001-4).
+- **No silent repair.** Anything outside the schema refuses the file.
+- **`validate` problems are notices.** A refusal would lock users out of models they can still edit.
+- **Salvage.** After `file.damaged` or `file.geometry` a host may read again, leaving out and listing what is unreadable. A new id keeps it from overwriting its source.
+
+### Version 1, frozen
+
+**Decision: version 1 is the shape that Phase 0 left, published as [Appendix A of the DATA report](../reviews/2026-12/reports/DATA.md) (DATA-18).**
+
+### Why a format of our own
+
+**Decision: Plumbline keeps a format of its own, made from published standards. Other formats are for import and export.**
+
+A file must return the kernel's records exactly, keep what a release does not know, spell equal content in one way, and let one definition be read and written alone.
+[The study](../reviews/2027-01-file-formats/README.md) looked at about fifty formats.
+
+- **None does all four.** OpenUSD and glTF carry our records as private data, which their tools drop or cannot show. 3DM has no ids on edges and vertices. Building formats hold meshes. SQLite can give equal content other bytes.
+- **Their best ideas are here:** the scene before its geometry (OpenUSD), triangles beside the exact shape (3DM), stamps to read and to write (iModel), hashed shapes and columns (Speckle). Members go by name: by place, Fragments broke.
+
+### Version 2: the archive
+
+**Decision: a version 2 file is one ZIP archive with the extension `.plumbline`, written in an order that can be drawn while it arrives.**
+
+```text
+mimetype                 first and uncompressed: application/vnd.plumbline+zip
+manifest.json            stamps, the hash of the document record, and the entries that it does not name.
+                         Display parts are not listed: they would stand in front of the first picture
+thumbnail.png            optional, derived; supplied by the host
+document                 the document record of D010: names, tags, instances, and each definition's version and hash
+content/<version label>  one definition version: the kernel's records and the entity attributes, written once
+                         however many definitions carry the label
+display/<version label>  derived: that content as it is drawn. Follows its content. Names that content's hash, the kernel
+                         release and the version of its rules, and has no hash of its own
+assets/<SHA-256>         binary content of document objects, named by the hash of its bytes;
+                         kept while any text in the document record equals that name. A listed asset that is missing
+                         gives a notice, and the document opens without it
+copies/model.step        optional, derived; supplied by the adapter
+```
+
+Contents whose instances show most for their bytes come first. A reader takes any order.
+
+- **Nothing is appended.** A save writes a whole file, and copies compressed entries that did not change. An appended file would keep erased work.
+- **Open places,** where unknown data is kept: `ext`, attribute keys, setting keys, unknown object types whole, unknown keys in a known type's `data`, and entry roles. Elsewhere an unknown key refuses the file.
+- **No history.** A file holds one document version: no kernel edit record, undo steps or lineage steps (D010).
+- **STEP copy.** It keeps geometry readable without this kernel. It is never read back, and is off by default (IO-3). D028's size limit applies.
+
+### Tables in CBOR
+
+**Decision: contents and the document record are written as tables, in the one spelling that the CBOR standard fixes ([RFC 8949](https://www.rfc-editor.org/rfc/rfc8949.html)).**
+
+```text
+as JSON records                                          as a table
+{ "id": "kq3v_a0", "point": [0, 0, 0] }                  texts    kq3v_ with the counts a0 a1 a2    once in the entry
+{ "id": "kq3v_a1", "point": [6.1, 0, 0] }                id       0  1  2                           places in that list
+{ "id": "kq3v_a2", "point": [6.1, 4.3, 0], "x": true }   point    0 6.1 6.1   0 0 4.3   0 0 0       every x, every y, every z
+                                                         x        0 0 1, true                       a bit for each row
+
+Texts are numbered as they are used, column by column. Of a table's columns, the one with the most values goes first.
+Places and counts are stored as the difference to the one before.
+Lists of one length are turned, as `point` is. Other lists stand one after the other, with their lengths.
+A column that some rows lack has a bit for each row.
+Each column names its kind. The first kind that fits is taken, so a writer has no choice.
+```
+
+- **A member is a column,** under its own name. No list of known members exists, so a new one needs no change here.
+- **Numbers are exact,** the sign of zero too.
+- **One spelling.** Equal records give equal bytes and hashes. A reader refuses any other spelling and any unused byte, so nothing can hide in an entry.
+- **Few bytes can claim many rows,** so a reader counts rows and their letters against D008's limits before it makes them.
+- **The gain is size,** not speed. CBOR alone saves 3 to 4%, the tables the rest.
+
+Hashes cover entries before compression, which differs between browsers, so equal documents need not be equal files.
+Unequal hashes prove nothing: ids and orders differ between sessions (KC-14, COLLAB-12).
+An entry leaves out the kernel's save stamp, edit record, merge record and tolerances.
+D027-10 publishes the exact rules.
+
+### Display triangles beside the content
+
+**Decision: each content has a *display part*, which shows the model before the kernel does, and which nobody trusts.**
+
+- **Small:** 109 KB for House. Corners are places in a face's outline, like faces share triangles, and points on curves are computed.
+- **Checked when written** against the kernel's triangles. An edge that its rules miss by over a billionth of a meter is stored in full.
+- **Derived.** A reader drops it when its content, kernel release or rules differ.
+- **For looking only.** It has no hash, so nothing is picked, measured, snapped to, exported or saved from it. The kernel's triangles replace it.
+- **Shown before the file ends.** If the file proves cut or altered, the picture goes, and the user is told.
+
+### Opening in three steps
+
+**Decision: a document is seen, then checked, then edited, and a budget holds for each step.**
+
+Measured in Chromium, three engines in brackets ([study](../reviews/2027-01-file-formats/README.md#the-chosen-form-measured)):
+
+| | House | Budget | Building | Budget |
+| --- | --- | --- | --- | --- |
+| File size | 1.37 MB | 2 MB | 6.90 MB | 10 MB |
+| Seen: everything can be drawn | 0.35 s (0.35–0.50) | 1 s | 1.7 s (1.5–2.9) | 4.5 s |
+| Checked: records read, kernel started, loaded, validated | 2.4 s (2.4–4.4) | 6.5 s | 11.3 s | 30 s |
+| Saved, 2,400 faces changed | 34 ms (34–47) | 200 ms | 116 ms (116–138) | 400 ms |
+| Saved, everything new | 0.8 s (0.8–1.1) | 1.7 s | 3.6 s | 12 s |
+
+- **"Checked" and the last row are sums.** The kernel takes nine tenths of the first. Its triangles, 1.5 and 8.0 s more, come before editing.
+- **Saving leaves out** the kernel's own save and, for one definition, its display part, about 40 ms (computed).
+- **Once is enough.** A device remembers by hash which contents passed with this kernel release (D012). A file never says so itself.
+- **At 5 Mbit/s** the first definition shows after 0.34 and 1.1 s, and everything after 2.3 and 11 s.
+
+### The text twin
+
+**Decision: every document can be written as one JSON text and read back with the same hashes.**
+
+Names are sorted, each record has its own line, assets stand as base64, and derived entries are left out.
+"Save a copy" and `plumbline convert` (D029) write it as `.plumbline.json`. Open takes it.
+
+### Stamps, migrations and fixtures
+
+**Decision: a reader refuses on the `requires` stamps alone, and every schema change ships with a migration and a fixture.**
+
+1. **An addition that older releases can carry without understanding** goes in an open place and raises `schema` only. A rollback stays `safe`.
+2. **Any other change**, version 2 itself included, raises `requires`, and its release is a `barrier` (D006).
+3. **A writer never lowers a stamp it read.**
+4. **A migration** is a pure function over plain data, from one schema to the next.
+5. **A fixture** is a file a release wrote, kept unedited with its expected counts, volumes and notices: one per schema, kernel release and refusal code. CI opens them all, also under each new kernel (D003, DATA-19).
+
+**The kernel floor.** On each pull request the kernel named by `requires.kernel` loads and re-saves what the installed one wrote.
+If the records differ, the floor rises, and the release is a `barrier`.
+
+The schema is declared once (D002), and its JSON Schema is generated and committed (DOCS-10).
+
+### When the format is stable
+
+**Decision: the owner declares the format stable, which lets D006 leave 0.x, when all four hold.**
+
+1. Releases write version 2 only, every fixture passes, and the House budgets hold.
+2. A later release has added to the schema without raising `requires`.
+3. The schema, the exact rules and the promise are published (D027-10).
+4. The kernel no longer tags `saveModel` and `loadModel` experimental.
+
+After that, raising `requires.read` needs a major release.
+
+### Types and calls
+
 ```ts
-read(source: Blob | string, options: ReadOptions): Promise<Result<Opened>>   // notices travel in the Result (D003)
+read(source: Blob | ReadableStream | string, options: ReadOptions): Promise<Result<Opened>>   // notices travel in the Result (D003)
 interface ReadOptions {
   limits: ReadLimits
   geometry: Geometry      // D003: a new one, which holds the candidate's models beside the open document's.
                           //   Phase 0: the kernel's release, loadModel and validate,
                           //   and `z` beside them.
+  onPicture?(picture: Picture): void   // D011-10: the instances, then each display part as it arrives, unchecked.
+                          //   For the view alone: nothing can be picked or saved from it
+  passed?: ReadonlySet<string>   // from D012-3: hashes of contents that passed here with this kernel release, loaded as checked
   salvage?: boolean
 }
 interface Opened {        // what D004's restore takes. Plain data, so it may cross core/api (D002)
   document: Document      // D010; in Phase 0, today's { units, root, defs, insts }
   saved: Record<Id, unknown>   // from D011-4: each definition's kernel records, as Geometry.save gives them (D003)
-  display: ReadModel[]    // from D011-4: one per definition (D003). The client draws these first, and only a document
-                          //   that was drawn replaces the open one. restore and replaceDocument (D004) then take
-                          //   the candidate's Geometry if the core still holds it, or load `saved` as checked
+  display: ReadModel[]    // from D011-4: one per definition (D003), from the kernel. Only a document that was drawn
+                          //   replaces the open one. restore and replaceDocument (D004) then take the candidate's
+                          //   Geometry if the core still holds it, or load `saved` as checked
   parts: Part[]           // assets, and entries of an unknown role: handed back to write
-  source: Pick<Manifest, "schema" | "requires" | "ext">   // handed back to write, which lowers no stamp
+  ignored: string[]       // entries that nothing names: never written back, and a notice
+  source: Pick<Manifest, "schema" | "requires" | "ext" | "name" | "ancestors" | "document">   // the first three go back to
+                          //   write, which lowers no stamp. The others decide about a file that returns (D034)
   complete: boolean       // false only under salvage: the host saves it as a new document
 }
-interface Part { entry: Entry; data: Blob }   // Entry: see the manifest below
+interface Part { entry: Entry; data: Blob }   // Entry: see the manifest, below
+type Picture =            // what onPicture gets, one at a time
+  | { document: Document }   // first: what stands where, without geometry
+  | { version: Id;        // then a display part, for every definition that carries this label. Types: D003
+      faces: Map<Id, Pick<FaceRead, "positions" | "normals">>; edges: Map<Id, Pick<EdgeRead, "points" | "soft">> }
 type FileRefusal =        // Refusal codes, all of kind "input" (D003); D009 words each one (DOCS-18)
   | "file.not-plumbline"  // stage 1: not JSON, not an archive, or another format name
   | "file.too-large"      // any stage: over a limit, which the data names
-  | "file.damaged"        // stages 1 and 3: the text, archive or an entry is cut off, missing or fails its hash
+  | "file.damaged"        // stages 1 and 3: the text, archive or an entry is cut off, missing or fails its hash.
+                          //   A missing asset or display part is none
   | "file.newer"          // stage 2: the data names the schema or kernel release needed;
                           //   stage 6: the definition with newer records
   | "file.invalid"        // stages 3 and 5: a value or a rule, with its path
   | "file.geometry"       // stage 6: the kernel refused a definition's records; its code is kept.
                           //   It is given { format, formatVersion, mesh } and nothing else.
 interface ReadLimits {    // D008 owns the values. A release may raise one, never lower it. For D011-1:
-  bytes: number           // 128 MB of JSON text, summed after inflating; a Building-size document is 85 MB (measured)
+  bytes: number           // 128 MB of version 1's JSON text. A Building-size document has up to 143 MB (measured),
+                          //   so the text twin gets more
   depth: number           // 32; today's files nest up to 12 deep (measured)
   definitions: number     // 10,000
   instances: number       // 100,000
   nameLength: number      // 256 characters; version 1 cuts a longer name
   magnitude: number       // 1e9, for any coordinate or matrix entry
-  // Version 2 adds entries, entryBytes, totalBytes, values, stringLength and objects; D008 adds ranges and pixels.
+  // Version 2 adds entries, entryBytes, totalBytes, rows, values, letters, stringLength and objects; D008 adds ranges and pixels.
 }
 // Ids: Plumbline's are 1 to 64 letters, digits, "_" or "-". Tables keyed by ids have no prototype.
 
-write(document: Document, from: { geometry: Geometry; source?: Opened["source"]; parts: Part[]; thumbnail?: Blob },
-      options?: { stepCopy?: boolean }): Promise<Result<Blob>>   // refuses a document past a limit, unwritten (D008-7)
+write(document: Document, from: { geometry: Geometry; source?: Opened["source"]; parts: Part[]; thumbnail?: Blob;
+      name?: string; ancestors?: Id[] },   // the last two from D012's library: D010's document holds neither
+      options?: { stepCopy?: boolean; text?: boolean }): Promise<Result<Blob>>   // text: the text twin. Refuses a document past
+                          //   a limit, unwritten (D008-7)
 ```
-
-- **A candidate.** The reader builds beside the open document. Open replaces that only with a candidate that passed and was displayed (D001-4).
-- **No silent repair.** Anything outside the schema refuses the file. The reader's few changes are listed below, each with a notice.
-- **`validate` problems are notices.** The kernel keeps a model with problems editable (KC Appendix A), so a refusal would lock users out of their models.
-- **Isolation.** The reader needs no page, so D008 chooses where it runs. Range checks narrow SEC-4, but only D008's runner stops a load that hangs.
-- **Salvage.** After `file.damaged` or `file.geometry` a host may read again with `salvage`. Unreadable definitions and their instances are left out and listed. The document gets a new id, so it cannot overwrite its source.
-
-### Version 1, frozen
-
-**Decision: version 1 is today's shape, published as [Appendix A of the DATA report](../reviews/2026-12/reports/DATA.md) (DATA-18). No release adds to it, and its reader is kept for good.**
 
 ```ts
 interface FileV1 {             // as serializeDoc writes it: every member is required unless marked
@@ -146,36 +287,11 @@ interface FileV1 {             // as serializeDoc writes it: every member is req
   requires?: { kernel: string }   // obeyed: the oldest kernel release that reads the records in full
 }
 interface PartV1 {
-  mesh: unknown              // the kernel's save
+  mesh: unknown              // the kernel's save, since D011-2 as { format, formatVersion, mesh } alone
   colors: [face: string, color: string][]   // "#rrggbb" (SEC-1); no face repeats
 }
-```
-
-Today's build can write paint for a face that no longer exists (D010), and a name over the limit.
-The reader drops the first and cuts the second.
-
-D011-1 checks this shape with the schema library in the bundle, code generation off (D002, D008).
-
-D011-2 saves each `mesh` as `{ format, formatVersion, mesh }`, still as version 1.
-It has no edit record or stamp, and a model opened from it starts none.
-Two saves of an unchanged model are byte-equal.
-Today's build opens it, stamps included (all measured).
-
-### Version 2: the archive
-
-**Decision: a version 2 file is one ZIP archive, with the extension `.plumbline`, whose entries are canonical JSON or binary assets.**
-
-```text
-mimetype                 first and uncompressed: application/vnd.plumbline+zip
-manifest.json            stamps and the list of entries
-document.json            the document record of D010, without definition content
-definitions/<definition id>/<definition version>.json
-assets/<SHA-256>         binary content of document objects, named by the hash of its bytes;
-                         kept while any string in the document record equals that name
-thumbnail.png            optional, derived; supplied by the host
-copies/model.step        optional, derived; supplied by the adapter
-Entries are stored or deflated, with UTF-8 names and one fixed date. No encryption, split or 64-bit archives.
-Names are keys, never file paths, and none repeats. An entry the manifest does not list is ignored.
+// Older builds could write paint for a face that no longer exists (D010), and a name over the limit.
+// The reader drops the first and cuts the second.
 ```
 
 ```ts
@@ -183,31 +299,40 @@ interface Manifest {
   format: "plumbline"
   schema: number          // the file's version: 2 for the first archive, one more at each published change;
                           //   the newest whose data it may hold
-  requires: {             // a reader that has less refuses the file as newer
-    schema: number        //   the oldest reader that reads this file in full
+  requires: {             // a release that has less refuses the file as newer
+    read: number          //   the oldest schema whose reader understands this file in full
+    write: number         //   the oldest that may also save it. Until a release can show a file that it may not save,
+                          //   it treats `write` as `read`
     kernel: string        //   the oldest kernel release that reads its records in full: "0.2.0";
-                          //   compared with Geometry.stamps().kernel (D003); in Phase 0, with the vendored release
+                          //   compared with Geometry.stamps().kernel (D003)
   }
   generator: BuildInfo    // the build that wrote the file (D006, OPS-5); no reader branches on it
-  entries: Entry[]
+  name?: string           // what the user calls this version (D032)
+  ancestors?: Id[]        // up to 64 document versions before it that were opened, named or written to a file, newest first (D032). Both can be given later,
+                          //   so no hash covers them (D034)
+  document: string        // SHA-256 of the entry `document` before compression. It names every content by hash, so this one hash
+                          //   stands for everything that is not derived
+  entries: Entry[]        // the thumbnail, assets, copies and unknown roles
   ext: Record<string, unknown>
 }
-interface Entry {
+interface Entry {         // in a plain ZIP: no encryption, parts or 64-bit fields, stored or deflated, one fixed date,
+                          //   sizes and checksum before the bytes, UTF-8 names that are keys, never file paths, none twice
   path: string
-  role: string            // "document" | "definition" | "asset" | "thumbnail" | "copy"; an unknown role is kept
-  bytes: number           // before compression
-  sha256: string          // of those bytes
-  type?: string           // media type of an asset, thumbnail or copy
+  role: string            // "thumbnail" | "asset" | "copy"; an unknown role is kept
+  sha256: string          // of its bytes before compression
+  type?: string           // media type
   derived?: true          // made from the rest: a writer that cannot remake it after a change drops it
 }
-interface DefinitionEntry { // one definition version, never rewritten
+interface Content {       // one definition version, never rewritten
   kernelFormat: string    // the records' format date, passed to the kernel's loader, which refuses a newer one
   mesh: unknown           // the kernel's records, from Geometry.save (D003). The upgrade gate fails when a save
                           //   has a member beyond format, formatVersion, tolerances, version, since and merged
   faces: Record<string, Attributes>   // D010
   edges: Record<string, Attributes>
 }
-// document.json is D010's Document, with each definition as { kind, name?, version, attributes, ext? }.
+// `document` is D010's Document, with each definition as
+// { kind, name?, version, content, attributes, ext? }.
+// `content` is the SHA-256 of its entry before compression. One label with two hashes refuses the file.
 // Lengths are meters (D010).
 // In a file of a newer schema, an object whose `data` holds a value this release cannot read is kept unread,
 // as an unknown type is, with a notice. In any other file such a value is file.invalid.
@@ -222,125 +347,62 @@ interface DefinitionEntry { // one definition version, never rewritten
 //             the time is 0, and the name is empty until the host sets it
 ```
 
-- **Why an archive.** Each definition is written and compressed alone, so a save encodes only what changed, and storage can keep the same entries (D012). Images are stored as bytes (IO-21).
-- **Compression** is deflate per entry, by `CompressionStream`, which Chromium and Node provide: text shrinks to an eighth (measured). Not verified: Firefox and Safari. Our own module reads the archive and caps every count and size.
-- **Open places**, where unknown data is kept: `ext`, attribute keys, setting keys, unknown object types whole, unknown keys in a known type's `data`, and entry roles. Elsewhere an unknown key refuses the file.
-- **STEP copy.** It keeps geometry readable without this kernel (KC Appendix E). It is never read back, and is off by default: 400 more posts took an export from 86 to 946 ms (IO-3). D028's size limit, half the House model, applies.
-- **No history.** A file holds one document version: no kernel edit record, undo steps or lineage steps (D010).
-
-Open tells the versions apart by content, never by name.
-
-### Canonical writing and hashes
-
-**Decision: every JSON entry is written in one canonical form, and a definition version's hash is the SHA-256 of its entry.**
-The form is UTF-8, keys sorted by code unit, arrays in their given order, no whitespace, and numbers as JavaScript prints them.
-
-An entry leaves out the kernel's save stamp, edit record, merge record and tolerances.
-The record text stayed the same across two saves, a load and re-save, and an undo, and the kernel loads sorted records (measured).
-Entries are cached by definition version, because equal labels mean equal content (D010).
-
-Equal hashes mean equal content.
-File bytes are never compared.
-Unequal hashes prove nothing: ids differ between sessions (KC-14), and replicas order tables differently (COLLAB-12).
-
-### Stamps, migrations and fixtures
-
-**Decision: a reader refuses on the two `requires` stamps alone, and every schema change ships with a migration and a fixture.**
-
-1. **An addition that older releases can carry without understanding** goes in an open place and raises `schema` only. A rollback stays `safe`.
-2. **Any other change**, version 2 itself included, raises `requires.schema`, and its release is a `barrier` (D006).
-3. **A writer never lowers a stamp it read.**
-4. **A migration** is a pure function over plain data, from one schema to the next: no kernel, clock or random id.
-5. **A fixture** is a file a release build wrote, kept unedited in `tests/fixtures/` with its expected counts, volumes and notices: one per schema, kernel release and refusal code. CI opens them all, also under each new kernel (D003, DATA-19).
-
-**The kernel floor.** `requires.kernel` is a constant beside the kernel pin.
-On each pull request, that kernel loads and re-saves what the installed one wrote for the fixture scenarios.
-If the records differ, the floor rises and the release is a `barrier`: KC-3's pair of kernels is the first test.
-
-The file schema is declared once, through `base/schema` (D002).
-Its JSON Schema is generated and committed, beside the rules it cannot state (DOCS-10).
-
-### Budgets
-
-**Decision: each budget is about two to three times what was measured, and [D007](D007-performance.md)'s release gate holds it at the reference sizes.**
-Measured for this design ([measurements](../reviews/2026-12/measurements.md)) in Node, on plain boxes, without display or D008's runner, whose cost D008-7 adds:
-
-| | House | Building |
-| --- | --- | --- |
-| File size | 2.1 MB; budget 4 MB | 10.9 MB; budget 20 MB |
-| Open, to checked geometry | 1.0 s; budget 2 s | 4.3 s; budget 9 s |
-| Save, everything changed | 0.7 s; budget 1.5 s | 3.9 s; budget 8 s |
-| Save, one definition changed | 30 ms, summed from parts; budget 100 ms | 150 ms; budget 400 ms |
-
-Not verified: curved faces, a browser, definitions above 2,400 faces.
-
-### When the format is stable
-
-**Decision: the owner declares the format stable, which lets D006 leave 0.x, when all five hold.**
-
-1. A production release writes version 2, and none writes version 1.
-2. Every fixture passes, and the House budgets hold.
-3. A later release has added to the schema without raising `requires.schema`.
-4. The schema, the canonical form and the promise are published (D027-10).
-5. The kernel no longer tags `saveModel` and `loadModel` experimental.
-
-After that, raising `requires.schema` needs a major release.
-
 ## Decisions
 
 | # | Decision | Why | Rejected alternative |
 | --- | --- | --- | --- |
-| 1 | One ZIP archive of canonical JSON entries and binary assets. | Binary content fits, and a definition is read and written alone. | One JSON text, even compressed. A binary codec (DATA-17). |
-| 2 | Refuse a newer file whole; preserve unknown data only in open places. | A half-read file is how data was lost (DATA-5), and the kernel drops unknown keys. | Opening newer files read-only. Keeping unknown keys everywhere. |
-| 3 | No silent repair; `validate` problems are notices. | Repair code lasts for years, and a refusal locks users out of their own models. | Refusing on any problem. Ignoring problems, as today (DATA-9). |
-| 4 | Sorted-key JSON, hashed per definition version. | Bytes do not depend on the kernel's key order, for 0.2 s of a 0.7 s save (measured). | The kernel's own order. |
-| 5 | No edit history in a file, the kernel's edit list included. | It disclosed erased work and grew without limit (DATA-10, DATA-6). | Keeping the list for merging: stored history is never a log to replay (D000). |
-| 6 | Readers obey `requires.schema` and `requires.kernel`. | The kernel's format date stayed the same when records were added (KC-3). | The format date alone. Refusing every newer kernel. |
-| 7 | A migrated file takes its ids from its bytes. | One file opened twice is one document. | Random ids. |
-| 8 | Our own archive module on the platform's compression. | No package in `core/formats` (D002), and a cap at every step. | A ZIP library. |
+| 1 | A format of our own, from ZIP, CBOR and JSON. | The four needs above, and each part has tools. | Our records as private data in another format. |
+| 2 | Tables in deterministic CBOR. | Two fifths of the size, exact, one spelling. | JSON tables: 3 to 4% larger, no sign of zero, no standard spelling. Our own columns: larger with several authors. |
+| 3 | A display part beside each content. | The model shows before the kernel has read it. | Waiting for the kernel. |
+| 4 | A text twin with the same hashes. | A readable form is a step away. | JSON as the stored form. |
+| 5 | Refuse a newer file whole; preserve unknown data only in open places. | A half-read file is how data was lost (DATA-5). | Keeping unknown keys everywhere: the kernel drops them. |
+| 6 | No silent repair; `validate` problems are notices. | Repair code lasts for years. | Refusing on any problem. Ignoring problems (DATA-9). |
+| 7 | No edit history in a file. | It disclosed erased work and grew without limit (DATA-10, DATA-6). | History in every file. |
+| 8 | Readers obey `requires`. | The kernel's format date stayed the same when records were added (KC-3). | The format date alone. |
+| 9 | Our own small modules for ZIP and CBOR. | A cap at every step. | Libraries, which check ours in CI. |
 
 ## Cross-cutting effects
 
 | Concern | Effect |
 | --- | --- |
-| File format | This design is the file format. Other designs add only in its open places. |
-| Performance | The budgets above. Reading the Building-size document took 191 MB of memory (measured). |
-| Security and privacy | One reader for every outside document. Files list no edits, but unused surface records show erased faces and face edges, and ids tie copies together. |
-| Accessibility | None: refusals and notices are text from D009's catalog. |
-| Help and documentation | D027-10 generates the reference. The [glossary](../glossary.md) gains archive, manifest, canonical form, fixture, kernel floor and open place. |
-| Tests | Fixtures, round trips, the floor check and budget runs. |
-| Kernel | `saveModel`, `loadModel`, `validate`, `MESH_FORMAT_VERSION`: experimental, stable by 2027-Q2, verified here to 100,500 flat faces in 250 definitions. No fallback stores exact geometry: D003's mirror keeps the pinned kernel, and the STEP copy the shapes. `writeStep`: same tag, verified with about 400 instances (IO-3); without it, no copy. Requested through D003: releasing unused surface records, and the oldest kernel that reads a save. |
+| File format | This design. Others add only in its open places. |
+| Performance | The budgets above. |
+| Security and privacy | D008's limits. Files list no edits, but unused surface records show erased faces, ids tie copies together, and records tell which edges one edit made. |
+| Accessibility | None. |
+| Help and documentation | D027-10 makes the reference. |
+| Tests | Fixtures, round trips, a second reader written from those rules alone, a foreign CBOR library, equal entries in every engine, budget runs. |
+| Kernel | `saveModel`, `loadModel`, `validate`, `MESH_FORMAT_VERSION`: experimental, stable by 2027-Q2, verified to 103,394 faces. No fallback stores exact geometry: the exact version stays pinned and on npm, and the STEP copy keeps the shapes. `writeStep`: same tag, about 400 instances (IO-3). Requests: typed arrays, releasing unused surface records, leaving out which edit made an edge, the oldest kernel that reads a save. |
 
 ## Risks
 
 | Risk | Response |
 | --- | --- |
-| A new kernel stops reading an old format. | The upgrade gate fails, and the mirrored kernel can convert. |
-| Our archive code has a flaw. | A small subset, caps, refusal fixtures, and tests on archives from other tools. |
-| The floor check misses a record no scenario makes. | Each new edit adds a scenario. |
-| Today's build wrote a file the strict reader refuses, or half-reads a newer one (DATA-5). | Fixtures come from every tool of today's build. It refuses version 2 as invalid JSON (measured). |
+| A new kernel stops reading an old format. | The upgrade gate fails, and the old kernel, still on npm, converts. |
+| Our archive or table code has a flaw. | Caps, refusal fixtures, altered files at night (D008-6), and the second reader. |
+| Not verified: files with years of edits, many splines, tablets, a picked file, the graphics card. | D011-7 measures the first two. |
 
 ## Work items
 
 | ID | Deliverable | Phase | Size | Depends on | Done when |
 | --- | --- | --- | --- | --- | --- |
-| D011-1 | Strict reader for version 1 documents, used by Open and by autosave restore | 0 | M | D005-1, D003-1 | Every frozen fixture opens with its recorded counts, and every refusal fixture, one stamped version 2 among them, is refused with its code, by Open without changing model or slot. |
-| D011-2 | Saved files and autosave without the kernel's stamp and edit record, with `requires.kernel` | 0 | S | D011-1 | A line drawn and erased on a reopened model leaves no trace in the saved text, two saves are byte-equal, and today's `deserializeDoc` opens the file. |
-| D011-3 | Fixtures and the kernel floor check in the upgrade gate | 0 | S | D011-2, D003-2 | The check reports KC-3's loss between kernels 0.1.6 and 0.2.0, passes 0.2.0 against itself, and fails on a save with an unlisted member. |
+| D011-1 | Strict reader for version 1, used by Open and autosave | 0 | M | D005-1, D003-1 | Every fixture opens with its counts, or is refused with its code. |
+| D011-2 | Files and autosave without the kernel's stamp and edit record, with `requires.kernel` | 0 | S | D011-1 | A line drawn and erased on a reopened model leaves no trace in the saved text. |
+| D011-3 | Fixtures and the kernel floor check in the upgrade gate | 0 | S | D011-2, D003-2 | The check reports KC-3's loss between kernels 0.1.6 and 0.2.0. |
 | D011-4 | Version 1 codec in `core/formats` over the plain-data document, and its JSON Schema | 1 | M | D002-5, D010-1 | Every fixture gives its earlier outcome in Node, and the committed JSON Schema equals the generated one. |
-| D011-5 | Canonical encoding and hashes of definition versions and the document record | 2 | M | D011-4, D010-3 | Two encodings of one definition version are byte-equal, and an undo returns the earlier hash. |
-| D011-6 | Version 2 schema, its JSON Schema, and the migration from version 1 | 2 | M | D011-5 | Every version 1 fixture migrates, twice with equal results, to a document that passes D010's checker, and CI fails on a schema change without a fixture. |
-| D011-7 | Archive reader and writer, with assets, thumbnail, limits and salvage | 2 | L | D011-6 | A House-size document is written and read within budget in a browser, `unzip` accepts it, a cut-off file is refused as damaged, and salvage opens it as a new document. |
-| D011-8 | Save writes version 2, Open reads both, and the flag hiding kinds, nesting and document objects is removed | 2 | M | D011-7, D010-5, D010-6, D010-7, D012-8, D018-2 | A nested component, a group and an object of an unknown type survive save and open, and D011-1's reader refuses the new file as newer. |
-| D011-9 | Optional STEP copy in the archive | 2 | S | D011-8, D003-9 | The kernel's STEP reader opens the copy, and a save without the option drops it. |
+| D011-5 | CBOR and tables, with the hashes of contents and document record | 2 | M | D011-4, D010-3 | Every record of every test model comes back bit for bit, bytes are equal in Node and three engines, and a second spelling is refused. |
+| D011-6 | Version 2 schema, its JSON Schema, and the migration from version 1 | 2 | M | D011-5 | Every version 1 fixture migrates to a document that passes D010's checker, and CI fails on a schema change without a fixture. |
+| D011-7 | Archive reader and writer, with assets, thumbnail, limits and salvage | 2 | L | D011-6 | A House-size document is written and read within budget, `unzip` accepts it, and a cut-off file is refused as damaged, then salvaged. |
+| D011-8 | Save writes version 2, Open reads both; the flag hiding kinds, nesting and document objects is removed | 2 | M | D011-7, D010-5, D010-6, D010-7, D012-8, D018-2 | A nested component and an object of an unknown type survive save and open, and D011-1's reader refuses the new file as newer. |
+| D011-9 | Optional STEP copy | 2 | S | D011-8, D003-9 | The kernel's STEP reader opens the copy. |
+| D011-10 | Display parts in files and library, and the picture while a document opens | 2 | L | D011-8, D003-8, D008-7 | Every test model's part equals the kernel's drawing, House shows within budget, and a file without parts opens with the same records. |
+| D011-11 | The text twin | 2 | S | D011-7 | Every fixture turns into text and back with equal hashes, and a pushed face changes only the lines of its records. |
 
 ## Open questions
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| 1 | Which extension and media type? They cannot change once version 2 ships. | `.plumbline` and `application/vnd.plumbline+zip`. A shorter extension. | As given; registration can wait. |
-| 2 | Is the STEP copy written by default? | Only when asked. On every Save to a file. | Only when asked, until D028 writes instances as placements. |
-| 3 | May the format be declared stable while the kernel's save functions are experimental? | Wait. Declare anyway. | Wait until stable. |
+| 1 | Which extension and media type? They cannot change once version 2 ships. | `.plumbline` and `application/vnd.plumbline+zip`. A shorter extension. | As given. |
+| 2 | Is the STEP copy written by default? | Only when asked. On every Save. | When asked, until D028 writes instances as placements. |
 
 ## Changes after acceptance
 

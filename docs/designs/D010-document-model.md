@@ -79,11 +79,10 @@ interface Document {
   objects: Record<Id, DocumentObject>
   version: {                             // the current document version
     id: Id; parents: Id[]                // two parents after a merge (D032)
-    ancestors?: Id[]                     // up to 64 marked document versions before it, newest first: D032's merges
     time: number                         // from the host's clock (D002)
     author?: string                      // only when the user has set a display name
-    name?: string                        // set on a named version
-  }
+  }                                      // A version's name and its `ancestors` are not here but in a file's manifest (D011):
+                                         // a name that is given later must not change a hash
   ext: Record<string, unknown>           // one entry per extension namespace (D030), and "plumbline" for our own marks (D032);
                                          // every record below may carry one too
 }
@@ -159,7 +158,6 @@ Two runs given the same ids and writer made the same entity ids (API-9, measured
 
 **Nothing names an entity by a bare id: selections hold references (D002) and commands take them (D004).**
 One core function, `resolve`, carries a reference forward to the current definition version, or refuses it.
-It replaces the entity checks of D001-7.
 
 ```ts
 resolve(ref: EntityRef): Result<EntityRef[]>
@@ -168,7 +166,7 @@ resolve(ref: EntityRef): Result<EntityRef[]>
 // Refused with kind "stale" (D003), the reason as data: the entity is gone with no successor,
 // or its definition version, definition or path is not known here.
 
-interface LineageStep {                  // one per definition version; a change record carries it (D004)
+interface LineageStep {                  // one per definition version; the step and the change record carry it (D004)
   definition: Id; version: Id; parent: Id | null
   from: { definition: Id; version: Id }[]
   // other definitions whose entities this definition version took in, ids kept unless an entry below says otherwise:
@@ -180,21 +178,22 @@ interface LineageStep {                  // one per definition version; a change
 type Source = string | { definition: Id; id: string }   // an id in the parent definition version, or in one of `from`
 ```
 
-- **Lineage** is the kernel's report of what each face and edge became. At each commit the core folds it into one step per changed definition. A step names what came from another definition, so a reference follows a face into a new group. Steps are walked both ways, so a reference survives an undo.
+- **Lineage** is the kernel's report of what each face and edge became. At each commit the core folds it into one *lineage step* per changed definition. It names what came from another definition, so a reference follows a face into a new group. It is read both ways, so a reference survives an undo.
 - **Vertices.** The kernel reports no lineage for a vertex (`VerbBecame`) or a healed edge (D003): both resolve by id alone. On flat shapes a vertex kept its id unless the edit removed it (measured).
 - **Omitted definition version.** It means "the entity with this id now". A stored reference, or one from an agent or another session, is refused without one.
-- **Retention.** Memory keeps each definition's last 256 steps, and every step undo can reach. Storage keeps, per kept definition version, the steps since the one before (D012).
+- **Retention.** Memory keeps each definition's last 256 lineage steps, and all that undo can reach there. Storage keeps them with each step (D034).
 
 ### Definition versions and document versions
 
 **A definition version is a label that names content: the kernel model and its entity attributes.**
 A commit that changes either gives a new label.
-Undo and redo return to the labels they restore, with byte-equal content (measured).
-Equal labels mean equal content, which answers "did this change?" without a save (API-9).
+Undo and redo return to a label only with equal records ([ADR-0047](../decisions/0047-undo-follows-stored-changes.md)), and a file's label counts only once its hash matches (D011).
+So equal labels mean equal content, which answers "did this change?" without a save (API-9).
 A copied group or a component made unique starts with its original's label, and equal content is kept, drawn and saved once.
 
 A document version is the document record as it was, labeled the same way, with one label per definition.
 Moving an instance changes the document version and no definition version (COLLAB-10).
+No code assumes one newest version: a draft, or another person, can go on from an older one.
 
 ### Kinds, nesting and removal
 
@@ -207,7 +206,6 @@ Moving an instance changes the document version and no definition version (COLLA
 
 A copied group gets new ids throughout, nested groups included. Components in it stay shared.
 No save drops a definition, and new names are chosen among those present (ARCH-24).
-A component name that repeats in a version 1 file gains a number.
 An instance made inside a definition is placed in it, never at the top (DATA-7).
 Version 1 files cannot hold kinds, nesting or document objects: a flag hides them (D006-7) until D011 writes version 2.
 
@@ -265,7 +263,7 @@ While a stretched copy is open, the adapter keeps a stretched model for previews
 5. Every face or edge with attributes exists, and a known key holds a valid value.
 6. Every stored reference carries the current definition version, or its anchor is detached.
 
-Assumption: 32 levels and 256 steps suffice.
+Assumption: 32 levels and 256 lineage steps suffice.
 
 ## Decisions
 
@@ -288,7 +286,7 @@ Assumption: 32 levels and 256 steps suffice.
 | Performance | The resolver and the attribute and anchor passes read only what a commit reported. |
 | Security and privacy | Ids hold no clock, device or personal data. The depth limit and the caps of [D008](D008-security-privacy.md) bound nested files. |
 | Accessibility | Instance and component names label the text outline of [D025](D025-accessibility-i18n.md). |
-| Help and documentation | The [glossary](../glossary.md) gains anchor, attribute, placement class and writer. |
+| Help and documentation | None. |
 | Tests | The checker runs after every transaction in the suite ([D005](D005-quality-engineering.md)). Tests take references through random edits and undo. |
 | Kernel | Lineage on verb results, `loadKernel({ writer })` and `transformEntities` with a stretch: all experimental, stable by 2027-Q2, each verified for this design at 2,400 flat faces. Fallbacks: resolve by id only; the kernel's own tag; a stretched instance stays closed. Kept ids: kernel decision 301. Missing, and requested through D003: vertex lineage, a mirror verb, a face attribute setter. |
 
@@ -333,3 +331,4 @@ The owner accepted both recommendations on 1 January 2027, and changed the first
 | 2027-01-01 | A group is placed exactly once. A copy gets a definition of its own at once, and shares the stored content by its version label until one is edited. Before, copies shared the definition until the first edit. | The owner answered "yes change D010 and D016 as you suggest". [ADR-0042](../decisions/0042-a-group-is-placed-once.md). |
 | 2027-01-01 | A stretched copy is edited as it looks, and every copy follows. Before, entering it applied the stretch and made a shared copy independent. Changes decision 7, "Placements", question 1 and D010-9. | The owner answered "It seems like keeping it scaled while editing would be the most intuitive and not creating an independent instance unless an explicit make independent or whatever the command name would be is called." [ADR-0043](../decisions/0043-a-stretched-copy-is-edited-as-it-looks.md). |
 | 2027-01-01 | Records and version labels get the session's name and a count, where they had 20 random characters. Changes the Summary, decision 2 and "Ids". Where faces or edges merge, the largest decides, where the first with a value did. | The owner answered "The paint and short id recommendations seem reasonable." [ADR-0044](../decisions/0044-ids-are-a-session-name-and-a-count.md), [ADR-0045](../decisions/0045-the-largest-face-decides.md). |
+| 2027-01-02 | A label returns only with equal records, and a file's label counts only once its hash matches. Before, undo returned to it "with byte-equal content", and nothing was said of files. No code assumes one newest version. The record of a version no longer holds its name and `ancestors`, which are in the file's manifest. Each step keeps its lineage steps. Changes the record `version`, "Definition versions and document versions" and "Retention". Three sentences that D004-2, D011 and the glossary repeat are gone, to stay within the word limit. | The owner answered "Yes" to changing D000, D003, D004, D005 and D010 for the new undo. [ADR-0047](../decisions/0047-undo-follows-stored-changes.md). |
