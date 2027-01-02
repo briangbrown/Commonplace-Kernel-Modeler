@@ -27,7 +27,7 @@ This record supersedes D7 of ADR-0031.
 
 - People and sessions still need not agree on ids. Among 10,000 sessions, two share a name with a chance of about 1 in 65 billion.
 - Ids show which objects were made in one session, and in which order. The kernel's ids already did.
-- Two cores that run at the same time need two names.
+- Each loaded kernel needs a name of its own. Two cores on one kernel share its name and its count.
 - A test that supplies the name gets the same ids in every run.
 
 ## Rejected alternatives
